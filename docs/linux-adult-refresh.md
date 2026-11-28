@@ -1,4 +1,4 @@
-# Daily Linux Catalog Refresh
+# Linux Catalog Refresh
 
 Run the existing protected adult updater from an always-on Linux machine that can
 access the provider normally. This is not an HTTP 403 bypass. Verify a complete
@@ -27,19 +27,22 @@ systemctl --user enable --now zenkaitv-adult-refresh.timer
 systemctl --user list-timers zenkaitv-adult-refresh.timer
 ```
 
-The schedule is 06:17 UTC daily (currently 00:17 America/Denver during daylight
-saving time), with up to two minutes of jitter. Persistent scheduling catches up
-after downtime; it does not wake a sleeping or powered-off laptop. A one-hour
-cooldown prevents an immediate repeat after manual checks. The regular catalog
-continues using its existing GitHub workflows.
+The timer runs at 17 minutes past every hour UTC, with up to two minutes of
+jitter. Each check reads the provider listing, title sitemap, and current-year
+release calendar. A change triggers validation and refresh in the same run.
+There is also a full reconciliation at least once a day while the provider is
+available. Persistent scheduling catches up when the machine comes back online.
+Systemd retries failures after ten minutes, with three starts allowed within
+50 minutes. The one-hour cooldown applies to direct manual refreshes.
 
 ## Publication Safety
 
 The service uses a separate checkout under
 `~/.local/state/zenkaitv-adult-refresh/checkout`. It reads only trusted `main`,
 refuses dirty or unexpected checkouts, reuses locked dependencies, serializes
-local runs, retains the existing two-worker/550ms pacing and 45-minute timeout,
-and runs refresh, publication, mirror, and release-date validation. Only a `fresh`
+local runs, and creates a temporary worktree for each refresh. A later run can
+remove an interrupted worktree and start from trusted main again. The existing
+two-worker/550ms pacing and 45-minute refresh timeout apply. Only a `fresh`
 validated report can invoke the existing race-safe adult-only publisher.
 Unchanged data does not trigger a commit or Vercel deployment. Expected provider
 outages preserve the previous snapshot; code or validation failures still fail.
@@ -114,4 +117,4 @@ Check operations with `systemctl --user status zenkaitv-adult-refresh.timer` and
 inspect the private log and preserve any pending checkout changes before recovery.
 Do not use hard resets or force pushes. Update the installed wrapper/units when
 their repository copies change; this checkout automatically updates the builders
-and validation scripts from trusted `main` before each uncached daily run.
+and validation scripts from trusted `main` before each scheduled check.
