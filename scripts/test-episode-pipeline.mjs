@@ -2386,8 +2386,8 @@ test("7f7. a failed primary gets one bounded backup-provider handoff before the 
   assert.match(playback, /primaryProbeMs:\s*RELIABLE_PLAYBACK_FAST_PRIMARY_MS/);
   assert.match(playback, /softFailures:\s*true/);
   assert.ok(backupLookup > firstVerification);
-  assert.ok(boundedWait > backupLookup);
-  assert.ok(secondVerification > boundedWait);
+  assert.equal(boundedWait, -1, "check available media while remaining backups load");
+  assert.ok(secondVerification > backupLookup);
   assert.ok(finalError > secondVerification);
 });
 

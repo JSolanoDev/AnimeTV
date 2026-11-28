@@ -173,7 +173,7 @@ const PLAYBACK_SCRAPERS = [
   {
     id: "jkanime",
     name: "JKAnime Backup",
-    desc: "Backup embeds requested after an AnimeAV1 miss or playback failure.",
+    desc: "Optional backup. Enable to try JKAnime when another source fails.",
     endpoint: "/api/jkanime/sources",
     health: "/api/jkanime/health"
   },
@@ -331,7 +331,7 @@ const state = {
   anipubFallbackCache: readAniPubFallbackCache(),
   localSources: [],
   customSources: JSON.parse(localStorage.getItem("animetv-custom-sources") || "[]"),
-  scraperEnabled: { animeneon: true, animeav1: true, ...JSON.parse(localStorage.getItem("zenkaitv-scrapers") || "{}") },
+  scraperEnabled: { animeneon: true, animeav1: true, jkanime: false, ...JSON.parse(localStorage.getItem("zenkaitv-scrapers") || "{}") },
   // Compact (collapsed) icon rail is the DEFAULT; expand to reveal labels.
   sidebarCollapsed: localStorage.getItem("animetv-sidebar-collapsed") !== "false",
   apiStatus: {
@@ -5116,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1044";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1045";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10555,16 +10555,16 @@ async function openShow(id, target = {}) {
           timeoutMs: 6500,
           prefetchSegment: true
         })).catch(() => {});
-      } else if (!isAdultShow && !targetEpisode && !state.playIntent && !document.hidden
+      } else if (!isAdultShow && !state.playIntent && !document.hidden
         && !navigator.connection?.saveData && !/^(slow-)?2g$/.test(navigator.connection?.effectiveType || "")) {
-        // On an untargeted detail page the main Play button opens this row.
+        // Warm the selected episode, or the default Play row on an untargeted page.
         // Warm its source metadata. Media requests wait for episode intent.
-        const first = detailSeasons[0]?.episodes?.[0];
-        if (first && !first.locked && !first.unavailable && target.episodeNumber == null) {
+        const row = targetEpisode || (target.episodeNumber == null && detailSeasons[0]?.episodes?.[0]);
+        if (row && !row.locked && !row.unavailable) {
           Promise.resolve(warmPrimaryPlaybackIntent(show, {
-            episodeNumber: getCanonicalEpisodeNumber(first, 1),
-            providerEpisodeId: getInventoryProviderEpisodeId(show, first),
-            providerAnimeSlug: first.providerAnimeSlug
+            episodeNumber: getCanonicalEpisodeNumber(row, 1),
+            providerEpisodeId: getInventoryProviderEpisodeId(show, row),
+            providerAnimeSlug: row.providerAnimeSlug
           })).catch(() => {});
         }
       }
@@ -18569,7 +18569,14 @@ let animeNeonSourceRequestSequence = 0;
 const playbackProviderRetryAt = new Map();
 
 function playbackProviderIsCoolingDown(provider) {
-  const retryAt = playbackProviderRetryAt.get(provider) || 0;
+  let retryAt = playbackProviderRetryAt.get(provider) || 0;
+  if (!retryAt) {
+    try {
+      retryAt = Number(sessionStorage.getItem("zenkai:provider-retry:" + provider)) || 0;
+      if (retryAt > Date.now()) playbackProviderRetryAt.set(provider, retryAt);
+      else if (retryAt) sessionStorage.removeItem("zenkai:provider-retry:" + provider);
+    } catch { /* Session storage can be unavailable. */ }
+  }
   if (retryAt > Date.now()) return true;
   playbackProviderRetryAt.delete(provider);
   return false;
@@ -18584,9 +18591,9 @@ function deferPlaybackProviderOnFailure(provider, response) {
     ? seconds * 1000
     : Math.max(0, (Date.parse(retryAfter) || 0) - Date.now());
   const delayMs = Math.max(retryMs, status === 403 || status === 429 ? 60000 : 15000);
-  playbackProviderRetryAt.set(provider, Math.max(
-    Date.now() + delayMs, playbackProviderRetryAt.get(provider) || 0
-  ));
+  const retryAt = Math.max(Date.now() + delayMs, playbackProviderRetryAt.get(provider) || 0);
+  playbackProviderRetryAt.set(provider, retryAt);
+  try { sessionStorage.setItem("zenkai:provider-retry:" + provider, String(retryAt)); } catch { /* Memory still covers this page. */ }
 }
 
 function animeNeonSearchCandidates(show = {}) {
@@ -18732,7 +18739,9 @@ let _animeAv1SlugTitleMap = null;
 const _animeAv1CompactTitleIndexes = new WeakMap();
 let _animeAv1WarmStarted = false;
 const ANIMEAV1_SEARCH_TIMEOUT_MS = 4200;
-const ANIMEAV1_SOURCE_TIMEOUT_MS = 6500;
+// The hosted origin allows seven seconds before its provider deadline. Let a
+// late success reach the existing playback race while other providers compete.
+const ANIMEAV1_SOURCE_TIMEOUT_MS = 9000;
 
 function animeAv1SearchCandidates(show = {}) {
   const candidates = [
@@ -20454,27 +20463,18 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
       || Boolean(currentEpisode?.id && activeEpisode.id && currentEpisode.id === activeEpisode.id);
     if (!stillSelected || state.activeShow !== show) return;
     if (!reliableSource) {
-      // The primary verification can finish just before JKAnime/TioAnime adds a
-      // usable stream. Keep the already-running provider sweep alive for one
-      // short handoff window, then verify the first new candidate instead of
-      // presenting a final error while a valid backup is arriving.
+      // Verify available media while the remaining providers finish. The
+      // verifier already waits for late arrivals within its own deadline.
       renderPlayerPopupMessage(
         frame,
         "Checking backup servers...",
         "The first server did not respond. Testing the fastest available backup."
       );
       const fallbackLookup = attachPlaybackFailureFallbacks(show, activeEpisode);
-      const firstCandidateReady = activeEpisode._playbackFailureFastPromise || fallbackLookup;
-      await Promise.race([
-        firstCandidateReady,
-        fallbackLookup,
-        wait(RELIABLE_PLAYBACK_HANDOFF_WAIT_MS)
-      ]);
-      if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
       reliableSource = await prepareReliablePlaybackSource(show, activeEpisode, {
         timeoutMs: RELIABLE_PLAYBACK_HANDOFF_VERIFY_MS,
         prefetchSegment: true,
-        pendingDiscovery: sourceOptionsBackgroundLookups.get(activeLookupKey) || lookupPromise
+        pendingDiscovery: sourceOptionsBackgroundLookups.get(activeLookupKey) || lookupPromise || fallbackLookup
       });
       if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
     }
@@ -24807,7 +24807,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1044");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1045");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

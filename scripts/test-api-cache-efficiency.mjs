@@ -1516,6 +1516,25 @@ test("JKAnime cooldown retains cached success, isolates 404s, and expires", asyn
   assert.equal(h.calls.length, 3);
 });
 
+test("a reload respects a provider cooldown and keeps other providers available", () => {
+  const entries = new Map();
+  const storage = {
+    getItem: key => entries.get(key),
+    setItem: (key, value) => entries.set(key, value),
+    removeItem: key => entries.delete(key)
+  };
+  const first = clientPlaybackCooldownHarness(() => null);
+  first.context.sessionStorage = storage;
+  first.context.deferPlaybackProviderOnFailure("animeneon", new Response(null, { status: 502 }));
+  first.context.deferPlaybackProviderOnFailure("animeyt", new Response(null, { status: 404 }));
+  const reload = clientPlaybackCooldownHarness(() => null);
+  reload.context.sessionStorage = storage;
+  assert.equal(reload.context.playbackProviderIsCoolingDown("animeneon"), true);
+  assert.equal(reload.context.playbackProviderIsCoolingDown("animeyt"), false);
+  reload.advance(15000);
+  assert.equal(reload.context.playbackProviderIsCoolingDown("animeneon"), false);
+});
+
 test("client source cooldown understands HTTP-date Retry-After", () => {
   const h = clientPlaybackCooldownHarness(() => null);
   const date = new Date(1120000).toUTCString();
