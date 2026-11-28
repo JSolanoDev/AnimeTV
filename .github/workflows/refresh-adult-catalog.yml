@@ -17,6 +17,7 @@ on:
       - 'scripts/prepare-adult-artwork.mjs'
       - 'scripts/commit-catalog-update.sh'
       - 'scripts/lib/adult-upstream.mjs'
+      - 'lib/underhentai-embeds.cjs'
       - 'scripts/lib/artwork-availability.mjs'
       - 'scripts/build-underhentai-*.mjs'
       - 'scripts/build-adult-portrait-map.mjs'

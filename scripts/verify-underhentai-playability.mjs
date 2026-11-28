@@ -1,23 +1,9 @@
 import { readFile } from "node:fs/promises";
+import embeds from "../lib/underhentai-embeds.cjs";
 
 const CATALOG = "scraper/underhentai_catalog.json";
 const DETAILS = "scraper/underhentai_details.json";
-const PLAYBACK_HOSTS = new Set([
-  "krakenfiles.com",
-  "luluvdo.com",
-  "lulustream.com",
-  "gupload.xyz",
-  "hentaiplayer.com"
-]);
-
-function isSupportedEmbed(value) {
-  try {
-    const host = new URL(String(value || "")).hostname.toLowerCase().replace(/^www\./, "");
-    return PLAYBACK_HOSTS.has(host);
-  } catch {
-    return false;
-  }
-}
+const { isSupportedUnderHentaiEmbed: isSupportedEmbed } = embeds;
 
 function hasPlayableRoute(item) {
   return Array.isArray(item?.episodes) && item.episodes.some((episode) =>

@@ -9,6 +9,7 @@ import test from "node:test";
 import { ADULT_SNAPSHOT_FILES, refreshAdultCatalog as refreshCatalogTransaction } from "./refresh-adult-catalog.mjs";
 import { AdultUpstreamUnavailableError, createAdultFetcher } from "./lib/adult-upstream.mjs";
 import { prepareAdultArtwork } from "./prepare-adult-artwork.mjs";
+import embeds from "../lib/underhentai-embeds.cjs";
 
 // Transaction-only fixtures deliberately omit artwork; availability has separate fixtures below.
 const refreshAdultCatalog = options => refreshCatalogTransaction({ prepareArtwork: async () => null, ...options });
@@ -385,6 +386,20 @@ test("the actual catalog builder returns the outage exit code after a single 403
   assert.match(child.stderr, /HTTP 403/);
   assert.equal((await readFile(join(root, "requests.log"), "utf8")).trim(), "request");
   assert.deepEqual(await snapshot(root), before);
+});
+
+test("the catalog and playback server accept LuluStream's new hostname and ignore unrelated embeds", () => {
+  const { isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = embeds;
+  const player = "https://lplaygo.com/e/neutral-media";
+  const legacy = "https://www.lulustream.com/e/neutral-media";
+  const unrelated = "https://lplaygo.com.example.test/e/neutral-media";
+  const html = '<iframe src="//lplaygo.com/e/neutral-media"></iframe>'
+    + '<iframe src="' + unrelated + '"></iframe><script>const legacy = "' + legacy + '";</script>';
+  assert.deepEqual(parseUnderHentaiEmbeds(html, value => value), [player, legacy]);
+  assert.equal(isLuluStreamEmbed(player), true);
+  assert.equal(isLuluStreamEmbed(legacy), true);
+  assert.equal(isLuluStreamEmbed(unrelated), false);
+  assert.equal(isSupportedUnderHentaiEmbed("ftp://lplaygo.com/e/neutral-media"), false);
 });
 
 const ART_POSTER = "https://static.underhentai.net/assets/neutral-poster.jpg";

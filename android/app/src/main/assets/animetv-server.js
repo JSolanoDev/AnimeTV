@@ -10,6 +10,7 @@ const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
+const { isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
 let sharp = null;
 try {
@@ -150,18 +151,6 @@ const UNDERHENTAI_HEADERS = {
   "Accept-Language": "en-US,en;q=0.9",
   Referer: UNDERHENTAI_BASE
 };
-const UNDERHENTAI_ALLOWED_EMBED_HOSTS = new Set([
-  "krakenfiles.com",
-  "www.krakenfiles.com",
-  "luluvdo.com",
-  "www.luluvdo.com",
-  "lulustream.com",
-  "www.lulustream.com",
-  "gupload.xyz",
-  "www.gupload.xyz",
-  "hentaiplayer.com",
-  "www.hentaiplayer.com"
-]);
 const BLOCKED_PLAYBACK_HOSTS = new Set([
   "candy.ai",
   "www.candy.ai",
@@ -2567,7 +2556,7 @@ async function handleSourceProxy(request, url, response) {
     const isZilla = targetHost === "player.zilla-networks.com";
     const isGupload = targetHost === "gupload.xyz" || targetHost === "www.gupload.xyz";
     const isStreamTapeMedia = targetHost === "streamtape.com" && targetUrl.pathname === "/get_video";
-    const isLuluMedia = /(?:^|\.)(?:luluvdo|lulustream)\.com$/i.test(refererHost);
+    const isLuluMedia = isLuluStreamHost(refererHost);
     const zillaHash = isZilla
       ? targetUrl.pathname.match(/^\/(?:m3u8|segs)\/([a-f0-9]{32})(?:\/|$)/i)?.[1] || ""
       : "";
@@ -11840,14 +11829,7 @@ function readUnderHentaiDetails() {
 }
 
 function hasUnderHentaiDirectEmbed(sourceOption = {}) {
-  return Array.isArray(sourceOption.embeds)
-    && sourceOption.embeds.some((embed) => {
-      try {
-        return UNDERHENTAI_ALLOWED_EMBED_HOSTS.has(new URL(embed).hostname.toLowerCase());
-      } catch {
-        return false;
-      }
-    });
+  return Array.isArray(sourceOption.embeds) && sourceOption.embeds.some(isSupportedUnderHentaiEmbed);
 }
 
 function chooseUnderHentaiDisplayImage(image = "", banner = "") {
@@ -12923,23 +12905,6 @@ async function handleUnderHentaiDetails(url, response) {
   const { status, payload } = await lookup;
   sendJson(response, payload, status);
 }
-function parseUnderHentaiEmbeds(html = "") {
-  const urls = [];
-  const candidates = [
-    ...[...String(html).matchAll(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)].map((match) => match[1] || match[2] || match[3] || ""),
-    ...[...String(html).matchAll(/https:\/\/(?:www\.)?(?:krakenfiles\.com|luluvdo\.com|lulustream\.com|gupload\.xyz|hentaiplayer\.com)\/[^"'\s<>\\]+/gi)].map((match) => match[0])
-  ];
-  for (const candidate of candidates) {
-    try {
-      const parsed = new URL(decodeHtmlEntities(candidate).replace(/\\\//g, "/"), UNDERHENTAI_BASE);
-      if (UNDERHENTAI_ALLOWED_EMBED_HOSTS.has(parsed.hostname.toLowerCase()) && !urls.includes(parsed.toString())) {
-        urls.push(parsed.toString());
-      }
-    } catch { /* malformed provider URL */ }
-  }
-  return urls;
-}
-
 async function verifyAdultMediaUrl(mediaUrl = "", refererHost = "", attempts = 2, refererUrl = "") {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -13054,11 +13019,13 @@ async function resolveLuluStream(embedUrl = "") {
 
   try {
     const parsed = new URL(embedUrl);
-    if (!/(?:^|\.)(?:luluvdo|lulustream)\.com$/i.test(parsed.hostname)) return "";
+    if (!isLuluStreamEmbed(embedUrl)) return "";
     const mediaId = parsed.pathname.match(/\/(?:embed|e)\/([a-z0-9_-]+)(?:\/|$)/i)?.[1] || "";
     const providerPages = [];
-    if (mediaId) providerPages.push(new URL(`https://www.lulustream.com/e/${mediaId}`));
-    if (!providerPages.some((page) => page.toString() === parsed.toString())) providerPages.push(parsed);
+    if (mediaId && parsed.hostname.replace(/^www\./, "") !== "lplaygo.com") {
+      providerPages.push(new URL(`https://www.lulustream.com/e/${mediaId}`), new URL(`https://lplaygo.com/e/${mediaId}`));
+    }
+    if (!providerPages.some((page) => page.href === parsed.href)) providerPages.push(parsed);
 
     for (const providerPage of providerPages) {
       const providerHost = providerPage.hostname.toLowerCase();
@@ -13072,8 +13039,8 @@ async function resolveLuluStream(embedUrl = "") {
           "Sec-Fetch-Mode": "cors",
           "Sec-Fetch-Site": "cross-site"
         }
-      }, 1);
-      if (!upstream.ok) continue;
+      }, 1).catch(() => null);
+      if (!upstream?.ok) continue;
       const html = await upstream.text();
       for (const scriptMatch of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
         if (!scriptMatch[1].includes("eval(function(p,a,c,k,e,d)")) continue;
@@ -13437,13 +13404,7 @@ async function handleUnderHentaiStream(url, response) {
         ...(Array.isArray(sourceOption?.embeds) ? sourceOption.embeds : []),
         ...(Array.isArray(bundledSourceOption?.embeds) ? bundledSourceOption.embeds : [])
       ].filter((embed, index, values) => values.indexOf(embed) === index);
-      embeds = knownEmbeds.filter((embed) => {
-        try {
-          return UNDERHENTAI_ALLOWED_EMBED_HOSTS.has(new URL(embed).hostname.toLowerCase()) && !isBlockedPlaybackUrl(embed);
-        } catch {
-          return false;
-        }
-      });
+      embeds = knownEmbeds.filter((embed) => isSupportedUnderHentaiEmbed(embed) && !isBlockedPlaybackUrl(embed));
       const watchReference = sourceOption.watchUrl || bundledSourceOption?.watchUrl || "";
       if (watchReference) {
         const watchUrl = new URL(watchReference);
@@ -13453,7 +13414,7 @@ async function handleUnderHentaiStream(url, response) {
           try {
             const upstream = await fetchWithRetry(watchUrl.toString(), { headers: UNDERHENTAI_HEADERS }, 2);
             if (upstream.ok) {
-              const liveEmbeds = parseUnderHentaiEmbeds(await upstream.text());
+              const liveEmbeds = parseUnderHentaiEmbeds(await upstream.text(), decodeHtmlEntities);
               if (liveEmbeds.length) embeds = [...new Set([...liveEmbeds, ...embeds])];
             }
           } catch {
@@ -13472,7 +13433,7 @@ async function handleUnderHentaiStream(url, response) {
 
     const indexedEmbeds = embeds.map((embed, index) => ({ embed, index }));
     const providerTiers = [
-      indexedEmbeds.filter(({ embed }) => /^https?:\/\/(?:www\.)?(?:luluvdo|lulustream)\.com\//i.test(embed)),
+      indexedEmbeds.filter(({ embed }) => isLuluStreamEmbed(embed)),
       indexedEmbeds.filter(({ embed }) => /hentaiplayer/i.test(embed)),
       indexedEmbeds.filter(({ embed }) => /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed)),
       indexedEmbeds.filter(({ embed }) => /krakenfiles/i.test(embed))
@@ -13482,7 +13443,7 @@ async function handleUnderHentaiStream(url, response) {
       const isKraken = /krakenfiles/i.test(embed);
       const isHentaiPlayer = /hentaiplayer/i.test(embed);
       const isZoPlayer = /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed);
-      const isLuluStream = /^https?:\/\/(?:www\.)?(?:luluvdo|lulustream)\.com\//i.test(embed);
+      const isLuluStream = isLuluStreamEmbed(embed);
       let directUrl = null;
       let subtitleTracks = [];
       if (isKraken) {
