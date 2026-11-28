@@ -1,6 +1,6 @@
 {
   "source": "UnderHentai",
-  "generatedAt": "2026-11-26T06:20:54.539Z",
+  "generatedAt": "2026-11-28T20:52:43.972Z",
   "years": {
     "2012": [
       {
@@ -15669,7 +15669,7 @@
         "date": "2026-09-25",
         "poster": "https://static.underhentai.net/assets/Enjo_Kouhai_12_rel.jpg",
         "catalogId": "adult-underhentai-enjo-kouhai",
-        "available": false
+        "available": true
       },
       {
         "id": "hamehara-e2-2026-09-25",
@@ -15858,8 +15858,8 @@
         "episode": 1,
         "date": "2026-11-27",
         "poster": "https://static.underhentai.net/assets/Otonari_no_Nie_01_rel.jpg",
-        "catalogId": "",
-        "available": false
+        "catalogId": "adult-underhentai-otonari-no-nie",
+        "available": true
       },
       {
         "id": "otonari-no-nie-e2-2026-11-27",
@@ -15868,8 +15868,8 @@
         "episode": 2,
         "date": "2026-11-27",
         "poster": "https://static.underhentai.net/assets/Otonari_no_Nie_02_rel.jpg",
-        "catalogId": "",
-        "available": false
+        "catalogId": "adult-underhentai-otonari-no-nie",
+        "available": true
       },
       {
         "id": "sare-tsuma-wa-ubawaretai-e2-2026-11-27",
@@ -16094,6 +16094,26 @@
         "available": false
       },
       {
+        "id": "anemone-e2-2027-02-26",
+        "slug": "anemone",
+        "title": "Anemone",
+        "episode": 2,
+        "date": "2027-02-26",
+        "poster": "https://static.underhentai.net/assets/Anemone_02_rel.jpg",
+        "catalogId": "",
+        "available": false
+      },
+      {
+        "id": "hitozuma-ona-pet-yukino-san-chounaikai-onsen-ryokou-zenra-bus-guide-e1-2027-02-26",
+        "slug": "hitozuma-ona-pet-yukino-san-chounaikai-onsen-ryokou-zenra-bus-guide",
+        "title": "Hitozuma Ona Pet Yukino-san Chounaikai Onsen Ryokou Zenra Bus Guide!",
+        "episode": 1,
+        "date": "2027-02-26",
+        "poster": "https://static.underhentai.net/assets/Hitozuma_Ona_Pet_Yukino-san_Chounaikai_Onsen_Ryokou_Zenra_Bus_Guide_01_rel.jpg",
+        "catalogId": "",
+        "available": false
+      },
+      {
         "id": "inaka-no-hitozuma-tachi-the-animation-e2-2027-02-26",
         "slug": "inaka-no-hitozuma-tachi-the-animation",
         "title": "Inaka no Hitozuma-tachi The Animation",
@@ -16110,6 +16130,16 @@
         "episode": 2,
         "date": "2027-02-26",
         "poster": "https://static.underhentai.net/assets/Kajitsu_The_Animation_02_rel.jpg",
+        "catalogId": "",
+        "available": false
+      },
+      {
+        "id": "nariiki-shimai-e1-2027-02-26",
+        "slug": "nariiki-shimai",
+        "title": "Nariiki Shimai",
+        "episode": 1,
+        "date": "2027-02-26",
+        "poster": "https://static.underhentai.net/assets/Nariiki_Shimai_01_rel.jpg",
         "catalogId": "",
         "available": false
       }
