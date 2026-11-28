@@ -4210,6 +4210,29 @@ test("final verification consumes a pending normal lookup even when backup disco
   assert.deepEqual(verified, [source.id]);
 });
 
+test("late discovery leaves a bounded media window on the same Play attempt", async () => {
+  const episode = { sourceOptions: [] };
+  const source = { id: "late-episode" };
+  let now = 0;
+  let finishDiscovery;
+  const pendingDiscovery = new Promise(resolve => { finishDiscovery = resolve; });
+  const budgets = [];
+  const sandbox = sourceRaceContext({
+    Date: class extends Date { static now() { return now; } },
+    verifyReliablePlaybackCandidate: async (_episode, candidate, options) => {
+      budgets.push(options.timeoutMs);
+      return options.timeoutMs >= 4000 ? candidate : null;
+    }
+  });
+  const playback = sandbox.prepareReliablePlaybackSource({}, episode, { pendingDiscovery, timeoutMs: 10000 });
+  await new Promise(setImmediate);
+  now = 9500;
+  episode.sourceOptions.push(source);
+  finishDiscovery();
+  assert.equal((await playback)?.id, source.id);
+  assert.deepEqual(budgets, [5000]);
+});
+
 test("an arriving primary source can start verification while optional providers are pending", async () => {
   const episode = { sourceOptions: [] };
   const preferred = { id: "preferred" };
