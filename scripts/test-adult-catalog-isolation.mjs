@@ -210,7 +210,7 @@ test("concurrent catalog feeds wait for one local health check across a marked c
       return Response.json({ ok: true, items: [] });
     }
   });
-  vm.runInContext(utils.slice(utils.indexOf("let backendStartupRecovery"), utils.indexOf("function isBackendRead(")), c);
+  vm.runInContext(utils.slice(utils.indexOf("let backendReadyAt"), utils.indexOf("function isBackendRead(")), c);
   vm.runInContext(adapterSource + "\nthis.feeds = [new UnderHentaiAdultSourceAdapter(), new HentaiOceanAdultSourceAdapter()];", c);
   await Promise.all(c.feeds.map(feed => feed.listLatest()));
   assert.deepEqual(calls, ["/api/health", "/api/health", "/api/adult/underhentai/catalog", "/api/adult/hentaiocean/catalog"]);

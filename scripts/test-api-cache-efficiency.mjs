@@ -344,7 +344,7 @@ function startupHarness(fetchImpl, { cold = false, pathname, visibilityState = "
     },
     fetch: async (url, options) => { calls.push({ url, options }); return fetchImpl(url, options); }
   });
-  vm.runInContext(section(utils, "let backendStartupRecovery =", "const metadataJsonCache ="), context);
+  vm.runInContext(section(utils, "let backendReadyAt =", "const metadataJsonCache ="), context);
   if (!cold) vm.runInContext("backendReadyAt = Date.now()", context);
   return { context, calls, timers };
 }
@@ -369,6 +369,37 @@ test("marked backend startup reads share one health check and resume each reques
   release(readyResponse());
   assert.deepEqual((await Promise.all(reads)).map(r => r.status), [200, 200]);
   assert.equal(h.calls.length, 5);
+  assert.equal(h.timers.size, 0);
+});
+
+test("a marked restart shares the full container deadline on the second health probe", async () => {
+  let checks = 0;
+  let attempts = 0;
+  let finishProbe;
+  let secondProbeStarted;
+  const started = new Promise(resolve => { secondProbeStarted = resolve; });
+  const h = startupHarness(url => {
+    if (url === "/api/health") {
+      if (++checks === 1) return new Response(null, { status: 503, headers: {
+        "x-zenkai-backend-state": "starting", "retry-after": "0"
+      } });
+      secondProbeStarted();
+      return new Promise(resolve => { finishProbe = resolve; });
+    }
+    if (url.includes("episode=1") && ++attempts === 1) return startingResponse();
+    return Response.json({ ok: true });
+  });
+  const timeouts = [];
+  const setTimer = h.context.window.setTimeout;
+  h.context.window.setTimeout = (fn, ms) => { timeouts.push(ms); return setTimer(fn, ms); };
+  const first = h.context.fetchWithTimeout("/api/animeav1/sources?episode=1");
+  await started;
+  const second = h.context.fetchWithTimeout("/api/animeav1/sources?episode=2");
+  assert.equal(timeouts.filter(ms => ms >= 20000).length, 2);
+  finishProbe(readyResponse());
+  assert.deepEqual((await Promise.all([first, second])).map(r => r.status), [200, 200]);
+  assert.equal(checks, 2);
+  assert.equal(attempts, 2);
   assert.equal(h.timers.size, 0);
 });
 

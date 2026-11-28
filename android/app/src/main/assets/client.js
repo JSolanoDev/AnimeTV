@@ -5116,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1045";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1046";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -20481,7 +20481,7 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     if (!reliableSource) {
       renderPlaybackError(frame, activeEpisode, {
         title: "Playback source unavailable",
-        message: "No verified ad-free source responded for this episode. Retry to check AnimeAV1, TioAnime, and JKAnime again."
+        message: "No verified source responded for this episode. Retry to check your enabled providers."
       });
       return;
     }
@@ -21606,9 +21606,11 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     );
     // The head start controls when backups compete, not the lifetime of a media
     // check. Aborting at 850ms discarded healthy cold sources and repeated work.
-    const primaryVerificationBudget = softFailures
-      ? Math.min(RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, Math.max(primaryTimeout, deadlineAt - Date.now()))
-      : primaryTimeout;
+    let primaryVerificationBudget = primaryTimeout;
+    if (softFailures) {
+      primaryVerificationBudget = options.eagerBackups ? RELIABLE_PLAYBACK_PRIMARY_PROBE_MS
+        : Math.min(RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, Math.max(primaryTimeout, deadlineAt - Date.now()));
+    }
     // A head start expiring opens the backup race. The original check can
     // still finish first, including while a slower backup is reading media.
     let resolvePreferred;
@@ -21726,8 +21728,12 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
           const remaining = raceDeadline - Date.now();
           if (remaining < 250) break;
           attemptedBackupKeys.add(candidateKey(source));
+          // A source discovered late can outlive the fast pass. The next pass
+          // joins the in-flight check without fetching its media a second time.
+          const timeoutMs = options.softFailures ? RELIABLE_PLAYBACK_PRIMARY_PROBE_MS
+            : queue.length ? Math.min(remaining, RELIABLE_PLAYBACK_PRIMARY_PROBE_MS) : remaining;
           const verified = await verifyReliablePlaybackCandidate(episode, source, {
-            timeoutMs: queue.length ? Math.min(remaining, RELIABLE_PLAYBACK_PRIMARY_PROBE_MS) : remaining,
+            timeoutMs,
             softFailure: Boolean(options.softFailures),
             prefetchSegment: Boolean(options.prefetchSegment && preferred && source === raceCandidates[0])
           }).catch(() => null);
@@ -24807,7 +24813,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1045");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1046");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

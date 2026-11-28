@@ -660,6 +660,23 @@ test("reliability: the fast primary head start does not abort a healthy cold che
   assert.ok(budgets[0] >= 1200 && budgets[0] <= 3000);
 });
 
+test("a Play verification can finish during handoff without restarting its media request", async () => {
+  const source = { id: "slow-source" };
+  let checks = 0;
+  const sandbox = sourceRaceContext({
+    isFastPreferredPlaybackSource: () => true,
+    verifyReliablePlaybackCandidate: async (_episode, candidate, options) => {
+      checks++;
+      return options.timeoutMs >= 4000 ? candidate : null;
+    }
+  });
+  const result = await sandbox.prepareReliablePlaybackSource({}, { sourceOptions: [source] }, {
+    eagerBackups: true, softFailures: true, timeoutMs: 3000, primaryProbeMs: 850
+  });
+  assert.equal(result?.id, source.id);
+  assert.equal(checks, 1);
+});
+
 test("reliability: an already available backup does not wait for unrelated discovery", async () => {
   const primary = { id: "primary" };
   const backup = { id: "backup" };

@@ -158,7 +158,6 @@ async function timedRequest(label, task) {
   }
 }
 
-let backendStartupRecovery = null;
 let backendReadyAt = 0;
 let backendReadiness = null;
 let backendUnavailableUntil = 0;
@@ -176,15 +175,12 @@ function waitForBackendReadiness(promise, signal) {
 async function ensureBackendReady(signal) {
   if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
   if (!/^https?:$/.test(new URL(location.href || location.origin).protocol)) return;
-  if (backendStartupRecovery) {
-    if (await waitForBackendReadiness(backendStartupRecovery, signal)) return;
-    throw new Error("Backend temporarily unavailable");
-  }
   if (backendReadyAt && Date.now() - backendReadyAt < 4 * 60 * 1000) return;
   if (Date.now() < backendUnavailableUntil) throw new Error("Backend temporarily unavailable");
   if (!backendReadiness) {
     const controller = new AbortController();
-    let timer = window.setTimeout(() => controller.abort(), 24000);
+    const probeTimeoutMs = 24000; // Container startup allows 20 seconds plus transport time.
+    let timer = window.setTimeout(() => controller.abort(), probeTimeoutMs);
     let retryTimer;
     // One local check covers a sleeping container; provider timeouts start afterward.
     backendReadiness = (async () => {
@@ -198,7 +194,7 @@ async function ensureBackendReady(signal) {
           const delay = Number(retryAfter) * 1000;
           await response.body?.cancel();
           window.clearTimeout(timer);
-          timer = window.setTimeout(() => controller.abort(), delay + 6000);
+          timer = window.setTimeout(() => controller.abort(), delay + probeTimeoutMs);
           await waitForBackendReadiness(new Promise(resolve => {
             retryTimer = window.setTimeout(resolve, delay);
           }), controller.signal);
@@ -241,34 +237,18 @@ function isBackendRead(url, options) {
     && !["/api/health", "/api/source", "/api/image"].includes(parsed.pathname);
 }
 
-function waitForBackendStartup(signal) {
-  if (signal.aborted) return Promise.reject(new DOMException("Request cancelled", "AbortError"));
-  if (Date.now() < backendUnavailableUntil) return Promise.resolve(false);
-  if (!backendStartupRecovery) {
-    backendReadyAt = 0;
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 6000);
-    // Only our local health endpoint is shared, never an episode or signed URL.
-    backendStartupRecovery = (async () => {
-      const response = await fetch("/api/health", { cache: "no-store", signal: controller.signal });
-      if (!response.ok) { await response.body?.cancel(); return false; }
-      const health = await response.json();
-      const ready = health.ok === true && health.app === "ZenkaiTV" && health.api === "ready";
-      if (ready) backendReadyAt = Date.now();
-      return ready;
-    })().catch(() => false).then(ready => {
-      if (!ready) backendUnavailableUntil = Date.now() + 10000;
-      return ready;
-    }).finally(() => {
-      window.clearTimeout(timer);
-      backendStartupRecovery = null;
-    });
+async function waitForBackendStartup(signal) {
+  if (signal.aborted) throw new DOMException("Request cancelled", "AbortError");
+  // A marked startup response invalidates the last ready result. Join the
+  // same bounded health check as new callers, including its Retry-After.
+  backendReadyAt = 0;
+  try {
+    await ensureBackendReady(signal);
+    return true;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return false;
   }
-  return new Promise((resolve, reject) => {
-    const abort = () => { signal.removeEventListener("abort", abort); reject(new DOMException("Request cancelled", "AbortError")); };
-    signal.addEventListener("abort", abort, { once: true });
-    backendStartupRecovery.then(value => { signal.removeEventListener("abort", abort); resolve(value); });
-  });
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
