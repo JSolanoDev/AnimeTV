@@ -2958,8 +2958,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/diamond-no-ace-act-ii-second-season-part-2",
-      "totalEpisodes": 7,
-      "episode": 7,
+      "totalEpisodes": 8,
+      "episode": 8,
       "lastScrapedAt": "2026-11-28T14:43:25.252127+00:00",
       "episodes": [
         {
@@ -3207,16 +3207,18 @@
         4,
         5,
         6,
-        7
+        7,
+        8
       ],
-      "sourceEpisodeCount": 7,
-      "sourcePlayableEpisodeCount": 7,
+      "sourceEpisodeCount": 8,
+      "sourcePlayableEpisodeCount": 8,
       "sourceDeclaredEpisodeCount": 7,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "lastEpisodeAt": "2026-11-15T10:26:02.550Z",
-      "latestAiredEp": 6
+      "sourceInventoryCheckedAt": "2026-11-29T10:56:42.599Z",
+      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
+      "latestAiredEp": 8,
+      "sourceInventoryRetainedEpisodeCount": 7
     },
     {
       "id": "animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2",
@@ -3239,8 +3241,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/yozakura-san-chi-no-daisakusen-2nd-season-part-2",
-      "totalEpisodes": 7,
-      "episode": 7,
+      "totalEpisodes": 8,
+      "episode": 8,
       "lastScrapedAt": "2026-11-28T14:43:25.252838+00:00",
       "episodes": [
         {
@@ -3488,16 +3490,18 @@
         4,
         5,
         6,
-        7
+        7,
+        8
       ],
-      "sourceEpisodeCount": 7,
-      "sourcePlayableEpisodeCount": 7,
+      "sourceEpisodeCount": 8,
+      "sourcePlayableEpisodeCount": 8,
       "sourceDeclaredEpisodeCount": 7,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "lastEpisodeAt": "2026-11-15T09:26:02.551Z",
-      "latestAiredEp": 6
+      "sourceInventoryCheckedAt": "2026-11-29T10:56:42.599Z",
+      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
+      "latestAiredEp": 8,
+      "sourceInventoryRetainedEpisodeCount": 7
     },
     {
       "id": "animeav1-kyoufu-collector",
@@ -10844,8 +10848,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/ao-no-hako-season-2",
-      "totalEpisodes": 7,
-      "episode": 7,
+      "totalEpisodes": 8,
+      "episode": 8,
       "lastScrapedAt": "2026-11-28T14:43:30.785923+00:00",
       "episodes": [
         {
@@ -10901,16 +10905,18 @@
         4,
         5,
         6,
-        7
+        7,
+        8
       ],
-      "sourceEpisodeCount": 7,
-      "sourcePlayableEpisodeCount": 7,
+      "sourceEpisodeCount": 8,
+      "sourcePlayableEpisodeCount": 8,
       "sourceDeclaredEpisodeCount": 7,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "lastEpisodeAt": "2026-11-15T09:26:02.551Z",
-      "latestAiredEp": 6
+      "sourceInventoryCheckedAt": "2026-11-29T10:56:42.599Z",
+      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
+      "latestAiredEp": 8,
+      "sourceInventoryRetainedEpisodeCount": 7
     },
     {
       "id": "animeav1-ao-ashi-season-2",
@@ -10933,8 +10939,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/ao-ashi-season-2",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-11-28T14:43:30.786628+00:00",
       "episodes": [
         {
@@ -10991,16 +10997,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "lastEpisodeAt": "2026-11-15T09:26:02.550Z",
-      "latestAiredEp": 7
+      "sourceInventoryCheckedAt": "2026-11-29T10:56:42.599Z",
+      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
+      "latestAiredEp": 9,
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-azur-lane-bisoku-zenshin-ni",
