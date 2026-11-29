@@ -15256,7 +15256,7 @@ async function fetchAnimeAv1EpisodeSourcePayload(slug, episodeNumber, options = 
   if (!lookup) {
     const refreshParam = forceRefresh ? "&refresh=1" : "";
     const endpoint = `/api/animeav1/sources?slug=${encodeURIComponent(slug)}&episode=${encodeURIComponent(episodeNumber)}&variant=SUB${refreshParam}`;
-    lookup = fetchWithTimeout(endpoint, { cache: forceRefresh ? "no-store" : "default", priority: options.priority || "auto" }, ANIMEAV1_SOURCE_TIMEOUT_MS)
+    lookup = fetchWithTimeout(endpoint, { cache: forceRefresh ? "no-store" : "default", priority: options.priority || "auto" }, options.recoverTimeout ? 16000 : ANIMEAV1_SOURCE_TIMEOUT_MS)
       .then(async (response) => {
         const data = await response.json();
         const refreshed = !forceRefresh && readEpisodeSourcePayloadCache(_animeAv1EpisodeSourceCache, cacheKey);
@@ -20312,7 +20312,7 @@ async function recoverTimedOutEpisodeLookup(show, episode, context) {
   episode._animeAv1LookupTimeoutAt = 0;
   // The first request may have populated the server cache after the browser
   // timed out. Reuse that entry and the normal in-flight lookup on this click.
-  await attachAnimeAv1Sources(show, episode, { priority: "high" });
+  await attachAnimeAv1Sources(show, episode, { priority: "high", recoverTimeout: true });
   if (!state.playIntent || !isPlaybackAttemptCurrent(context, show, episode)) return null;
   return prepareReliablePlaybackSource(show, episode, {
     primaryOnly: true, prefetchSegment: true,

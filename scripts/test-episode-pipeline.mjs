@@ -4251,7 +4251,7 @@ test("a timed-out episode lookup recovers once through the cached endpoint and v
     preferredWatchLanguageForEpisode: () => "sub",
     claimEpisodeProviderRefresh: () => true,
     attachAnimeAv1Sources: async (_s, _e, opts) => {
-      calls.push(["lookup", opts.priority, Boolean(opts.forceRefresh)]);
+      calls.push(["lookup", opts.priority, Boolean(opts.forceRefresh), opts.recoverTimeout]);
       if (cancelDuringLookup) current = false;
     },
     prepareReliablePlaybackSource: async (_s, _e, opts) => {
@@ -4262,7 +4262,7 @@ test("a timed-out episode lookup recovers once through the cached endpoint and v
   const episode = { _animeAv1LookupTimeoutAt: Date.now() };
   assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), "verified");
   assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), null);
-  assert.deepEqual(calls, [["lookup", "high", false], ["verify", true]]);
+  assert.deepEqual(calls, [["lookup", "high", false, true], ["verify", true]]);
   cancelDuringLookup = true;
   episode._animeAv1LookupTimeoutAt = Date.now();
   assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), null);
