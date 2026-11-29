@@ -10,7 +10,7 @@ const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
-const { isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
+const { LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
 let sharp = null;
 try {
@@ -1892,6 +1892,7 @@ module.exports.parseAnimeAv1Info = parseAnimeAv1Info;
 module.exports.parseAnimeAv1Latest = parseAnimeAv1Latest;
 module.exports.animeAv1RelativeReleaseAt = animeAv1RelativeReleaseAt;
 module.exports.resolveUnderHentaiPortraitArtwork = resolveUnderHentaiPortraitArtwork;
+module.exports.verifyLuluStreamAlias = async embedUrl => Boolean(await resolveLuluStream(embedUrl, true));
 module.exports.splitDescriptionForTranslation = splitDescriptionForTranslation;
 module.exports.animeNeonStaticCandidates = animeNeonStaticCandidates;
 module.exports.applyAnimeNeonAvailability = applyAnimeNeonAvailability;
@@ -13013,24 +13014,28 @@ function unpackPackerScript(script = "") {
   });
 }
 
-async function resolveLuluStream(embedUrl = "") {
+async function resolveLuluStream(embedUrl = "", verifyReplacement = false) {
   const cacheKey = String(embedUrl || "");
   const cached = luluStreamDirectCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < 1000 * 60 * 15) return cached.url;
 
   try {
     const parsed = new URL(embedUrl);
-    if (!isLuluStreamEmbed(embedUrl)) return "";
+    if (verifyReplacement) {
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || !luluAliasHost(parsed.hostname)) return "";
+    } else if (!isLuluStreamEmbed(embedUrl)) return "";
     const mediaId = parsed.pathname.match(/\/(?:embed|e)\/([a-z0-9_-]+)(?:\/|$)/i)?.[1] || "";
-    const providerPages = [];
-    if (mediaId && parsed.hostname.replace(/^www\./, "") !== "lplaygo.com") {
-      providerPages.push(new URL(`https://www.lulustream.com/e/${mediaId}`), new URL(`https://lplaygo.com/e/${mediaId}`));
+    const providerPages = [parsed];
+    if (!verifyReplacement && mediaId && ["luluvdo.com", "lulustream.com"].includes(luluAliasHost(parsed.hostname))) {
+      for (const host of LULU_HOSTS.slice(-2).reverse()) {
+        if (host !== luluAliasHost(parsed.hostname)) providerPages.push(new URL(`https://${host}/e/${mediaId}`));
+      }
     }
-    if (!providerPages.some((page) => page.href === parsed.href)) providerPages.push(parsed);
 
     for (const providerPage of providerPages) {
       const providerHost = providerPage.hostname.toLowerCase();
       const upstream = await fetchWithRetry(providerPage.toString(), {
+        ...(verifyReplacement ? { redirect: "manual" } : {}),
         headers: {
           "User-Agent": UNDERHENTAI_HEADERS["User-Agent"],
           Accept: "*/*",

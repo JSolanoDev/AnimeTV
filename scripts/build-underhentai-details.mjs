@@ -2,6 +2,7 @@ import gallery from "../lib/underhentai-gallery.cjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createAdultFetcher, isAdultUpstreamUnavailable } from "./lib/adult-upstream.mjs";
+import { isWatchPage, REVIEW_EXIT, sampleLuluWatchPages, unapprovedLuluPlayers, writeHostReview } from "./lib/underhentai-host-review.mjs";
 import embeds from "../lib/underhentai-embeds.cjs";
 
 const BASE_URL = "https://www.underhentai.net";
@@ -314,10 +315,11 @@ async function main() {
     })
     .filter(Boolean);
   const jobs = [];
+  const sampledPages = sampleLuluWatchPages(existing);
   details.forEach((item) => {
     item.episodes.forEach((episode) => {
       episode.sourceOptions.forEach((sourceOption) => {
-        if (!Array.isArray(sourceOption.embeds) || !sourceOption.embeds.length) {
+        if (!Array.isArray(sourceOption.embeds) || !sourceOption.embeds.length || sampledPages.has(sourceOption.watchUrl)) {
           jobs.push({ item, episode, sourceOption });
         }
       });
@@ -329,12 +331,15 @@ async function resolveKrakenFiles(embedUrl) {
   return null;
 }
 
+  const hostReview = [];
   await mapConcurrent(
     jobs,
     WATCH_CONCURRENCY,
     async (job) => {
       try {
-        const watchHtml = await fetchText(job.sourceOption.watchUrl);
+        const watchUrl = job.sourceOption.watchUrl;
+        const watchHtml = await fetchText(watchUrl, { redirect: isWatchPage(watchUrl) ? "manual" : "follow" });
+        hostReview.push(...unapprovedLuluPlayers(watchHtml, watchUrl));
         const embeds = parseUnderHentaiEmbeds(watchHtml, decodeHtml);
         job.sourceOption.embeds = embeds;
       } catch (error) {
@@ -348,6 +353,12 @@ async function resolveKrakenFiles(embedUrl) {
     "Watch pages"
   );
   throwIfUnavailable();
+  if (hostReview.length) {
+    await writeHostReview(hostReview);
+    console.warn("Unapproved host detected in the LuluStream player tab.");
+    process.exitCode = REVIEW_EXIT;
+    return;
+  }
 
   const allSourceOptions = details.flatMap((item) => item.episodes.flatMap((episode) => episode.sourceOptions));
   const allEpisodes = details.flatMap((item) => item.episodes);

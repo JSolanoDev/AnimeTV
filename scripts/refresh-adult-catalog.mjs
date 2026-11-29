@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { prepareAdultArtwork } from "./prepare-adult-artwork.mjs";
+import { readHostReview, REVIEW_CODE, REVIEW_EXIT, REVIEW_FILE } from "./lib/underhentai-host-review.mjs";
 
 const NAMES = ["underhentai_catalog.json", "adult_portrait_map.json", "underhentai_details.json", "underhentai_releases.json"];
 export const ADULT_SNAPSHOT_FILES = NAMES.flatMap((name) => [
@@ -17,7 +18,8 @@ function execute(script, root) {
   if (result.error) throw result.error;
   if (result.status !== 0) {
     const error = new Error(`${script} failed (exit ${result.status ?? result.signal})`);
-    error.code = result.status === 75 ? "ADULT_UPSTREAM_UNAVAILABLE" : "ADULT_REFRESH_FAILED";
+    error.code = script === "build-underhentai-details.mjs" && result.status === REVIEW_EXIT ? REVIEW_CODE
+      : result.status === 75 ? "ADULT_UPSTREAM_UNAVAILABLE" : "ADULT_REFRESH_FAILED";
     throw error;
   }
 }
@@ -66,6 +68,7 @@ export async function refreshAdultCatalog({ root = process.cwd(), run = execute,
   prepareArtwork = prepareAdultArtwork, report = "artifacts/adult-refresh-report.json" } = {}) {
   // A failed run must not leave an older successful report for CI to upload.
   await rm(resolve(root, report), { force: true });
+  await rm(resolve(root, REVIEW_FILE), { force: true });
   const baseline = await readSnapshot(root);
   let artwork = null;
   const hasBaseline = [...baseline.values()].some((body) => body !== null);
@@ -85,6 +88,9 @@ export async function refreshAdultCatalog({ root = process.cwd(), run = execute,
       catalogAgeHours: Number.isFinite(generatedMs) ? Math.max(0, Math.round((Date.now() - generatedMs) / 3600000)) : null,
       titleCount: Array.isArray(catalog.items) ? catalog.items.length : 0,
       retainedSnapshot: status !== "fresh", changesDetected: status === "fresh", webAndAndroidMatch: true, artwork };
+    if (error?.code === REVIEW_CODE) {
+      result.hostReview = (await readHostReview(root)).map(sample => sample.host);
+    }
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, `${JSON.stringify(result, null, 2)}\n`);
     return result;
@@ -108,7 +114,7 @@ export async function refreshAdultCatalog({ root = process.cwd(), run = execute,
     return await saveReport("fresh");
   } catch (error) {
     await restoreSnapshot(root, baseline);
-    if (!hasBaseline || error.code !== "ADULT_UPSTREAM_UNAVAILABLE") throw error;
+    if (!hasBaseline || !["ADULT_UPSTREAM_UNAVAILABLE", REVIEW_CODE].includes(error.code)) throw error;
     await validate();
     const restored = await readSnapshot(root);
     if (!ADULT_SNAPSHOT_FILES.every((file) => restored.get(file)?.equals(baseline.get(file)))) {
@@ -120,8 +126,9 @@ export async function refreshAdultCatalog({ root = process.cwd(), run = execute,
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  refreshAdultCatalog().then(({ status, reason, catalogGeneratedAt, catalogAgeHours, titleCount }) => {
-    if (status === "stale") console.warn(`::warning::Adult provider unavailable; retained the validated adult snapshot. ${reason}`);
+  refreshAdultCatalog().then(({ status, reason, catalogGeneratedAt, catalogAgeHours, titleCount, hostReview }) => {
+    if (hostReview) console.warn("LuluStream playback host needs approval. The validated snapshot was retained.");
+    else if (status === "stale") console.warn(`::warning::Adult provider unavailable; retained the validated adult snapshot. ${reason}`);
     else if (status === "unchanged") console.log("Adult provider checked successfully; catalog unchanged, no publish needed.");
     else console.log("Adult refresh completed and validated for web and Android.");
     if (process.env.GITHUB_STEP_SUMMARY) {
@@ -129,7 +136,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         `### Adult catalog refresh\nStatus: **${status}**\n`
         + `Snapshot: ${catalogGeneratedAt || "unknown"}; age: ${catalogAgeHours ?? "unknown"} hours; titles: ${titleCount}.\n`
         + `${reason || (status === "unchanged" ? "Provider check passed; no catalog content changed, so no deployment is needed." : "Updated snapshot passed validation.")}\n`
-        + (status === "stale" ? "No new titles were published. Existing titles were preserved; provider access must recover before the next refresh can succeed.\n" : ""), { flag: "a" });
+        + (hostReview ? "The catalog was preserved pending LuluStream host approval.\n"
+          : status === "stale" ? "The catalog was preserved while the provider is unavailable.\n" : ""), { flag: "a" });
     }
   }).catch((error) => {
     console.error(error);

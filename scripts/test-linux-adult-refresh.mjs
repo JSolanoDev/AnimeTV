@@ -92,6 +92,12 @@ function fixture({ deployKey = false } = {}) {
     write(`scripts/${name}`, 'import test from "node:test"; test("neutral validation", () => {});\n');
   }
   write("scripts/check-adult-refresh-status.mjs", readFileSync(join(root, "scripts/check-adult-refresh-status.mjs"), "utf8"));
+  for (const file of ["lib/underhentai-embeds.cjs", "lib/lulustream-hosts.json"]) {
+    write(file, readFileSync(join(root, file)));
+  }
+  write("scripts/review-lulustream-host.mjs", "import {recordReview} from "
+    + JSON.stringify(new URL("./review-lulustream-host.mjs", import.meta.url).href)
+    + ";\nawait recordReview(process.env.ZENKAITV_ADULT_STATE_DIR, process.argv[3]);\n");
   write("scripts/build-underhentai-catalog.mjs", 'if (!process.argv.includes("--fingerprint")) process.exit(2);\n'
     + 'if (process.env.FIXTURE_PROBE_UNAVAILABLE === "1") process.exit(75);\n'
     + 'console.log((process.env.FIXTURE_REVISION || "a").repeat(64));\n');

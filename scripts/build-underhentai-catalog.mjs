@@ -260,12 +260,29 @@ async function loadSitemapListings({ required = false } = {}) {
 
 async function printProviderFingerprint() {
   const { parseReleases } = await import("./lib/underhentai-releases.mjs");
+  const { readLuluPlayer, sampleLuluWatchPages } = await import("./lib/underhentai-host-review.mjs");
+  const { default: playback } = await import("../lib/underhentai-embeds.cjs");
   const year = new Date().getUTCFullYear();
   const homepage = parseListing(await fetchText(BASE_URL + "/"), 1);
   const sitemap = await loadSitemapListings({ required: true });
   const { entries } = parseReleases(await fetchText(BASE_URL + "/releases/" + year + "/"), year);
   if (!homepage.length || !entries.length) throw new Error("The provider listing or release calendar returned no items.");
-  const fingerprint = [homepage, sitemap.map(({ slug, lastModified }) => [slug, lastModified]).sort(), entries];
+  const details = await readFile(DETAILS_FALLBACK, "utf8").then(JSON.parse).catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return { items: [] };
+  });
+  const playerUrls = [];
+  for (const url of sampleLuluWatchPages(details)) {
+    try {
+      const html = await fetchText(url, { redirect: "manual" });
+      playerUrls.push(readLuluPlayer(html, url).map(sample => sample.embedUrl).sort());
+    } catch (error) {
+      if (isAdultUpstreamUnavailable(error)) throw error;
+      playerUrls.push([]);
+    }
+  }
+  const fingerprint = [homepage, sitemap.map(({ slug, lastModified }) => [slug, lastModified]).sort(),
+    entries, playback.LULU_HOSTS, playerUrls];
   console.log(createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex"));
 }
 

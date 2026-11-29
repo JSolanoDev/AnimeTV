@@ -57,6 +57,26 @@ Logs and `latest-report.json` remain private in the state directory. Logs can
 include provider URLs: do not display media or title descriptions while debugging.
 The normal journal output is limited to operational status.
 
+## LuluStream Host Changes
+
+Hourly checks sample two saved LuluStream watch pages. A changed player link
+triggers a full refresh. The builder checks the LuluStream player tab for new
+hostnames and reports a review only when the tab has no approved LuluStream
+address. The job retains the validated catalog while approval is pending.
+The local service logs the hostname and shows a desktop notification when the
+session bus is available. The private review file keeps the sample watch route.
+
+Install the review command as a symlink to the installed wrapper.
+
+`ln -s ~/.local/libexec/zenkaitv-adult-refresh.sh ~/.local/bin/zenkaitv-embed-host`
+
+Run `zenkaitv-embed-host --list-hosts` to inspect pending hostnames. After
+confirming a hostname belongs to LuluStream, run
+`zenkaitv-embed-host --approve-host NEW_HOSTNAME` with your maintainer GitHub CLI
+login. The command rechecks the provider's watch page and verifies a direct
+playback route before updating the trusted list on main and starting the
+refresher. The normal catalog validation and publication gates still apply.
+
 ## Unattended Authentication
 
 For publishing without a desktop login or unlocked keyring, create a dedicated

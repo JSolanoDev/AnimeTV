@@ -18,6 +18,9 @@ on:
       - 'scripts/commit-catalog-update.sh'
       - 'scripts/lib/adult-upstream.mjs'
       - 'lib/underhentai-embeds.cjs'
+      - 'lib/lulustream-hosts.json'
+      - 'scripts/lib/underhentai-host-review.mjs'
+      - 'scripts/review-lulustream-host.mjs'
       - 'scripts/lib/artwork-availability.mjs'
       - 'scripts/build-underhentai-*.mjs'
       - 'scripts/build-adult-portrait-map.mjs'
@@ -51,10 +54,10 @@ jobs:
           package-manager-cache: false
 
       - name: Test transactional refresh and provider outages
-        run: npm run test:adult-refresh
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm run test:adult-refresh
 
       - name: Refresh Adult Mode catalog
-        run: npm run adult:catalog
+        run: node scripts/refresh-adult-catalog.mjs
         env:
           UNDERHENTAI_CRAWL_CONCURRENCY: '2'
           UNDERHENTAI_DETAIL_CONCURRENCY: '2'

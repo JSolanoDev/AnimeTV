@@ -5,19 +5,36 @@ umask 077
 export GIT_TERMINAL_PROMPT=0
 check_auth=0
 scheduled=0
-case "$#:$*" in
+host_action=""
+if [[ "${0##*/}" == "zenkaitv-embed-host" && "$#" == "0" ]]; then set -- --list-hosts; fi
+case "$#:${1-}" in
   0:) ;;
   1:--check-auth) check_auth=1 ;;
   1:--scheduled) scheduled=1 ;;
-  *) echo "Usage: run-adult-refresh-linux.sh [--check-auth | --scheduled]"; exit 2 ;;
+  1:--list-hosts) host_action=list ;;
+  2:--approve-host) host_action=approve ;;
+  *) echo "Usage: run-adult-refresh-linux.sh [--check-auth | --scheduled | --list-hosts | --approve-host HOST]"; exit 2 ;;
 esac
 
 state="${ZENKAITV_ADULT_STATE_DIR:-${HOME}/.local/state/zenkaitv-adult-refresh}"
+export ZENKAITV_ADULT_STATE_DIR="$state"
 repository="${ZENKAITV_ADULT_REPOSITORY_URL:-https://github.com/JSolanoDev/AnimeTV.git}"
 checkout="${state}/checkout"
 candidate_path="${state}/refresh-candidate"
 deploy_key="${ZENKAITV_ADULT_DEPLOY_KEY:-}"
 known_hosts="${ZENKAITV_ADULT_KNOWN_HOSTS:-${state}/github_known_hosts}"
+
+if [[ -n "$host_action" ]]; then
+  review="$checkout/scripts/review-lulustream-host.mjs"
+  [[ -f "$review" ]] || { echo "The refresher has not downloaded the host review command yet." >&2; exit 1; }
+  if [[ "$host_action" == "list" ]]; then exec node "$review" list; fi
+  exec 9>"${state}/refresh.lock"
+  flock -w 300 9 || { echo "A catalog refresh is still running. Try approving again after it finishes." >&2; exit 1; }
+  timeout --kill-after=5s 2m node "$review" approve "$2"
+  flock -u 9
+  systemctl --user start --no-block zenkaitv-adult-refresh.service
+  exit
+fi
 
 executables=(node npm git flock timeout)
 if [[ -n "$deploy_key" ]]; then executables+=(ssh stat); else executables+=(gh); fi
@@ -176,9 +193,10 @@ case "$status" in
     echo "Validated adult catalog published. Vercel Git integration handles deployment."
     ;;
   unchanged) echo "Provider check passed; no changes to publish or deploy." ;;
-  stale) echo "Provider unavailable; validated existing catalog preserved. Nothing published or deployed." ;;
+  stale) echo "Validated existing catalog preserved. Nothing published or deployed." ;;
   *) echo "Unknown refresh status; refusing to publish."; exit 1 ;;
 esac
+node scripts/review-lulustream-host.mjs record "$report"
 cp "$report" "${state}/latest-report.json.tmp"
 mv "${state}/latest-report.json.tmp" "${state}/latest-report.json"
 now="$(date +%s)"
