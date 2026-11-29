@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-28T15:25:57.130Z",
-  "count": 6688,
+  "generatedAt": "2026-11-29T15:27:02.228Z",
+  "count": 6689,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -16237,9 +16237,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
           "order": 2
         }
       ]
@@ -35809,8 +35809,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795881300000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796486100000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 178533,
@@ -35846,8 +35846,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-21T17:28:42.440Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-28T17:18:59.702Z"
     },
     "anilist-138565": {
       "anilistId": 138565,
@@ -38017,8 +38017,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795937400000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796542200000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 170942,
@@ -38043,8 +38043,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T10:30:34.779Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T10:03:57.186Z"
     },
     "anilist-9656": {
       "anilistId": 9656,
@@ -43345,8 +43345,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795939200000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796544000000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 158898,
@@ -43382,8 +43382,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T10:31:24.747Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T10:05:01.715Z"
     },
     "anilist-169228": {
       "anilistId": 169228,
@@ -43747,8 +43747,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795941000000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796545800000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 18689,
@@ -43806,8 +43806,8 @@
           "order": 5
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T10:33:33.637Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T10:08:56.988Z"
     },
     "anilist-190704": {
       "anilistId": 190704,
@@ -46864,8 +46864,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1795963500000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796568300000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 184034,
@@ -48066,8 +48066,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795962600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796567400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 164702,
@@ -48103,8 +48103,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-22T15:46:07.712Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-11-29T15:17:36.917Z"
     },
     "anilist-100891": {
       "anilistId": 100891,
@@ -48957,9 +48957,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
           "order": 2
         }
       ]
@@ -48967,7 +48967,7 @@
     "anilist-184141": {
       "anilistId": 184141,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "WINTER",
+      "season": "SPRING",
       "seasonYear": 2027,
       "anilistEpisodeCount": 12,
       "nextAiringAt": null,
@@ -48990,9 +48990,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
           "order": 2
         }
       ]
@@ -101646,6 +101646,39 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
+    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
+      "anilistId": 97,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2003,
+      "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 97,
+          "title": "Last Exile",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "SPRING",
+          "seasonYear": 2003,
+          "startedAt": 1049673600000,
+          "order": 1
+        },
+        {
+          "anilistId": 10336,
+          "title": "Last Exile: Ginyoku no Fam",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 21,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1318636800000,
+          "order": 2
+        }
+      ]
+    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -150773,8 +150806,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
-      "nextAiringAt": 1795939200000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796544000000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 134732,
@@ -150799,8 +150832,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T10:33:09.181Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T10:06:56.907Z"
     },
     "anilist-101571": {
       "anilistId": 101571,
@@ -171311,8 +171344,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795962600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796567400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 164702,
@@ -171348,8 +171381,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-22T15:46:07.712Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-11-29T15:17:36.917Z"
     },
     "animeav1-tempal-item-no-chikara": {
       "anilistId": 212888,
@@ -171357,11 +171390,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795962600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796567400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-22T15:45:10.199Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-11-29T15:07:16.911Z"
     },
     "animeav1-keroro-gunsou": {
       "anilistId": 216557,
@@ -171817,11 +171850,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795883400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796488200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-21T18:20:46.431Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-28T18:08:35.474Z"
     },
     "animeav1-ranma-2024-3rd-season": {
       "anilistId": 209872,
@@ -171829,8 +171862,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795881300000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796486100000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 178533,
@@ -171866,8 +171899,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-21T17:28:42.440Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-28T17:18:59.702Z"
     },
     "animeav1-magicalexplorer": {
       "anilistId": 169581,
@@ -171878,8 +171911,8 @@
       "nextAiringAt": 1796482800000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-21T16:41:49.934Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-11-28T16:41:04.660Z"
     },
     "animeav1-vertex-force": {
       "anilistId": 209562,
@@ -171890,8 +171923,8 @@
       "nextAiringAt": 1796481000000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-21T16:11:41.428Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-28T16:12:07.118Z"
     },
     "animeav1-black-clover-2nd-season": {
       "anilistId": 195604,
@@ -185546,8 +185579,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795961700000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796566500000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 223,
@@ -237738,8 +237771,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
-      "nextAiringAt": 1795939200000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796544000000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 134732,
@@ -237764,8 +237797,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T10:33:09.181Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T10:06:56.907Z"
     },
     "animeav1-ao-no-hako-season-2": {
       "anilistId": 189123,
@@ -237773,8 +237806,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795937400000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796542200000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 170942,
@@ -237799,8 +237832,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T10:30:34.779Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T10:03:57.186Z"
     },
     "animeav1-dark-summoner-to-dekiteiru": {
       "anilistId": 208025,
@@ -237820,8 +237853,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795964400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796569200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 8,
       "lastEpisodeAt": "2026-11-22T16:20:11.205Z"
@@ -237832,8 +237865,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1795963500000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796568300000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 184034,
@@ -237867,11 +237900,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795962600000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796567400000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T15:42:23.732Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T15:07:34.598Z"
     },
     "animeav1-ojisan-wa-kawaii-mono-ga-osuki": {
       "anilistId": 202079,
@@ -237879,11 +237912,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1795957200000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796562000000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T15:38:46.684Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T15:02:13.318Z"
     },
     "animeav1-mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai": {
       "anilistId": 186541,
@@ -237891,11 +237924,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1795955400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796560200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T15:39:02.636Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T15:02:37.363Z"
     },
     "animeav1-tank-chair": {
       "anilistId": 209499,
@@ -237903,11 +237936,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795960800000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796565600000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T15:45:34.564Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T15:08:19.198Z"
     },
     "animeav1-mouse-cursor-de-genjitsu-wo-sousa-dekiru-you-ni-natta-node-onna-no-ko-wo-ippai-click-shimaasu": {
       "anilistId": 206774,
@@ -237915,8 +237948,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 8,
-      "nextAiringAt": 1795964400000,
-      "nextAiringEpisodeNumber": 7,
+      "nextAiringAt": 1796569200000,
+      "nextAiringEpisodeNumber": 8,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 6,
       "lastEpisodeAt": "2026-11-08T17:11:22.189Z"
@@ -241352,8 +241385,8 @@
       "nextAiringAt": 1796481900000,
       "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-21T17:35:11.518Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-28T17:20:07.981Z"
     },
     "animeav1-diamond-no-ace-act-ii-second-season-part-2": {
       "anilistId": 213658,
@@ -241361,8 +241394,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795941000000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796545800000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 18689,
@@ -241420,8 +241453,8 @@
           "order": 5
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T10:33:33.637Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T10:08:56.988Z"
     },
     "animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2": {
       "anilistId": 213657,
@@ -241429,8 +241462,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795939200000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796544000000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 158898,
@@ -241466,8 +241499,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T10:31:24.747Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T10:05:01.715Z"
     },
     "anilist-166062": {
       "anilistId": 166062,
@@ -241563,8 +241596,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795961700000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796566500000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 223,
@@ -241697,11 +241730,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1795962600000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796567400000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T15:40:23.548Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T15:06:11.020Z"
     },
     "animeav1-dark-machine-the-animation": {
       "anilistId": 179876,
@@ -248193,7 +248226,7 @@
       "anilistBanner": ""
     },
     "anilist-183692": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx183692-s7IeQgTDMkI5.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx183692-DjWG6dp2JVE6.jpg",
       "anilistBanner": ""
     },
     "anilist-189296": {
@@ -265680,6 +265713,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -265928,22 +265965,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
-    },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -266035,6 +266056,18 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
+    },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -273546,6 +273579,10 @@
     },
     "anilist-146746": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx146746-7JwYQSvCMkxl.png",
+      "anilistBanner": ""
+    },
+    "anilist-220419": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx220419-CaT8VJedXUKj.png",
       "anilistBanner": ""
     },
     "anilist-7144": {
