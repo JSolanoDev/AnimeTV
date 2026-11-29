@@ -3666,7 +3666,7 @@ function hasVerifiedRegularSourceFallback(item = {}) {
     && Number(item?.fallbackPlayableEpisodeCount || 0) === Object.keys(episodeMap).length;
 }
 
-function readScrapedRegularCatalogItems() {
+function readScrapedRegularCatalogItems({ inventoryOnly = false } = {}) {
   const applyAvailability = typeof applyAnimeNeonAvailability === "function"
     ? (item) => animeYTProvider.enrich(applyAnimeNeonAvailability(item))
     : (item) => item;
@@ -3687,6 +3687,7 @@ function readScrapedRegularCatalogItems() {
         return isAnimeAv1 && (!confirmedEmpty || hasVerifiedRegularSourceFallback(item));
       });
       if (!items.length) continue;
+      if (inventoryOnly) return items;
       // Ship the pre-resolved artwork with the row. Without this the client has to
       // run AniList-search -> anilistId -> TMDB-search -> backdrop per show, on
       // demand, which is why only ~4 of 1177 rows ever had a TMDB backdrop and the
@@ -10691,7 +10692,7 @@ function animeAv1ProviderPathSlug(value = "") {
   if (!safeSlug) return "";
   if (!animeAv1ProviderPathSlugMap) {
     animeAv1ProviderPathSlugMap = new Map();
-    for (const item of readScrapedRegularCatalogItems()) {
+    for (const item of readScrapedRegularCatalogItems({ inventoryOnly: true })) {
       const siteMatch = String(item.siteUrl || "").match(/animeav1\.com\/media\/([^/?#]+)/i);
       const exact = String(item.animeAv1Slug || siteMatch?.[1] || "").trim();
       if (!/^[a-z0-9-]+$/i.test(exact)) continue;

@@ -762,6 +762,37 @@ function mediaProbeContext(fetchWithTimeout) {
   return sandbox;
 }
 
+test("HLS verification retries one temporary fragment failure within its original deadline", async () => {
+  const counts = new Map();
+  const sandbox = mediaProbeContext(async url => {
+    const count = (counts.get(url) || 0) + 1;
+    counts.set(url, count);
+    if (url.endsWith(".m3u8")) return new Response("#EXTM3U\n#EXTINF:4,\nfirst.ts\n#EXTINF:4,\nsecond.ts\n");
+    if (url.endsWith("second.ts") && count === 1) return new Response(null, {
+      status: 502, headers: { "Retry-After": "0" }
+    });
+    return new Response(new Uint8Array(512), { headers: { "Content-Type": "video/mp2t" } });
+  });
+  assert.equal(await sandbox.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, {
+    retry: { used: false }, timeoutMs: 1500
+  }), true);
+  assert.deepEqual([...counts.values()], [1, 1, 2]);
+});
+
+test("missing media and backoffs beyond the probe deadline do not trigger retries", async () => {
+  for (const [status, retryAfter] of [[404, "0"], [503, "10"]]) {
+    let calls = 0;
+    const sandbox = mediaProbeContext(async () => {
+      calls++;
+      return new Response(null, { status, headers: { "Retry-After": retryAfter } });
+    });
+    assert.equal(await sandbox.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, {
+      retry: { used: false }, timeoutMs: 1500
+    }), false);
+    assert.equal(calls, 1);
+  }
+});
+
 test("readiness: HLS headers followed by a stalled body release the fallback race", async () => {
   let cancelled = 0;
   const sandbox = mediaProbeContext(async () => ({

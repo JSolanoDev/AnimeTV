@@ -1181,7 +1181,7 @@ test("baked schedule enrichment cannot downgrade a newly persisted provider rele
     readAiringMap: () => ({ [item.id]: { sourceEpisodeCount: 3, lastEpisodeAt: "2026-10-02T12:30:00Z" } }),
     buildArtworkIdentityIndex: () => ({ byAniList: new Map(), byMal: new Map() }),
     mergeExactArtworkRecords: () => ({}) });
-  vm.runInContext(section(server, "function readScrapedRegularCatalogItems()", "function handleScrapedCatalog("), c);
+  vm.runInContext(section(server, "function readScrapedRegularCatalogItems(", "function handleScrapedCatalog("), c);
   const [row] = c.readScrapedRegularCatalogItems();
   assert.equal(row.sourceEpisodeCount, 4);
   assert.equal(row.lastEpisodeAt, item.lastEpisodeAt);

@@ -5116,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1047";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1048";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -20925,6 +20925,24 @@ function manifestChildUrl(value = "", parentUrl = "") {
   }
 }
 
+// Share one retry across a selected HLS stream's manifest and fragments. A
+// retry must fit inside the original check and respect the origin's backoff.
+async function fetchPlaybackProbe(target, init, timeoutMs, retry) {
+  const deadline = Date.now() + timeoutMs;
+  const response = await fetchWithTimeout(target, init, timeoutMs);
+  if (!retry || retry.used || ![502, 503, 504].includes(response.status)) return response;
+  const header = response.headers.get("retry-after");
+  const delay = header === null ? 200 : /^\d+$/.test(header)
+    ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  if (!Number.isFinite(delay) || deadline - Date.now() - Math.max(0, delay) < 500) return response;
+  retry.used = true;
+  await response.body?.cancel().catch(() => {});
+  if (delay > 0) await wait(delay);
+  const remaining = deadline - Date.now();
+  if (remaining < 250) return response;
+  return fetchWithTimeout(target, init, remaining);
+}
+
 async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROBE_TIMEOUT_MS, cacheMode = "no-store", options = {}) {
   const target = proxiedStreamUrl(url, referer);
   if (!target) return false;
@@ -20959,12 +20977,12 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
   let streamEnded = false;
   try {
     const requestHeaders = cacheCompleteSegment ? {} : { Range: `bytes=${rangeStart}-${rangeEnd}` };
-    const response = await fetchWithTimeout(target, {
+    const response = await fetchPlaybackProbe(target, {
       cache: cacheMode,
       credentials: "omit",
       priority: options.priority || "auto",
       headers: requestHeaders
-    }, timeoutMs);
+    }, timeoutMs, options.retry);
     const contentType = String(response.headers.get("content-type") || "").toLowerCase();
     const contentRange = response.headers.get("content-range") || "";
     if (options.maxBytes && (Number(response.headers.get("content-length")) > options.maxBytes
@@ -21073,11 +21091,11 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
   const remainingMs = Math.max(0, deadlineAt - Date.now());
   if (remainingMs < 150) return false;
   try {
-    const response = await fetchWithTimeout(target, {
+    const response = await fetchPlaybackProbe(target, {
       cache: options.cacheMode || "no-store",
       credentials: "omit",
       priority: options.prefetchSegment ? "high" : "auto"
-    }, Math.min(timeoutMs, remainingMs));
+    }, Math.min(timeoutMs, remainingMs), options.retry);
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       return false;
@@ -21109,7 +21127,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       // A complete first fragment validates the same no-Range request shape
       // used by hls.js. The second remains a small continuation check except
       // for AnimeAV1 UPN, whose media policy verifies every full fragment.
-      { cacheCompleteSegment: index < 2, priority: options.prefetchSegment ? "high" : "auto" }
+      { cacheCompleteSegment: index < 2, retry: options.retry, priority: options.prefetchSegment ? "high" : "auto" }
     ));
     // The decoder also needs the initialization section of fragmented MP4.
     // Let the player reuse that small file while the media checks are in flight.
@@ -21142,6 +21160,7 @@ async function probePlayableFallback(resolved = {}, options = {}) {
       deadlineAt: options.deadlineAt || (options.timeoutMs ? Date.now() + timeoutMs : 0),
       cacheMode: options.cacheMode || "no-store",
       manifestOnly: Boolean(options.manifestOnly),
+      retry: options.prefetchSegment && !options.manifestOnly ? { used: false } : null,
       startTime: Math.max(0, Number(options.startTime) || 0),
       prefetchSegment: Boolean(options.prefetchSegment)
     });
@@ -21793,8 +21812,10 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
         // A segmented/resolver source gets the first bounded window. Progressive
         // mirrors still run when every preferred source fails, but a quick range
         // response from Streamtape or MP4Upload no longer outranks proven HLS.
+        // A cold backup must resolve its URL and prove two byte ranges.
+        const backupReserveMs = softFailures ? 1800 : Math.min(RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, remainingMs / 2);
         const preferredBudgetMs = deferredCandidates.length
-          ? Math.min(remainingMs, Math.max(900, remainingMs - 1800))
+          ? Math.min(remainingMs, Math.max(900, remainingMs - backupReserveMs))
           : remainingMs;
         verified = await verifyRace(preferredCandidates, preferredBudgetMs, true);
         remainingMs = Math.max(0, deadlineAt - Date.now());
@@ -24820,7 +24841,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1047");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1048");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
