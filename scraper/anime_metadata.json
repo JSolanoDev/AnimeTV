@@ -3520,8 +3520,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kyoufu-collector",
-      "totalEpisodes": 7,
-      "episode": 7,
+      "totalEpisodes": 8,
+      "episode": 8,
       "lastScrapedAt": "2026-11-28T14:43:25.253479+00:00",
       "episodes": [
         {
@@ -3769,16 +3769,18 @@
         4,
         5,
         6,
-        7
+        7,
+        8
       ],
-      "sourceEpisodeCount": 7,
-      "sourcePlayableEpisodeCount": 7,
+      "sourceEpisodeCount": 8,
+      "sourcePlayableEpisodeCount": 8,
       "sourceDeclaredEpisodeCount": 7,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "lastEpisodeAt": "2026-11-21T17:43:50.184Z",
-      "latestAiredEp": 7
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "lastEpisodeAt": "2026-11-28T17:16:08.053Z",
+      "latestAiredEp": 8,
+      "sourceInventoryRetainedEpisodeCount": 7
     },
     {
       "id": "animeav1-shuiro-no-kamen",
@@ -6629,8 +6631,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/zombie-sagashitemasu",
-      "totalEpisodes": 7,
-      "episode": 7,
+      "totalEpisodes": 8,
+      "episode": 8,
       "lastScrapedAt": "2026-11-28T14:43:26.631452+00:00",
       "episodes": [
         {
@@ -6878,16 +6880,18 @@
         4,
         5,
         6,
-        7
+        7,
+        8
       ],
-      "sourceEpisodeCount": 7,
-      "sourcePlayableEpisodeCount": 7,
+      "sourceEpisodeCount": 8,
+      "sourcePlayableEpisodeCount": 8,
       "sourceDeclaredEpisodeCount": 7,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 7,
-      "lastEpisodeAt": "2026-11-21T14:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 8,
+      "lastEpisodeAt": "2026-11-28T15:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 7
     },
     {
       "id": "animeav1-kimi-wo-aisuru-ki-wa-nai-to-itta-jiki-koushaku-sama-ga-nazeka-dekiai-shitekimasu",
@@ -24366,8 +24370,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/black-clover-2nd-season",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-11-28T14:43:48.960328+00:00",
       "episodes": [
         {
@@ -24424,16 +24428,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-21T14:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-11-28T15:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-boku-no-hero-academia-i-am-a-hero-too",
@@ -113052,8 +113058,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kashita-maryoku-wa-revo-barai-de-kyousei-choushuu",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-11-28T14:45:43.559355+00:00",
       "episodes": [
         {
@@ -113110,16 +113116,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-21T18:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-11-28T18:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-kusuriya-no-hitorigoto-3rd-season",
@@ -144459,8 +144467,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/marronnier-oukoku-no-shichinin-no-kishi",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-11-28T14:46:26.320767+00:00",
       "episodes": [
         {
@@ -144517,16 +144525,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-21T15:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-11-28T15:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-magicalexplorer",
@@ -144549,8 +144559,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/magicalexplorer",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-11-28T14:46:26.321452+00:00",
       "episodes": [
         {
@@ -144640,16 +144650,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-21T16:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-11-28T16:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-mebius-dust",
@@ -185261,8 +185273,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/ranma-2024-3rd-season",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-11-28T14:47:21.511211+00:00",
       "episodes": [
         {
@@ -185319,16 +185331,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-21T17:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-11-28T17:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-ryoumin-0-nin-start-no-henkyou-ryoushu-sama",
@@ -239728,8 +239742,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/vertex-force",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-11-28T14:48:32.369514+00:00",
       "episodes": [
         {
@@ -239786,16 +239800,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-11-28T14:51:01.152Z",
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-21T15:43:50.184Z"
+      "sourceInventoryCheckedAt": "2026-11-28T21:16:08.082Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-11-28T16:16:08.053Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-vigilante-boku-no-hero-academia-illegals-2nd-season",

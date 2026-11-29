@@ -6,6 +6,7 @@ import { gzip, gunzipSync } from "node:zlib";
 import { EventEmitter } from "node:events";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import embeds from "../lib/underhentai-embeds.cjs";
 
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
@@ -1013,6 +1014,7 @@ function relayHarness(fetchImpl) {
     SOURCE_PLAYLIST_MEMORY_TTL_MS: 15000, SOURCE_PLAYLIST_CACHE_MAX: 100,
     SECURITY_HEADERS: {}, SOURCE_REFRESH_CACHE_HEADERS: { "Cache-Control": "private, no-store" },
     UNDERHENTAI_HEADERS: { "User-Agent": "test" },
+    isLuluStreamHost: embeds.isLuluStreamHost,
     sanitizeCastCodecs: () => "", mediaCorsHeaders: () => ({ "Access-Control-Allow-Origin": "*" }),
     rewriteM3u8Playlist: text => text, log: () => {},
     sendJson: (response, body, status, headers) => {
