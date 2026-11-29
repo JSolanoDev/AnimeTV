@@ -4241,6 +4241,34 @@ test("final verification consumes a pending normal lookup even when backup disco
   assert.deepEqual(verified, [source.id]);
 });
 
+test("a timed-out episode lookup recovers once through the cached endpoint and verifies media", async () => {
+  let current = true;
+  let cancelDuringLookup = false;
+  const calls = [];
+  const c = vm.createContext({
+    Date, state: { playIntent: true }, RELIABLE_PLAYBACK_PRIMARY_PROBE_MS: 5000,
+    isPlaybackAttemptCurrent: () => current, isScraperEnabled: () => true,
+    preferredWatchLanguageForEpisode: () => "sub",
+    claimEpisodeProviderRefresh: () => true,
+    attachAnimeAv1Sources: async (_s, _e, opts) => {
+      calls.push(["lookup", opts.priority, Boolean(opts.forceRefresh)]);
+      if (cancelDuringLookup) current = false;
+    },
+    prepareReliablePlaybackSource: async (_s, _e, opts) => {
+      calls.push(["verify", opts.primaryOnly]); return "verified";
+    }
+  });
+  vm.runInContext(section(clientSource, "async function recoverTimedOutEpisodeLookup(", "function playActiveShow("), c);
+  const episode = { _animeAv1LookupTimeoutAt: Date.now() };
+  assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), "verified");
+  assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), null);
+  assert.deepEqual(calls, [["lookup", "high", false], ["verify", true]]);
+  cancelDuringLookup = true;
+  episode._animeAv1LookupTimeoutAt = Date.now();
+  assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), null);
+  assert.equal(calls.length, 3);
+});
+
 test("late discovery leaves a bounded media window on the same Play attempt", async () => {
   const episode = { sourceOptions: [] };
   const source = { id: "late-episode" };

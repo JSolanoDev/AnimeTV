@@ -5116,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1048";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1049";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -19064,6 +19064,7 @@ async function attachAnimeAv1Sources(show, episode, options = {}) {
   }
   try {
     const data = await fetchAnimeAv1EpisodeSourcePayload(slug, epNum, options);
+    episode._animeAv1LookupTimeoutAt = 0;
     if (!data || (!Array.isArray(data.sources) && !Array.isArray(data.castSources))) {
       episode.animeAv1SourcesChecked = true;
       return;
@@ -19071,6 +19072,7 @@ async function attachAnimeAv1Sources(show, episode, options = {}) {
     mergeAnimeAv1SourcesIntoEpisode(show, episode, data, slug, epNum);
   } catch (error) {
     if (error?.name === "AbortError") return;
+    if (error?.name === "TimeoutError") episode._animeAv1LookupTimeoutAt = Date.now();
     console.warn("AnimeAV1 episode sources unavailable:", error);
   }
   episode.animeAv1SourcesChecked = true;
@@ -20300,6 +20302,24 @@ function repairEpisodeGaps(episodes = [], seasonNumber = 1, knownAired = 0, show
     : repaired;
 }
 
+async function recoverTimedOutEpisodeLookup(show, episode, context) {
+  const timedOutAt = episode?._animeAv1LookupTimeoutAt;
+  if (!timedOutAt || Date.now() - timedOutAt > 30000 || !state.playIntent
+      || !isPlaybackAttemptCurrent(context, show, episode) || !isScraperEnabled("animeav1")
+      || preferredWatchLanguageForEpisode(show, episode) !== "sub"
+      || !claimEpisodeProviderRefresh(episode, "animeav1")) return null;
+
+  episode._animeAv1LookupTimeoutAt = 0;
+  // The first request may have populated the server cache after the browser
+  // timed out. Reuse that entry and the normal in-flight lookup on this click.
+  await attachAnimeAv1Sources(show, episode, { priority: "high" });
+  if (!state.playIntent || !isPlaybackAttemptCurrent(context, show, episode)) return null;
+  return prepareReliablePlaybackSource(show, episode, {
+    primaryOnly: true, prefetchSegment: true,
+    timeoutMs: RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, primaryProbeMs: RELIABLE_PLAYBACK_PRIMARY_PROBE_MS
+  });
+}
+
 function playActiveShow(options = {}) {
   const key = playbackSelectionKey(state.activeShow, state.activeEpisode);
   if (!options.restart && activePlaybackRun?.key === key) {
@@ -20476,6 +20496,10 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
         prefetchSegment: true,
         pendingDiscovery: sourceOptionsBackgroundLookups.get(activeLookupKey) || lookupPromise || fallbackLookup
       });
+      if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
+    }
+    if (!reliableSource && activeEpisode._animeAv1LookupTimeoutAt) {
+      reliableSource = await recoverTimedOutEpisodeLookup(show, activeEpisode, playbackContext);
       if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
     }
     if (!reliableSource) {
@@ -24841,7 +24865,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1048");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1049");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
