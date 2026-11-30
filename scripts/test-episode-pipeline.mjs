@@ -900,6 +900,18 @@ test("readiness: servers ignoring a seek range cannot pass continuation verifica
   }
 });
 
+test("cached verification expires with a signed media URL including through the same-origin relay", () => {
+  const sandbox = vm.createContext({ URL, location: new URL("https://local.test"), PLAYBACK_SOURCE_HEALTH_OK_TTL_MS: 90000 });
+  vm.runInContext(section(clientSource, "function playbackUrlExpiresAt(", "function inspectPlaybackSourceHealth("), sandbox);
+  const now = Date.now();
+  const verified = url => sandbox.hasFreshVerifiedPlaybackSource({ verifiedPlayable: true, verifiedAt: now, videoUrl: url });
+  const dead = "https://media.test/a?expires=" + Math.floor(now / 1000 - 1);
+  assert.equal(verified(dead), false);
+  assert.equal(verified("/api/source?url=" + encodeURIComponent(dead)), false);
+  assert.equal(verified("https://media.test/a?exp=" + (now + 5000)), true);
+  assert.equal(verified("https://media.test/a?key=opaque"), true);
+});
+
 test("readiness: reaching the segment byte cap is not proof of a complete fragment", async () => {
   const sandbox = mediaProbeContext(async () => new Response(new Uint8Array(13 * 1024 * 1024), {
     headers: { "Content-Type": "video/mp2t" }

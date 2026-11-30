@@ -38,20 +38,33 @@ function gateway(path, options, fetchImpl) {
     { containerMedia: true, fetchImpl, cache: null });
 }
 
-test("concurrent cold requests share one start and local readiness probe; warm requests do not probe", async () => {
+for (const users of [10, 25, 50, 100]) {
+  test(`${users} concurrent cold callers share one startup and one readiness probe`, async () => {
+    const { container, state } = fakeContainer();
+    const backend = new ContainerBackend(container, {});
+    const responses = await Promise.all(Array.from({ length: users }, (_, n) =>
+      backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test?n=" + n))));
+    assert.ok(responses.every(response => response.ok));
+    assert.equal(state.starts, 1);
+    assert.equal(state.probes, 1);
+    assert.equal(state.calls, users);
+    assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
+    await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+    assert.equal(state.probes, 1);
+    container.running = false;
+    await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+    assert.equal(state.starts, 2);
+    assert.equal(state.probes, 2);
+  });
+}
+
+test("a failed container launch retains its longer retry interval", async () => {
   const { container, state } = fakeContainer();
-  const backend = new ContainerBackend(container, {});
-  await Promise.all(Array.from({ length: 10 }, (_, n) => backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test?n=" + n))));
-  assert.equal(state.starts, 1);
-  assert.equal(state.probes, 1);
-  assert.equal(state.calls, 10);
-  assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
-  await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
-  assert.equal(state.probes, 1);
-  container.running = false;
-  await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
-  assert.equal(state.starts, 2);
-  assert.equal(state.probes, 2);
+  container.start = () => { throw new Error("Placement unavailable"); };
+  const result = await new ContainerBackend(container, {}).fetch(new Request(INTERNAL_ORIGIN + "/api/health"));
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("retry-after"), "10");
+  assert.equal(state.calls, 0);
 });
 
 test("one cancelled caller does not cancel another caller's startup", async () => {
@@ -116,6 +129,7 @@ test("the startup deadline includes idle configuration and exposes only a local 
   const result = await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
   assert.equal(result.status, 503);
   assert.equal(result.headers.get("x-zenkai-backend-state"), "starting");
+  assert.equal(result.headers.get("retry-after"), "1");
   assert.equal(result.headers.get("cache-control"), "no-store");
   assert.equal(state.calls, 0);
 });

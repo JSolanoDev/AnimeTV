@@ -12,11 +12,13 @@ const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
 const { LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
-let sharp = null;
-try {
-  sharp = require("sharp");
-} catch {
-  sharp = null;
+let imageProcessor;
+function getImageProcessor() {
+  if (imageProcessor === undefined) {
+    try { imageProcessor = require("sharp"); }
+    catch { imageProcessor = null; }
+  }
+  return imageProcessor;
 }
 
 const root = path.resolve(__dirname);
@@ -1668,7 +1670,8 @@ async function buildImageProxyPayload(url, source) {
   let outputBuffer = originalBuffer;
   let outputType = contentType;
   let optimized = false;
-  if (sharp && !/svg|gif/i.test(contentType)) {
+  const sharp = /svg|gif/i.test(contentType) ? null : getImageProcessor();
+  if (sharp) {
     try {
       outputBuffer = await sharp(originalBuffer, { animated: false, limitInputPixels: 36_000_000 })
         .rotate()

@@ -5116,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1049";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1050";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -15209,7 +15209,11 @@ function streamNeedsSlowManifestGrace(url = "") {
 }
 
 function writeEpisodeSourcePayloadCache(cache, key, payload) {
-  if (payload) cache.set(key, { payload, cachedAt: Date.now() });
+  if (payload) {
+    cache.delete(key);
+    cache.set(key, { payload, cachedAt: Date.now() });
+    if (cache.size > 256) cache.delete(cache.keys().next().value);
+  }
   return payload;
 }
 
@@ -21399,9 +21403,26 @@ function playbackSourceHealthKey(source = {}) {
   ]);
 }
 
+function playbackUrlExpiresAt(value) {
+  if (!value || !/[?&](?:url|exp|expires)=/i.test(value)) return Infinity;
+  try {
+    let url = new URL(value, location.origin);
+    if (url.origin === location.origin && url.pathname === "/api/source" && url.searchParams.has("url")) {
+      url = new URL(url.searchParams.get("url"));
+    }
+    let deadline = Infinity;
+    for (const [key, stamp] of url.searchParams) {
+      if (!/^(?:exp|expires)$/i.test(key) || !/^\d{10}(?:\d{3})?$/.test(stamp)) continue;
+      deadline = Math.min(deadline, Number(stamp) * (stamp.length === 10 ? 1000 : 1));
+    }
+    return deadline;
+  } catch { return Infinity; }
+}
+
 function hasFreshVerifiedPlaybackSource(source = {}) {
   return Boolean(
     source?.verifiedPlayable
+    && Date.now() < playbackUrlExpiresAt(source.videoUrl)
     && Date.now() - Number(source.verifiedAt || 0) < PLAYBACK_SOURCE_HEALTH_OK_TTL_MS
   );
 }
@@ -21430,9 +21451,11 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
   const deadlineAt = now + timeoutMs;
   const verification = (async () => {
     const resolved = await resolveFallbackCandidateToDirect(source, { timeoutMs });
+    const expiresAt = playbackUrlExpiresAt(resolved?.url);
     const remainingMs = Math.max(0, deadlineAt - Date.now());
     const playable = Boolean(
       resolved?.url
+      && expiresAt > Date.now()
       && remainingMs >= 150
       && await probePlayableFallback(resolved, {
         timeoutMs: remainingMs,
@@ -21447,15 +21470,16 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
         // candidate must prove consecutive media segments before selection.
         manifestOnly: false
       })
+      && expiresAt > Date.now()
     );
     playbackSourceHealthCache.set(key, {
       ok: playable,
       resolved: playable ? resolved : null,
-      expiresAt: Date.now() + (playable
-        ? PLAYBACK_SOURCE_HEALTH_OK_TTL_MS
-        : cacheFailures ? PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS : 0)
+      expiresAt: playable
+        ? Math.min(Date.now() + PLAYBACK_SOURCE_HEALTH_OK_TTL_MS, expiresAt)
+        : Date.now() + (cacheFailures ? PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS : 0)
     });
-    if (playable || cacheFailures) recordPlaybackFamilyHealth(source, playable);
+    if (expiresAt > Date.now() && (playable || cacheFailures)) recordPlaybackFamilyHealth(source, playable);
     return playable ? resolved : null;
   })().catch(() => {
     playbackSourceHealthCache.set(key, {
@@ -24865,7 +24889,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1049");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1050");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

@@ -468,14 +468,33 @@ test("episode cancellation stops its startup recovery without cancelling another
   assert.equal(h.timers.size, 0);
 });
 
-test("startup recovery stays within the original caller timeout", async () => {
+test("metadata startup recovery stays within the original caller timeout", async () => {
   let release;
   const health = new Promise(resolve => { release = resolve; });
   const h = startupHarness(url => url === "/api/health" ? health : startingResponse());
-  await assert.rejects(h.context.fetchWithTimeout("/api/animeav1/sources", {}, 20), { name: "TimeoutError" });
+  await assert.rejects(h.context.fetchWithTimeout("/api/anilist/media", {}, 20), { name: "TimeoutError" });
   release(readyResponse());
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.length, 2);
+  assert.equal(h.timers.size, 0);
+});
+
+test("a marked restart suspends only the source deadline and rearms it for one replay", async () => {
+  let finishHealth;
+  const health = new Promise(resolve => { finishHealth = resolve; });
+  let attempts = 0;
+  const h = startupHarness((url, { signal }) => {
+    if (url === "/api/health") return health;
+    if (++attempts === 1) return startingResponse();
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  });
+  const pending = h.context.fetchWithTimeout("/api/animeav1/sources", {}, 15);
+  const rejected = assert.rejects(pending, { name: "TimeoutError" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.timers.size, 1, "only the shared readiness timer runs while the container starts");
+  finishHealth(readyResponse());
+  await rejected;
+  assert.equal(attempts, 2);
   assert.equal(h.timers.size, 0);
 });
 
@@ -1305,7 +1324,7 @@ function imageHarness(fetchImpl) {
     imageProxyInflight: new Map(),
     imageOriginInflight: new Map(),
     imageRetryAfter: new Map(),
-    sharp: null,
+    getImageProcessor: () => null,
     fetch: async (...args) => { calls.push(args); return fetchImpl(...args); },
     sendJson: (response, body, status) => Object.assign(response, { body, status })
   });

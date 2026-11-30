@@ -89,7 +89,7 @@ export class ContainerBackend {
       }
       throw new Error("Container startup timed out");
     } catch (error) {
-      if (controller.signal.aborted) throw new Error("Container startup timed out");
+      if (controller.signal.aborted) throw new DOMException("Container startup timed out", "TimeoutError");
       throw error;
     } finally { clearTimeout(deadline); }
   }
@@ -103,8 +103,11 @@ export class ContainerBackend {
     try { await waitForCaller(this.ensureReady(), request.signal); }
     catch (error) {
       if (error.name === "AbortError") throw error;
+      // A running instance that used its full readiness window can accept
+      // another shared port check. Keep the longer backoff for launch failures.
+      const retryAfter = error.name === "TimeoutError" && this.container?.running ? "1" : "10";
       return Response.json({ ok: false, error: "Backend startup temporarily unavailable" },
-        { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "10", "X-Zenkai-Backend-State": "starting" } });
+        { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": retryAfter, "X-Zenkai-Backend-State": "starting" } });
     }
     request.signal.throwIfAborted();
     url.protocol = "http:";
