@@ -404,6 +404,36 @@ test("a marked restart shares the full container deadline on the second health p
   assert.equal(h.timers.size, 0);
 });
 
+test("cold readiness tolerates multiple marked starting responses within its bounded retry budget", async () => {
+  let checks = 0;
+  const h = startupHarness(url => {
+    if (url === "/api/health") {
+      if (++checks <= 2) return new Response(null, { status: 503, headers: {
+        "x-zenkai-backend-state": "starting", "retry-after": "0"
+      } });
+      return readyResponse();
+    }
+    return Response.json({ ok: true });
+  }, { cold: true });
+  assert.equal((await h.context.fetchWithTimeout("/api/animeav1/sources")).status, 200);
+  assert.equal(checks, 3);
+  assert.equal(h.timers.size, 0);
+
+  let stuckChecks = 0;
+  const stuck = startupHarness(url => {
+    if (url === "/api/health") {
+      stuckChecks++;
+      return new Response(null, { status: 503, headers: {
+        "x-zenkai-backend-state": "starting", "retry-after": "0"
+      } });
+    }
+    return Response.json({ ok: true });
+  }, { cold: true });
+  await assert.rejects(stuck.context.fetchWithTimeout("/api/animeav1/sources"), /Backend temporarily unavailable/);
+  assert.equal(stuckChecks, 4);
+  assert.equal(stuck.timers.size, 0);
+});
+
 test("ordinary outages, media bytes, other origins and writes are never startup-replayed", async () => {
   for (const [url, options, response] of [
     ["/api/animeav1/sources", {}, Response.json({}, { status: 503 })],

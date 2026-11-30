@@ -187,19 +187,23 @@ async function ensureBackendReady(signal) {
       const check = () => waitForBackendReadiness(fetch("/api/health", {
         cache: "no-store", signal: controller.signal
       }), controller.signal);
+      const startedAt = Date.now();
+      const maxStartupWindowMs = 50000;
       let response = await check();
-      if (response.status === 503 && response.headers.get("x-zenkai-backend-state") === "starting") {
+      for (let retry = 0; retry < 3 && Date.now() - startedAt < maxStartupWindowMs
+        && response.status === 503 && response.headers.get("x-zenkai-backend-state") === "starting"; retry++) {
         const retryAfter = response.headers.get("retry-after") ?? "1";
-        if (/^\d+$/.test(retryAfter) && Number(retryAfter) <= 10) {
-          const delay = Number(retryAfter) * 1000;
-          await response.body?.cancel();
-          window.clearTimeout(timer);
-          timer = window.setTimeout(() => controller.abort(), delay + probeTimeoutMs);
-          await waitForBackendReadiness(new Promise(resolve => {
-            retryTimer = window.setTimeout(resolve, delay);
-          }), controller.signal);
-          response = await check();
-        }
+        if (!/^\d+$/.test(retryAfter) || Number(retryAfter) > 10) break;
+        const delay = Number(retryAfter) * 1000;
+        if (Date.now() - startedAt + delay >= maxStartupWindowMs) break;
+        await response.body?.cancel();
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => controller.abort(), delay + probeTimeoutMs);
+        await waitForBackendReadiness(new Promise(resolve => {
+          retryTimer = window.setTimeout(resolve, delay);
+        }), controller.signal);
+        window.clearTimeout(retryTimer);
+        response = await check();
       }
       if (!response.ok) { await response.body?.cancel(); throw new Error("Backend temporarily unavailable"); }
       const health = await waitForBackendReadiness(response.json(), controller.signal);
