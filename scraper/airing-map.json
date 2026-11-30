@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-29T19:31:37.351Z",
-  "count": 6689,
+  "generatedAt": "2026-11-30T18:27:01.440Z",
+  "count": 6688,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -149,7 +149,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -157,6 +157,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ],
       "sourceEpisodeCount": 12,
@@ -6492,7 +6503,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -11470,7 +11481,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -11478,6 +11489,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ]
     },
@@ -12508,7 +12530,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -21110,7 +21132,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -21118,6 +21140,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ]
     },
@@ -35750,7 +35783,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -35794,7 +35827,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -35808,7 +35841,7 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1796486100000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
@@ -35839,7 +35872,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -46890,8 +46923,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T15:47:01.015Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T16:27:05.372Z"
     },
     "anilist-141391": {
       "anilistId": 141391,
@@ -52959,7 +52992,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -52967,6 +53000,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ]
     },
@@ -53014,7 +53058,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -53022,6 +53066,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ]
     },
@@ -53069,7 +53124,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -53077,6 +53132,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ],
       "sourceEpisodeCount": 12,
@@ -101646,39 +101712,6 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
-    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -117997,7 +118030,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -118871,7 +118904,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -118879,6 +118912,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ]
     },
@@ -171861,7 +171905,7 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1796486100000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
@@ -171892,7 +171936,7 @@
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -172203,7 +172247,7 @@
         },
         {
           "anilistId": 191832,
-          "title": "Shiguang Dailiren III Part 1",
+          "title": "Shiguang Dailiren III Part One",
           "format": "ONA",
           "status": "FINISHED",
           "episodes": 12,
@@ -172211,6 +172255,17 @@
           "seasonYear": 2026,
           "startedAt": 1786665600000,
           "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
         }
       ]
     },
@@ -185704,8 +185759,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T16:16:44.276Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T16:14:16.219Z"
     },
     "anilist-217578": {
       "anilistId": 217578,
@@ -221940,8 +221995,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796058000000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796662800000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 21340,
@@ -237844,8 +237899,8 @@
       "nextAiringAt": 1796574000000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T17:30:23.829Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T17:18:42.387Z"
     },
     "animeav1-kanata-kara": {
       "anilistId": 209463,
@@ -237856,8 +237911,8 @@
       "nextAiringAt": 1796569200000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T16:20:11.205Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T16:15:44.534Z"
     },
     "animeav1-hotel-inhumans-2nd-season": {
       "anilistId": 199426,
@@ -237891,8 +237946,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-22T15:47:01.015Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-29T16:27:05.372Z"
     },
     "animeav1-yowaki-max-reijou-nanoni-ratsuwan-konyakusha-sama-no-kake-ni-notte-shimatta": {
       "anilistId": 200455,
@@ -239996,11 +240051,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796041800000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796646600000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-23T13:15:08.577Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-30T14:25:44.190Z"
     },
     "animeav1-tensei-goblin-dakedo-shitsumon-aru": {
       "anilistId": 209219,
@@ -240008,11 +240063,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796043600000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796648400000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-23T13:16:07.631Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-11-30T14:26:43.061Z"
     },
     "animeav1-mahou-shoujo-ikusei-keikaku-restart": {
       "anilistId": 160803,
@@ -240020,8 +240075,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796058000000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796662800000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 21340,
@@ -241721,8 +241776,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-22T16:16:44.276Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-11-29T16:14:16.219Z"
     },
     "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku": {
       "anilistId": 205896,
@@ -243428,6 +243483,10 @@
     "anilist-126674": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx126674-pwMWhbJPge81.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/126674-7izqTxqLJf4A.jpg"
+    },
+    "anilist-220426": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx220426-P3wXCS5g8WXR.jpg",
+      "anilistBanner": ""
     },
     "anilist-145675": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx145675-DKDhWmJTzPAn.jpg",
@@ -265713,10 +265772,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -265965,6 +266020,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -266056,18 +266127,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
