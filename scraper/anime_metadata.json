@@ -6546,8 +6546,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/sekai-saikyou-no-majo-hajimemashita",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-02T00:40:55.418288+00:00",
       "episodes": [
         {
@@ -6828,16 +6828,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-02T00:48:29.612Z",
-      "latestAiredEp": 7,
-      "lastEpisodeAt": "2026-11-18T13:29:51.690Z"
+      "sourceInventoryCheckedAt": "2026-12-02T14:05:38.071Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-12-02T13:22:38.038Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-zombie-sagashitemasu",
@@ -219312,8 +219314,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/sasaki-to-pii-chan-season-2",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-02T00:45:33.060409+00:00",
       "episodes": [
         {
@@ -219594,16 +219596,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-02T00:48:29.612Z",
-      "latestAiredEp": 7,
-      "lastEpisodeAt": "2026-11-18T13:29:51.690Z"
+      "sourceInventoryCheckedAt": "2026-12-02T14:05:38.071Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-12-02T13:05:38.038Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-tensei-goblin-dakedo-shitsumon-aru",
@@ -236152,8 +236156,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tantei-wa-mou-shindeiru-season-2",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-02T00:45:53.718892+00:00",
       "episodes": [
         {
@@ -236338,16 +236342,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-02T00:48:29.612Z",
-      "latestAiredEp": 7,
-      "lastEpisodeAt": "2026-11-18T13:29:51.689Z"
+      "sourceInventoryCheckedAt": "2026-12-02T14:05:38.071Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-12-02T13:41:38.038Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-uchi-no-otouto-domo-ga-sumimasen",

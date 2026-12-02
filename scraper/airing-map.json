@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T01:22:53.446Z",
+  "generatedAt": "2026-12-02T14:05:38.840Z",
   "count": 6689,
   "entries": {
     "animeav1-one-piece": {
@@ -241137,8 +241137,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796216400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796821200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 152682,
@@ -241219,8 +241219,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796216400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796821200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 8,
       "lastEpisodeAt": "2026-11-25T13:37:24.893Z"
@@ -241231,8 +241231,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796214600000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796819400000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
