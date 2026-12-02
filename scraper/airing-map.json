@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-01T16:34:23.032Z",
-  "count": 6688,
+  "generatedAt": "2026-12-02T01:22:53.446Z",
+  "count": 6689,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -815,11 +815,11 @@
       "season": "SUMMER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
-      "nextAiringAt": 1796142900000,
-      "nextAiringEpisodeNumber": 22,
+      "nextAiringAt": 1796747700000,
+      "nextAiringEpisodeNumber": 23,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 21,
-      "lastEpisodeAt": "2026-11-24T17:46:38.402Z"
+      "sourceEpisodeCount": 22,
+      "lastEpisodeAt": "2026-12-01T17:41:33.257Z"
     },
     "animeav1-tefuda-ga-oome-no-victoria": {
       "anilistId": 198709,
@@ -35407,8 +35407,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796133600000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796738400000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 180082,
@@ -35433,8 +35433,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-24T16:40:03.690Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-12-01T16:49:58.945Z"
     },
     "anilist-175019": {
       "anilistId": 175019,
@@ -171882,11 +171882,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 23,
-      "nextAiringAt": 1796135400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796740200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-24T15:19:19.611Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T15:30:10.942Z"
     },
     "animeav1-kashita-maryoku-wa-revo-barai-de-kyousei-choushuu": {
       "anilistId": 202250,
@@ -222021,8 +222021,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-27T02:58:59.643Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T14:36:16.726Z"
     },
     "anilist-457": {
       "anilistId": 457,
@@ -240101,8 +240101,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-27T02:58:59.643Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T14:36:16.726Z"
     },
     "anilist-206244": {
       "anilistId": 206244,
@@ -240773,8 +240773,8 @@
       "nextAiringAt": 1796738400000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-24T14:43:33.231Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T14:45:31.821Z"
     },
     "animeav1-shiotaiou-no-satou-san-ga-ore-ni-dake-amai": {
       "anilistId": 209502,
@@ -240785,8 +240785,8 @@
       "nextAiringAt": 1796734800000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-24T13:43:20.968Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T13:43:11.725Z"
     },
     "animeav1-kyouran-reijou-nia-liston-byoujaku-reijou-ni-tensei-shita-kamigoroshi-no-bujin-no-karei-naru-musouroku": {
       "anilistId": 206949,
@@ -240797,8 +240797,8 @@
       "nextAiringAt": 1796732700000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-24T14:43:11.026Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T14:38:24.627Z"
     },
     "animeav1-tsuihou-sareta-cheat-fuyo-majutsushi-wa-kimama-na-second-life-wo-ouka-suru-ore-wa-buki-dake-ja-naku-arayuru-mono-ni-kyouka-point-wo-fuyo-dekiru-shi-ore-no-ishi-de-itsudemo-kouka-wo-kaijo-dekiru-kedo-nokotta-hitotachi-daijoubu": {
       "anilistId": 207329,
@@ -240806,11 +240806,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796137200000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796742000000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-24T15:45:33.111Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T17:03:34.019Z"
     },
     "anilist-5968": {
       "anilistId": 5968,
@@ -241797,11 +241797,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796143500000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796748300000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-24T18:01:54.654Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-12-01T18:38:47.312Z"
     },
     "animeav1-chitose-kun-wa-ramune-bin-no-naka-part-2": {
       "anilistId": 198727,
@@ -241809,8 +241809,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796133600000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1796738400000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [
         {
           "anilistId": 180082,
@@ -241835,8 +241835,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-11-24T16:40:03.690Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-12-01T16:49:58.945Z"
     },
     "animeav1-cyberpunk-edgerunners-2": {
       "anilistId": 195539,
@@ -242578,6 +242578,72 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
+    "anilist-220426": {
+      "anilistId": 220426,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "",
+      "seasonYear": null,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 126403,
+          "title": "Shiguang Dailiren",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "SPRING",
+          "seasonYear": 2021,
+          "startedAt": 1619740800000,
+          "order": 1
+        },
+        {
+          "anilistId": 136484,
+          "title": "Shiguang Dailiren II",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1689292800000,
+          "order": 2
+        },
+        {
+          "anilistId": 170166,
+          "title": "Shiguang Dailiren: Yingdu Pian",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 6,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1735257600000,
+          "order": 3
+        },
+        {
+          "anilistId": 191832,
+          "title": "Shiguang Dailiren III Part One",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1786665600000,
+          "order": 4
+        },
+        {
+          "anilistId": 220426,
+          "title": "Shiguang Dailiren III Part Two",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 5
+        }
+      ]
+    },
     "animeav1-battle-spirits-re-zekkai-no-kuu": {
       "anilistId": null,
       "airingStatus": "RELEASING",
@@ -242587,8 +242653,8 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-24T14:42:30.531Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-01T14:44:51.262Z"
     },
     "animeav1-juuou-mujin-dandivine": {
       "anilistId": null,
@@ -243483,10 +243549,6 @@
     "anilist-126674": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx126674-pwMWhbJPge81.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/126674-7izqTxqLJf4A.jpg"
-    },
-    "anilist-220426": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx220426-P3wXCS5g8WXR.jpg",
-      "anilistBanner": ""
     },
     "anilist-145675": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx145675-DKDhWmJTzPAn.jpg",
@@ -276810,7 +276872,7 @@
     },
     "anilist-213457": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx213457-gN5p1GZjK3zi.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/213457-xUUdWSFdK8At.jpg"
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/213457-5Y8ybSHL7utP.jpg"
     },
     "anilist-126559": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx126559-MiEb13mkdPBL.jpg",
