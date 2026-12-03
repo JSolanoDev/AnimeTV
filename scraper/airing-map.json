@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-02T14:05:38.840Z",
+  "generatedAt": "2026-12-03T06:36:04.587Z",
   "count": 6689,
   "entries": {
     "animeav1-one-piece": {
@@ -2459,7 +2459,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799107200000,
           "order": 2
         }
       ],
@@ -6037,7 +6037,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ],
@@ -17123,7 +17123,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799884800000,
           "order": 2
         }
       ]
@@ -18543,7 +18543,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799452800000,
+          "startedAt": 1799539200000,
           "order": 3
         }
       ]
@@ -23153,7 +23153,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799452800000,
+          "startedAt": 1799539200000,
           "order": 3
         }
       ]
@@ -32546,7 +32546,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -35162,7 +35162,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -35228,7 +35228,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ],
@@ -35240,8 +35240,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799503200000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 21087,
@@ -35295,7 +35295,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -38404,8 +38404,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799569800000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 170998,
@@ -39483,8 +39483,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796226300000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796831100000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 163142,
@@ -39509,8 +39509,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T17:24:44.168Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T17:25:14.244Z"
     },
     "anilist-130298": {
       "anilistId": 130298,
@@ -41303,8 +41303,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796225400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796830200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 139587,
@@ -41329,8 +41329,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-25T17:05:18.814Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-02T17:12:06.134Z"
     },
     "anilist-139274": {
       "anilistId": 139274,
@@ -49190,7 +49190,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799884800000,
           "order": 2
         }
       ]
@@ -49201,8 +49201,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799852400000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 145728,
@@ -49223,7 +49223,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799884800000,
           "order": 2
         }
       ]
@@ -49663,8 +49663,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796216400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796821200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 152682,
@@ -49689,8 +49689,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T13:36:55.535Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T13:15:50.500Z"
     },
     "anilist-162780": {
       "anilistId": 162780,
@@ -112430,7 +112430,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -113304,7 +113304,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -113479,7 +113479,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -118506,7 +118506,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799193600000,
           "order": 2
         }
       ]
@@ -163412,7 +163412,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799193600000,
           "order": 2
         }
       ]
@@ -163423,8 +163423,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799244000000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 129898,
@@ -163445,7 +163445,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799193600000,
           "order": 2
         }
       ]
@@ -166491,8 +166491,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796214600000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796819400000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -166517,8 +166517,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T13:44:02.040Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T13:40:51.380Z"
     },
     "anilist-120120": {
       "anilistId": 120120,
@@ -171654,8 +171654,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796223600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796828400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 11371,
@@ -171724,8 +171724,8 @@
           "order": 6
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-25T16:22:35.139Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-02T16:43:21.418Z"
     },
     "animeav1-tensei-shitara-ken-deshita-ii": {
       "anilistId": 159042,
@@ -171733,8 +171733,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796225400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796830200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 139587,
@@ -171759,8 +171759,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-25T17:05:18.814Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-02T17:12:06.134Z"
     },
     "animeav1-mononoke-movie-3-hebigami": {
       "anilistId": 179874,
@@ -174074,7 +174074,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799107200000,
           "order": 2
         }
       ],
@@ -174086,8 +174086,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799157600000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 199547,
@@ -174108,7 +174108,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799107200000,
           "order": 2
         }
       ]
@@ -181202,7 +181202,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 5
         }
       ]
@@ -184358,8 +184358,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799418600000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 87435,
@@ -187429,8 +187429,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796223600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796828400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 11371,
@@ -187499,8 +187499,8 @@
           "order": 6
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-25T16:22:35.139Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-02T16:43:21.418Z"
     },
     "anilist-162984": {
       "anilistId": 162984,
@@ -190511,7 +190511,7 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1799510160000,
+      "nextAiringAt": 1799510100000,
       "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
@@ -191171,7 +191171,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799452800000,
+          "startedAt": 1799539200000,
           "order": 3
         }
       ]
@@ -191215,7 +191215,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799452800000,
+          "startedAt": 1799539200000,
           "order": 3
         }
       ]
@@ -191226,8 +191226,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799506800000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 151801,
@@ -191259,7 +191259,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799452800000,
+          "startedAt": 1799539200000,
           "order": 3
         }
       ]
@@ -241163,8 +241163,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T13:36:55.535Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T13:15:50.500Z"
     },
     "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season": {
       "anilistId": 172192,
@@ -241172,8 +241172,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796226300000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796831100000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 163142,
@@ -241198,8 +241198,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T17:24:44.168Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T17:25:14.244Z"
     },
     "animeav1-magic-knight-rayearth-2026": {
       "anilistId": 178868,
@@ -241207,11 +241207,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796222700000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796827500000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T15:35:29.257Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T15:45:52.993Z"
     },
     "animeav1-sekai-saikyou-no-majo-hajimemashita": {
       "anilistId": 211778,
@@ -241222,8 +241222,8 @@
       "nextAiringAt": 1796821200000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T13:37:24.893Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T13:21:42.048Z"
     },
     "animeav1-tantei-wa-mou-shindeiru-season-2": {
       "anilistId": 152677,
@@ -241257,8 +241257,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T13:44:02.040Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T13:40:51.380Z"
     },
     "animeav1-tetsuryou-meet-with-tetsudou-musume": {
       "anilistId": 199594,
@@ -242665,8 +242665,8 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-25T17:08:46.723Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-02T17:15:47.099Z"
     },
     "animeav1-kimi-no-koto-ga-daidaidaidaidaisuki-na-100-nin-no-kanojo-3rd-season": {
       "anilistId": "mal-62811",
@@ -243411,7 +243411,7 @@
       "anilistBanner": ""
     },
     "anilist-171630": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx171630-2U7Y5OIWwXJJ.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx171630-JDUHqR6V2prg.jpg",
       "anilistBanner": ""
     },
     "anilist-177475": {
