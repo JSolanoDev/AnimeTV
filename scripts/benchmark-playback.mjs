@@ -3,6 +3,12 @@ import fs from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { observePlayer, readResourceTimings } from "./observe-playback.mjs";
+
+const origin = new URL(process.env.BENCH_ORIGIN || "https://zenkaitv.com").origin;
+const provider = process.env.BENCH_PROVIDER;
+const providers = ["animeav1", "animeyt", "animeneon", "tioanime", "jkanime"];
+if (provider && !providers.includes(provider)) throw new Error("Unknown benchmark provider");
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href : "playwright");
 const mandatory = [["kyouran-reijou-nia-liston", 2], ["fx-senshi-kurumi-chan", 9], ["tetsuryou-meet-with-tetsudou-musume", 7]];
 const additional = ["dragon-ball-super-beerus", "hotel-inhumans-2nd-season", "kanata-kara", "tank-chair", "tempal-item-no-chikara", "ao-ashi-season-2", "ao-no-hako-season-2", "kyoufu-collector", "ranma-2024-3rd-season", "ojisan-wa-kawaii-mono-ga-osuki"];
@@ -17,17 +23,19 @@ const completed = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().spl
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   for (const [index, [slug, ep]] of cases.entries()) {
+    if (process.env.BENCH_TITLE && slug !== process.env.BENCH_TITLE) continue;
+    if (index >= Number(process.env.BENCH_LIMIT || cases.length)) break;
     if (completed.some(r => r.index === index && r.slug === slug && r.ep === ep)) continue;
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
-    const row = { index, slug, ep, utc: new Date().toISOString(), readiness: [], providers: [], media: [], errors: 0, seeks: [], playback: false };
+    const row = { index, slug, ep, utc: new Date().toISOString(), origin, isolatedProvider: provider || null, readiness: [], providers: [], media: [], errors: 0, seeks: [], playback: false };
     if (process.env.BENCH_DIST) {
       // Replace the changed client scripts in this context. All upstream calls, response
       // statuses, media bytes, CSP and player scripts come from the live site.
       const cdp = await ctx.newCDPSession(page);
       const files = new Map(["/client.js", "/js/utils.js"].map(path => [path, fs.readFileSync(resolve(process.env.BENCH_DIST, "." + path)).toString("base64")]));
       row.candidateFiles = [];
-      await cdp.send("Fetch.enable", { patterns: [...files.keys()].map(path => ({ urlPattern: "https://zenkaitv.com" + path + "*", requestStage: "Response" })) });
+      await cdp.send("Fetch.enable", { patterns: [...files.keys()].map(path => ({ urlPattern: origin + path + "*", requestStage: "Response" })) });
       cdp.on("Fetch.requestPaused", async ev => {
         try {
           if (ev.responseStatusCode === 200) {
@@ -41,48 +49,53 @@ try {
     }
     let click, phase = "detail";
     const seen = new Set();
-    await page.addInitScript(() => {
-      if (window === top && location.origin === "https://zenkaitv.com") localStorage.setItem("zenkaitv-watch-language-v1", "sub");
-      if (window === top) {
-        document.addEventListener("click", event => {
-          if (event.target.closest?.("[data-episode-index]")) window.playbackClick = performance.timeOrigin + performance.now();
-        }, true);
-      } else {
-        const observed = new WeakSet();
-        const observeVideo = v => {
-          if (!(v instanceof HTMLVideoElement) || observed.has(v)) return;
-          observed.add(v);
-          v.requestVideoFrameCallback((now, frame) => {
-            if (frame.presentedFrames && !window.renderedAt) window.renderedAt = performance.timeOrigin + now;
-          });
-        };
-        document.addEventListener("loadeddata", event => observeVideo(event.target), true);
-        new MutationObserver(() => document.querySelectorAll("video").forEach(observeVideo))
-          .observe(document, { childList: true, subtree: true });
-        window.stalls = 0;
-        document.addEventListener("waiting", e => { if (window.renderedAt && !e.target.seeking) window.stalls++; }, true);
-      }
+    const identities = new Map();
+    const idFor = url => {
+      if (!identities.has(url)) identities.set(url, identities.size + 1);
+      return identities.get(url);
+    };
+    const measurements = new WeakMap();
+    await ctx.addInitScript(observePlayer);
+    await page.addInitScript(({ origin, provider, providers }) => {
+      if (window !== top || location.origin !== origin) return;
+      localStorage.setItem("zenkaitv-watch-language-v1", "sub");
+      if (provider) localStorage.setItem("zenkaitv-scrapers", JSON.stringify(Object.fromEntries(providers.map(p => [p, p === provider]))));
+      document.addEventListener("click", event => {
+        if (event.target.closest?.("[data-episode-index]")) window.playbackClick = performance.timeOrigin + performance.now();
+      }, true);
+    }, { origin, provider, providers });
+    page.on("requestfinished", req => {
+      const item = measurements.get(req);
+      const end = req.timing().responseEnd;
+      if (item && end >= 0) item.end = req.timing().startTime + end;
     });
     page.on("pageerror", () => row.errors++);
     page.on("response", res => {
       const req = res.request(), url = new URL(res.url());
-      if (url.origin !== "https://zenkaitv.com") return;
+      if (url.origin !== origin) return;
       const path = url.pathname, t = req.timing(), h = res.headers();
       const measurement = { path, status: res.status(), start: t.startTime, headersMs: Math.round(t.responseStart), dnsMs: t.domainLookupEnd < 0 ? null : t.domainLookupEnd - t.domainLookupStart, connectMs: t.connectEnd < 0 ? null : t.connectEnd - t.connectStart };
+      measurements.set(req, measurement);
       if (path === "/api/health") {
         const health = { ...measurement, starting: h["x-zenkai-backend-state"] === "starting" };
         row.readiness.push(health);
+        measurements.set(req, health);
         if (res.ok()) void res.json().then(body => { health.uptimeSeconds = body.uptimeSeconds; }).catch(() => {});
       }
       if (/^\/api\/[^/]+\/sources$/.test(path)) {
         const signature = url.href;
         row.providers.push({ ...measurement, repeat: seen.has(signature), refresh: url.searchParams.has("refresh") });
+        measurements.set(req, row.providers.at(-1));
         seen.add(signature);
       }
-      if (path === "/api/source" && row.media.length < 24) row.media.push({ ...measurement, type: h["content-type"]?.split(";")[0], redirect: !!req.redirectedFrom() });
+      if (path === "/api/source" && row.media.length < 24) {
+        const item = { ...measurement, id: idFor(req.url()), type: h["content-type"]?.split(";")[0], redirect: !!req.redirectedFrom() };
+        row.media.push(item);
+        measurements.set(req, item);
+      }
     });
     try {
-      await page.goto("https://zenkaitv.com/anime/" + slug, { waitUntil: "domcontentloaded", timeout: 30000 });
+      await page.goto(origin + "/anime/" + slug, { waitUntil: "domcontentloaded", timeout: 30000 });
       const tab = page.locator('#episodeList [data-detail-tab="episodes"]');
       await tab.waitFor({ timeout: 22000 });
       if (await tab.getAttribute("aria-selected") !== "true") await tab.click();
@@ -160,7 +173,26 @@ try {
       }
       await video.evaluate(v => v.pause());
     } catch (e) { row.failure = phase + "/" + e.name; }
-    finally { await ctx.close(); }
+    finally {
+      row.resources = [];
+      row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);
+      try {
+        for (const frame of page.frames()) {
+          const isPlayer = new URL(frame.url()).pathname.startsWith("/player/");
+          if (!isPlayer && frame !== page.mainFrame()) continue;
+          const entries = await frame.evaluate(readResourceTimings);
+          for (const { url, ...entry } of entries) row.resources.push({ ...entry, id: idFor(url), player: isPlayer });
+          if (isPlayer) {
+            row.pipeline = await frame.evaluate(() => window.playbackTrace || null);
+            if (row.pipeline?.fragment) {
+              const { url, ...stats } = row.pipeline.fragment;
+              row.pipeline.fragment = { ...stats, id: url ? idFor(new URL(url, origin).href) : null };
+            }
+          }
+        }
+      } catch { row.traceIncomplete = true; }
+      await ctx.close();
+    }
     row.click = click;
     fs.appendFileSync(file, JSON.stringify(row) + "\n");
     console.log(index + 1, slug, ep, row.firstFrameMs ?? row.failure, row.seeks.join("/"));

@@ -46,3 +46,27 @@ First video-response headers, including initialization fragments, arrived at med
 The v1050 candidate keeps the same one-instance limit, five-minute sleep and security settings. Added scheduled uptime is zero. A continuously running basic instance would provision 1 GiB memory and 4 GB disk for 720 hours in a 30-day month. At the rates reviewed during this investigation that is about $6.93 for memory and disk if monthly allowances are otherwise unused, plus CPU, Workers and applicable network charges. Actual incremental cost depends on existing usage. [Cloudflare Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/)
 
 Production is held on v1049 because the measured 2-second median and 3-second P95 release gates remain unmet. Baseline and overlay use different runs with real provider variance. The next performance comparison should isolate source response versus fragment transfer on the same title and provider while retaining full playable-fragment validation. Raw sanitized samples are in `.cache/v1049-rendered.jsonl`, `.cache/v1050-preview-retryfix.jsonl` and `.cache/v1050-preview-optimized.jsonl`.
+
+## December 3 validation
+
+Commit `277fb66` passed [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47267262280) and [Cloudflare container integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47267262313). All 24 simulated cold starts recovered through a presented frame. Minimum was 1.146 s, median 3.364 s and maximum 11.188 s. An isolated AnimeNeon attempt for FX E9 after backend readiness made one source lookup, exceeded its provider deadline and timed out at the 65-second browser assertion. Thus the independent December check did not reproduce earlier successful Neon playback.
+
+The table gives time from click in seconds for the retained warm overlay sample. Each cell contains median / P95 over 20 attempts. Each milestone uses its own distribution. The first video response may contain initialization data.
+
+| Episode | AnimeAV1 source headers | HLS manifest headers | First video headers | Presented frame |
+| --- | --- | --- | --- | --- |
+| Nia E2 | 0.134 / 0.700 | 0.795 / 1.464 | 1.028 / 1.756 | 3.336 / 5.052 |
+| FX E9 | 0.145 / 1.938 | 0.817 / 3.035 | 1.047 / 3.634 | 2.107 / 4.681 |
+| Tetsuryou E7 | 0.106 / 0.234 | 0.764 / 1.181 | 1.130 / 1.890 | 2.460 / 3.271 |
+
+Both production hostnames returned HTTP 200 with v1049 assets and reported ready. The next investigation should trace Nia E2 from media headers through the end of the first playable fragment, append to the media buffer and first presentation. Those milestones are needed to distinguish transfer time from player initialization. For FX E9 the P95 manifest header time alone exceeded three seconds.
+
+### Milestone trace and timing comparison
+
+- Instrumented Nia E2 (8 starts in `.cache/v1050-nia-trace.jsonl`, 8/8 rendered, 1.55 MB first fragment) and FX E9 (5 starts in `.cache/v1050-fx-trace.jsonl`, 5/5 rendered, 395 KB first fragment) using `scripts/observe-playback.mjs`:
+  - Player initialization through first frame presentation (`playerDocument -> presentationAt`) took **184–326 ms** on Nia E2 (1.55 MB first fragment served from HTTP cache in 4–7 ms, buffered in ~45–56 ms, presented ~17–101 ms later) and **179–362 ms** on FX E9.
+  - Pre-player fragment transfer and validation (`inspectPlaybackSourceHealth` / `probeHlsManifest` downloading both `seg0` and `seg1` completely) accounted for ~85–90% of startup latency (`playerDocument` at 1.596–3.664 s on Nia E2; 0.804–4.706 s on FX E9).
+- Back-to-back 30-sample comparison (`BENCH_LIMIT=30`):
+  - `v1049` (`.cache/v1049-dec3-cmp.jsonl`, 850/3000 timings): 30/30 rendered, 60/60 seeks, 0 errors; median **2.129 s**, P95 **5.040 s**, max **6.471 s**, 12/30 within 2 s.
+  - `v1050` with `1800/3800` experiment (`.cache/v1050-dec3-opt.jsonl`): 30/30 rendered, 60/60 seeks, 0 errors; median **2.346 s**, P95 **8.847 s**, max **10.362 s**, 7/30 within 2 s.
+  - Reverted `client.js` and `android/app/src/main/assets/client.js` back to the retained `850/3000` timings and rebuilt `dist/` and `public/`.
