@@ -182,6 +182,54 @@ test("HLS verification rejects invalid first/second fragments and truncated resp
   }
 });
 
+test("UPN second fragment rejects mid-stream failure after 64 KB and Range probes reject ignored or mismatched ranges", async () => {
+  const manifest = "#EXTM3U\n#EXTINF:4,\nhttps://cdn.test/seg-1.woff2\n#EXTINF:4,\nhttps://cdn.test/seg-2.woff2\n#EXT-X-ENDLIST";
+  const seg1 = new Uint8Array(64 * 1024);
+  const upnCtx = vm.createContext({
+    Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
+    location: { origin: "https://app.test", href: "https://app.test/" },
+    window: { setTimeout, clearTimeout },
+    FALLBACK_PROBE_TIMEOUT_MS: 1500,
+    proxiedStreamUrl: (u) => `/api/source?url=${encodeURIComponent(u)}`,
+    originalStreamUrlFromProxy: (u) => {
+      const parsed = new URL(u, "https://app.test");
+      return parsed.searchParams.get("url") || u;
+    },
+    fetchWithTimeout: async (url) => {
+      if (url.includes("show.m3u8")) return new Response(manifest);
+      if (url.includes("seg-1.woff2")) return new Response(seg1, { headers: { "Content-Type": "video/mp2t" } });
+      if (url.includes("seg-2.woff2")) {
+        let pulls = 0;
+        return {
+          ok: true, status: 200,
+          headers: new Headers({ "Content-Type": "video/mp2t" }),
+          body: { getReader: () => ({
+            read: async () => (++pulls === 1 ? { done: false, value: new Uint8Array(70 * 1024) } : Promise.reject(new Error("reset"))),
+            cancel: async () => {}
+          }) }
+        };
+      }
+      return new Response(null, { status: 404 });
+    }
+  });
+  vm.runInContext(section(client, "async function fetchPlaybackProbe(", "async function probePlayableFallback("), upnCtx);
+  assert.equal(await upnCtx.probeHlsManifest("https://cdn.test/show.m3u8", "https://animeav1.uns.bio/e/1", 0, { timeoutMs: 1500 }), false);
+
+  for (const bad of [{ status: 200, headers: { "Content-Type": "video/mp4" } }, { status: 206, headers: { "Content-Type": "video/mp4", "Content-Range": "bytes 0-1023/2048" } }]) {
+    const mp4Ctx = vm.createContext({
+      Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
+      location: { origin: "https://app.test", href: "https://app.test/" },
+      window: { setTimeout, clearTimeout },
+      FALLBACK_PROBE_TIMEOUT_MS: 1500,
+      proxiedStreamUrl: (u) => u,
+      originalStreamUrlFromProxy: (u) => u,
+      fetchWithTimeout: async () => new Response(new Uint8Array(64 * 1024), bad)
+    });
+    vm.runInContext(section(client, "async function fetchPlaybackProbe(", "async function probePlayableFallback("), mp4Ctx);
+    assert.equal(await mp4Ctx.probeMediaBytes("https://cdn.test/video.mp4", "", 1500, "no-store", { rangeStart: 1024 * 1024 }), false);
+  }
+});
+
 test("HLS verification follows extensionless variant playlists", async () => {
   const fetched = [];
   const probed = [];
