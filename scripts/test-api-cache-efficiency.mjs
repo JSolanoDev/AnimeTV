@@ -434,6 +434,23 @@ test("cold readiness tolerates multiple marked starting responses within its bou
   assert.equal(stuck.timers.size, 0);
 });
 
+test("the last health probe can only consume the time left in the shared startup window", async () => {
+  let clock = 100000;
+  let checks = 0;
+  const h = startupHarness(() => {
+    if (++checks > 2) return readyResponse();
+    clock += 22000;
+    return new Response(null, { status: 503, headers: { "x-zenkai-backend-state": "starting", "retry-after": "0" } });
+  }, { cold: true });
+  h.context.Date = { now: () => clock };
+  const budgets = [];
+  const arm = h.context.window.setTimeout;
+  h.context.window.setTimeout = (fn, ms) => { if (ms) budgets.push(ms); return arm(fn, ms); };
+  await h.context.ensureBackendReady();
+  assert.deepEqual(budgets, [24000, 24000, 6000]);
+  assert.equal(h.timers.size, 0);
+});
+
 test("ordinary outages, media bytes, other origins and writes are never startup-replayed", async () => {
   for (const [url, options, response] of [
     ["/api/animeav1/sources", {}, Response.json({}, { status: 503 })],

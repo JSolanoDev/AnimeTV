@@ -23,7 +23,26 @@ Production baseline is v1049, b8f167d. The original v1046 readiness and validati
 - Fix: bounded `ensureBackendReady()` to up to 3 `starting` retries within a 50 s startup window (`js/utils.js` and `android/app/src/main/assets/js/utils.js`), added unit coverage in `scripts/test-api-cache-efficiency.mjs`, and rebuilt `dist/` and `public/`.
 - Re-validated `v1050` overlay against `v1049` production backend in `.cache/v1050-preview-retryfix.jsonl` (70 contexts, warm container): 70/70 rendered frames, 140/140 seeks, 0 page errors, 0 cold responses; median 2.856 s, P95 5.052 s, max 16.361 s, 15/70 within 2 s.
 
-## Remaining before release
+## Antigravity handoff and release decision
 
-- Push to run Linux CI (`ci.yml`) and Linux container integration (`cloudflare-container-check.yml`, `npm run cloudflare:containers:integration`).
-- No paid keep-alive was enabled.
+Antigravity completed the Linux and Docker checks for cc23101. Its uncommitted timing experiment gave the primary source 2.2 seconds before a competing media check, up from 850 ms. All 70 episodes rendered and 140 seeks landed. Median first frame was 2.915 s, P95 5.122 s and maximum 8.160 s. Only 10 attempts met two seconds. The preceding sample reached two seconds 15 times with a shorter primary wait. Samples ran at different times. The candidate retains the earlier timings.
+
+The shared readiness deadline now caps the final health probe at the time remaining in the 50-second budget. A virtual-clock regression exercises a final probe with six seconds left. The browser fixture exercises one, two and three marked startup responses with five concurrent reads in a fresh Chrome context. It requires a decoded neutral WebM frame and checks that provider work starts after readiness. These simulations exercise the browser helper and container controller. They do not measure Cloudflare provisioning or a full production player.
+
+### Playback and provider evidence
+
+Warm v1050 browser overlay with the retained timers, against the v1049 backend. Times below are seconds, using nearest-rank percentiles over 20 starts per title.
+
+| Episode | Median | P95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Nia Liston E2 | 3.336 | 5.052 | 16.361 |
+| FX Senshi Kurumi-chan E9 | 2.107 | 4.681 | 9.525 |
+| Tetsuryou E7 | 2.460 | 3.271 | 3.465 |
+
+The complete 70-run sample includes ten additional episodes. All 70 selected AnimeAV1, recorded frames, advanced two seconds and passed both seeks. There were zero unhandled page errors and zero waiting events during 140.8 seconds of short observations. No lookup with the same full provider URL repeated within an attempt. Seventeen AnimeNeon lookups returned 200. AnimeYT returned nineteen 404s and three 502s. TioAnime returned six 404s and three 200s. JKAnime was disabled. Successful lookup counts alone cannot establish that those providers decoded video.
+
+First video-response headers, including initialization fragments, arrived at median 1.145 s and P95 3.019 s after the click. FX's slowest recorded source lookup took 5.596 s to reach response headers, followed by a 2.098 s manifest response. These browser timings include network, the relay and upstream work. They cannot attribute all the delay to an individual provider. The sample cannot establish long-session rebuffering, physical Chromecast or mobile landscape behavior.
+
+The v1050 candidate keeps the same one-instance limit, five-minute sleep and security settings. Added scheduled uptime is zero. A continuously running basic instance would provision 1 GiB memory and 4 GB disk for 720 hours in a 30-day month. At the rates reviewed during this investigation that is about $6.93 for memory and disk if monthly allowances are otherwise unused, plus CPU, Workers and applicable network charges. Actual incremental cost depends on existing usage. [Cloudflare Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/)
+
+Production is held on v1049 because the measured 2-second median and 3-second P95 release gates remain unmet. Baseline and overlay use different runs with real provider variance. The next performance comparison should isolate source response versus fragment transfer on the same title and provider while retaining full playable-fragment validation. Raw sanitized samples are in `.cache/v1049-rendered.jsonl`, `.cache/v1050-preview-retryfix.jsonl` and `.cache/v1050-preview-optimized.jsonl`.

@@ -195,10 +195,11 @@ async function ensureBackendReady(signal) {
         const retryAfter = response.headers.get("retry-after") ?? "1";
         if (!/^\d+$/.test(retryAfter) || Number(retryAfter) > 10) break;
         const delay = Number(retryAfter) * 1000;
-        if (Date.now() - startedAt + delay >= maxStartupWindowMs) break;
+        const remaining = maxStartupWindowMs - (Date.now() - startedAt);
+        if (delay >= remaining) break;
         await response.body?.cancel();
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => controller.abort(), delay + probeTimeoutMs);
+        timer = window.setTimeout(() => controller.abort(), Math.min(remaining, delay + probeTimeoutMs));
         await waitForBackendReadiness(new Promise(resolve => {
           retryTimer = window.setTimeout(resolve, delay);
         }), controller.signal);
