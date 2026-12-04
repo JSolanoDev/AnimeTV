@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T07:16:40.374Z",
+  "generatedAt": "2026-12-04T18:17:49.778Z",
   "count": 6690,
   "entries": {
     "animeav1-one-piece": {
@@ -1399,8 +1399,8 @@
       "season": "SUMMER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
-      "nextAiringAt": 1796396400000,
-      "nextAiringEpisodeNumber": 22,
+      "nextAiringAt": 1797001200000,
+      "nextAiringEpisodeNumber": 23,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 21,
       "lastEpisodeAt": "2026-11-27T16:43:04.291Z"
@@ -241346,8 +241346,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796394600000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796999400000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 8,
       "lastEpisodeAt": "2026-11-27T16:16:08.907Z"
@@ -241358,8 +241358,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796391000000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1796995800000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 8,
       "lastEpisodeAt": "2026-11-27T15:46:47.487Z"
@@ -242690,13 +242690,13 @@
       "lastEpisodeAt": "2026-12-01T14:44:51.262Z"
     },
     "animeav1-juuou-mujin-dandivine": {
-      "anilistId": null,
+      "anilistId": 213068,
       "airingStatus": "RELEASING",
       "season": "",
       "seasonYear": null,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1796830200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 9,
       "lastEpisodeAt": "2026-12-02T17:15:47.099Z"

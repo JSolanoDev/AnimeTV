@@ -1690,8 +1690,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/demons-crest",
-      "totalEpisodes": 5,
-      "episode": 5,
+      "totalEpisodes": 6,
+      "episode": 6,
       "lastScrapedAt": "2026-12-04T06:33:29.170370+00:00",
       "episodes": [],
       "seasons": [],
@@ -1705,16 +1705,18 @@
         2,
         3,
         4,
-        5
+        5,
+        6
       ],
-      "sourceEpisodeCount": 5,
-      "sourcePlayableEpisodeCount": 5,
+      "sourceEpisodeCount": 6,
+      "sourcePlayableEpisodeCount": 6,
       "sourceDeclaredEpisodeCount": 5,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
-      "lastEpisodeAt": "2026-11-20T13:09:11.545Z",
-      "latestAiredEp": 4
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
+      "lastEpisodeAt": "2026-12-04T12:17:48.995Z",
+      "latestAiredEp": 6,
+      "sourceInventoryRetainedEpisodeCount": 5
     },
     {
       "id": "animeav1-watashi-no-shiawase-na-kekkon-special",
@@ -4346,8 +4348,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/hotaru-no-yomeiri",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-04T06:33:29.176892+00:00",
       "episodes": [
         {
@@ -4628,16 +4630,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
-      "lastEpisodeAt": "2026-11-27T16:17:41.856Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
+      "lastEpisodeAt": "2026-12-04T16:17:48.995Z",
+      "latestAiredEp": 9,
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-toaru-anbu-no-item",
@@ -4660,8 +4664,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/toaru-anbu-no-item",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-04T06:33:29.177464+00:00",
       "episodes": [
         {
@@ -4942,16 +4946,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
-      "lastEpisodeAt": "2026-11-20T15:29:25.024Z",
-      "latestAiredEp": 7
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
+      "lastEpisodeAt": "2026-12-04T15:17:48.995Z",
+      "latestAiredEp": 9,
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-hyouken-no-majutsushi-ga-sekai-wo-suberu-ii",
@@ -113617,8 +113623,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kusuriya-no-hitorigoto-3rd-season",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-04T06:35:52.815793+00:00",
       "episodes": [
         {
@@ -113676,16 +113682,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-20T15:29:25.024Z"
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-04T15:17:48.995Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-keroro-gunsou",
@@ -193054,8 +193062,8 @@
       "score": 91,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/steel-ball-run-jojo-no-kimyou-na-bouken",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-04T06:37:43.314773+00:00",
       "episodes": [],
       "seasons": [],
@@ -193075,16 +193083,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryPartial": false,
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-11-20T13:09:11.545Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-04T12:17:48.995Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-seihantai-na-kimi-to-boku",
@@ -220166,8 +220176,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tougen-anki-nikko-kegon-no-taki-hen",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-04T06:38:20.506916+00:00",
       "episodes": [
         {
@@ -220225,16 +220235,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-27T16:17:41.856Z"
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-04T16:17:48.995Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-tokyo-revengers-santen-sensou-hen",
@@ -220257,8 +220269,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tokyo-revengers-santen-sensou-hen",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-04T06:38:20.507505+00:00",
       "episodes": [
         {
@@ -220316,16 +220328,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-27T17:17:41.855Z"
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-04T17:17:48.994Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-tensei-shitara-ken-deshita-ii",
@@ -236575,8 +236589,8 @@
       "score": 70,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/uchi-no-otouto-domo-ga-sumimasen",
-      "totalEpisodes": 21,
-      "episode": 21,
+      "totalEpisodes": 22,
+      "episode": 22,
       "lastScrapedAt": "2026-12-04T06:38:42.062647+00:00",
       "episodes": [],
       "seasons": [],
@@ -236606,16 +236620,18 @@
         18,
         19,
         20,
-        21
+        21,
+        22
       ],
-      "sourceEpisodeCount": 21,
-      "sourcePlayableEpisodeCount": 21,
+      "sourceEpisodeCount": 22,
+      "sourcePlayableEpisodeCount": 22,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-04T06:41:21.089Z",
+      "sourceInventoryCheckedAt": "2026-12-04T18:17:49.015Z",
       "sourceDeclaredEpisodeCount": 21,
       "sourceInventoryPartial": false,
-      "latestAiredEp": 21,
-      "lastEpisodeAt": "2026-11-27T16:17:41.856Z"
+      "latestAiredEp": 22,
+      "lastEpisodeAt": "2026-12-04T16:17:48.995Z",
+      "sourceInventoryRetainedEpisodeCount": 21
     },
     {
       "id": "animeav1-uruwashi-no-yoi-no-tsuki",
