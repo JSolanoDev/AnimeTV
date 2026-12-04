@@ -21153,9 +21153,10 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       Math.min(timeoutMs, childTimeout),
       options.cacheMode || "no-store",
       // A complete first fragment validates the same no-Range request shape
-      // used by hls.js. The second remains a small continuation check except
-      // for AnimeAV1 UPN, whose media policy verifies every full fragment.
-      { cacheCompleteSegment: index < 2, retry: options.retry, priority: options.prefetchSegment ? "high" : "auto" }
+      // used by hls.js and warms the cache for immediate frame 1. The second
+      // remains a 64 KB continuation check except for AnimeAV1 UPN, whose
+      // media policy in probeMediaBytes still verifies every full fragment.
+      { cacheCompleteSegment: index === 0, retry: options.retry, priority: options.prefetchSegment ? "high" : "auto" }
     ));
     // The decoder also needs the initialization section of fragmented MP4.
     // Let the player reuse that small file while the media checks are in flight.

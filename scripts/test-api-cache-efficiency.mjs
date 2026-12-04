@@ -145,10 +145,41 @@ test("progressive health checks separate bounded startup from media throughput",
   assert.match(probe, /bytesPerSecond = receivedBytes \/ Math\.max\(0\.001, \(Date\.now\(\) - bodyStartedAt\) \/ 1000\)/);
 });
 
-test("HLS verification proves two complete player-shaped fragments", () => {
+test("HLS verification proves complete first fragment and continuation of second fragment", () => {
   const probe = section(client, "async function probeHlsManifest(", "async function probePlayableFallback(");
-  assert.match(probe, /cacheCompleteSegment: index < 2/);
+  assert.match(probe, /cacheCompleteSegment: index === 0/);
   assert.doesNotMatch(probe, /cacheCompleteSegment: index === 0 && Boolean\(options\.prefetchSegment\)/);
+  assert.match(probe, /hlsManifestMediaLines\(manifest, options\.startTime, 2\)/);
+});
+
+test("HLS verification rejects invalid first/second fragments and truncated responses", async () => {
+  const manifest = "#EXTM3U\n#EXTINF:4,\nseg0.ts\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST";
+  const goodChunk = new Uint8Array(40 * 1024);
+  for (const mode of ["bad-first", "bad-second", "truncated-first"]) {
+    const context = vm.createContext({
+      Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
+      location: { origin: "https://app.test", href: "https://app.test/" },
+      window: { setTimeout, clearTimeout },
+      FALLBACK_PROBE_TIMEOUT_MS: 1500,
+      proxiedStreamUrl: (u) => u.startsWith("http") ? `/api/source?url=${encodeURIComponent(u)}` : u,
+      originalStreamUrlFromProxy: (u) => u,
+      fetchWithTimeout: async (url) => {
+        if (url.includes("show.m3u8")) return new Response(manifest);
+        if (url.includes("seg0.ts")) {
+          if (mode === "bad-first") return new Response(null, { status: 404 });
+          if (mode === "truncated-first") return new Response(new Uint8Array(1024), { headers: { "Content-Type": "video/mp2t" } });
+          return new Response(goodChunk, { headers: { "Content-Type": "video/mp2t" } });
+        }
+        if (url.includes("seg1.ts")) {
+          if (mode === "bad-second") return new Response(null, { status: 404 });
+          return new Response(goodChunk, { status: 206, headers: { "Content-Type": "video/mp2t", "Content-Range": "bytes 0-40959/81920" } });
+        }
+        return new Response(null, { status: 404 });
+      }
+    });
+    vm.runInContext(section(client, "async function fetchPlaybackProbe(", "async function probePlayableFallback("), context);
+    assert.equal(await context.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, { timeoutMs: 1500 }), false, mode);
+  }
 });
 
 test("HLS verification follows extensionless variant playlists", async () => {

@@ -70,3 +70,12 @@ Both production hostnames returned HTTP 200 with v1049 assets and reported ready
   - `v1049` (`.cache/v1049-dec3-cmp.jsonl`, 850/3000 timings): 30/30 rendered, 60/60 seeks, 0 errors; median **2.129 s**, P95 **5.040 s**, max **6.471 s**, 12/30 within 2 s.
   - `v1050` with `1800/3800` experiment (`.cache/v1050-dec3-opt.jsonl`): 30/30 rendered, 60/60 seeks, 0 errors; median **2.346 s**, P95 **8.847 s**, max **10.362 s**, 7/30 within 2 s.
   - Reverted `client.js` and `android/app/src/main/assets/client.js` back to the retained `850/3000` timings and rebuilt `dist/` and `public/`.
+
+### Candidate C — Progressive HLS fragment validation (`v1051` candidate)
+
+- Updated `probeHlsManifest` in `client.js` and `android/app/src/main/assets/client.js` to download the first fragment (`index === 0`) completely for cache warming while validating the second consecutive fragment (`index === 1`) with a 64 KB Range continuation check (retaining full-fragment validation for `animeav1.uns.bio` UPN segments in `probeMediaBytes`).
+- Added regression tests in `scripts/test-api-cache-efficiency.mjs` covering invalid first fragments, invalid second fragments, and truncated media responses.
+- Full 70-sample benchmark (`.cache/v1051-candc-70.jsonl`, `BENCH_DIST=dist`, warm container):
+  - **70/70** rendered frames, **140/140** seeks, **0** page errors, **0** failures.
+  - Median **1.785 s** (vs `2.290 s` in `v1049`), P95 **3.688 s** (vs `5.031 s`), max **4.392 s** (vs `7.085 s`), **41/70 (59%)** within 2 s (vs `27/70` / `39%`).
+  - Per-episode (20 each): Nia E2 median **1.998 s** / P95 **4.184 s** (10/20 <= 2 s); FX E9 median **1.702 s** / P95 **3.092 s** (12/20 <= 2 s); Tetsuryou E7 median **1.360 s** / P95 **2.685 s** (17/20 <= 2 s); other 10 median **2.811 s** / P95 **4.330 s**.
