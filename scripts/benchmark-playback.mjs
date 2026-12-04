@@ -19,6 +19,10 @@ for (let round = 0; round < 20; round++) {
 }
 const observeSeconds = Number(process.env.BENCH_OBSERVE_SECONDS || 2);
 if (!Number.isFinite(observeSeconds) || observeSeconds < 2 || observeSeconds > 360) throw new Error("Observation must be between 2 and 360 seconds");
+const failPrimary = process.env.BENCH_FAIL_PRIMARY === "1";
+if (failPrimary && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
+  throw new Error("Controlled provider failure requires isolated staging");
+}
 const file = process.argv[2];
 if (!file) throw new Error("Supply a JSONL results file for this release");
 const completed = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
@@ -29,9 +33,17 @@ try {
     if (process.env.BENCH_TITLE && slug !== process.env.BENCH_TITLE) continue;
     if (index >= Number(process.env.BENCH_LIMIT || cases.length)) break;
     if (completed.some(r => r.index === index && r.slug === slug && r.ep === ep)) continue;
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext(failPrimary ? { serviceWorkers: "block" } : {});
     const page = await ctx.newPage();
     const row = { index, slug, ep, utc: new Date().toISOString(), origin, isolatedProvider: provider || null, readiness: [], providers: [], media: [], errors: 0, seeks: [], playback: false };
+    if (failPrimary) {
+      row.injectedPrimaryFailures = 0;
+      await ctx.route(origin + "/api/animeav1/sources?*", route => {
+        row.injectedPrimaryFailures++;
+        return route.fulfill({ status: 503, headers: { "content-type": "application/json", "retry-after": "10" },
+          body: JSON.stringify({ ok: false, unavailable: true }) });
+      });
+    }
     if (process.env.BENCH_DIST) {
       // Replace the changed client scripts in this context. All upstream calls, response
       // statuses, media bytes, CSP and player scripts come from the live site.
