@@ -329,6 +329,65 @@ coalesced startup rejection and late stale rejection coverage. Full app checks,
 tests, 34 gateway/container tests and targeted ESLint pass. Linux deployment and
 hosted latest-fix/cold-start verification are still required before domain cutover.
 
+The v1006 fix was pushed only to the approved isolated staging branch, commit
+`6dfef946578b40772ef959374344a9f0c18f207b`. Linux checks, tests, minified build,
+Docker/media smoke, real Worker/DO/container integration, deploy and readiness
+passed: <https://github.com/JSolanoDev/AnimeTV/actions/runs/37937888617>.
+Deployment version: `3bd9c440-56fc-4e00-865b-26444dedd5ea`.
+After deployment the hosted page loaded v1006, contained one player frame and no
+Supabase SDK/login controls. Selected 904 and Next to 905 decoded at 1080p with
+no media error. Phone-landscape emulation at 844x390 had no horizontal overflow.
+Cancelled provider/feed requests produced AbortError console messages during
+switching; these did not prevent playback. Proof is saved at
+`.cache/cloudflare-staging-supabase-disabled.jpg`. Temporary test tabs/server were
+closed. These are sampled warm checks, not a whole-catalog or cold-start guarantee.
+Daily Cloudflare publishing, production configuration/capacity/cost/rollback and
+cold-start follow-up remain before domain cutover; production and DNS unchanged.
+
+## Production Preparation (October 9)
+
+The v1007 staging commit `5201d632ed3278d6169aa928b14295c2b927daf8`
+passed Linux full checks/tests, the minified build, Docker/native Sharp/media
+smoke, production dry-run and real Worker/DO/container integration:
+<https://github.com/JSolanoDev/AnimeTV/actions/runs/37971698903>.
+The first API health request after an idle period took 3.64 seconds, followed by
+a 0.17-second warm request. This is not proof of a stopped container or a cold
+episode-loading benchmark. All seven schedule filters had populated cards and
+loaded posters; no horizontal overflow at 1920x1080, 2560x1440, 1366x768,
+768x1024, 1024x768, 360x640, 430x932 or 844x390.
+
+A generic Stone Ocean library card incorrectly used its provider's combined
+38-episode inventory to open Part 3. The targeted root/Android card fix bounds
+only known JoJo library cards to their named batch; explicit release/watch
+episode routing remains unchanged. Regression tests and hosted Part 1 navigation
+passed. Screenshot: `.cache/cloudflare-v1007-jojo-routing.jpg`.
+
+`wrangler.production.json` uses a separate Worker and one basic container, with
+the same idle sleep, no DNS permissions or embedded secrets. Its entry point alone
+accepts the live hostnames; the staging host guard and noindex defaults remain.
+Production static preparation omits staging's noindex header, preserving all
+other security and cache headers. The user approved reusing the encrypted
+account-scoped deployment credential for this capped production deployment.
+Its October 16 expiry is unchanged; ongoing automated publishing will require
+authorized renewal before that date. No fixed monthly bill is promised.
+
+The gated production workflow runs on trusted main pushes and successful catalog
+workflow completions. `workflow_run` is necessary because updater commits made
+with GITHUB_TOKEN do not trigger another push workflow. It checks out current
+trusted main, validates the complete matching frontend/backend snapshot, and
+records a commit as deployed only after publishing and hosted readiness pass.
+Repeated completions for that commit skip deployment. Failed or preserved-outage
+updates cannot replace the catalog. Existing Vercel workflows remain for rollback.
+
+The domain is still registered and served through Vercel. Cloudflare DNS zone
+preparation does not switch traffic. The user will sign into Vercel later; before
+changing nameservers, compare the entire existing zone (including MX/TXT/CAA and
+subdomains), preserve a rollback record, confirm Cloudflare production playback,
+then connect the active zone's custom domains and verify TLS/API/media. Do not
+transfer registration or cancel Vercel. Custom domains are dashboard-managed;
+the pinned Wrangler skips publishing custom domains when config routes are absent,
+so routine CI deployment needs no DNS token.
+
 ## Current reference documentation
 
 - Static assets: <https://developers.cloudflare.com/workers/static-assets/>

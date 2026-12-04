@@ -18,7 +18,7 @@ export function createAdultFetcher({ headers, intervalMs = 550, timeoutMs = 2000
   function throwIfUnavailable() {
     if (unavailable) throw unavailable;
   }
-  async function fetchText(url) {
+  async function fetchText(url, { redirect = "follow" } = {}) {
     throwIfUnavailable();
     const scheduledAt = Math.max(Date.now(), nextRequestAt);
     nextRequestAt = scheduledAt + intervalMs;
@@ -28,7 +28,7 @@ export function createAdultFetcher({ headers, intervalMs = 550, timeoutMs = 2000
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetchImpl(url, { headers, redirect: "follow", signal: controller.signal });
+      const response = await fetchImpl(url, { headers, redirect, signal: controller.signal });
       if (response.ok) return await response.text();
       await response.body?.cancel().catch(() => {});
       if ([403, 408, 429].includes(response.status) || response.status >= 500) {

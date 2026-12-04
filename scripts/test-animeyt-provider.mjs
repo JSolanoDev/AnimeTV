@@ -89,6 +89,22 @@ test("missing title, Spanish track and missing episode do not create cascaded lo
   assert.equal(h.calls.length, 1);
 });
 
+test("a missing episode page leaves another episode available on its first request", async () => {
+  const both = episodesPage + episodesPage.replaceAll("1234", "1235").replaceAll("capitulo-1", "capitulo-2").replace("EP 1", "EP 2");
+  for (const status of [404, 410]) {
+    let misses = 0;
+    const {p} = harness({fetchImpl: async url => {
+      if (url.includes("/tv/")) return new Response(both);
+      if (url.includes("capitulo-1")) { misses++; return new Response(null, {status}); }
+      return new Response(url.includes("/anime/") ? episodePage : containerPage);
+    }});
+    assert.equal(await p.sources(request), null);
+    assert.equal(await p.sources(request), null);
+    assert.equal(misses, 1);
+    assert.equal((await p.sources({...request, episode: 2})).sources[0].videoUrl, video);
+  }
+});
+
 test("source cache expires quickly while static episode/container pages are reused", async () => {
   const h = harness();
   await h.p.sources(request);
@@ -198,6 +214,10 @@ test("episode normalization retains AnimeYT's verified identity instead of a syn
   assert.equal(options[0].verifiedAt, source.verifiedAt);
   const oldProvider = sandbox.normalizeEpisodeSourceOptions({ videoUrl: video, provider: "AnimeAV1", sourceOptions: [{ ...source, id: "animeav1-direct", verifiedPlayable: false }] });
   assert.equal(oldProvider[0].id, "direct", "unverified legacy provider normalization is unchanged");
+  const selected = { id: "animeav1-hls", type: "direct", videoUrl: video, siteUrl: "https://provider.test/series/episode", verifiedPlayable: false };
+  const promoted = sandbox.normalizeEpisodeSourceOptions({ videoUrl: video, selectedSourceId: selected.id, sourceOptions: [selected] });
+  assert.equal(promoted[0].id, selected.id, "promoting a selected direct stream must preserve its probe identity");
+  assert.equal(promoted[0].siteUrl, selected.siteUrl);
   const verifiedProvider = sandbox.normalizeEpisodeSourceOptions({ videoUrl: video, provider: "AnimeAV1", sourceOptions: [{ ...source, id: "animeav1-direct" }] });
   assert.equal(verifiedProvider[0].id, "animeav1-direct", "verified sources retain their identity and health");
   assert.equal(verifiedProvider[0].verifiedAt, source.verifiedAt);

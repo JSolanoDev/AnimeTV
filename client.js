@@ -173,7 +173,7 @@ const PLAYBACK_SCRAPERS = [
   {
     id: "jkanime",
     name: "JKAnime Backup",
-    desc: "Backup embeds requested after an AnimeAV1 miss or playback failure.",
+    desc: "Optional backup. Enable to try JKAnime when another source fails.",
     endpoint: "/api/jkanime/sources",
     health: "/api/jkanime/health"
   },
@@ -331,7 +331,7 @@ const state = {
   anipubFallbackCache: readAniPubFallbackCache(),
   localSources: [],
   customSources: JSON.parse(localStorage.getItem("animetv-custom-sources") || "[]"),
-  scraperEnabled: { animeneon: true, animeav1: true, ...JSON.parse(localStorage.getItem("zenkaitv-scrapers") || "{}") },
+  scraperEnabled: { animeneon: true, animeav1: true, jkanime: false, ...JSON.parse(localStorage.getItem("zenkaitv-scrapers") || "{}") },
   // Compact (collapsed) icon rail is the DEFAULT; expand to reveal labels.
   sidebarCollapsed: localStorage.getItem("animetv-sidebar-collapsed") !== "false",
   apiStatus: {
@@ -697,8 +697,8 @@ function updateFilterButtons() {
     buttons.forEach((btn, index) => {
       const f = filters[index];
       if (f && btn) {
-        btn.dataset.filter = f.id;
-        btn.textContent = f.label;
+        if (btn.dataset.filter !== f.id) btn.dataset.filter = f.id;
+        if (btn.textContent !== f.label) btn.textContent = f.label;
         btn.classList.toggle("is-selected", state.filter === f.id);
       }
     });
@@ -706,7 +706,7 @@ function updateFilterButtons() {
 }
 
 function applyAppLanguage() {
-  document.documentElement.lang = state.appLanguage;
+  if (document.documentElement.lang !== state.appLanguage) document.documentElement.lang = state.appLanguage;
   // Scoped to .main-nav on purpose. These used to be bare [data-route="..."]
   // selectors, and <body> also carries data-route - so querySelector returned the
   // BODY (it comes first in document order) and wrote the label into the body's
@@ -714,7 +714,8 @@ function applyAppLanguage() {
   // page. The :not(.brand) guard shows this was known about; it just missed body.
   const navLabel = (route, key) => {
     const link = document.querySelector(`.main-nav [data-route="${route}"]`);
-    if (link?.lastChild) link.lastChild.textContent = ` ${t(key)}`;
+    const label = ` ${t(key)}`;
+    if (link?.lastChild && link.lastChild.textContent !== label) link.lastChild.textContent = label;
   };
   navLabel("home", "navHome");
   navLabel("library", "navSearch");
@@ -751,11 +752,12 @@ function applyAppLanguage() {
 
 function setText(selector, key) {
   const node = document.querySelector(selector);
-  if (node) node.textContent = t(key);
+  const label = t(key);
+  if (node && node.textContent !== label) node.textContent = label;
 }
 
 function setPlaceholder(input, key) {
-  if (input) input.placeholder = t(key);
+  if (input && input.placeholder !== t(key)) input.placeholder = t(key);
 }
 
 function resetCatalogModeControls() {
@@ -941,21 +943,22 @@ function replaceRegularCatalog(items = [], tier = "full") {
               || parseEpisodeNumber(currentTarget.episodeNumber) !== routedEpisodeNumber
             ) return;
 
-            const previousMatches = selectedEpisodeMatchesTarget(open, selected, routedTarget);
-            if (!applyOpenTarget(open, routedTarget)) return;
-            const restored = state.activeEpisode;
-            if (!selectedEpisodeMatchesTarget(open, restored, routedTarget)) return;
-
-            // A lightweight row may already have started its sole (latest)
-            // episode. Switch through the normal selection path so stale source
-            // lookups are invalidated before the requested episode auto-plays.
-            if (!previousMatches) {
-              selectEpisodeByPosition(restored.seasonIndex, restored.episodeIndex, true);
+            if (!state.playIntent) return;
+            const current = state.activeEpisode;
+            if (selectedEpisodeMatchesTarget(open, current, currentTarget)) {
+              // The current episode owns its in-flight media checks. A catalog
+              // placeholder for the same episode has none of that state.
+              applyOpenTarget(open, currentTarget, null, current);
+              renderEpisodeList(open);
+              syncWatchHeading(open, state.activeEpisode?.season || null);
+              refreshFocusables();
               return;
             }
-            renderEpisodeList(open);
-            syncWatchHeading(open, restored.season || null);
-            refreshFocusables();
+            if (state.activeEpisode !== selected || !applyOpenTarget(open, currentTarget)) return;
+            const restored = state.activeEpisode;
+            if (selectedEpisodeMatchesTarget(open, restored, currentTarget)) {
+              selectEpisodeByPosition(restored.seasonIndex, restored.episodeIndex, true);
+            }
             return;
           }
 
@@ -1078,7 +1081,7 @@ function applyServerCatalog(serverCatalog = [], label = "ZenkaiTV API") {
   writeResponseCache("main-catalog", regularCatalogSnapshot());
   setSourceStatus(catalogStatusLabel(label, state.shows));
   render();
-  scheduleVisibleMetadataWarm(buildLatestEpisodesList(HOME_INITIAL_CARD_LIMIT), HOME_INITIAL_CARD_LIMIT);
+  scheduleVisibleMetadataWarm();
   scheduleHomeRailExpansion();
   return true;
 }
@@ -1088,7 +1091,7 @@ function scheduleDeferredServerCatalogRefresh(delayMs = 1500) {
   const events = ["pointerdown", "keydown", "wheel", "touchstart"];
   const cleanup = () => events.forEach((event) => window.removeEventListener(event, startRefresh, true));
   const refresh = async () => {
-    const serverCatalog = await timedRequest("ZenkaiTV metadata API", () => fetchLocalMetadataCatalog()).catch(() => []);
+    const serverCatalog = await timedRequest("ZenkaiTV metadata API", () => fetchLocalMetadataCatalog("low")).catch(() => []);
     if (serverCatalog.length) {
       applyServerCatalog(serverCatalog);
       return;
@@ -1137,7 +1140,7 @@ async function loadAnimeSources() {
     resetCarouselIndexForFreshCatalog();
     setSourceStatus(catalogStatusLabel("Cached ZenkaiTV catalog", cachedCatalog));
     render();
-    scheduleVisibleMetadataWarm(buildLatestEpisodesList(HOME_INITIAL_CARD_LIMIT), HOME_INITIAL_CARD_LIMIT);
+    scheduleVisibleMetadataWarm();
     return true;
   };
   let hasInitialCatalog = !preferBootstrap && installCachedCatalog();
@@ -1164,7 +1167,7 @@ async function loadAnimeSources() {
       setSourceStatus(catalogStatusLabel("ZenkaiTV bootstrap", bootstrapCatalog));
       render();
       hasInitialCatalog = true;
-      scheduleVisibleMetadataWarm(buildLatestEpisodesList(HOME_INITIAL_CARD_LIMIT), HOME_INITIAL_CARD_LIMIT);
+      scheduleVisibleMetadataWarm();
     }
   }
 
@@ -1179,7 +1182,7 @@ async function loadAnimeSources() {
     return;
   }
 
-  const serverCatalog = await timedRequest("ZenkaiTV metadata API", () => fetchLocalMetadataCatalog()).catch(() => []);
+  const serverCatalog = await timedRequest("ZenkaiTV metadata API", () => fetchLocalMetadataCatalog(hasInitialCatalog ? "low" : "auto")).catch(() => []);
   if (applyServerCatalog(serverCatalog)) return;
 
   state.apiStatus.metadata = "Unavailable";
@@ -1268,7 +1271,7 @@ async function loadDirectCatalogFallback() {
     writeResponseCache("direct-catalog", merged);
     writeResponseCache("main-catalog", merged);
     setSourceStatus(catalogStatusLabel("Jikan", merged));
-    scheduleVisibleMetadataWarm(buildLatestEpisodesList(HOME_INITIAL_CARD_LIMIT), HOME_INITIAL_CARD_LIMIT);
+    scheduleVisibleMetadataWarm();
   } else {
     state.apiStatus.direct = "Offline";
     if (!state.shows.length) replaceRegularCatalog(fallbackShows);
@@ -1505,12 +1508,12 @@ async function loadExternalSources() {
   }
 }
 
-async function fetchLocalMetadataCatalog() {
+async function fetchLocalMetadataCatalog(priority = "auto") {
   if (location.protocol === "file:") return [];
   // The complete catalog is a multi-megabyte response. It is served from the
   // shared cache now, but the longer timeout still protects viewers on a slow
   // connection and remains off the critical first-paint path.
-  const response = await fetchWithTimeout(LOCAL_METADATA_ENDPOINT, {}, 20000);
+  const response = await fetchWithTimeout(LOCAL_METADATA_ENDPOINT, { priority }, 20000);
   if (!response.ok) throw new Error("ZenkaiTV metadata API unavailable");
   const payload = await response.json();
   const rawItems = Array.isArray(payload)
@@ -2144,7 +2147,7 @@ function catalogStatusLabel(sourceLabel, shows = []) {
 function refreshCatalogStatus() {
   if (typeof AdultMode === "undefined") return;
   if (AdultMode.isEnabled()) {
-    const adultShows = state.shows.filter((s) => s?.adultSource || AdultMode.isAdultContent(s));
+    const adultShows = AdultMode.filterCatalog(state.shows);
     const name = (typeof AdultSourceRegistry !== "undefined" && AdultSourceRegistry.isConfigured())
       ? `${AdultSourceRegistry.get().name} adult catalog`
       : "Adult catalog";
@@ -2400,12 +2403,18 @@ function observeLibraryScrollSentinel(sentinel) {
   if (!libraryFallbackScrollWired) {
     libraryFallbackScrollWired = true;
     let scrollFrame = 0;
-    libraryGrid.addEventListener("scroll", () => {
+    const checkNearEnd = () => {
       if (scrollFrame) return;
       scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = 0;
         requestNextLibraryBatch();
       });
+    };
+    libraryGrid.addEventListener("scroll", checkNearEnd, { passive: true });
+    window.addEventListener("scroll", checkNearEnd, { passive: true });
+    window.addEventListener("resize", () => {
+      if (libraryScrollSentinel) observeLibraryScrollSentinel(libraryScrollSentinel);
+      checkNearEnd();
     }, { passive: true });
   }
 }
@@ -2536,12 +2545,7 @@ function catalogShows() {
   if (typeof AdultMode === "undefined") return state.shows;
   const filtered = AdultMode.filterCatalog(state.shows);
   if (!AdultMode.isEnabled()) return filtered;
-  // When adult mode is enabled, we want to show all adult content including UnderHentai
-  // The filter below was previously filtering for only UnderHentai shows, but now we should show all adult content
-  return filtered
-    .filter((show) => show?.adultSource === "UnderHentai" || show?.source === "UnderHentai" || AdultMode.isAdultContent(show))
-    .slice()
-    .sort(compareAdultShows);
+  return filtered.sort(compareAdultShows);
 }
 
 function isolateAdultSourceMetadata(show) {
@@ -2582,25 +2586,18 @@ function adultCinematicTitles(show = {}) {
 }
 
 function adultCinematicCacheKey(show = {}) {
-  const title = normalizeMatchTitle(adultCinematicTitles(show)[0] || show.id || "adult-title");
-  return `adult-cinematic-art:v3:${title}:${show.year || ""}`;
+  const identity = [show.adultSource, show.id || show.adultId || show.slug, AdultSourceAdapter.titleKey(show.title), show.year];
+  return 'adult-cinematic-art:v4:' + JSON.stringify(identity);
 }
 
 function adultArtworkCandidate(show, candidate, year = 0) {
-  const normalizeAdultArtworkTitle = (value) => normalizeMatchTitle(value)
-    .replace(/\b(?:the\s+)?animation\b/g, " ")
-    .replace(/\b(?:ova|ona)\b$/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const showTitles = adultCinematicTitles(show).map(normalizeAdultArtworkTitle).filter(Boolean);
-  const candidateTitles = animeTitleCandidates(candidate).map(normalizeAdultArtworkTitle).filter(Boolean);
-  const exactSourceTitle = showTitles.some((showTitle) => candidateTitles.includes(showTitle));
-  const score = exactSourceTitle ? 112 : titleMatchScore(show, candidate);
-  if (score < 100) return 0;
+  const titles = adultCinematicTitles(show).map(AdultSourceAdapter.titleKey).filter(Boolean);
+  const candidates = animeTitleCandidates(candidate).map(AdultSourceAdapter.titleKey);
+  if (!titles.some(title => candidates.includes(title))) return 0;
   const showYear = Number(show.year || 0);
   const candidateYear = Number(year || 0);
-  if (showYear && candidateYear && Math.abs(showYear - candidateYear) > 4) return 0;
-  return score;
+  if (showYear && candidateYear && Math.abs(showYear - candidateYear) > 1) return 0;
+  return 112;
 }
 
 function applyAdultCinematicArtwork(show, artwork = {}) {
@@ -2712,7 +2709,7 @@ async function findAdultCinematicArtwork(show, title) {
 async function hydrateAdultCinematicArtwork(show) {
   if (!isAdultCatalogShow(show)) return show;
   const titles = adultCinematicTitles(show);
-  const queryKey = titles.map(normalizeMatchTitle).join("|");
+  const queryKey = titles.map(AdultSourceAdapter.titleKey).filter(Boolean).join("|");
   if (!queryKey || (show._adultCinematicResolved && show._adultCinematicQueryKey === queryKey)) return show;
   const flightKey = `${show.id || show.adultId || queryKey}:${queryKey}`;
   if (adultCinematicFlights.has(flightKey)) return adultCinematicFlights.get(flightKey);
@@ -2804,20 +2801,19 @@ async function loadAdultCatalog(force = false) {
     render();
     return [];
   }
+  const isSourceItem = (item) => typeof AdultMode !== "undefined" && AdultMode.isSourceContent(item);
   if (adultCatalogLoadingPromise) return adultCatalogLoadingPromise;
   if (!force && adultCatalogLoadedAt && Date.now() - adultCatalogLoadedAt < 5 * 60 * 1000) {
-    const loadedItems = state.shows.filter((item) => item?.isAdult === true);
+    const loadedItems = state.shows.filter(isSourceItem);
     if (loadedItems.length) return loadedItems;
   }
   const adapter = AdultSourceRegistry.get();
-  const cacheKey = `adult-catalog:${adapter.name}:multi-source-v14`;
+  const cacheKey = `adult-catalog:${adapter.name}:multi-source-v15`;
   const applyAdultItems = (items = [], labelPrefix = adapter.name) => {
     const adultItems = Array.isArray(items)
-      ? items.filter((item) => item?.isAdult === true).map(isolateAdultSourceMetadata)
+      ? items.filter(isSourceItem).map(isolateAdultSourceMetadata)
       : [];
-    const regularItems = state.shows.filter((item) =>
-      typeof AdultMode === "undefined" ? item?.adultSource !== adapter.name : !AdultMode.isAdultContent(item)
-    );
+    const regularItems = state.shows.filter((item) => !isSourceItem(item));
     state.shows = [...regularItems, ...adultItems];
     if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
       state.isLoadingCatalog = false;
@@ -2833,11 +2829,12 @@ async function loadAdultCatalog(force = false) {
     let cachedItems = readResponseCache(cacheKey, CATALOG_CACHE_TTL);
     if (!cachedItems?.length) cachedItems = await readDurableAdultCatalog(cacheKey);
     if (cachedItems?.length) applyAdultItems(cachedItems, `Cached ${adapter.name}`);
+    adapter.restoreCatalog?.(state.shows.filter(isSourceItem));
 
     try {
       const items = await adapter.listLatest(1, { refresh: force });
       const adultItems = applyAdultItems(items);
-      if (adultItems.length) {
+      if (adultItems.length && adapter.catalogRefreshComplete !== false) {
         adultCatalogLoadedAt = Date.now();
         const storedDurably = await writeDurableAdultCatalog(cacheKey, adultItems);
         if (!storedDurably) writeResponseCache(cacheKey, adultItems);
@@ -2848,9 +2845,7 @@ async function loadAdultCatalog(force = false) {
       return adultItems;
     } catch (error) {
       console.warn("Adult catalog could not load:", error);
-      const visibleAdultItems = state.shows.filter((item) =>
-        typeof AdultMode !== "undefined" && AdultMode.isAdultContent(item)
-      );
+      const visibleAdultItems = state.shows.filter(isSourceItem);
       const adultItems = visibleAdultItems.length
         ? visibleAdultItems
         : (cachedItems?.length ? applyAdultItems(cachedItems, `Cached ${adapter.name}`) : []);
@@ -2863,6 +2858,7 @@ async function loadAdultCatalog(force = false) {
     }
   })().finally(() => {
     adultCatalogLoadingPromise = null;
+    if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) render();
   });
   return adultCatalogLoadingPromise;
 }
@@ -3160,8 +3156,12 @@ const _animeAv1CatalogSearchDone = new Set();
 const _animeAv1CatalogSearchMatches = new Map();
 
 function animeAv1CatalogSlugForShow(show = {}) {
+  return animeAv1ProviderSlugForShow(show).toLowerCase();
+}
+
+function animeAv1ProviderSlugForShow(show = {}) {
   const idSlug = String(show.id || "").match(/^animeav1-(.+)$/i)?.[1] || "";
-  return String(show.animeAv1Slug || show._av1Slug || idSlug).trim().toLowerCase();
+  return String(show.animeAv1Slug || show._av1Slug || idSlug).trim();
 }
 
 function animeAv1LatestEpisodeIdentity(item = {}) {
@@ -3600,15 +3600,9 @@ function latestEpisodeReleases(limit = HOME_CARD_LIMIT) {
 
 function adultSourceOrderedShows(limit = HOME_CARD_LIMIT) {
   if (typeof AdultMode === "undefined") return [];
-  const filtered = AdultMode.filterCatalog(visibleShows());
   if (!AdultMode.isEnabled()) return [];
-  
-  // When adult mode is enabled, we want to show all adult content including UnderHentai
-  return filtered
-    .filter(show => show.adultSource === "UnderHentai" || show.source === "UnderHentai" || AdultMode.isAdultContent(show))
-    .slice()
-    .sort(compareAdultShows)
-    .slice(0, limit);
+  // visibleShows already applies provenance, release order, search and genre.
+  return visibleShows().slice(0, limit);
 }
 
 // ── AnimeAV1 "Últimos Episodios" feed ─────────────────────────────────────────
@@ -3714,6 +3708,37 @@ function registerAv1Show(show) {
   return state.av1Shows.get(show.id);
 }
 
+function jojoLatestReleaseCard(show) {
+  const scope = typeof SeasonNormalization !== "undefined" ? SeasonNormalization.jojoEntryScope?.(show) : null;
+  if (!scope || ![6, 7].includes(scope.seasonNumber)) return show;
+  const providerEpisodeId = parseEpisodeNumber(show._av1ProviderEpisode ?? show._av1Episode ?? show.episode);
+  if (!(providerEpisodeId > scope.offset)) return show;
+  if (scope.seasonNumber === 7) {
+    const current = jojoPartShow(show, 1) || show;
+    return { ...show, ...current, routeSlug: getShowSlug(current),
+      title: "JoJo no Kimyou na Bouken: Steel Ball Run",
+      romajiTitle: "JoJo no Kimyou na Bouken: Steel Ball Run",
+      episode: providerEpisodeId, latestAiredEp: providerEpisodeId,
+      sourceEpisodeCount: providerEpisodeId,
+      _av1Episode: providerEpisodeId, _av1ProviderEpisode: providerEpisodeId,
+      _av1Slug: show._av1Slug || show.animeAv1Slug || "",
+      lastEpisodeAt: show.lastEpisodeAt || "",
+      canonicalSeasonNumber: 7, canonicalSeasonPart: null };
+  }
+  const resolved = resolveJojoOpenTarget(show, { episodeNumber: providerEpisodeId - scope.offset,
+    seasonNumber: scope.seasonNumber });
+  const current = resolved?.show || show;
+  const currentScope = SeasonNormalization.jojoEntryScope(current);
+  const episode = providerEpisodeId - currentScope.offset;
+  if (!(episode > 0 && episode <= currentScope.count)) return show;
+  // Keep the provider's absolute ID while naming the batch users will open.
+  return { ...show, ...current, episode, latestAiredEp: episode, _av1Episode: episode,
+    sourceEpisodeCount: episode,
+    _av1ProviderEpisode: providerEpisodeId, _av1Slug: show._av1Slug || show.animeAv1Slug || "",
+    canonicalSeasonNumber: scope.seasonNumber, canonicalSeasonPart: currentScope.partNumber,
+    lastEpisodeAt: show.lastEpisodeAt || "" };
+}
+
 function buildAnimeAv1ReleaseCards(limit = HOME_CARD_LIMIT, { applyUiFilters = true } = {}) {
   const av1 = state.av1Latest || [];
   if (!av1.length) return [];
@@ -3772,6 +3797,7 @@ function buildAnimeAv1ReleaseCards(limit = HOME_CARD_LIMIT, { applyUiFilters = t
       card.broadcastTime = item.broadcastTime;
       card.broadcastTimezone = item.broadcastTimezone;
     }
+    card = typeof jojoLatestReleaseCard === "function" ? jojoLatestReleaseCard(card) : card;
     const titleKey = titleKeyOf(card);
     if (usedIds.has(card.id) || (titleKey && usedTitles.has(titleKey))) continue;
     if (typeof AdultMode !== "undefined" && !AdultMode.matchesActiveCatalog(card)) continue;
@@ -3925,6 +3951,7 @@ function buildLatestEpisodesList(limit = HOME_CARD_LIMIT) {
   };
   const add = (show) => {
     if (!show || list.length >= limit) return;
+    show = typeof jojoLatestReleaseCard === "function" ? jojoLatestReleaseCard(show) : show;
     const id = String(show.id || "");
     const titleKey = titleKeyOf(show);
     if ((id && usedIds.has(id)) || (titleKey && usedTitles.has(titleKey))) return;
@@ -4012,7 +4039,7 @@ async function loadAnimeAv1Latest(force = false) {
         // delayed by scheduleVisibleMetadataWarm so it cannot compete with
         // the hero and first visible row during Speed Index measurement.
         render();
-        scheduleVisibleMetadataWarm(buildLatestEpisodesList(HOME_INITIAL_CARD_LIMIT), HOME_INITIAL_CARD_LIMIT);
+        scheduleVisibleMetadataWarm();
       }
     } catch (e) {
       console.warn("Failed to load av1-latest cache:", e);
@@ -4046,7 +4073,7 @@ async function loadAnimeAv1Latest(force = false) {
       if (isChanged) {
         resetReleaseCarouselLineup();
         render();   // repaint the rail in AnimeAV1 order
-        scheduleVisibleMetadataWarm(buildLatestEpisodesList(HOME_INITIAL_CARD_LIMIT), HOME_INITIAL_CARD_LIMIT);
+        scheduleVisibleMetadataWarm();
       }
     }
   } catch (err) {
@@ -4056,16 +4083,10 @@ async function loadAnimeAv1Latest(force = false) {
   }
 }
 
-// Serve the best AniList cover variant. IMPORTANT: AniList's largest cover is
-// served at `/cover/large/` (the `extraLarge` field returns that same URL) — there
-// is NO `/cover/extraLarge/` path, so forcing it 404s every cover. We only upgrade
-// the small `medium` thumbnail to `large`, which always exists.
+// AniList cover sizes can have different filenames. Use the catalog URL verbatim.
 function hqImage(url) {
   const u = String(url || "").trim();
   if (!u) return u;
-  if (u.includes("anilist.co") || u.includes("anilistcdn")) {
-    return u.replace("/cover/medium/", "/cover/large/");
-  }
   // AnimeAV1: the /covers/ image is ~2x the resolution of the /thumbnails/ still.
   if (u.includes("cdn.animeav1.com")) {
     return u.replace("/thumbnails/", "/covers/");
@@ -4498,6 +4519,7 @@ function getWatchPosterArtwork(show = {}, season = null) {
   season = season || {};
   const rawCandidates = [
     show.adultPortraitCover,
+    typeof SeasonNormalization !== "undefined" ? SeasonNormalization.diamondEntryScope?.(show)?.posterUrl : "",
     curatedDottoKoniArtwork(show)?.poster,
     // TMDB key art first, season-specific before show-wide. It is 2000x3000 where
     // the scraped cover is 225x350 and the AniList one 460x690, so leading with
@@ -4540,7 +4562,9 @@ function artworkShowIdentity(show = {}) {
 function stableArtworkCandidates(show, candidates, role) {
   const identity = artworkShowIdentity(show);
   const key = `${role}:${identity}`;
-  const previous = stableArtworkChoices.get(key);
+  const diamondPoster = role === "poster" && typeof SeasonNormalization !== "undefined"
+    ? SeasonNormalization.diamondEntryScope?.(show)?.posterUrl : "";
+  const previous = diamondPoster || stableArtworkChoices.get(key);
   const valid = (url) => url && !isArtworkLowQuality(url, role)
     && (typeof ImageResolver === "undefined" || !ImageResolver.isImageFailed(url));
   const choices = [...new Set([previous, ...candidates].filter(valid))];
@@ -4555,6 +4579,7 @@ function getCardPosterCandidates(show = {}) {
   const curated = curatedDottoKoniArtwork(show);
   const candidates = [
     show.adultPortraitCover,
+    typeof SeasonNormalization !== "undefined" ? SeasonNormalization.diamondEntryScope?.(show)?.posterUrl : "",
     curated?.poster,
     show.tmdbSeasonPoster,
     show.tmdbPoster,
@@ -4712,6 +4737,7 @@ function underHentaiBackdropCandidates(show = {}, season = null) {
 
 const HELL_MODE_WATCH_BACKDROP = "https://image.tmdb.org/t/p/original/gf62V8UBVBMFPpD9yI0UFvkFvq2.jpg";
 const STEEL_BALL_RUN_WATCH_BACKDROP = "https://image.tmdb.org/t/p/original/4ATJwDwspxLCYEZaRbCpIyxd7Wo.jpg";
+const NIA_LISTON_WATCH_BACKDROP = "https://image.tmdb.org/t/p/original/5obfnImCRn0LzQnRb4jxuCJRlxd.jpg";
 
 const DOTTO_KONI_ARTWORK = Object.freeze({
   poster: "https://image.tmdb.org/t/p/original/3INoBmgKVIhs3VJ0zCPd7WOrk1Q.jpg",
@@ -4727,6 +4753,13 @@ function curatedDottoKoniArtwork(show = {}) {
 }
 
 function curatedWatchBackdrop(show = {}) {
+  // Exact identity only: the older pinned backdrop is 1320x743; this is the
+  // same series' 1919x1080 original, not an enlarged banner or episode still.
+  const niaListon = Number(show.anilistId) === 206949 || Number(show.malId) === 63382
+    || Number(show.tmdbId) === 312850;
+  if (niaListon && !isAdultCatalogShow(show)) return pickImage([NIA_LISTON_WATCH_BACKDROP]) || "";
+  const diamond = typeof SeasonNormalization !== "undefined" ? SeasonNormalization.diamondEntryScope?.(show) : null;
+  if (diamond?.backdropPath) return pickImage([`https://image.tmdb.org/t/p/original${diamond.backdropPath}`]) || "";
   // Also correct franchise artwork restored from an older client cache.
   const steelBallRun = [show.catalogAnimeId, show.id].some((id) =>
     /(?:^|-)animeav1-steel-ball-run-jojo-no-kimyou-na-bouken$/.test(String(id || "")))
@@ -5083,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1007";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1050";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5320,13 +5353,21 @@ function renderCarousel() {
       }
     }
   }
-  if (art) {
+  if (art && deliveredArt) {
     let lcp = document.getElementById("lcpPreload");
-    if (!lcp) { lcp = document.createElement("link"); lcp.id = "lcpPreload"; lcp.rel = "preload"; lcp.as = "image"; lcp.fetchPriority = "high"; document.head.appendChild(lcp); }
+    const addPreload = !lcp;
+    if (!lcp) {
+      lcp = document.createElement("link");
+      lcp.id = "lcpPreload";
+      lcp.rel = "preload";
+      lcp.as = "image";
+      lcp.fetchPriority = "high";
+    }
     // Preload the exact same canonical file used by both visual layers.
     lcp.removeAttribute("imagesrcset");
     lcp.removeAttribute("imagesizes");
     lcp.href = deliveredArt;
+    if (addPreload) document.head.appendChild(lcp);
   }
   carouselTitle.textContent = getShowTitle(show);
   carouselText.textContent = simpleCarouselText(show);
@@ -5627,6 +5668,8 @@ function advanceArtworkCandidate(img) {
     img.removeAttribute("sizes");
     img.style.display = "";
     img.style.opacity = "";
+    img.classList.remove("img-ready");
+    img.closest(".thumb-art, .ep-thumb, .release-poster")?.classList.remove("img-ready");
     img.src = next;
     return true;
   }
@@ -6829,10 +6872,12 @@ function findShowBySlugOrId(value) {
     const aniListId = /^\d+$/.test(rawAniListId) ? rawAniListId : "";
     const malId = String(matchingRelation?.malId || surrogateMalId || "");
     show = state.shows.find((entry) =>
+      (typeof SeasonNormalization === "undefined" || !SeasonNormalization.jojoEntryScope?.(matchingRelation)
+        || franchiseEntryMatches(matchingRelation, entry)) && (
       (aniListId && String(entry?.anilistId || "") === aniListId)
       || (malId && String(entry?.malId || "") === malId)
       || (aniListId && String(entry?.id || "") === `anilist-${aniListId}`)
-      || (malId && String(entry?.id || "") === `jikan-${malId}`)
+      || (malId && String(entry?.id || "") === `jikan-${malId}`))
     );
     if (show) return show;
   }
@@ -8811,6 +8856,8 @@ function hasFastPreferredPlaybackSource(episode) {
   return getEpisodePlaybackSources(episode).some(isFastPreferredPlaybackSource);
 }
 
+const pendingPlaybackPromotions = new Map();
+
 async function attachPlaybackSourceOptions(show, episode, seasonNumber = 1, options = {}) {
   if (!show || !episode) return episode;
   const episodeNumber = getCanonicalEpisodeNumber(episode, 1);
@@ -8891,58 +8938,63 @@ async function attachPlaybackSourceOptions(show, episode, seasonNumber = 1, opti
       .then(() => updateServerCheck(key, def.match));
   };
 
-  let animeNeonLookup = null;
-  const ensureAnimeNeonLookup = () => {
-    if (animeNeonLookup) return animeNeonLookup;
+  const lookupOptions = { priority: options.eagerFallbacks ? "high" : "auto" };
+  const lookupAnimeNeon = () => {
     if (isScraperEnabled("animeneon")) {
-      animeNeonLookup = runLookup("animeneon", "AnimeNeon", () => attachAnimeNeonSources(show, episode));
-    } else {
-      episode.animeNeonSourcesChecked = true;
-      episode.serverChecks.animeneon = "notfound";
-      animeNeonLookup = Promise.resolve();
+      return runLookup("animeneon", "AnimeNeon", () => attachAnimeNeonSources(show, episode, lookupOptions));
     }
-    return animeNeonLookup;
+    episode.animeNeonSourcesChecked = true;
+    episode.serverChecks.animeneon = "notfound";
   };
-
-  let animeAv1Lookup = null;
-  const ensureAnimeAv1Lookup = () => {
-    if (animeAv1Lookup) return animeAv1Lookup;
+  const lookupAnimeAv1 = () => {
     if (isScraperEnabled("animeav1")) {
-      animeAv1Lookup = runLookup("animeav1", "AnimeAV1", () => attachAnimeAv1Sources(show, episode));
-      return animeAv1Lookup;
+      return runLookup("animeav1", "AnimeAV1", () => attachAnimeAv1Sources(show, episode, lookupOptions));
     }
     episode.animeAv1SourcesChecked = true;
     episode.serverChecks.animeav1 = "notfound";
-    animeAv1Lookup = Promise.resolve();
-    return animeAv1Lookup;
   };
-
   const preferHls = shouldPreferHlsLookup(show, episode);
   const preferUpnShare = preferHls || shouldPreferUpnShareLookup(show, episode);
-  const firstLookup = (async () => {
-    if (preferHls) {
-      await ensureAnimeAv1Lookup();
-      if (getEpisodePlaybackSources(episode).some((source) => isAnimeAv1Source(source) && isFastPreferredPlaybackSource(source))) return;
-    }
-    if (typeof animeYTTarget === "function" && animeYTTarget(show, episode)) {
-      await runLookup("animeyt", "AnimeYT", () => attachAnimeYTSources(show, episode));
-      if (getEpisodePlaybackSources(episode).some((source) => isAnimeYTSource(source) && isFastPreferredPlaybackSource(source))) return;
-    }
-    return preferHls ? ensureAnimeNeonLookup() : preferUpnShare ? ensureAnimeAv1Lookup() : ensureAnimeNeonLookup();
-  })();
+  const providers = [];
+  if (preferHls) providers.push(lookupAnimeAv1);
+  if (typeof animeYTTarget === "function" && animeYTTarget(show, episode)) {
+    providers.push(() => runLookup("animeyt", "AnimeYT", () => attachAnimeYTSources(show, episode, lookupOptions)));
+  }
+  if (preferHls) providers.push(lookupAnimeNeon);
+  else if (preferUpnShare) providers.push(lookupAnimeAv1, lookupAnimeNeon);
+  else providers.push(lookupAnimeNeon, lookupAnimeAv1);
   const primaryReady = () => getEpisodePlaybackSources(episode).some((source) => (
-    (isAnimeYTSource(source) || (preferUpnShare ? isAnimeAv1Source(source) : isAnimeNeonSource(source)))
-    && (!preferUpnShare || isFastPreferredPlaybackSource(source))
+    (isAnimeYTSource(source) || (preferUpnShare ? isAnimeAv1Source(source) : isAnimeNeonSource(source))
+      || (preferHls && isAnimeNeonSource(source)))
+    && (isFastPreferredPlaybackSource(source) || (!preferUpnShare && isAnimeNeonSource(source)))
   ));
-  const ensureSecondLookup = preferUpnShare ? ensureAnimeNeonLookup : ensureAnimeAv1Lookup;
+  // Each provider belongs to one lookup. A slow primary keeps running while an
+  // explicit Play can try the next exact match after its head start.
+  const discover = async () => {
+    while (providers.length) {
+      const lookup = providers.shift();
+      await lookup();
+      if (primaryReady()) return;
+    }
+  };
+  const backupEligibleAt = Date.now() + SOURCE_EAGER_FALLBACK_DELAY_MS;
+  const first = discover();
+  let second;
+  const prioritize = () => {
+    if (second) return;
+    lookupOptions.priority = "high";
+    second = Promise.race([first, wait(Math.max(0, backupEligibleAt - Date.now()))]).then(() => {
+      if (providers.length && !primaryReady()) return discover();
+    });
+  };
+  pendingPlaybackPromotions.set(lookupKey, prioritize);
+  if (options.eagerFallbacks) prioritize();
   const primaryLookup = (async () => {
-    if (options.eagerFallbacks) {
-      await Promise.race([firstLookup, wait(SOURCE_EAGER_FALLBACK_DELAY_MS)]);
-      if (!primaryReady()) ensureSecondLookup();
-      await Promise.allSettled([firstLookup, animeNeonLookup, animeAv1Lookup].filter(Boolean));
-    } else {
-      await firstLookup;
-      if (!primaryReady()) await ensureSecondLookup();
+    try {
+      await first;
+      await second;
+    } finally {
+      if (pendingPlaybackPromotions.get(lookupKey) === prioritize) pendingPlaybackPromotions.delete(lookupKey);
     }
 
     if (!preferUpnShare && getEpisodePlaybackSources(episode).some(isAnimeNeonSource)) {
@@ -9195,11 +9247,14 @@ function schedulePlaybackSourceOptions(show, episode, seasonNumber = 1, options 
   if (episode.sourceOptionsChecked === lookupKey && episode.playbackSourceLookupComplete) {
     return withAutoReplay(Promise.resolve(episode));
   }
-  if (sourceOptionsBackgroundLookups.has(lookupKey)) {
-    return withAutoReplay(sourceOptionsBackgroundLookups.get(lookupKey));
-  }
+  // Share the first usable result before waiting for the entire server sweep.
+  const eagerFallbacks = !options.backgroundWarmup && Boolean(options.eagerFallbacks || options.autoReplay || state.playIntent);
+  if (eagerFallbacks) pendingPlaybackPromotions.get(lookupKey)?.();
   if (pendingSourceLookups.has(lookupKey)) {
     return withAutoReplay(pendingSourceLookups.get(lookupKey));
+  }
+  if (sourceOptionsBackgroundLookups.has(lookupKey)) {
+    return withAutoReplay(sourceOptionsBackgroundLookups.get(lookupKey));
   }
 
   episode.sourceOptionsPending = true;
@@ -9207,9 +9262,7 @@ function schedulePlaybackSourceOptions(show, episode, seasonNumber = 1, options 
     // A background next-episode warm-up should fetch the primary once, but must
     // not fan out to every provider merely because the current episode has play
     // intent. Confirmed primary misses still use the normal fallback path.
-    eagerFallbacks: options.backgroundWarmup
-      ? false
-      : Boolean(options.eagerFallbacks || options.autoReplay || state.playIntent)
+    eagerFallbacks
   })
     .catch((error) => {
       console.warn("Playback source lookup failed:", error);
@@ -10091,7 +10144,6 @@ function renderNow() {
 }
 
 function _render() {
-  updateFilterButtons();
   const isHome = state.route === "home";
   const isLibrary = state.route === "library";
   const isFavorites = state.route === "favorites";
@@ -10099,9 +10151,10 @@ function _render() {
   const isSources = state.route === "sources";
   const isSettings = state.route === "settings";
   const isProfile = state.route === "profile";
-  const filtered = isFavorites ? visibleShows() : [];
 
-  if (state.isLoadingCatalog && !catalogShows().length) {
+  const adultFeedPending = adultCatalogLoadingPromise && typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  if ((isHome || isLibrary) && (state.isLoadingCatalog || adultFeedPending)
+    && !state.shows.some(show => typeof AdultMode === "undefined" || AdultMode.matchesActiveCatalog(show))) {
     if (isHome) renderSkeletonCards(latestGrid, HOME_INITIAL_CARD_LIMIT);
     if (isLibrary) {
       renderSkeletonCards(libraryGrid, 14);
@@ -10379,12 +10432,14 @@ async function openShow(id, target = {}) {
     if (!state.shows.some((entry) => entry.id === show.id)) state.shows = [...state.shows, show];
   }
   if (!show) return;
-  const jojoTarget = resolveJojoOpenTarget(show, target);
+  const jojoTarget = resolveDiamondOpenTarget(show, target) || resolveJojoOpenTarget(show, target);
   if (jojoTarget) {
     show = jojoTarget.show;
     target = jojoTarget.target;
     if (target.skipHistory) {
-      appRouter()?.replace?.(episodePathForShow(show, target.seasonNumber, target.episodeNumber, target.seasonPart), { silent: true });
+      appRouter()?.replace?.(target.episodeNumber
+        ? episodePathForShow(show, target.seasonNumber, target.episodeNumber, target.seasonPart)
+        : animePathForShow(show), { silent: true });
       state.currentRouteInfo = appRouter()?.parsePath?.(location.pathname) || state.currentRouteInfo;
     }
   }
@@ -10396,9 +10451,8 @@ async function openShow(id, target = {}) {
     state.currentRouteInfo = appRouter()?.parsePath?.(location.pathname) || state.currentRouteInfo;
   }
   state.activeShow = show;
-  // Fire-and-forget: the skip-time map for this anime is fetched while the viewer
-  // is still choosing an episode, so opening one never waits on it.
-  warmSkipTimes(show);
+  // A watch link can start skip-time lookup now. Detail-only visits wait for Play.
+  if (target.playIntent) warmSkipTimes(show);
   state.activeEpisodeUrl = "";
   state.activeEpisode = null;
   // Opening a show from a card/poster must land on the detail view, not start
@@ -10436,8 +10490,7 @@ async function openShow(id, target = {}) {
 
   // A direct /watch route already identifies its provider episode. Start that
   // lookup before any franchise/season work so network time overlaps the first
-  // paint. Card hover/focus uses this same coalesced request, so a quick click
-  // consumes the existing flight instead of issuing a duplicate request.
+  // paint. Episode activation later joins the same lookup.
   Promise.resolve(warmPrimaryPlaybackIntent(show, target)).catch(() => {});
 
   // Paint from fields already present on the card. Passing an empty season list
@@ -10494,7 +10547,7 @@ async function openShow(id, target = {}) {
       // fully-hydrated playback pipeline.
       const targetEpisode = state.activeEpisode?.episode;
       const isAdultShow = typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show);
-      if (targetEpisode && !isAdultShow && (
+      if (state.playIntent && targetEpisode && !isAdultShow && (
         isScraperEnabled("animeneon") || isScraperEnabled("animeav1")
       )) {
         const { seasonNumber } = selectedSeasonIdentity(show, state.activeEpisode);
@@ -10502,6 +10555,18 @@ async function openShow(id, target = {}) {
           timeoutMs: 6500,
           prefetchSegment: true
         })).catch(() => {});
+      } else if (!isAdultShow && !state.playIntent && !document.hidden
+        && !navigator.connection?.saveData && !/^(slow-)?2g$/.test(navigator.connection?.effectiveType || "")) {
+        // Warm the selected episode, or the default Play row on an untargeted page.
+        // Warm its source metadata. Media requests wait for episode intent.
+        const row = targetEpisode || (target.episodeNumber == null && detailSeasons[0]?.episodes?.[0]);
+        if (row && !row.locked && !row.unavailable) {
+          Promise.resolve(warmPrimaryPlaybackIntent(show, {
+            episodeNumber: getCanonicalEpisodeNumber(row, 1),
+            providerEpisodeId: getInventoryProviderEpisodeId(show, row),
+            providerAnimeSlug: row.providerAnimeSlug
+          })).catch(() => {});
+        }
       }
 
       renderEpisodeList(show, {
@@ -11086,7 +11151,7 @@ async function hydrateAniPubEpisodes(show) {
   return show;
 }
 
-function applyOpenTarget(show, target = {}, knownSeasons = null) {
+function applyOpenTarget(show, target = {}, knownSeasons = null, playingSelection = null) {
   const seasonNumber = Number(target.seasonNumber || extractSeasonNumber(show.title, 1));
   const seasonPart = target.seasonPart ? Number(target.seasonPart) : "";
   // Only a real episode route/card target may select an episode. Catalog rows
@@ -11129,8 +11194,15 @@ function applyOpenTarget(show, target = {}, knownSeasons = null) {
   if (safeEpisodeIndex < 0) return false;
   const episode = activeSeason.episodes[safeEpisodeIndex];
   if (!episode) return false;
-  state.activeEpisode = { season: activeSeason, episode, seasonIndex, episodeIndex: safeEpisodeIndex };
-  state.activeEpisodeUrl = getEpisodeUrl(episode);
+  const selection = { season: activeSeason, episode, seasonIndex, episodeIndex: safeEpisodeIndex };
+  if (playingSelection) {
+    if (!selectedEpisodeMatchesTarget(show, selection, target)) return false;
+    // Keep the verified media and promises, but use the full season's new
+    // position for Prev/Next and pagination.
+    selection.episode = playingSelection.episode;
+  }
+  state.activeEpisode = selection;
+  state.activeEpisodeUrl = getEpisodeUrl(selection.episode);
   setEpisodeChunkIndex(show, activeSeason, seasonIndex, Math.floor(safeEpisodeIndex / 100));
   return true;
 }
@@ -11149,6 +11221,7 @@ function selectedEpisodeMatchesTarget(show, selected, target = {}) {
 }
 
 function closeShow(options = {}) {
+  dismissSeasonMenu();
   if (overlay.classList.contains("is-closing") && !options.immediate) return;
   if (!options.skipHistory && /^\/(?:anime|watch)\//.test(location.pathname)) {
     appRouter()?.replace?.(routePathFor(state.route === "not-found" ? "home" : state.route), { silent: true });
@@ -11260,9 +11333,13 @@ function isPhoneGalleryPopupDisabled() {
 
 let activePlaybackAttemptSequence = 0;
 let activePlaybackRun = null;
+const playbackShowKeys = new WeakMap();
 
 function playbackSelectionKey(show = state.activeShow, selected = state.activeEpisode) {
-  const showKey = String(show?.id || getShowKey(show || {}) || "show");
+  // Catalog enrichment can update the id on the same live show object. An
+  // active attempt and its mounted player must keep the key they started with.
+  const showKey = playbackShowKeys.get(show) || String(show?.id || getShowKey(show || {}) || "show");
+  if (show && !playbackShowKeys.has(show)) playbackShowKeys.set(show, showKey);
   const episode = selected?.episode || null;
   if (!episode) return `${showKey}:auto`;
   const indexedSeason = Number(selected?.seasonIndex);
@@ -11505,6 +11582,9 @@ function resetVideoFrame(knownSeasons = null) {
 }
 
 function selectedSeasonIdentity(show = state.activeShow || {}, selected = state.activeEpisode, fallbackIndex = state.activeSeasonIndex) {
+  if (typeof SeasonNormalization !== "undefined" && SeasonNormalization.jojoEntryScope?.(show)?.seasonNumber === 7) {
+    return { seasonNumber: 7, seasonPart: "" };
+  }
   const season = selected?.season || {};
   const episode = selected?.episode || {};
   const showSeason = Number(show?.canonicalSeasonNumber);
@@ -11579,6 +11659,9 @@ function selectedSeasonIdentity(show = state.activeShow || {}, selected = state.
 function selectedSeasonLabel(selected = state.activeEpisode) {
   const season = selected?.season || {};
   const show = state.activeShow || {};
+  if (typeof SeasonNormalization !== "undefined" && SeasonNormalization.jojoEntryScope?.(show)?.seasonNumber === 7) {
+    return "Season 6: Steel Ball Run";
+  }
   const { seasonNumber, seasonPart } = selectedSeasonIdentity(show, selected);
   const canonicalLabel = `Season ${seasonNumber}${seasonPart ? ` Part ${seasonPart}` : ""}`;
   const normalizedTitle = String(show.normalizedSeasonTitle || "").trim();
@@ -11847,7 +11930,9 @@ function syncWatchHeading(show = state.activeShow, season = null, knownSeasons =
   if (!show) return;
   const seasons = Array.isArray(knownSeasons) ? knownSeasons : getDetailSeasons(show);
   const activeSeason = season || seasons[state.activeSeasonIndex] || seasons[0];
-  const title = getShowTitle(show) || "Selected anime";
+  const title = activeSeason?.jojoCombined
+    ? "JoJo no Kimyou na Bouken: Steel Ball Run"
+    : getShowTitle(show) || "Selected anime";
   const titleNode = document.querySelector("#watchTitle");
   const metaNode = document.querySelector("#watchMeta");
   if (titleNode) {
@@ -11879,6 +11964,14 @@ function applyWatchBackdrop(show, season) {
   const titleArtText = document.querySelector("#watchBackdropTitleText");
   const key = watchBackdropKey(show, season);
   const showKey = String(show?.id || show?.anilistId || show?.title || "show");
+  const targetIsCurrent = () => {
+    const activeShow = state.activeShow;
+    const activeShowKey = String(activeShow?.id || activeShow?.anilistId || activeShow?.title || "show");
+    if (!activeShow || activeShowKey !== showKey) return false;
+    const activeSeasons = getDetailSeasons(activeShow);
+    const activeSeason = activeSeasons[state.activeSeasonIndex] || activeSeasons[0] || null;
+    return watchBackdropKey(activeShow, activeSeason) === key;
+  };
   const adultShow = isAdultCatalogShow(show);
   const curatedBackdrop = curatedWatchBackdrop(show);
   const carouselBackdrop = getCarouselArtwork(show);
@@ -11974,7 +12067,10 @@ function applyWatchBackdrop(show, season) {
       blur.classList.toggle("is-visible", Boolean(blurUrl));
     }
     if (titleArtText) titleArtText.textContent = getShowTitle(show) || show.title || "ZenkaiTV";
-    if (titleArt) titleArt.hidden = Boolean(url);
+    if (titleArt) {
+      titleArt.hidden = Boolean(url);
+      titleArt.classList.remove("is-loading");
+    }
     // Always cinematic; .has-art only switches image-backdrop vs gradient fallback.
     overlay?.classList.add("cinematic");
     overlay?.classList.toggle("has-backdrop-art", Boolean(url));
@@ -12003,7 +12099,11 @@ function applyWatchBackdrop(show, season) {
     backdrop.dataset.backdropUrl = "";
     backdrop.dataset.backdropShowKey = showKey;
     backdrop.dataset.backdropHeldUrl = url;
-    if (titleArt) titleArt.hidden = true;
+    if (titleArtText) titleArtText.textContent = getShowTitle(show) || show.title || "ZenkaiTV";
+    if (titleArt) {
+      titleArt.hidden = false;
+      titleArt.classList.add("is-loading");
+    }
     overlay?.classList.add("cinematic", "has-backdrop-art");
   };
 
@@ -12017,7 +12117,7 @@ function applyWatchBackdrop(show, season) {
       const activeShowKey = String(state.activeShow?.id || state.activeShow?.anilistId || state.activeShow?.title || "show");
       if ((backdrop.dataset.backdropKey === key || backdrop.dataset.backdropPendingKey === key)
           && (backdrop.classList.contains("is-blur-hold") || backdrop.dataset.backdropPendingKey === key)
-          && activeShowKey === showKey) {
+          && activeShowKey === showKey && targetIsCurrent()) {
         show._backdropForceSharp = true;
         applyWatchBackdrop(show, season);
       }
@@ -12119,15 +12219,6 @@ function applyWatchBackdrop(show, season) {
     backdrop.dataset.backdropPendingKey = key;
     backdrop.dataset.backdropPendingUrl = url;
 
-    const targetIsCurrent = () => {
-      const activeShow = state.activeShow;
-      const activeShowKey = String(activeShow?.id || activeShow?.anilistId || activeShow?.title || "show");
-      if (!activeShow || activeShowKey !== showKey) return false;
-      const activeSeasons = getDetailSeasons(activeShow);
-      const activeSeason = activeSeasons[state.activeSeasonIndex] || activeSeasons[0] || null;
-      return watchBackdropKey(activeShow, activeSeason) === key;
-    };
-
     // Decode the incoming image off-screen, then dip the sharp layer's opacity to
     // reveal the (re-blurred) fill behind it — never a flash to black — swap the
     // image while hidden, and fade it back in. Idempotent + self-healing: a safety
@@ -12227,8 +12318,11 @@ function applyWatchBackdrop(show, season) {
   // a portrait poster in the composed layout - which reads as the background
   // suddenly not covering.
   const isChosenTmdbBackdrop = Boolean(art)
-    && (art === curatedBackdrop || art === hqImage(String(show.tmdbBackdrop || "").trim()));
+    && [curatedBackdrop, show.tmdbBackdrop, season?.tmdbBackdrop,
+      seasonNum && show.tmdbSeasonBackdropsBySeason?.[seasonNum]]
+      .some((value) => art === hqImage(String(value || "").trim()));
   probe.onload = () => {
+    if (!targetIsCurrent()) return;
     // A carousel image has already loaded successfully at this exact URL. Trust
     // that result; the pixel-contrast heuristic can reject intentionally dark
     // artwork and previously caused the detail page to switch to another frame.
@@ -12238,13 +12332,12 @@ function applyWatchBackdrop(show, season) {
       ? artworkDimensionsAreUseful(probe, "adult-backdrop")
       : posterFallback
         ? artworkDimensionsAreUseful(probe, "poster")
-        : bannerFallback
-          ? artworkDimensionsAreUseful(probe, "banner")
-          : isChosenTmdbBackdrop
-            ? artworkDimensionsAreUseful(probe, "backdrop")
+        : isChosenTmdbBackdrop
+          ? artworkDimensionsAreUseful(probe, "backdrop")
+          : bannerFallback
+            ? artworkDimensionsAreUseful(probe, "banner")
             : backdropPixelsLookUseful(probe);
     backdropQualityCache.set(qualityKey, useful);
-    if (state.activeShow?.id !== show.id) return;
     if (useful) {
       paint(art);
       return;
@@ -12254,12 +12347,11 @@ function applyWatchBackdrop(show, season) {
     applyWatchBackdrop(show, season);
   };
   probe.onerror = () => {
-    backdropQualityCache.set(qualityKey, false);
-    try { ImageResolver.markImageFailed(art); } catch { /* resolver optional */ }
-    if (state.activeShow?.id === show.id) {
-      backdrop.dataset.backdropUrl = "";
-      applyWatchBackdrop(show, season);
-    }
+    if (!targetIsCurrent()) return;
+    try { ImageResolver.markImageFailed(art); }
+    catch { backdropQualityCache.set(qualityKey, false); }
+    backdrop.dataset.backdropUrl = "";
+    applyWatchBackdrop(show, season);
   };
   probe.src = deliveredArt || art;
 }
@@ -12653,8 +12745,159 @@ function getEpisodeChunkIndex(show, season, seasonIndex, chunksCount, chunkSize)
   return safeIndex;
 }
 
+let activeSeasonMenuClose = null;
+
+function dismissSeasonMenu() {
+  activeSeasonMenuClose?.();
+}
+
+function seasonMenuPlacement(anchor, viewport, menuSize) {
+  const margin = 8;
+  const gap = 6;
+  const above = Math.max(0, anchor.top - margin - gap);
+  const below = Math.max(0, viewport.height - anchor.bottom - margin - gap);
+  const opensAbove = above >= Math.min(menuSize.height, 132) || above >= below;
+  const height = Math.min(menuSize.height, opensAbove ? above : below);
+  const width = Math.min(Math.max(anchor.width, menuSize.width), Math.max(0, viewport.width - margin * 2));
+  return {
+    width,
+    height,
+    left: Math.max(margin, Math.min(anchor.left + (anchor.width - width) / 2, viewport.width - width - margin)),
+    top: opensAbove ? anchor.top - gap - height : anchor.bottom + gap,
+    opensAbove
+  };
+}
+
+function bindSeasonMenu(button, menu) {
+  const selector = button.parentElement;
+  let blurTimer = null;
+  const close = () => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    selector.append(menu);
+    button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", onOutside, true);
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("scroll", onScroll, true);
+    document.removeEventListener("fullscreenchange", close);
+    window.removeEventListener("resize", close);
+    window.clearTimeout(blurTimer);
+    if (activeSeasonMenuClose === close) activeSeasonMenuClose = null;
+    refreshFocusables();
+  };
+  const onOutside = (event) => {
+    if (!selector.contains(event.target) && !menu.contains(event.target)) close();
+  };
+  const onScroll = (event) => {
+    if (!menu.contains(event.target)) close();
+  };
+  const onKey = (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      button.focus({ preventScroll: true });
+      return;
+    }
+    if (!menu.contains(event.target)) return;
+    const items = [...menu.querySelectorAll("[data-season-nav]")];
+    let index = items.indexOf(document.activeElement);
+    if (event.key === "ArrowUp") index = Math.max(0, index - 1);
+    else if (event.key === "ArrowDown") index = Math.min(items.length - 1, index + 1);
+    else if (event.key === "Home") index = 0;
+    else if (event.key === "End") index = items.length - 1;
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+    items[index]?.focus({ preventScroll: true });
+    items[index]?.scrollIntoView({ block: "nearest", behavior: "auto" });
+  };
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (!menu.hidden) { close(); return; }
+    dismissSeasonMenu();
+    // Escape the sidebar's clipping/filter layers, but stay inside the watch
+    // overlay so fullscreen and TV focus navigation keep owning this menu.
+    overlay.append(menu);
+    menu.hidden = false;
+    menu.style.width = "";
+    menu.style.maxHeight = "";
+    const placement = seasonMenuPlacement(button.getBoundingClientRect(), {
+      width: document.documentElement.clientWidth,
+      height: window.innerHeight
+    }, { width: menu.offsetWidth, height: Math.min(menu.scrollHeight + 2, 352) });
+    menu.style.width = `${placement.width}px`;
+    menu.style.maxHeight = `${placement.height}px`;
+    menu.style.left = `${placement.left}px`;
+    menu.style.top = `${placement.top}px`;
+    button.setAttribute("aria-expanded", "true");
+    activeSeasonMenuClose = close;
+    document.addEventListener("pointerdown", onOutside, true);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("fullscreenchange", close);
+    window.addEventListener("resize", close);
+    refreshFocusables();
+    const selected = menu.querySelector(".is-selected") || menu.querySelector("[data-season-nav]");
+    selected?.focus({ preventScroll: true });
+    selected?.scrollIntoView({ block: "nearest", behavior: "auto" });
+  });
+  menu.addEventListener("focusout", () => {
+    window.clearTimeout(blurTimer);
+    blurTimer = window.setTimeout(() => {
+      if (!selector.contains(document.activeElement) && !menu.contains(document.activeElement)) close();
+    }, 0);
+  });
+  return close;
+}
+
+let deferredEpisodeListRender = 0;
+
+function bindEpisodeRowWarmup(button, isEligible, warm) {
+  let timer;
+  let warmed = false;
+  const cancel = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+  };
+  const schedule = (event) => {
+    if (event.pointerType === "touch" || warmed || timer !== undefined || !isEligible()) return;
+    timer = window.setTimeout(() => {
+      timer = undefined;
+      if (!button.isConnected || !isEligible()) return;
+      warmed = true;
+      warm();
+    }, 180);
+  };
+  button.addEventListener("pointerenter", schedule, { passive: true });
+  button.addEventListener("focus", schedule);
+  button.addEventListener("pointerleave", cancel);
+  button.addEventListener("blur", cancel);
+  return cancel;
+}
+
 function renderEpisodeList(show, options = {}) {
   if (!episodeList || !show) return;
+  if (deferredEpisodeListRender) {
+    window.clearTimeout(deferredEpisodeListRender);
+    deferredEpisodeListRender = 0;
+  }
+  // Replacing a pressed button before mouseup loses the browser's native click.
+  // Coalesce competing renders until release, including cancelled touch gestures.
+  const pressedRow = episodeList.querySelector("[data-episode-index]:active");
+  if (pressedRow && state.activeShow === show) {
+    const openToken = state.activeOpenToken;
+    deferredEpisodeListRender = window.setTimeout(() => {
+      deferredEpisodeListRender = 0;
+      if (pressedRow.isConnected && state.activeOpenToken === openToken && state.activeShow === show) {
+        renderEpisodeList(show, options);
+      }
+    }, 80);
+    return;
+  }
+  const restoreSeasonMenu = Boolean(activeSeasonMenuClose &&
+    overlay.querySelector(".ep-season-menu")?.dataset.showKey === getShowKey(show));
+  dismissSeasonMenu();
   hideAdultGalleryPanel();
   // Lazily pull AniList per-episode titles/thumbnails + HQ banner once the show's
   // anilistId is known (for scraped shows it arrives after source enrichment).
@@ -12776,11 +13019,12 @@ function renderEpisodeList(show, options = {}) {
             <span class="ep-season-caret" aria-hidden="true">▾</span>
           </button>
           ${multiSeason ? `
-          <div class="ep-season-menu" role="listbox" hidden>
+          <div class="ep-season-menu" role="listbox" aria-label="Seasons" data-show-key="${escapeHtml(getShowKey(show))}" hidden>
+            <div class="ep-season-menu-title" aria-hidden="true">Seasons</div>
             ${seasonNav.map((s, i) => `
-              <button class="ep-season-option focusable ${i === activeNavIndex ? "is-selected" : ""}" role="option" data-season-nav="${i}" type="button">
+              <button class="ep-season-option focusable ${i === activeNavIndex ? "is-selected" : ""}" role="option" aria-selected="${i === activeNavIndex}" data-season-nav="${i}" type="button">
                 <span>${escapeHtml(s.label)}</span>
-                <small>${s.badge ? escapeHtml(s.badge) : `${s.epCount} eps`}</small>
+                <small>${s.badge ? escapeHtml(s.badge) : `${s.epCount} ${s.epCount === 1 ? "ep" : "eps"}`}</small>
               </button>
             `).join("")}
           </div>` : ""}
@@ -13112,47 +13356,8 @@ function renderEpisodeList(show, options = {}) {
   // ── Season dropdown toggle ──────────────────────────────────────────────
   const seasonBtn = episodeList.querySelector("[data-season-toggle]");
   const seasonMenu = episodeList.querySelector(".ep-season-menu");
-  const closeSeasonMenu = () => {
-    if (!seasonMenu) return;
-    seasonMenu.hidden = true;
-    seasonBtn?.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", _onSeasonDocClick, true);
-    document.removeEventListener("keydown", _onSeasonKeydown, true);
-  };
-  function _onSeasonDocClick(event) {
-    // Close when clicking anywhere outside the season selector.
-    if (!event.target.closest(".ep-season-select")) closeSeasonMenu();
-  }
-  function _onSeasonKeydown(event) {
-    if (event.key === "Escape") {
-      closeSeasonMenu();
-      seasonBtn?.focus?.();
-    }
-  }
-  if (seasonBtn && seasonMenu) {
-    seasonBtn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const willOpen = seasonMenu.hidden;
-      seasonMenu.hidden = !willOpen;
-      seasonBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-      if (willOpen) {
-        document.addEventListener("pointerdown", _onSeasonDocClick, true);
-        document.addEventListener("keydown", _onSeasonKeydown, true);
-        episodeList.querySelector(".ep-season-option")?.focus?.();
-      } else {
-        document.removeEventListener("pointerdown", _onSeasonDocClick, true);
-        document.removeEventListener("keydown", _onSeasonKeydown, true);
-      }
-      refreshFocusables();
-    });
-    seasonMenu.addEventListener("focusout", () => {
-      window.setTimeout(() => {
-        if (!episodeList.querySelector(".ep-season-select")?.contains(document.activeElement)) {
-          closeSeasonMenu();
-        }
-      }, 0);
-    });
-  }
+  const closeSeasonMenu = seasonBtn && seasonMenu ? bindSeasonMenu(seasonBtn, seasonMenu) : () => {};
+  if (restoreSeasonMenu && seasonMenu) seasonBtn.click();
 
   // Resolve the live nav at click time so a stale render-time list (e.g. built
   // before the franchise finished loading) can never strand navigation.
@@ -13237,15 +13442,26 @@ function renderEpisodeList(show, options = {}) {
       }, seasonIndex);
       Promise.resolve(warmEpisodePlaybackIntent(show, episode, seasonNumber, options)).catch(() => {});
     };
-    const warmPrimary = () => warm();
-    const warmForPlay = () => warm({
-      eagerBackups: true,
-      timeoutMs: RELIABLE_PLAYBACK_FAST_TARGET_MS,
-      primaryProbeMs: RELIABLE_PLAYBACK_FAST_PRIMARY_MS,
-      prefetchSegment: true
-    });
-    button.addEventListener("pointerenter", warmPrimary, { once: true, passive: true });
-    button.addEventListener("focus", warmPrimary, { once: true });
+    const cancelWarm = bindEpisodeRowWarmup(button,
+      () => state.activeShow === show && !state.playIntent && !document.hidden && !navigator.connection?.saveData,
+      () => {
+        const episode = seasons[Number(button.dataset.seasonIndex)]?.episodes?.[Number(button.dataset.episodeIndex)];
+        if (episode) void warmPrimaryPlaybackIntent(show, {
+          episodeNumber: getCanonicalEpisodeNumber(episode),
+          providerEpisodeId: episode.providerEpisodeId,
+          providerAnimeSlug: episode.providerAnimeSlug,
+          warmPlaylist: true
+        }).catch(() => {});
+      });
+    const warmForPlay = () => {
+      cancelWarm();
+      warm({
+        eagerBackups: true,
+        timeoutMs: RELIABLE_PLAYBACK_FAST_TARGET_MS,
+        primaryProbeMs: RELIABLE_PLAYBACK_FAST_PRIMARY_MS,
+        prefetchSegment: true
+      });
+    };
     button.addEventListener("pointerdown", warmForPlay, { once: true, passive: true });
     button.addEventListener("click", () => {
       const season = seasons[Number(button.dataset.seasonIndex)];
@@ -13255,7 +13471,7 @@ function renderEpisodeList(show, options = {}) {
       // lookup before selection so playback can consume it without a second set
       // of provider requests.
       warmForPlay();
-      selectEpisodeByPosition(Number(button.dataset.seasonIndex), Number(button.dataset.episodeIndex), true);
+      selectEpisodeByPosition(Number(button.dataset.seasonIndex), Number(button.dataset.episodeIndex), true, seasons);
     });
   });
 
@@ -13613,7 +13829,7 @@ function getEpisodeNavigationTargets() {
 
   const jojoScope = typeof SeasonNormalization !== "undefined"
     ? SeasonNormalization.jojoEntryScope?.(state.activeShow) : null;
-  if ([6, 7].includes(jojoScope?.seasonNumber)) {
+  if (jojoScope?.seasonNumber === 6) {
     if (!previous) previous = jojoAdjacentPartTarget(state.activeShow, jojoScope.partNumber - 1, true);
     if (!next) next = jojoAdjacentPartTarget(state.activeShow, jojoScope.partNumber + 1);
   }
@@ -14698,7 +14914,7 @@ function loadHlsScript() {
   if (!hlsScriptPromise) {
     hlsScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js";
+      script.src = "https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js";
       script.async = true;
       script.onload = () => resolve(window.Hls);
       script.onerror = () => reject(new Error("hls.js failed to load"));
@@ -14826,6 +15042,11 @@ function warmPlayableStream(url = "", options = {}) {
     credentials: "omit",
     headers,
     signal: controller.signal
+  }).then(async (response) => {
+    // Warm the connection only; an origin ignoring Range must not stream the
+    // episode in the background beside the real player or verification probe.
+    await response.body?.cancel().catch(() => {});
+    return response;
   }).catch(() => null).finally(() => window.clearTimeout(timeout));
 
   playableStreamWarmups.set(cacheKey, { time: now, promise });
@@ -14947,6 +15168,28 @@ const CAST_BACKUP_PREPARE_TIMEOUT_MS = 6000;
 const CAST_ANIMEAV1_PREPARE_TIMEOUT_MS = 7500;
 const CAST_EMBED_RESOLVE_TIMEOUT_MS = 5000;
 const EPISODE_SOURCE_PAYLOAD_TTL_MS = 5 * 60 * 1000;
+const episodeSourceMissUntil = new Map();
+const EPISODE_SOURCE_MISS_TTL_MS = 60 * 1000;
+
+function episodeSourceRecentlyMissing(provider, key, forceRefresh = false) {
+  const missKey = `${provider}:${key}`;
+  const until = episodeSourceMissUntil.get(missKey) || 0;
+  if (forceRefresh || until <= Date.now()) {
+    episodeSourceMissUntil.delete(missKey);
+    return false;
+  }
+  return true;
+}
+
+function rememberEpisodeSourceMiss(provider, key, response) {
+  if (response.status !== 404 && response.status !== 410) return;
+  const missKey = `${provider}:${key}`;
+  episodeSourceMissUntil.delete(missKey);
+  episodeSourceMissUntil.set(missKey, Date.now() + EPISODE_SOURCE_MISS_TTL_MS);
+  if (episodeSourceMissUntil.size > 1000) {
+    episodeSourceMissUntil.delete(episodeSourceMissUntil.keys().next().value);
+  }
+}
 
 function readEpisodeSourcePayloadCache(cache, key) {
   const entry = cache.get(key);
@@ -14966,7 +15209,11 @@ function streamNeedsSlowManifestGrace(url = "") {
 }
 
 function writeEpisodeSourcePayloadCache(cache, key, payload) {
-  if (payload) cache.set(key, { payload, cachedAt: Date.now() });
+  if (payload) {
+    cache.delete(key);
+    cache.set(key, { payload, cachedAt: Date.now() });
+    if (cache.size > 256) cache.delete(cache.keys().next().value);
+  }
   return payload;
 }
 
@@ -15001,8 +15248,11 @@ function castEmbedPreference(source = {}) {
 async function fetchAnimeAv1EpisodeSourcePayload(slug, episodeNumber, options = {}) {
   const cacheKey = `${slug}:${episodeNumber}:SUB`;
   const forceRefresh = Boolean(options.forceRefresh);
+  const pendingRefresh = _animeAv1EpisodeSourceInflight.get(cacheKey + ":refresh");
+  if (pendingRefresh) return pendingRefresh;
   const cached = forceRefresh ? null : readEpisodeSourcePayloadCache(_animeAv1EpisodeSourceCache, cacheKey);
   if (cached) return cached;
+  if (episodeSourceRecentlyMissing("animeav1", cacheKey, forceRefresh)) return null;
   if (forceRefresh) _animeAv1EpisodeSourceCache.delete(cacheKey);
 
   const inflightKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey;
@@ -15010,15 +15260,25 @@ async function fetchAnimeAv1EpisodeSourcePayload(slug, episodeNumber, options = 
   if (!lookup) {
     const refreshParam = forceRefresh ? "&refresh=1" : "";
     const endpoint = `/api/animeav1/sources?slug=${encodeURIComponent(slug)}&episode=${encodeURIComponent(episodeNumber)}&variant=SUB${refreshParam}`;
-    lookup = fetchWithTimeout(endpoint, { cache: forceRefresh ? "no-store" : "default" }, ANIMEAV1_SOURCE_TIMEOUT_MS)
+    lookup = fetchWithTimeout(endpoint, { cache: forceRefresh ? "no-store" : "default", priority: options.priority || "auto" }, options.recoverTimeout ? 16000 : ANIMEAV1_SOURCE_TIMEOUT_MS)
       .then(async (response) => {
         const data = await response.json();
+        const refreshed = !forceRefresh && readEpisodeSourcePayloadCache(_animeAv1EpisodeSourceCache, cacheKey);
+        if (refreshed) return refreshed;
         const hasSources = Boolean(
           (Array.isArray(data?.sources) && data.sources.length)
           || (Array.isArray(data?.castSources) && data.castSources.length)
         );
-        if ((!response.ok && !hasSources) || !hasSources) return null;
+        if (!hasSources) {
+          rememberEpisodeSourceMiss("animeav1", cacheKey, response);
+          return null;
+        }
         return writeEpisodeSourcePayloadCache(_animeAv1EpisodeSourceCache, cacheKey, data);
+      })
+      .catch(error => {
+        const refreshed = !forceRefresh && readEpisodeSourcePayloadCache(_animeAv1EpisodeSourceCache, cacheKey);
+        if (refreshed) return refreshed;
+        throw error;
       })
       .finally(() => _animeAv1EpisodeSourceInflight.delete(inflightKey));
     _animeAv1EpisodeSourceInflight.set(inflightKey, lookup);
@@ -15180,6 +15440,12 @@ function playerPosterParam(poster) {
   if (!/^https?:\/\//i.test(value)) return "";
   if (value.length > PLAYER_POSTER_MAX_LENGTH) return "";
   return value;
+}
+
+function legacyIframeFullscreenAttribute() {
+  // The modern allow policy already grants fullscreen; retain the old fallback only when needed.
+  return typeof HTMLIFrameElement !== "undefined" && "allow" in HTMLIFrameElement.prototype
+    ? "" : "allowfullscreen";
 }
 
 function buildPlayerUrl(videoUrl = "", title = "", options = {}) {
@@ -15423,12 +15689,12 @@ function animeYTDirectPlaybackUrl(source, url = "") {
   } catch { return ""; }
 }
 
-function buildApkPlayerUrl(url = "", useNativeControls = false, episode = null) {
+function buildApkPlayerUrl(url = "", useNativeControls = false, episode = null,
+  selectedSource = episode ? getSelectedEpisodeSource(episode) : null) {
   const options = {};
   const typeHint = streamTypeQueryValue(streamTypeFromUrl(url));
   if (typeHint) options.type = typeHint;
   const preferences = getLanguagePreferences();
-  const selectedSource = episode ? getSelectedEpisodeSource(episode) : null;
   const directAnimeYT = animeYTDirectPlaybackUrl(selectedSource, url);
   if (directAnimeYT) {
     // Public Omega MP4s play without CORS in the iframe. Keep the existing
@@ -15601,9 +15867,9 @@ function createApkPlayerController(iframe, options = {}) {
       return;
     }
     if (value && typeof value === "object") {
-      controller._currentTime = Number(value.position || 0);
-      controller.duration = Number(value.duration || 0);
-      controller.bufferedEnd = Number(value.buffer || 0);
+      if (Number.isFinite(value.position)) controller._currentTime = value.position;
+      if (Number.isFinite(value.duration)) controller.duration = value.duration;
+      if (Number.isFinite(value.buffer)) controller.bufferedEnd = value.buffer;
     }
     if (command === "ready" || command === "loadedmetadata") {
       emit("loadedmetadata");
@@ -16322,8 +16588,9 @@ function getActiveDownloadUrl(currentUrl = "") {
     || "";
 }
 
-function selectEpisodeByPosition(seasonIndex, episodeIndex, shouldPlay = true) {
-  const seasons = getDetailSeasons(state.activeShow || {});
+function selectEpisodeByPosition(seasonIndex, episodeIndex, shouldPlay = true, renderedSeasons = null) {
+  // A button's indices belong to the list the viewer actually pressed.
+  const seasons = renderedSeasons || getDetailSeasons(state.activeShow || {});
   const season = seasons[seasonIndex];
   const episode = season?.episodes?.[episodeIndex];
   if (!season || !episode) return;
@@ -16377,7 +16644,9 @@ function selectEpisodeByPosition(seasonIndex, episodeIndex, shouldPlay = true) {
       // finishes. The same compact loader remains in place when playActiveShow
       // takes over, so this adds no extra transition or player reinitialization.
       renderPlayerPopupMessage(frame, currentEpisodeLabel(), "");
-      schedulePlaybackSourceOptions(show, episode, seasonNumber, { autoReplay: true });
+      // Start bounded verification now, rather than waiting for a complete
+      // background sweep. playActiveShow coalesces the same provider requests.
+      Promise.resolve(playActiveShow()).catch(() => {});
       // Keep the episode list on screen. Picking an episode used to replace it
       // with the source picker, so the list you were browsing vanished the
       // moment you used it - and when the "best servers" filter matched nothing
@@ -16760,6 +17029,9 @@ function isResumableWatchEntry(entry) {
 }
 
 function authoritativeWatchSeason(show = {}, savedSeason = 1) {
+  if (typeof SeasonNormalization !== "undefined" && SeasonNormalization.jojoEntryScope?.(show)?.seasonNumber === 7) {
+    return 7;
+  }
   const requested = Number(savedSeason) || 1;
   const seasonNumbers = [...new Set((Array.isArray(show.seasons) ? show.seasons : [])
     .map((season, index) => Number(
@@ -16836,6 +17108,7 @@ function getContinueWatchingList(limit = 20) {
   const map = getWatchMap();
   if (reconcileWatchMapSeasons(map)) persistWatchMap();
   const entries = Object.values(map)
+    .filter(entry => !entry?.jojoMergedInto || !map[entry.jojoMergedInto])
     .filter(isResumableWatchEntry)
     .sort((a, b) => (b.lastWatchedAt || 0) - (a.lastWatchedAt || 0))
     .slice(0, limit);
@@ -17078,8 +17351,7 @@ async function selectEpisode(season, episode, seasonIndex, episodeIndex) {
     setPlayerCinemaOpen(false);
     const background = getWatchBackdropArtwork(show, season);
     frame.style.setProperty("--watch-bg", background ? `url("${background}")` : "none");
-    const { seasonNumber } = selectedSeasonIdentity(show, state.activeEpisode, seasonIndex);
-    schedulePlaybackSourceOptions(show, episode, seasonNumber, { autoReplay: true });
+    Promise.resolve(playActiveShow()).catch(() => {});
     // Keep the episode list up rather than swapping it for the source picker -
     // see selectEpisodeByPosition. Servers stay reachable from the Servers
     // button under the player.
@@ -17224,10 +17496,50 @@ function jojoPartShow(show, part) {
   }) || null;
 }
 
+function resolveDiamondOpenTarget(show, target = {}) {
+  const scope = typeof SeasonNormalization !== "undefined" ? SeasonNormalization.diamondEntryScope?.(show) : null;
+  if (scope?.seasonNumber !== 4 || scope.partNumber !== 2 || Number(target.seasonNumber) !== 2
+      || (target.seasonPart && Number(target.seasonPart) !== 2)) return null;
+  return { show, target: { ...target, seasonNumber: 4, seasonPart: 2 } };
+}
+
 function resolveJojoOpenTarget(show, target = {}) {
   if (typeof SeasonNormalization === "undefined" || !SeasonNormalization.jojoEntryScope) return null;
   const scope = SeasonNormalization.jojoEntryScope(show);
   const episode = parseEpisodeNumber(target.episodeNumber);
+  if (scope?.seasonNumber === 7) {
+    ensureFranchiseShowsInCatalog(show);
+    const anchor = jojoPartShow(show, 1) || show;
+    const absolute = episode === null ? null
+      : episode + (Number(target.seasonPart) === 2 || (!target.seasonPart && scope.partNumber === 2) ? 1 : 0);
+    if (absolute !== null && (!Number.isInteger(absolute) || absolute < 1 || absolute > 10000)) return null;
+    if (typeof getWatchMap === "function" && typeof buildWatchKey === "function") {
+      const map = getWatchMap();
+      let changed = false;
+      const legacy = jojoPartShow(show, 2);
+      if (legacy && legacy !== anchor) {
+        for (let number = 1; number <= 11; number++) {
+          const oldKey = buildWatchKey(legacy, 7, number);
+          const key = buildWatchKey(anchor, 7, number + 1);
+          if (map[oldKey] && !map[key]) {
+            map[key] = { ...map[oldKey], episodeKey: key, animeId: getAnimeTrackId(anchor),
+              showId: anchor.id, anilistId: anchor.anilistId, malId: anchor.malId,
+              title: "JoJo no Kimyou na Bouken: Steel Ball Run",
+              season: 7, episode: number + 1 };
+            changed = true;
+          }
+          if (map[oldKey] && map[key] && map[oldKey].jojoMergedInto !== key) {
+            map[oldKey].jojoMergedInto = key;
+            changed = true;
+          }
+        }
+      }
+      if (changed) persistWatchMap();
+    }
+    if (anchor === show && !target.seasonPart) return null;
+    return { show: anchor, target: { ...target, showRef: anchor, seasonNumber: 7,
+      seasonPart: "", ...(absolute !== null ? { episodeNumber: absolute } : {}) } };
+  }
   if (![6, 7].includes(scope?.seasonNumber) || !Number.isInteger(episode) || episode < 1) return null;
   const requestedPart = Number(target.seasonPart) || scope.partNumber;
   const offsets = scope.seasonNumber === 6 ? [0, 12, 24] : [0, 1];
@@ -17380,7 +17692,9 @@ function buildSeasonListFromBakedChain(show, showsMap) {
     } else if (combinedEpisodes.length) {
       episodes = combinedEpisodes;
     } else if (isCurrent) {
-      episodes = (getDetailSeasons(show) || []).flatMap((s) => s.episodes || []);
+      const rawDetail = typeof SeasonNormalization !== "undefined" && SeasonNormalization.jojoEntryScope?.(show)?.seasonNumber === 7
+        ? getProviderDetailSeasons(show) : getDetailSeasons(show);
+      episodes = (rawDetail || []).flatMap((s) => s.episodes || []);
     } else if (matched) {
       episodes = makePlaceholderEpisodes(matched, seasonNumber);
     } else if (Number(group.episodeCount || entry.episodes) > 0 && String(entry.status || "").toUpperCase() !== "NOT_YET_RELEASED") {
@@ -17447,6 +17761,23 @@ function buildSeasonListFromBakedChain(show, showsMap) {
   return list.some((s) => (s.episodes || []).length) ? list : null;
 }
 
+function combineSteelBallRunSeasonList(list, show) {
+  if (typeof SeasonNormalization === "undefined") return list;
+  const stages = list.filter(season => Number(season.season) === 7
+    && SeasonNormalization.jojoEntryScope?.(season)?.seasonNumber === 7);
+  if (!stages.length) return list;
+  const anchor = state.shows.find(row => {
+    const scope = SeasonNormalization.jojoEntryScope?.(row);
+    return scope?.seasonNumber === 7 && scope.partNumber === 1;
+  });
+  if (!anchor) return list;
+  const current = SeasonNormalization.jojoEntryScope?.(show)?.seasonNumber === 7;
+  const combined = { ...stages[0], ...getDetailSeasons(anchor)[0], id: anchor.id,
+    isCurrentShow: current, relatedShowId: current ? null : anchor.id, playable: true };
+  return list.flatMap(season => stages.includes(season)
+    ? (season === stages[0] ? [combined] : []) : [season]);
+}
+
 function getFranchiseSeasonList(show, alreadyEnsured = false) {
   // Materialize relation-backed entries before the map is built so every
   // selector row has a deterministic navigation target, even when the source's
@@ -17474,10 +17805,10 @@ function getFranchiseSeasonList(show, alreadyEnsured = false) {
     const live = buildSeasonListFromAniListFranchise(
       show, showsMap, getDetailSeasons, makePlaceholderEpisodes
     );
-    if (live && live.length > (baked ? baked.length : 0)) return live;
+    if (live && live.length > (baked ? baked.length : 0)) return combineSteelBallRunSeasonList(live, show);
   }
 
-  if (baked && baked.length > 1) return baked;
+  if (baked && baked.length > 1) return combineSteelBallRunSeasonList(baked, show);
 
   // ── No relation-based franchise available ────────────────────────────────
   // Do NOT group different shows just because they share a normalized title —
@@ -17490,6 +17821,7 @@ function getFranchiseSeasonList(show, alreadyEnsured = false) {
 // ── TioAnime source integration ───────────────────────────────────────────────
 
 const _tioAnimeSlugCache = new Map(); // anilistId/showKey → slug
+const _tioAnimeSlugInflight = new Map();
 const _tioAnimeMissCache = new Set();
 const _tioAnimeEpisodeSourceCache = new Map();
 const _tioAnimeEpisodeSourceInflight = new Map();
@@ -17622,6 +17954,17 @@ async function fetchTioAnimeSlugSearch(paramName, value, cacheKey) {
   if (!value || _tioAnimeMissCache.has(cacheKey)) return "";
   if (_tioAnimeSlugCache.has(cacheKey)) return _tioAnimeSlugCache.get(cacheKey);
   if (tioAnimeIsDown()) return "";
+  if (_tioAnimeSlugInflight.has(cacheKey)) return _tioAnimeSlugInflight.get(cacheKey);
+  const lookup = requestTioAnimeSlug(paramName, value, cacheKey);
+  _tioAnimeSlugInflight.set(cacheKey, lookup);
+  try {
+    return await lookup;
+  } finally {
+    _tioAnimeSlugInflight.delete(cacheKey);
+  }
+}
+
+async function requestTioAnimeSlug(paramName, value, cacheKey) {
   const qs = `${paramName}=${encodeURIComponent(value)}`;
   let res;
   try {
@@ -17731,6 +18074,7 @@ function fetchDeduped(url, init) {
 
 let visibleMetadataWarmGeneration = 0;
 let visibleMetadataWarmActiveKey = "";
+let latestMetadataWarmScheduled = false;
 
 // Both workers re-check the generation on every iteration, so bumping it lands
 // them after the show they are on rather than mid-cascade. Used to hand the
@@ -17749,7 +18093,7 @@ let _deferredMetadataWarm = null;
 function resumeVisibleMetadataWarm() {
   const pending = _deferredMetadataWarm;
   _deferredMetadataWarm = null;
-  if (!pending) return scheduleVisibleMetadataWarm();
+  if (!pending) return scheduleVisibleMetadataWarm(state.shows);
   const byId = new Map((state.shows || []).map((show) => [String(show.id || getShowKey(show)), show]));
   const shows = [...pending.ids].map((id) => byId.get(id)).filter(Boolean);
   scheduleVisibleMetadataWarm(shows.length ? shows : state.shows, pending.limit || HOME_INITIAL_CARD_LIMIT);
@@ -17780,7 +18124,7 @@ function dedupeCatalogShows() {
   return true;
 }
 
-function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_LIMIT) {
+function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_LIMIT, alreadyRanked = false) {
   // Never warm the catalogue while a show is open. The warm fires ~80 requests
   // across two workers and a browser only opens about six connections per host,
   // so the show being looked at queued behind the catalogue at the CONNECTION
@@ -17806,7 +18150,7 @@ function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_
   // Catalog cards already have their baked poster and metadata. Warm only the
   // first few; the rest hydrate on open, leaving connections free for clicks.
   const warmLimit = Math.min(limit, state.route === "home" ? 2 : 4);
-  const latestShows = buildLatestEpisodesList(warmLimit);
+  const latestShows = alreadyRanked ? [] : buildLatestEpisodesList(warmLimit);
   const prioritized = [
     ...(state.route === "library" ? providedShows : latestShows),
     ...(state.route === "library" ? latestShows : providedShows)
@@ -17845,15 +18189,27 @@ function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_
       try {
         if (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)) {
           await hydrateAdultShowDetails(show);
+          if (generation !== visibleMetadataWarmGeneration) {
+            show._metadataPreloadStarted = false;
+            return;
+          }
           await hydrateAdultCinematicArtwork(show);
           show.adultDetailsLoaded = true;
           show._metadataPreloadComplete = true;
         } else {
           await hydrateCanonicalAnimeMetadata(show);
+          if (generation !== visibleMetadataWarmGeneration) {
+            show._metadataPreloadStarted = false;
+            return;
+          }
           await Promise.allSettled([
             fetchAniListShowExtras(show),
             enrichTmdbImages(show)
           ]);
+          if (generation !== visibleMetadataWarmGeneration) {
+            show._metadataPreloadStarted = false;
+            return;
+          }
           applyTmdbEpisodeMetadata(show);
 
           const isNativeSource = isAniPubShow(show) || isJimovShow(show);
@@ -17895,8 +18251,19 @@ function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_
 // only upgrades posters/episode metadata afterward — a big Speed-Index win with
 // no visible content lost. Opening a show before warming runs still works (it
 // hydrates on demand via hydrateOpenShowDetails).
-function scheduleVisibleMetadataWarm(shows = state.shows, limit = HOME_INITIAL_CARD_LIMIT) {
-  const run = () => { try { warmVisibleShowMetadata(shows, limit); } catch { /* non-fatal */ } };
+function scheduleVisibleMetadataWarm(shows = null, limit = HOME_INITIAL_CARD_LIMIT) {
+  // Bootstrap, the cached catalog, and the release feed can arrive in one burst.
+  // Read the latest cards when the idle slot runs so they share one warm-up.
+  if (shows === null) {
+    if (latestMetadataWarmScheduled) return;
+    latestMetadataWarmScheduled = true;
+  }
+  const run = () => {
+    if (shows === null) latestMetadataWarmScheduled = false;
+    try {
+      warmVisibleShowMetadata(shows ?? buildLatestEpisodesList(limit), limit, shows === null);
+    } catch { /* optional metadata */ }
+  };
   const idle = () => {
     if ("requestIdleCallback" in window) window.requestIdleCallback(run, { timeout: 2500 });
     else window.setTimeout(run, 300);
@@ -17904,7 +18271,7 @@ function scheduleVisibleMetadataWarm(shows = state.shows, limit = HOME_INITIAL_C
   // Wait for `load` (hero LCP image + critical resources done) before even
   // scheduling the idle warm, so the ~80-request hydration burst lands AFTER the
   // visual-complete window instead of competing inside it. Immediate clicks are
-  // still covered by the per-card pointerenter preload in wireOpenButtons.
+  // handled by openShow as soon as a title is selected.
   // 4s (was 45s): waiting for `load` already puts this burst after the LCP /
   // Speed-Index window, so the extra 45s bought no Lighthouse score -- it just
   // left posters and episode metadata un-upgraded for the best part of a minute.
@@ -17990,10 +18357,6 @@ async function attachTioAnimeSources(show, episode, options = {}) {
   const slug = verifiedFallback?.providerAnimeSlug
     || show.tioAnimeSlug
     || animeAv1CatalogSlugForShow(show);
-  if (slug && !show.tioAnimeSlug) {
-    show.tioAnimeSlug = slug;
-    show.tioAnimeSlugSource = verifiedFallback ? "verified-release-fallback" : "animeav1-slug-fallback";
-  }
   if (!slug) {
     episode.tioAnimeSourcesChecked = true;
     return;
@@ -18005,17 +18368,18 @@ async function attachTioAnimeSources(show, episode, options = {}) {
   }
   const cacheKey = `${slug}:${epNum}`;
   const forceRefresh = Boolean(options.forceRefresh);
-  const cached = forceRefresh ? null : readEpisodeSourcePayloadCache(_tioAnimeEpisodeSourceCache, cacheKey);
-  if (cached) {
+  const cached = readEpisodeSourcePayloadCache(_tioAnimeEpisodeSourceCache, cacheKey);
+  const coolingDown = tioAnimeIsDown() || playbackProviderIsCoolingDown("tioanime");
+  if (cached && (!forceRefresh || coolingDown)) {
     mergeTioAnimeSourcesIntoEpisode(show, episode, cached, slug, epNum);
     episode.tioAnimeSourcesChecked = true;
     return;
   }
-  if (forceRefresh) _tioAnimeEpisodeSourceCache.delete(cacheKey);
-  if (tioAnimeIsDown()) {
+  if (episodeSourceRecentlyMissing("tioanime", cacheKey, forceRefresh) || coolingDown) {
     episode.tioAnimeSourcesChecked = true;
     return;
   }
+  if (forceRefresh) _tioAnimeEpisodeSourceCache.delete(cacheKey);
   try {
     const inflightKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey;
     let lookup = _tioAnimeEpisodeSourceInflight.get(inflightKey);
@@ -18025,6 +18389,8 @@ async function attachTioAnimeSources(show, episode, options = {}) {
         { cache: forceRefresh ? "no-store" : "default" }, TIOANIME_SOURCE_TIMEOUT_MS
       ).then(async (res) => {
         if (!res.ok) {
+          rememberEpisodeSourceMiss("tioanime", cacheKey, res);
+          deferPlaybackProviderOnFailure("tioanime", res);
           if (res.status >= 500) markTioAnimeDown();
           return null;
         }
@@ -18041,6 +18407,7 @@ async function attachTioAnimeSources(show, episode, options = {}) {
     }
     mergeTioAnimeSourcesIntoEpisode(show, episode, data, slug, epNum);
   } catch (error) {
+    if (error?.name === "AbortError") return;
     markTioAnimeDown();
     console.warn("TioAnime episode sources unavailable:", error);
   }
@@ -18101,6 +18468,10 @@ function mergeTioAnimeSourcesIntoEpisode(show, episode, data, slug, epNum) {
     .sort((a, b) => a.sourceRank - b.sourceRank);
 
   if (newOptions.length > 0) {
+    if (show && !show.tioAnimeSlug) {
+      show.tioAnimeSlug = slug;
+      show.tioAnimeSlugSource = "validated-episode-source";
+    }
     episode.sourceOptions = [...(episode.sourceOptions || []), ...newOptions];
     episode.locked = false;
     episode.server = episode.server || "TioAnime";
@@ -18130,7 +18501,7 @@ function animeYTTarget(show, episode) {
   return { title: target.animeytSlug, season: episodeSeason, episode: getCanonicalEpisodeNumber(episode, 1) };
 }
 
-async function attachAnimeYTSources(show, episode) {
+async function attachAnimeYTSources(show, episode, options = {}) {
   const target = animeYTTarget(show, episode);
   if (!target) return;
   const key = `${target.title}:${target.season}:${target.episode}:sub`;
@@ -18142,17 +18513,21 @@ async function attachAnimeYTSources(show, episode) {
       const url = new URL("/api/animeyt/sources", location.origin);
       Object.entries(target).forEach(([name, value]) => url.searchParams.set(name, String(value)));
       url.searchParams.set("language", "sub");
-      const response = await fetchWithTimeout(url, { cache: "default" }, 9500);
+      const response = await fetchWithTimeout(url, { cache: "default", priority: options.priority || "auto" }, 9500);
       let data = null;
       if (response.ok) data = await response.json();
       else if (response.status !== 404) {
         deferPlaybackProviderOnFailure("animeyt", response);
+        if (playbackProviderIsCoolingDown("animeyt")) return null;
         throw new Error(`AnimeYT source HTTP ${response.status}`);
       }
       animeYTEpisodeCache.set(key, { data, ts: Date.now() });
       while (animeYTEpisodeCache.size > 150) animeYTEpisodeCache.delete(animeYTEpisodeCache.keys().next().value);
       return data;
-    })().finally(() => animeYTEpisodeInflight.delete(key));
+    })().catch(error => {
+      if (error?.name !== "AbortError") console.warn("AnimeYT source unavailable; using existing providers:", error);
+      return null;
+    }).finally(() => animeYTEpisodeInflight.delete(key));
     animeYTEpisodeInflight.set(key, lookup);
   }
   try {
@@ -18180,7 +18555,7 @@ async function attachAnimeYTSources(show, episode) {
     episode.sourceOptions = [...(episode.sourceOptions || []), ...sources];
     if (sources.length) episode.locked = false;
   } catch (error) {
-    console.warn("AnimeYT source unavailable; using existing providers:", error);
+    console.warn("Could not apply AnimeYT source options:", error);
   }
 }
 
@@ -18192,11 +18567,20 @@ const _animeNeonEpisodeSourceInflight = new Map();
 const ANIMENEON_SOURCE_TIMEOUT_MS = 8500;
 const ANIMENEON_CLIENT_CACHE_TTL_MS = 10 * 60 * 1000;
 const ANIMENEON_CLIENT_MISS_TTL_MS = 60 * 1000;
+const ANIMENEON_CLIENT_STALE_TTL_MS = 15 * 1000;
+let animeNeonSourceRequestSequence = 0;
 
 const playbackProviderRetryAt = new Map();
 
 function playbackProviderIsCoolingDown(provider) {
-  const retryAt = playbackProviderRetryAt.get(provider) || 0;
+  let retryAt = playbackProviderRetryAt.get(provider) || 0;
+  if (!retryAt) {
+    try {
+      retryAt = Number(sessionStorage.getItem("zenkai:provider-retry:" + provider)) || 0;
+      if (retryAt > Date.now()) playbackProviderRetryAt.set(provider, retryAt);
+      else if (retryAt) sessionStorage.removeItem("zenkai:provider-retry:" + provider);
+    } catch { /* Session storage can be unavailable. */ }
+  }
   if (retryAt > Date.now()) return true;
   playbackProviderRetryAt.delete(provider);
   return false;
@@ -18211,9 +18595,9 @@ function deferPlaybackProviderOnFailure(provider, response) {
     ? seconds * 1000
     : Math.max(0, (Date.parse(retryAfter) || 0) - Date.now());
   const delayMs = Math.max(retryMs, status === 403 || status === 429 ? 60000 : 15000);
-  playbackProviderRetryAt.set(provider, Math.max(
-    Date.now() + delayMs, playbackProviderRetryAt.get(provider) || 0
-  ));
+  const retryAt = Math.max(Date.now() + delayMs, playbackProviderRetryAt.get(provider) || 0);
+  playbackProviderRetryAt.set(provider, retryAt);
+  try { sessionStorage.setItem("zenkai:provider-retry:" + provider, String(retryAt)); } catch { /* Memory still covers this page. */ }
 }
 
 function animeNeonSearchCandidates(show = {}) {
@@ -18233,12 +18617,21 @@ async function fetchAnimeNeonEpisodeSources(show, episode, options = {}) {
   if (!titles.length || !Number.isFinite(Number(episodeNumber))) return null;
   const cacheKey = animeNeonEpisodeSourceCacheKey(show, episode, language);
   const cached = _animeNeonEpisodeSourceCache.get(cacheKey);
-  const cacheTtl = cached?.data?.ok ? ANIMENEON_CLIENT_CACHE_TTL_MS : ANIMENEON_CLIENT_MISS_TTL_MS;
+  const cacheTtl = cached?.data?.stale ? ANIMENEON_CLIENT_STALE_TTL_MS
+    : cached?.data?.ok ? ANIMENEON_CLIENT_CACHE_TTL_MS : ANIMENEON_CLIENT_MISS_TTL_MS;
   if (!options.forceRefresh && cached && Date.now() - cached.ts < cacheTtl) return cached.data;
   if (playbackProviderIsCoolingDown("animeneon")) return cached?.data?.ok && Date.now() - cached.ts < cacheTtl ? cached.data : null;
-  if (!options.forceRefresh && _animeNeonEpisodeSourceInflight.has(cacheKey)) {
-    return _animeNeonEpisodeSourceInflight.get(cacheKey);
+  const inflightKey = options.forceRefresh ? `${cacheKey}:refresh` : cacheKey;
+  if (_animeNeonEpisodeSourceInflight.has(inflightKey)) {
+    return _animeNeonEpisodeSourceInflight.get(inflightKey);
   }
+  const requestSequence = ++animeNeonSourceRequestSequence;
+  const remember = (data) => {
+    const current = _animeNeonEpisodeSourceCache.get(cacheKey);
+    if (Number(current?.requestSequence || 0) > requestSequence) return current.data;
+    _animeNeonEpisodeSourceCache.set(cacheKey, { data, ts: Date.now(), requestSequence });
+    return data;
+  };
 
   const lookup = (async () => {
     const endpoint = new URL("/api/animeneon/sources", location.origin);
@@ -18250,25 +18643,25 @@ async function fetchAnimeNeonEpisodeSources(show, episode, options = {}) {
     if (options.forceRefresh) endpoint.searchParams.set("refresh", "1");
     const response = await fetchWithTimeout(
       endpoint,
-      { cache: options.forceRefresh ? "no-store" : "default" },
+      { cache: options.forceRefresh ? "no-store" : "default", priority: options.priority || "auto" },
       ANIMENEON_SOURCE_TIMEOUT_MS
     );
     if (!response.ok) {
       deferPlaybackProviderOnFailure("animeneon", response);
       if (response.status === 404) {
-        _animeNeonEpisodeSourceCache.set(cacheKey, { data: null, ts: Date.now() });
-        return null;
+        return remember(null);
       }
       throw new Error(`AnimeNeon source request failed (${response.status})`);
     }
     const data = await response.json();
     const result = data?.ok && Array.isArray(data.sources) && data.sources.length ? data : null;
-    _animeNeonEpisodeSourceCache.set(cacheKey, { data: result, ts: Date.now() });
-    return result;
+    return remember(result);
   })().finally(() => {
-    _animeNeonEpisodeSourceInflight.delete(cacheKey);
+    if (_animeNeonEpisodeSourceInflight.get(inflightKey) === lookup) {
+      _animeNeonEpisodeSourceInflight.delete(inflightKey);
+    }
   });
-  _animeNeonEpisodeSourceInflight.set(cacheKey, lookup);
+  _animeNeonEpisodeSourceInflight.set(inflightKey, lookup);
   return lookup;
 }
 
@@ -18287,6 +18680,7 @@ async function attachAnimeNeonSources(show, episode, options = {}) {
     ) return;
     if (data) mergeAnimeNeonSourcesIntoEpisode(show, episode, data);
   } catch (error) {
+    if (error?.name === "AbortError") return;
     console.warn("AnimeNeon episode sources unavailable:", error);
   }
   episode._animeNeonRequestedLanguage = language;
@@ -18346,9 +18740,12 @@ const _animeAv1EpisodeSourceCache = new Map();
 const _animeAv1EpisodeSourceInflight = new Map();
 let _animeAv1SlugCatalogPromise = null;
 let _animeAv1SlugTitleMap = null;
+const _animeAv1CompactTitleIndexes = new WeakMap();
 let _animeAv1WarmStarted = false;
 const ANIMEAV1_SEARCH_TIMEOUT_MS = 4200;
-const ANIMEAV1_SOURCE_TIMEOUT_MS = 6500;
+// The hosted origin allows seven seconds before its provider deadline. Let a
+// late success reach the existing playback race while other providers compete.
+const ANIMEAV1_SOURCE_TIMEOUT_MS = 9000;
 
 function animeAv1SearchCandidates(show = {}) {
   const candidates = [
@@ -18446,8 +18843,8 @@ async function ensureAnimeAv1SlugCatalog() {
 function applyAnimeAv1SlugFromMap(show, slugMap = _animeAv1SlugTitleMap || {}) {
   if (!show || !slugMap) return null;
   if (show.animeAv1Slug) return { slug: show.animeAv1Slug, matchedTitle: show.animeAv1SlugSource || show.title || "", key: "cached-show" };
-  for (const title of animeAv1SearchCandidates(show)) {
-    const key = normalizeTitle(title);
+  const candidates = animeAv1SearchCandidates(show).map(title => ({ title, key: normalizeTitle(title) }));
+  for (const { title, key } of candidates) {
     const slug = slugMap[key];
     if (slug) {
       show.animeAv1Slug = slug;
@@ -18457,17 +18854,25 @@ function applyAnimeAv1SlugFromMap(show, slugMap = _animeAv1SlugTitleMap || {}) {
     }
   }
   // Fallback: squashed matching (ignores minor hyphens/spaces differences)
-  for (const title of animeAv1SearchCandidates(show)) {
-    const key = normalizeTitle(title);
+  let compactTitles = _animeAv1CompactTitleIndexes.get(slugMap);
+  if (!compactTitles) {
+    compactTitles = new Map();
+    for (const mapKey of Object.keys(slugMap)) {
+      const compact = mapKey.replace(/\s+/g, "");
+      if (!compactTitles.has(compact)) compactTitles.set(compact, mapKey);
+    }
+    _animeAv1CompactTitleIndexes.set(slugMap, compactTitles);
+  }
+  for (const { title, key } of candidates) {
     const squashedKey = key.replace(/\s+/g, "");
     if (!squashedKey) continue;
-    for (const [mapKey, mapSlug] of Object.entries(slugMap)) {
-      if (mapKey.replace(/\s+/g, "") === squashedKey) {
-        show.animeAv1Slug = mapSlug;
-        show.animeAv1SlugSource = title;
-        _animeAv1SlugCache.set(`t:${mapKey}`, mapSlug);
-        return { slug: mapSlug, matchedTitle: title, key: mapKey };
-      }
+    const mapKey = compactTitles.get(squashedKey);
+    if (mapKey !== undefined) {
+      const mapSlug = slugMap[mapKey];
+      show.animeAv1Slug = mapSlug;
+      show.animeAv1SlugSource = title;
+      _animeAv1SlugCache.set(`t:${mapKey}`, mapSlug);
+      return { slug: mapSlug, matchedTitle: title, key: mapKey };
     }
   }
   return null;
@@ -18500,6 +18905,12 @@ function warmAnimeAv1SlugCatalog(shows = state.shows) {
 
 async function hydrateAnimeAv1Slug(show, options = {}) {
   if (!show || (show.animeAv1SlugChecked && !options.force)) return show;
+  const knownSlug = animeAv1ProviderSlugForShow(show);
+  if (knownSlug) {
+    show.animeAv1Slug = knownSlug;
+    show.animeAv1SlugChecked = true;
+    return show;
+  }
   try {
     const catalogMatch = await resolveAnimeAv1SlugFromCatalog(show);
     if (catalogMatch?.slug) {
@@ -18550,7 +18961,7 @@ function prefetchPlayerShell() {
     // These execute inside the same-origin player iframe. Browser caches are
     // shared with the parent, so low-priority prefetching here removes both CDN
     // downloads from the critical path when Play is pressed.
-    { href: "https://cdn.jsdelivr.net/npm/artplayer/dist/artplayer.js", as: "script" },
+    { href: "https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js", as: "script" },
     { href: "https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js", as: "script" }
   ];
   assets.forEach(({ href, as }) => {
@@ -18569,7 +18980,7 @@ function warmAnimeAv1PlaybackIntent(show, target = {}) {
 
   const episodeNumber = parseEpisodeNumber(target.episodeNumber);
   const providerAnimeSlug = String(
-    target.providerAnimeSlug || show.animeAv1Slug || show._av1Slug || ""
+    target.providerAnimeSlug || animeAv1ProviderSlugForShow(show)
   ).trim();
   if (episodeNumber === null || !providerAnimeSlug) return Promise.resolve(null);
 
@@ -18591,7 +19002,19 @@ function warmAnimeAv1PlaybackIntent(show, target = {}) {
   // This detached probe avoids mutating the episode list merely because a card
   // received hover/focus, while the shared in-flight map also dedupes a quick click.
   return Promise.resolve(attachAnimeAv1Sources(show, probeEpisode))
-    .then(() => probeEpisode)
+    .then(() => {
+      if (target.warmPlaylist && state.activeShow === show && !state.playIntent && !document.hidden
+        && !navigator.connection?.saveData && !/^(slow-)?2g$/.test(navigator.connection?.effectiveType || "")) {
+        const preferred = getEpisodePlaybackSources(probeEpisode).find(isFastPreferredPlaybackSource);
+        const url = preferred && sourceDirectUrl(preferred);
+        if (url && isLocalSourceProxyUrl(url) && streamTypeFromUrl(url) === "hls" && !hasRecentlyFailedPlaybackFamily(preferred)) {
+          void probeHlsManifest(url, fallbackReferer(preferred), 0, {
+            manifestOnly: true, cacheMode: "default", timeoutMs: FALLBACK_PROBE_TIMEOUT_MS
+          }).catch(() => {});
+        }
+      }
+      return probeEpisode;
+    })
     .catch(() => null);
 }
 
@@ -18608,9 +19031,8 @@ function warmPrimaryPlaybackIntent(show, target = {}) {
     if (episode) target = { ...target, providerAnimeSlug: episode.providerAnimeSlug || target.providerAnimeSlug,
       providerEpisodeId: episode.providerEpisodeId ?? target.providerEpisodeId };
   }
-  if (isScraperEnabled("animeav1")
-    && shouldPreferUpnShareLookup(show, { episode: episodeNumber })
-    && (target.providerAnimeSlug || show.animeAv1Slug || show._av1Slug)) {
+  if (shouldPreferHlsLookup(show, { episode: episodeNumber })
+    && (target.providerAnimeSlug || animeAv1CatalogSlugForShow(show))) {
     return warmAnimeAv1PlaybackIntent(show, target);
   }
   if (!isScraperEnabled("animeneon")) return warmAnimeAv1PlaybackIntent(show, target);
@@ -18630,8 +19052,11 @@ function warmPrimaryPlaybackIntent(show, target = {}) {
 
 async function attachAnimeAv1Sources(show, episode, options = {}) {
   if (!show || !episode) return;
-  if (!episode.providerAnimeSlug && !show.animeAv1Slug) await hydrateAnimeAv1Slug(show, { force: true });
-  const slug = episode.providerAnimeSlug || show.animeAv1Slug;
+  let slug = episode.providerAnimeSlug || animeAv1ProviderSlugForShow(show);
+  if (!slug) {
+    await hydrateAnimeAv1Slug(show, { force: true });
+    slug = show.animeAv1Slug;
+  }
   if (!slug) {
     episode.animeAv1SourcesChecked = true;
     return;
@@ -18643,12 +19068,15 @@ async function attachAnimeAv1Sources(show, episode, options = {}) {
   }
   try {
     const data = await fetchAnimeAv1EpisodeSourcePayload(slug, epNum, options);
+    episode._animeAv1LookupTimeoutAt = 0;
     if (!data || (!Array.isArray(data.sources) && !Array.isArray(data.castSources))) {
       episode.animeAv1SourcesChecked = true;
       return;
     }
     mergeAnimeAv1SourcesIntoEpisode(show, episode, data, slug, epNum);
   } catch (error) {
+    if (error?.name === "AbortError") return;
+    if (error?.name === "TimeoutError") episode._animeAv1LookupTimeoutAt = Date.now();
     console.warn("AnimeAV1 episode sources unavailable:", error);
   }
   episode.animeAv1SourcesChecked = true;
@@ -18719,6 +19147,7 @@ function mergeAnimeAv1SourcesIntoEpisode(show, episode, data, slug, epNum) {
 // ── JKAnime source integration ───────────────────────────────────────────────
 
 const _jkAnimeSlugCache = new Map();
+const _jkAnimeSlugSearchInflight = new Map();
 const _jkAnimeMissCache = new Set();
 const _jkAnimeEpisodeSourceCache = new Map();
 const _jkAnimeEpisodeSourceInflight = new Map();
@@ -18745,13 +19174,26 @@ function jkAnimeSlugFromSearchPayload(data = {}) {
 async function fetchJKAnimeSlugSearch(paramName, value, cacheKey) {
   if (!value || _jkAnimeMissCache.has(cacheKey)) return "";
   if (_jkAnimeSlugCache.has(cacheKey)) return _jkAnimeSlugCache.get(cacheKey);
+  if (_jkAnimeSlugSearchInflight.has(cacheKey)) return _jkAnimeSlugSearchInflight.get(cacheKey);
+  const lookup = requestJKAnimeSlug(paramName, value, cacheKey);
+  _jkAnimeSlugSearchInflight.set(cacheKey, lookup);
+  try {
+    return await lookup;
+  } finally {
+    _jkAnimeSlugSearchInflight.delete(cacheKey);
+  }
+}
+
+async function requestJKAnimeSlug(paramName, value, cacheKey) {
   const qs = `${paramName}=${encodeURIComponent(value)}`;
   const res = await fetchWithTimeout(`/api/jkanime/search?${qs}`, { cache: "no-store" }, JKANIME_SEARCH_TIMEOUT_MS);
   if (!res.ok) {
+    if (res.status !== 404) throw new Error(`JKAnime search HTTP ${res.status}`);
     _jkAnimeMissCache.add(cacheKey);
     return "";
   }
   const data = await res.json();
+  if (data.retryable || (!data.ok && data.found !== false)) throw new Error("JKAnime search temporarily unavailable");
   const slug = data.ok ? jkAnimeSlugFromSearchPayload(data) : "";
   if (slug) {
     _jkAnimeSlugCache.set(cacheKey, slug);
@@ -18878,6 +19320,7 @@ async function hydrateJKAnimeSlug(show, options = {}) {
     }
   } catch (error) {
     console.warn("JKAnime search unavailable:", error);
+    return show;
   }
   show.jkAnimeSlugChecked = true;
   return show;
@@ -18889,7 +19332,7 @@ function fetchJKAnimeEpisodeSourcePayload(slug, epNum, options = {}) {
   const cached = readEpisodeSourcePayloadCache(_jkAnimeEpisodeSourceCache, cacheKey);
   const coolingDown = playbackProviderIsCoolingDown("jkanime");
   if (cached && (!forceRefresh || coolingDown)) return Promise.resolve(cached);
-  if (coolingDown) return Promise.resolve(null);
+  if (episodeSourceRecentlyMissing("jkanime", cacheKey, forceRefresh) || coolingDown) return Promise.resolve(null);
   if (forceRefresh) _jkAnimeEpisodeSourceCache.delete(cacheKey);
   const inflightKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey;
   let lookup = _jkAnimeEpisodeSourceInflight.get(inflightKey);
@@ -18899,6 +19342,7 @@ function fetchJKAnimeEpisodeSourcePayload(slug, epNum, options = {}) {
       { cache: forceRefresh ? "no-store" : "default" }, JKANIME_SOURCE_TIMEOUT_MS
     ).then(async (res) => {
       if (!res.ok) {
+        rememberEpisodeSourceMiss("jkanime", cacheKey, res);
         deferPlaybackProviderOnFailure("jkanime", res);
         return null;
       }
@@ -18958,6 +19402,7 @@ async function attachJKAnimeSources(show, episode, options = {}) {
       mergeJKAnimeSourcesIntoEpisode(show, episode, data, slug, epNum);
     }
   } catch (error) {
+    if (error?.name === "AbortError") return;
     console.warn("JKAnime episode sources unavailable:", error);
   }
   episode.jkAnimeSourcesChecked = true;
@@ -19418,6 +19863,7 @@ function getDetailSeasons(show) {
   const scope = typeof SeasonNormalization !== "undefined" ? SeasonNormalization.jojoEntryScope?.(show) : null;
   if (!scope) return getProviderDetailSeasons(show);
   let provider = show;
+  let continuation = null;
   if ([6, 7].includes(scope.seasonNumber)) {
     let cached = jojoDetailProviderCache.get(show);
     if (cached?.catalog !== state.shows) {
@@ -19425,11 +19871,37 @@ function getDetailSeasons(show) {
       const anchorMal = scope.seasonNumber === 6 ? 48661 : 61469;
       const anchor = state.shows.find(row => (String(row.anilistId) === anchorId || Number(row.malId) === anchorMal)
         && SeasonNormalization.jojoEntryScope(row)?.partNumber === 1);
-      cached = { catalog: state.shows, anchor };
+      const stageTwo = scope.seasonNumber === 7 ? state.shows.find(row => {
+        const rowScope = SeasonNormalization.jojoEntryScope(row);
+        return rowScope?.seasonNumber === 7 && rowScope.partNumber === 2 && !isSyntheticFranchiseRow(row);
+      }) : null;
+      cached = { catalog: state.shows, anchor, continuation: stageTwo };
       jojoDetailProviderCache.set(show, cached);
     }
     const map = new Map([[scope.seasonNumber === 6 ? "131942" : "190327", cached.anchor]]);
-    provider = jojoEpisodeProvider(show, show, map) || show;
+    provider = scope.seasonNumber === 7 ? (cached.anchor || show) : (jojoEpisodeProvider(show, show, map) || show);
+    continuation = cached.continuation;
+  }
+  if (scope.seasonNumber === 7) {
+    const byNumber = new Map();
+    // The provider's observed sequence is authoritative. Never expand it to the
+    // planned 12 episodes or fill holes while combining the display batches.
+    const rows = [...new Set([provider, continuation, show].filter(Boolean))];
+    for (const row of rows) {
+      if (isSyntheticFranchiseRow(row)) continue;
+      const rowScope = SeasonNormalization.jojoEntryScope(row);
+      for (const episode of getProviderDetailSeasons(row).flatMap(season => season.episodes || [])) {
+        const local = getCanonicalEpisodeNumber(episode);
+        const absolute = local + rowScope.offset;
+        if (!(absolute >= 1 && absolute <= 10000) || byNumber.has(absolute)) continue;
+        byNumber.set(absolute, { ...episode, canonicalSeason: 7,
+          canonicalEpisode: absolute, displayEpisodeNumber: absolute, episode: absolute });
+      }
+    }
+    return [{ season: 7, canonicalSeasonNumber: 7, part: null, canonicalSeasonPart: null,
+      title: "Season 6: Steel Ball Run", sourceTitle: "JoJo no Kimyou na Bouken: Steel Ball Run", jojoCombined: true,
+      anilistId: provider.anilistId, malId: provider.malId,
+      episodes: [...byNumber.values()].sort((a, b) => a.episode - b.episode) }];
   }
   const seasons = getProviderDetailSeasons(provider);
   const episodes = SeasonNormalization.scopeJojoEpisodes(seasons.flatMap(season => season.episodes || []), show, provider);
@@ -19834,6 +20306,24 @@ function repairEpisodeGaps(episodes = [], seasonNumber = 1, knownAired = 0, show
     : repaired;
 }
 
+async function recoverTimedOutEpisodeLookup(show, episode, context) {
+  const timedOutAt = episode?._animeAv1LookupTimeoutAt;
+  if (!timedOutAt || Date.now() - timedOutAt > 30000 || !state.playIntent
+      || !isPlaybackAttemptCurrent(context, show, episode) || !isScraperEnabled("animeav1")
+      || preferredWatchLanguageForEpisode(show, episode) !== "sub"
+      || !claimEpisodeProviderRefresh(episode, "animeav1")) return null;
+
+  episode._animeAv1LookupTimeoutAt = 0;
+  // The first request may have populated the server cache after the browser
+  // timed out. Reuse that entry and the normal in-flight lookup on this click.
+  await attachAnimeAv1Sources(show, episode, { priority: "high", recoverTimeout: true });
+  if (!state.playIntent || !isPlaybackAttemptCurrent(context, show, episode)) return null;
+  return prepareReliablePlaybackSource(show, episode, {
+    primaryOnly: true, prefetchSegment: true,
+    timeoutMs: RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, primaryProbeMs: RELIABLE_PLAYBACK_PRIMARY_PROBE_MS
+  });
+}
+
 function playActiveShow(options = {}) {
   const key = playbackSelectionKey(state.activeShow, state.activeEpisode);
   if (!options.restart && activePlaybackRun?.key === key) {
@@ -19876,6 +20366,9 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
   const show = state.activeShow;
   const frame = document.querySelector("#videoFrame");
   if (!show || !frame) return;
+  // Deep watch links have no preceding hover intent. Warm the one-shot player
+  // assets while source discovery/verification runs, not after it finishes.
+  prefetchPlayerShell();
   if (
     state.playIntent
     && !(typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show))
@@ -19930,6 +20423,8 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     // Clean, minimal loading state (no "- loading" / "Opening the episode…" tags).
     renderPlayerPopupMessage(frame, currentEpisodeLabel(), "");
   }
+  await ensureBackendReady();
+  if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
   if (
     allowSourceLookup
     && activeEpisode
@@ -19954,6 +20449,8 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
         softFailures: true,
         timeoutMs: RELIABLE_PLAYBACK_FAST_TARGET_MS,
         primaryProbeMs: RELIABLE_PLAYBACK_FAST_PRIMARY_MS,
+        pendingDiscovery: lookupPromise || sourceOptionsBackgroundLookups.get(activeLookupKey),
+        seasonNumber,
         prefetchSegment: true
       })
     : null;
@@ -19977,6 +20474,7 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     renderEpisodeList(show);
   }
 
+  let source;
   if (
     activeEpisode
     && state.playIntent
@@ -19989,38 +20487,39 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
       || Boolean(currentEpisode?.id && activeEpisode.id && currentEpisode.id === activeEpisode.id);
     if (!stillSelected || state.activeShow !== show) return;
     if (!reliableSource) {
-      // The primary verification can finish just before JKAnime/TioAnime adds a
-      // usable stream. Keep the already-running provider sweep alive for one
-      // short handoff window, then verify the first new candidate instead of
-      // presenting a final error while a valid backup is arriving.
+      // Verify available media while the remaining providers finish. The
+      // verifier already waits for late arrivals within its own deadline.
       renderPlayerPopupMessage(
         frame,
         "Checking backup servers...",
         "The first server did not respond. Testing the fastest available backup."
       );
       const fallbackLookup = attachPlaybackFailureFallbacks(show, activeEpisode);
-      const firstCandidateReady = activeEpisode._playbackFailureFastPromise || fallbackLookup;
-      await Promise.race([
-        firstCandidateReady,
-        fallbackLookup,
-        wait(RELIABLE_PLAYBACK_HANDOFF_WAIT_MS)
-      ]);
-      if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
       reliableSource = await prepareReliablePlaybackSource(show, activeEpisode, {
-        timeoutMs: RELIABLE_PLAYBACK_HANDOFF_VERIFY_MS
+        timeoutMs: RELIABLE_PLAYBACK_HANDOFF_VERIFY_MS,
+        prefetchSegment: true,
+        pendingDiscovery: sourceOptionsBackgroundLookups.get(activeLookupKey) || lookupPromise || fallbackLookup
       });
+      if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
+    }
+    if (!reliableSource && activeEpisode._animeAv1LookupTimeoutAt) {
+      reliableSource = await recoverTimedOutEpisodeLookup(show, activeEpisode, playbackContext);
       if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
     }
     if (!reliableSource) {
       renderPlaybackError(frame, activeEpisode, {
         title: "Playback source unavailable",
-        message: "No verified ad-free source responded for this episode. Retry to check AnimeAV1, TioAnime, and JKAnime again."
+        message: "No verified source responded for this episode. Retry to check your enabled providers."
       });
       return;
     }
+    // Discovery can replace the picker list while verification is settling.
+    // Mount the media and source metadata from the same successful check.
+    source = reliableSource;
+  } else {
+    source = getSelectedEpisodeSource(activeEpisode);
   }
 
-  let source = getSelectedEpisodeSource(activeEpisode);
   let url = "";
   if (!source || source.type === "direct") {
     url = source?.videoUrl || getPlayableUrl(show);
@@ -20155,7 +20654,7 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
   if (isEmbedUrl(url)) {
     renderExternalPlaybackOption(show, url);
   } else {
-    renderDirectVideoPlayer(frame, url, activeEpisode, playbackContext);
+    renderDirectVideoPlayer(frame, url, activeEpisode, playbackContext, source);
   }
 }
 
@@ -20182,7 +20681,7 @@ async function attemptResolveEmbed(embedUrl, siteReferer = "", timeoutMs = 7000)
       };
     }
   } catch (error) {
-    console.warn("Embed resolution failed:", error);
+    if (error?.name !== "AbortError") console.warn("Embed resolution failed:", error);
   }
   return null;
 }
@@ -20454,6 +20953,24 @@ function manifestChildUrl(value = "", parentUrl = "") {
   }
 }
 
+// Share one retry across a selected HLS stream's manifest and fragments. A
+// retry must fit inside the original check and respect the origin's backoff.
+async function fetchPlaybackProbe(target, init, timeoutMs, retry) {
+  const deadline = Date.now() + timeoutMs;
+  const response = await fetchWithTimeout(target, init, timeoutMs);
+  if (!retry || retry.used || ![502, 503, 504].includes(response.status)) return response;
+  const header = response.headers.get("retry-after");
+  const delay = header === null ? 200 : /^\d+$/.test(header)
+    ? Number(header) * 1000 : Date.parse(header) - Date.now();
+  if (!Number.isFinite(delay) || deadline - Date.now() - Math.max(0, delay) < 500) return response;
+  retry.used = true;
+  await response.body?.cancel().catch(() => {});
+  if (delay > 0) await wait(delay);
+  const remaining = deadline - Date.now();
+  if (remaining < 250) return response;
+  return fetchWithTimeout(target, init, remaining);
+}
+
 async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROBE_TIMEOUT_MS, cacheMode = "no-store", options = {}) {
   const target = proxiedStreamUrl(url, referer);
   if (!target) return false;
@@ -20480,6 +20997,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
   const cacheCompleteSegment = Boolean(options.cacheCompleteSegment || isAnimeAv1VodSegment)
     && !requiresSustainedProbe;
   const maxCachedSegmentBytes = 12 * 1024 * 1024;
+  const readLimit = Math.min(options.maxBytes || maxCachedSegmentBytes, maxCachedSegmentBytes);
   const rangeStart = Math.max(0, Number(options.rangeStart) || 0);
   const rangeSize = requiresSustainedProbe ? 128 * 1024 : 64 * 1024;
   const rangeEnd = rangeStart + rangeSize - 1;
@@ -20487,13 +21005,19 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
   let streamEnded = false;
   try {
     const requestHeaders = cacheCompleteSegment ? {} : { Range: `bytes=${rangeStart}-${rangeEnd}` };
-    const response = await fetchWithTimeout(target, {
+    const response = await fetchPlaybackProbe(target, {
       cache: cacheMode,
       credentials: "omit",
+      priority: options.priority || "auto",
       headers: requestHeaders
-    }, timeoutMs);
+    }, timeoutMs, options.retry);
     const contentType = String(response.headers.get("content-type") || "").toLowerCase();
     const contentRange = response.headers.get("content-range") || "";
+    if (options.maxBytes && (Number(response.headers.get("content-length")) > options.maxBytes
+      || /\bno-store\b/i.test(response.headers.get("cache-control") || ""))) {
+      await response.body?.cancel().catch(() => {});
+      return false;
+    }
     const acceptedType = /^(video|audio)\//.test(contentType)
       || /application\/(?:octet-stream|mp4)/.test(contentType)
       || /video|audio|octet-stream|mp4/i.test(contentRange);
@@ -20522,7 +21046,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
       !streamEnded
       && (
         receivedBytes < minimumBytes
-        || (cacheCompleteSegment && receivedBytes < maxCachedSegmentBytes)
+        || (cacheCompleteSegment && receivedBytes < readLimit)
       )
     ) {
       const remainingMs = Math.max(0, timeoutMs - (Date.now() - startedAt));
@@ -20595,10 +21119,11 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
   const remainingMs = Math.max(0, deadlineAt - Date.now());
   if (remainingMs < 150) return false;
   try {
-    const response = await fetchWithTimeout(target, {
+    const response = await fetchPlaybackProbe(target, {
       cache: options.cacheMode || "no-store",
-      credentials: "omit"
-    }, Math.min(timeoutMs, remainingMs));
+      credentials: "omit",
+      priority: options.prefetchSegment ? "high" : "auto"
+    }, Math.min(timeoutMs, remainingMs), options.retry);
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       return false;
@@ -20628,10 +21153,24 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       Math.min(timeoutMs, childTimeout),
       options.cacheMode || "no-store",
       // A complete first fragment validates the same no-Range request shape
-      // used by hls.js. The second remains a small continuation check except
-      // for AnimeAV1 UPN, whose media policy verifies every full fragment.
-      { cacheCompleteSegment: index < 2 }
+      // used by hls.js and warms the cache for immediate frame 1. The second
+      // remains a 64 KB continuation check except for AnimeAV1 UPN, whose
+      // media policy in probeMediaBytes still verifies every full fragment.
+      { cacheCompleteSegment: index === 0, retry: options.retry, priority: options.prefetchSegment ? "high" : "auto" }
     ));
+    // The decoder also needs the initialization section of fragmented MP4.
+    // Let the player reuse that small file while the media checks are in flight.
+    const connection = globalThis.navigator?.connection;
+    if (options.prefetchSegment && options.cacheMode === "default" && /^#EXT-X-ENDLIST\s*$/m.test(manifest)
+      && !connection?.saveData && !/^(slow-)?2g$/.test(connection?.effectiveType || "")) {
+      const maps = manifest.match(/^#EXT-X-MAP:.*$/gm);
+      const init = maps?.length === 1 && /^#EXT-X-MAP:URI="(\/api\/source\?[^"\r\n]+)"\s*$/.exec(maps[0]);
+      if (init) {
+        void probeMediaBytes(init[1], referer, Math.min(timeoutMs, childTimeout), "default", {
+          cacheCompleteSegment: true, maxBytes: 256 * 1024
+        }).catch(() => {});
+      }
+    }
     const results = await Promise.all(probes);
     return results.length > 0 && results.every(Boolean);
   } catch {
@@ -20650,6 +21189,7 @@ async function probePlayableFallback(resolved = {}, options = {}) {
       deadlineAt: options.deadlineAt || (options.timeoutMs ? Date.now() + timeoutMs : 0),
       cacheMode: options.cacheMode || "no-store",
       manifestOnly: Boolean(options.manifestOnly),
+      retry: options.prefetchSegment && !options.manifestOnly ? { used: false } : null,
       startTime: Math.max(0, Number(options.startTime) || 0),
       prefetchSegment: Boolean(options.prefetchSegment)
     });
@@ -20864,9 +21404,26 @@ function playbackSourceHealthKey(source = {}) {
   ]);
 }
 
+function playbackUrlExpiresAt(value) {
+  if (!value || !/[?&](?:url|exp|expires)=/i.test(value)) return Infinity;
+  try {
+    let url = new URL(value, location.origin);
+    if (url.origin === location.origin && url.pathname === "/api/source" && url.searchParams.has("url")) {
+      url = new URL(url.searchParams.get("url"));
+    }
+    let deadline = Infinity;
+    for (const [key, stamp] of url.searchParams) {
+      if (!/^(?:exp|expires)$/i.test(key) || !/^\d{10}(?:\d{3})?$/.test(stamp)) continue;
+      deadline = Math.min(deadline, Number(stamp) * (stamp.length === 10 ? 1000 : 1));
+    }
+    return deadline;
+  } catch { return Infinity; }
+}
+
 function hasFreshVerifiedPlaybackSource(source = {}) {
   return Boolean(
-    source.verifiedPlayable
+    source?.verifiedPlayable
+    && Date.now() < playbackUrlExpiresAt(source.videoUrl)
     && Date.now() - Number(source.verifiedAt || 0) < PLAYBACK_SOURCE_HEALTH_OK_TTL_MS
   );
 }
@@ -20895,9 +21452,11 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
   const deadlineAt = now + timeoutMs;
   const verification = (async () => {
     const resolved = await resolveFallbackCandidateToDirect(source, { timeoutMs });
+    const expiresAt = playbackUrlExpiresAt(resolved?.url);
     const remainingMs = Math.max(0, deadlineAt - Date.now());
     const playable = Boolean(
       resolved?.url
+      && expiresAt > Date.now()
       && remainingMs >= 150
       && await probePlayableFallback(resolved, {
         timeoutMs: remainingMs,
@@ -20912,15 +21471,16 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
         // candidate must prove consecutive media segments before selection.
         manifestOnly: false
       })
+      && expiresAt > Date.now()
     );
     playbackSourceHealthCache.set(key, {
       ok: playable,
       resolved: playable ? resolved : null,
-      expiresAt: Date.now() + (playable
-        ? PLAYBACK_SOURCE_HEALTH_OK_TTL_MS
-        : cacheFailures ? PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS : 0)
+      expiresAt: playable
+        ? Math.min(Date.now() + PLAYBACK_SOURCE_HEALTH_OK_TTL_MS, expiresAt)
+        : Date.now() + (cacheFailures ? PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS : 0)
     });
-    if (playable || cacheFailures) recordPlaybackFamilyHealth(source, playable);
+    if (expiresAt > Date.now() && (playable || cacheFailures)) recordPlaybackFamilyHealth(source, playable);
     return playable ? resolved : null;
   })().catch(() => {
     playbackSourceHealthCache.set(key, {
@@ -20977,6 +21537,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
   }
 
   const preparation = (async () => {
+    if (typeof ensureBackendReady === "function") await ensureBackendReady();
     const selectVerifiedSource = (source) => {
       // A warm-up can finish after another verified source has already mounted.
       const mounted = mountedEpisodePlayback(show, episode);
@@ -20987,6 +21548,28 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     const startedAt = Date.now();
     const totalBudgetMs = Math.max(900, Number(options.timeoutMs) || RELIABLE_PLAYBACK_TOTAL_BUDGET_MS);
     let deadlineAt = startedAt + totalBudgetMs;
+    // Speculative checks may warm a success. Only an actual Play attempt
+    // should remember a failure against this episode or provider.
+    const softFailures = primaryOnly || Boolean(options.softFailures);
+    // A Play click with an empty source list already has a primary lookup in
+    // flight. Give it the same head start as a known primary before a fan-out.
+    let pendingDiscovery = options.pendingDiscovery;
+    let initialDiscovery;
+    if (options.eagerBackups && !getEpisodePlaybackSources(episode).length) {
+      // Pointerdown can own the same preparation that Play is about to join.
+      if (!pendingDiscovery && options.seasonNumber != null) {
+        pendingDiscovery = schedulePlaybackSourceOptions(show, episode, options.seasonNumber, { eagerFallbacks: true });
+      }
+      if (pendingDiscovery) {
+        if (options.seasonNumber != null && !episode._failedSourceIds?.size) {
+          initialDiscovery = sourceOptionsBackgroundLookups.get(playbackLookupKey(show, episode, options.seasonNumber));
+        }
+        await Promise.race([
+          Promise.resolve(pendingDiscovery).catch(() => null),
+          wait(RELIABLE_PLAYBACK_BACKUP_DELAY_MS)
+        ]);
+      }
+    }
     const previousSelection = getSelectedEpisodeSource(episode);
     const availableSources = getEpisodePlaybackSources(episode)
       .filter((source) => !episode._failedSourceIds?.has(source.id))
@@ -21062,6 +21645,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       // source instead of requiring a second click.
       backupLookup = episode._playbackFailureFallbackPromise
         || episode._eagerFallbackLookupPromise
+        || initialDiscovery
         || attachPlaybackFailureFallbacks(show, episode, {
           // This path runs only after a real Play intent and a slow/failing
           // primary. Bypass a stale provider miss once so a transient scraper
@@ -21077,7 +21661,8 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     // media check is slow, prepare backups concurrently instead of waiting for a
     // multi-second player failure first.
     if (!primaryOnly) {
-      void wait(RELIABLE_PLAYBACK_BACKUP_DELAY_MS).then(() => {
+      const backupDelayMs = Math.max(0, startedAt + RELIABLE_PLAYBACK_BACKUP_DELAY_MS - Date.now());
+      void wait(backupDelayMs).then(() => {
         if (!primaryFinished) return startBackups();
         return null;
       }).catch(() => {});
@@ -21089,18 +21674,32 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     );
     // The head start controls when backups compete, not the lifetime of a media
     // check. Aborting at 850ms discarded healthy cold sources and repeated work.
-    const primaryVerificationBudget = options.softFailures
-      ? Math.min(RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, Math.max(primaryTimeout, deadlineAt - Date.now()))
-      : primaryTimeout;
+    let primaryVerificationBudget = primaryTimeout;
+    if (softFailures) {
+      primaryVerificationBudget = options.eagerBackups ? RELIABLE_PLAYBACK_PRIMARY_PROBE_MS
+        : Math.min(RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, Math.max(primaryTimeout, deadlineAt - Date.now()));
+    }
+    // A head start expiring opens the backup race. The original check can
+    // still finish first, including while a slower backup is reading media.
+    let resolvePreferred;
+    const preferredReady = new Promise(resolve => { resolvePreferred = resolve; });
+    const publishPreferred = source => {
+      if (source && (requestedLanguage !== "spanish" || source.languageVersion === "spanish")) {
+        resolvePreferred(source);
+      }
+    };
     const primaryResult = initialCandidates.length
       ? await Promise.race([
           firstSuccessfulFallback(initialCandidates.map((source) => (
             verifyReliablePlaybackCandidate(episode, source, {
               timeoutMs: primaryVerificationBudget,
-              softFailure: Boolean(options.softFailures),
+              softFailure: softFailures,
               prefetchSegment: Boolean(options.prefetchSegment)
             })
-          ))).then((source) => ({ completed: true, source })),
+          ))).then((source) => {
+            publishPreferred(source);
+            return { completed: true, source };
+          }),
           wait(primaryTimeout).then(() => ({ completed: false, source: null }))
         ])
       : { completed: true, source: null };
@@ -21111,7 +21710,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     }
 
     let failedPrimaryRefresh = null;
-    if (primaryResult.completed && !options.softFailures) {
+    if (primaryResult.completed && !softFailures) {
       episode._failedSourceIds = episode._failedSourceIds || new Set();
       initialCandidates.forEach((source) => {
         if (source.id) episode._failedSourceIds.add(source.id);
@@ -21138,23 +21737,35 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       failedPrimaryRefresh ? 2200 : (initialCandidates.length ? 650 : 2800),
       Math.max(0, deadlineAt - Date.now())
     );
-    const readyBackup = getEpisodePlaybackSources(episode).some((source) => (
+    const hasReadyBackup = () => getEpisodePlaybackSources(episode).some((source) => (
       !episode._failedSourceIds?.has(source.id)
       && isAdFreeFallbackCandidate(source)
       && isFastPreferredPlaybackSource(source)
       && (!primaryResult.completed || !initialCandidates.some((initial) => initial.id === source.id))
     ));
-    if (discoveryWaitMs > 0 && !readyBackup) {
-      await Promise.race([
-        failedPrimaryRefresh || episode._playbackFailureFastPromise || backupLookup,
-        wait(discoveryWaitMs)
-      ]);
+    if (discoveryWaitMs > 0 && !hasReadyBackup()) {
+      const backupReady = failedPrimaryRefresh || episode._playbackFailureFastPromise || backupLookup;
+      const signals = [backupReady, wait(discoveryWaitMs)];
+      if (pendingDiscovery) {
+        // Verify a preferred source as soon as normal discovery supplies one.
+        // An empty lookup must still give the backup providers their window.
+        signals.push(Promise.resolve(pendingDiscovery).then(
+          () => hasReadyBackup() ? undefined : backupReady,
+          () => backupReady
+        ));
+      }
+      const discovery = Promise.race(signals).then(() => null);
+      const winner = await Promise.race([discovery, preferredReady]);
+      if (winner && !episode._failedSourceIds?.has(winner.id)) return selectVerifiedSource(winner);
     }
 
     let remainingMs = Math.max(0, deadlineAt - Date.now());
     let verifiedBackup = null;
     const attemptedBackupKeys = new Set();
-    const candidateKey = (source) => source.id || fallbackSourceIdentity(source);
+    // A provider can renew the URL without changing the source's display ID.
+    const candidateKey = source => JSON.stringify([
+      source.id, source.videoUrl, source.externalUrl, source.streamResolver?.endpoint, source.referer
+    ]);
     const collectCandidates = () => getEpisodePlaybackSources(episode)
       .filter((source) => (
         !primaryResult.completed
@@ -21165,7 +21776,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       .filter(isAdFreeFallbackCandidate)
       .filter((source) => !attemptedBackupKeys.has(candidateKey(source)))
       .sort(compareCandidates);
-    const verifyRace = async (pool, budgetMs) => {
+    const verifyRace = async (pool, budgetMs, preferred = false) => {
       const raceCandidates = pickFallbackRaceCandidates(pool);
       if (!raceCandidates.length || budgetMs < 250) return null;
       const queuedKeys = new Set(raceCandidates.map(candidateKey));
@@ -21185,9 +21796,14 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
           const remaining = raceDeadline - Date.now();
           if (remaining < 250) break;
           attemptedBackupKeys.add(candidateKey(source));
+          // A source discovered late can outlive the fast pass. The next pass
+          // joins the in-flight check without fetching its media a second time.
+          const timeoutMs = options.softFailures ? RELIABLE_PLAYBACK_PRIMARY_PROBE_MS
+            : queue.length ? Math.min(remaining, RELIABLE_PLAYBACK_PRIMARY_PROBE_MS) : remaining;
           const verified = await verifyReliablePlaybackCandidate(episode, source, {
-            timeoutMs: queue.length ? Math.min(remaining, RELIABLE_PLAYBACK_PRIMARY_PROBE_MS) : remaining,
-            softFailure: Boolean(options.softFailures)
+            timeoutMs,
+            softFailure: Boolean(options.softFailures),
+            prefetchSegment: Boolean(options.prefetchSegment && preferred && source === raceCandidates[0])
           }).catch(() => null);
           if (verified) {
             finished = true;
@@ -21198,25 +21814,41 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
         return null;
       });
       try {
+        const checked = firstSuccessfulFallback(workers);
+        if (preferred) checked.then(publishPreferred);
         return await Promise.race([
-          firstSuccessfulFallback(workers),
+          checked,
+          preferredReady.then(source => episode._failedSourceIds?.has(source.id) ? checked : source),
           wait(budgetMs).then(() => null)
         ]);
       } finally {
         finished = true;
       }
     };
-    const verifyAvailableCandidates = async () => {
-      remainingMs = Math.max(0, deadlineAt - Date.now());
-      const candidates = collectCandidates();
-      const spanishCandidateAvailable = requestedLanguage === "spanish"
-        && candidates.some((source) => source.languageVersion === "spanish" && !hasRecentlyFailedPlaybackFamily(source));
-      const completedVerification = getEpisodePlaybackSources(episode).find((source) => (
+    const hasSpanishCandidate = (sources) => requestedLanguage === "spanish"
+      && sources.some((source) => source.languageVersion === "spanish" && !hasRecentlyFailedPlaybackFamily(source));
+    const findVerifiedSource = () => {
+      const eligible = getEpisodePlaybackSources(episode).filter((source) => (
         !episode._failedSourceIds?.has(source.id)
         && isAdFreeFallbackCandidate(source)
-        && (!spanishCandidateAvailable || source.languageVersion === "spanish")
-        && hasFreshVerifiedPlaybackSource(source)
       ));
+      const preferSpanish = hasSpanishCandidate(eligible);
+      return eligible.find((source) => (
+        (!preferSpanish || source.languageVersion === "spanish") && hasFreshVerifiedPlaybackSource(source)
+      ));
+    };
+    let awaitingFirstMedia = !softFailures && !initialCandidates.length && Boolean(pendingDiscovery);
+    const verifyAvailableCandidates = async () => {
+      const candidates = collectCandidates();
+      // Discovery can use nearly all of the handoff deadline. Give the first
+      // actual media batch one probe window, shared by all arriving mirrors.
+      if (awaitingFirstMedia && candidates.length) {
+        awaitingFirstMedia = false;
+        deadlineAt = Math.max(deadlineAt, Date.now() + RELIABLE_PLAYBACK_PRIMARY_PROBE_MS);
+      }
+      remainingMs = Math.max(0, deadlineAt - Date.now());
+      const spanishCandidateAvailable = hasSpanishCandidate(candidates);
+      const completedVerification = findVerifiedSource();
       if (completedVerification) return completedVerification;
       const preferredCandidates = candidates.filter((source) => (
         (spanishCandidateAvailable ? source.languageVersion === "spanish" : isFastPreferredPlaybackSource(source))
@@ -21229,10 +21861,12 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
         // A segmented/resolver source gets the first bounded window. Progressive
         // mirrors still run when every preferred source fails, but a quick range
         // response from Streamtape or MP4Upload no longer outranks proven HLS.
+        // A cold backup must resolve its URL and prove two byte ranges.
+        const backupReserveMs = softFailures ? 1800 : Math.min(RELIABLE_PLAYBACK_PRIMARY_PROBE_MS, remainingMs / 2);
         const preferredBudgetMs = deferredCandidates.length
-          ? Math.min(remainingMs, Math.max(900, remainingMs - 1800))
+          ? Math.min(remainingMs, Math.max(900, remainingMs - backupReserveMs))
           : remainingMs;
-        verified = await verifyRace(preferredCandidates, preferredBudgetMs);
+        verified = await verifyRace(preferredCandidates, preferredBudgetMs, true);
         remainingMs = Math.max(0, deadlineAt - Date.now());
       }
       if (!verified && deferredCandidates.length && remainingMs >= 250) {
@@ -21251,14 +21885,15 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     // not start another API request; it only consumes the in-flight result.
     if (!verifiedBackup && backupLookup) {
       let backupComplete = false;
-      const completion = Promise.resolve(backupLookup).then(
-        () => { backupComplete = true; },
-        () => { backupComplete = true; }
-      );
+      // The normal source lookup and the backup sweep can finish independently.
+      // Keep the final Play attempt open for both within its existing deadline.
+      const completion = Promise.allSettled([backupLookup, pendingDiscovery])
+        .then(() => { backupComplete = true; });
       const lateDiscoveryBudgetMs = typeof RELIABLE_PLAYBACK_HANDOFF_WAIT_MS === "number"
         ? RELIABLE_PLAYBACK_HANDOFF_WAIT_MS
         : 3200;
-      const lateDiscoveryDeadline = Math.min(deadlineAt, Date.now() + lateDiscoveryBudgetMs);
+      const lateDiscoveryDeadline = pendingDiscovery ? deadlineAt
+        : Math.min(deadlineAt, Date.now() + lateDiscoveryBudgetMs);
       while (!verifiedBackup && Date.now() + 250 <= lateDiscoveryDeadline) {
         const tickMs = Math.min(250, Math.max(0, lateDiscoveryDeadline - Date.now()));
         await Promise.race([completion, wait(tickMs)]);
@@ -21267,6 +21902,9 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       }
     }
 
+    // An overlapping primary check can succeed during the final backup probe,
+    // even when there is no time left to launch another check.
+    verifiedBackup ||= findVerifiedSource();
     if (verifiedBackup) {
       return selectVerifiedSource(verifiedBackup);
     }
@@ -21332,6 +21970,7 @@ function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}
         return prepareReliablePlaybackSource(show, episode, {
           eagerBackups: true,
           softFailures: true,
+          seasonNumber,
           timeoutMs: Math.max(900, Number(options.timeoutMs) || RELIABLE_PLAYBACK_FAST_TARGET_MS),
           primaryProbeMs: Math.max(350, Number(options.primaryProbeMs) || RELIABLE_PLAYBACK_FAST_PRIMARY_MS),
           prefetchSegment: Boolean(options.prefetchSegment)
@@ -21549,9 +22188,9 @@ function setupAdjacentEpisodeWarmup(player, show, episode, playbackContext) {
   };
 }
 
-function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
+function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
+  selectedSource = getSelectedEpisodeSource(episode)) {
   const streamType = streamTypeFromUrl(url);
-  const selectedSource = getSelectedEpisodeSource(episode);
   // The player is about to request an HLS manifest itself. A parallel no-store
   // probe cannot be reused and doubles /api/source work. A source that just
   // passed the live availability check needs only a warm connection here; the
@@ -21577,7 +22216,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
     <div class="video-player-shell vidstream-player fit-${escapeHtml(fit)} ${useApkPlayer ? "is-artplayer-frame" : useNativeControls ? "is-iframe" : ""}" data-stream-type="${escapeHtml(streamType || "direct")}">
       <div class="vid-player-stage">
         ${useApkPlayer
-          ? `<iframe id="animePlayerFrame" class="apk-video-frame" src="${escapeHtml(buildApkPlayerUrl(url, true, episode))}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer" title="ZenkaiTV video player"></iframe>`
+          ? `<iframe id="animePlayerFrame" class="apk-video-frame" src="${escapeHtml(buildApkPlayerUrl(url, true, episode, selectedSource))}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" ${legacyIframeFullscreenAttribute()} referrerpolicy="no-referrer" title="ZenkaiTV video player"></iframe>`
           : `<video id="animePlayer" ${useNativeControls ? "controls" : ""} autoplay playsinline x-webkit-airplay="allow" crossorigin="anonymous">
               ${spanishTrack ? `<track kind="subtitles" srclang="es" label="Español" src="${escapeHtml(spanishTrack.url)}" default>` : ""}
             </video>`}
@@ -21683,7 +22322,9 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
       console.error("[VideoPlayer] Video source setup failed", { url, error });
     });
   }
+  let recoveringPlayback = false;
   player?.addEventListener("playing", () => {
+    if (recoveringPlayback) return;
     if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) return;
     const activeSource = markPlaybackSourceVerified(
       episode,
@@ -21692,6 +22333,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
     if (activeSource) recordPlaybackFamilyHealth(activeSource, true);
   });
   player?.addEventListener("error", async () => {
+    if (recoveringPlayback) return;
     if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) return;
     const activeEpisode = state.activeEpisode?.episode;
     const sameEpisode = activeEpisode === episode
@@ -21699,7 +22341,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
     const activeSource = getSelectedEpisodeSource(episode);
     if (!sameEpisode || (selectedSource?.id && activeSource?.id && selectedSource.id !== activeSource.id)) return;
 
-    console.error("[VideoPlayer] Direct video playback failed", { url, episode });
+    console.error("[VideoPlayer] Direct video playback failed", { streamType, episodeNumber: episode.number });
 
     if (episode._playbackFallbackPromptActive) return;
 
@@ -21716,42 +22358,41 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
       && AdultMode.isAdultContent(state.activeShow)
     );
     if (!isAdultShow) {
+      recoveringPlayback = true;
       episode._playbackFallbackPromptActive = true;
+      try { saveWatchProgress(player, episode, { force: true }); }
+      catch { console.warn("[VideoPlayer] Could not save the recovery resume point"); }
+      if (_activeProgressPlayer?.player === player) _activeProgressPlayer = null;
+      try {
+        player?._disposeAdjacentWarmup?.();
+        if (useApkPlayer) {
+          player?.destroy?.();
+          if (iframe) iframe._zenkaiPlayerController = null;
+        } else if (player) {
+          if (player._playerComponentInstance) player._playerComponentInstance.destroy();
+          else player._animeTvHls?.destroy?.();
+          player.pause();
+          player.removeAttribute("src");
+          player.load();
+        }
+      } catch { console.warn("[VideoPlayer] Failed player cleanup was incomplete"); }
       renderPlayerPopupMessage(
         frame,
         "Checking backup sources...",
         "The selected server is not responding. Preparing other available sources."
       );
-      const fallbackLookup = attachPlaybackFailureFallbacks(state.activeShow, episode, {
-        refreshProviderKeys: playbackRecoveryProviderKeys(episode, activeSource)
-      });
-      const firstCandidateReady = episode._playbackFailureFastPromise || fallbackLookup;
       renderPlayerPopupMessage(
         frame,
         "Verifying an ad-free backup...",
         "Testing direct media sources and switching automatically."
       );
 
-      // The normal startup path already begins backup discovery after 450 ms.
-      // Verify those existing candidates immediately instead of blocking on a
-      // fresh provider request after the player reports an error.
-      let verifiedFallback = await prepareReliablePlaybackSource(
-        state.activeShow,
-        episode,
-        { timeoutMs: 2800 }
-      );
-      if (!verifiedFallback && !episode.playbackFailureFallbacksComplete) {
-        await Promise.race([firstCandidateReady, wait(650)]);
-        verifiedFallback = await prepareReliablePlaybackSource(
-          state.activeShow,
-          episode,
-          { timeoutMs: 2800 }
-        );
-      }
-      if (!verifiedFallback && !episode.playbackFailureFallbacksComplete) {
-        await fallbackLookup;
-        verifiedFallback = await findVerifiedAdFreeFallbackSource(episode);
-      }
+      const verifiedFallback = await findRuntimePlaybackFallback(skipShow, episode, activeSource, {
+        isCurrent: () => (!playbackContext || isPlaybackAttemptCurrent(playbackContext, skipShow, episode))
+          && state.activeShow === skipShow
+          && (state.activeEpisode?.episode === episode
+            || Boolean(episode.id && state.activeEpisode?.episode?.id === episode.id))
+      });
 
       if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) {
         episode._playbackFallbackPromptActive = false;
@@ -21777,6 +22418,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
         return;
       }
 
+      episode._playbackFallbackPromptActive = false;
       renderPlaybackError(frame, episode, {
         title: "Playback source unavailable",
         message: "The current server did not respond and no verified ad-free backup is available for this episode. You can retry after a provider recovers."
@@ -21804,7 +22446,8 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
     renderPlaybackError(frame, episode);
   });
   const resumeAt = getResumePosition(episode);
-  if (player && resumeAt) {
+  // The embedded player receives its resume point in the URL.
+  if (player && !useApkPlayer && resumeAt) {
     player.addEventListener("loadedmetadata", () => {
       if (resumeAt < (player.duration || resumeAt + 1) - 5) player.currentTime = resumeAt;
     }, { once: true });
@@ -21812,13 +22455,17 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
   // Progress is saved ~every 10s while playing (self-throttled), and forced on
   // pause / exit / completion so the resume point is never lost.
   player?.addEventListener("timeupdate", () => {
+    if (recoveringPlayback) return;
     saveWatchProgress(player, episode);
     if (!useApkPlayer) captureNativeEpisodeFrame(player, episode);
   });
-  player?.addEventListener("pause", () => saveWatchProgress(player, episode, { force: true }));
+  player?.addEventListener("pause", () => {
+    if (!recoveringPlayback) saveWatchProgress(player, episode, { force: true });
+  });
   if (player) _activeProgressPlayer = { player, episode };
   setupAdjacentEpisodeWarmup(player, skipShow, episode, playbackContext);
   player?.addEventListener("ended", () => {
+    if (recoveringPlayback) return;
     saveWatchProgress(player, episode, { force: true, completed: true });
     if (!playAdjacentEpisode("next")) {
       showToast("You've reached the last episode.");
@@ -21828,6 +22475,48 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null) {
   if (!useApkPlayer) wireVidstreamControls(frame, player, episode, url, tracks);
   wirePlayerChrome(frame);
   refreshFocusables();
+}
+
+async function findRuntimePlaybackFallback(show, episode, activeSource, options = {}) {
+  let finished = false;
+  let deadline;
+  const isCurrent = () => !finished && (!options.isCurrent || options.isCurrent());
+  const recover = async () => {
+    if (!isCurrent()) return null;
+    // Keep the existing source ladder and verification; bound the entire chain,
+    // including shared lookups/backend readiness that can outlive a step timeout.
+    const fallbackLookup = Promise.resolve(attachPlaybackFailureFallbacks(show, episode, {
+      refreshProviderKeys: playbackRecoveryProviderKeys(episode, activeSource)
+    })).catch(() => null);
+    const firstCandidateReady = Promise.resolve(episode._playbackFailureFastPromise || fallbackLookup).catch(() => null);
+    let verified = await prepareReliablePlaybackSource(show, episode, { timeoutMs: 2800 });
+    if (!isCurrent()) return null;
+    if (!verified && !episode.playbackFailureFallbacksComplete) {
+      await Promise.race([firstCandidateReady, wait(650)]);
+      if (!isCurrent()) return null;
+      verified = await prepareReliablePlaybackSource(show, episode, { timeoutMs: 2800 });
+      if (!isCurrent()) return null;
+    }
+    if (!verified && !episode.playbackFailureFallbacksComplete) {
+      await fallbackLookup;
+      if (!isCurrent()) return null;
+      verified = await findVerifiedAdFreeFallbackSource(episode);
+    }
+    return isCurrent() ? verified : null;
+  };
+  try {
+    return await Promise.race([
+      Promise.resolve().then(recover),
+      new Promise((resolve) => {
+        deadline = window.setTimeout(() => { finished = true; resolve(null); }, 15000);
+      })
+    ]);
+  } catch {
+    return null;
+  } finally {
+    finished = true;
+    window.clearTimeout(deadline);
+  }
 }
 
 // Full-screen playback-error overlay. The source action leaves cinema mode and
@@ -22259,7 +22948,7 @@ function renderEmbeddedAniPubPlayer(show, externalUrl) {
           class="embedded-iframe"
           src="${escapeHtml(externalUrl)}"
           frameborder="0"
-          allowfullscreen
+          ${legacyIframeFullscreenAttribute()}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media; web-share"
           sandbox="${sandboxAttr}"
           referrerpolicy="no-referrer"
@@ -22541,51 +23230,6 @@ async function copyExternalUrl(externalUrl) {
   }
 }
 
-// Hover/focus prefetch for a card: warm the backdrop, player shell, exact source,
-// and metadata once so the later Play click does not begin with serial waits.
-function preloadOpenShow(id, target = {}) {
-  const wantedId = String(id);
-  const show = state.shows.find((entry) => String(entry.id) === wantedId)
-    || state.av1Shows?.get(wantedId)
-    || state.addonSections.flatMap((section) => section.items || [])
-      .find((entry) => String(entry.id) === wantedId);
-  if (!show) return;
-  warmPrimaryPlaybackIntent(show, target);
-  const preloadArtwork = () => {
-    const knownBackdrop = getCarouselArtwork(show) || getWatchBackdropArtwork(show);
-    if (!knownBackdrop) return;
-    // Warm the exact canonical file both backdrop layers will reuse. Repeated
-    // hovers, touch-down, and the post-enrichment pass all dedupe on this URL.
-    preloadCinematicBackdrop(knownBackdrop, true);
-  };
-  if (!show._artworkPreloaded) { show._artworkPreloaded = true; preloadArtwork(); }
-  if (isAdultCatalogShow(show)) {
-    if (!show._metadataPreloadStarted) {
-      show._metadataPreloadStarted = true;
-      hydrateAdultCinematicArtwork(show).then(preloadArtwork).catch(() => {});
-    }
-    return;
-  }
-  if (!show._metadataPreloadStarted && (show.anilistId || show.malId || show.title)) {
-    show._metadataPreloadStarted = true;
-    Promise.resolve(hydrateCanonicalAnimeMetadata(show))
-      .then(() => Promise.allSettled([
-        fetchAniListShowExtras(show),
-        Promise.resolve(enrichTmdbImages(show)).then(() => {
-          applyTmdbEpisodeMetadata(show);
-          // Warm a final TMDB match now, not temporary fallback art while the
-          // other metadata request is still pending.
-          if (show.tmdbBackdrop) preloadArtwork();
-        })
-      ]))
-      .then(() => {
-        applyTmdbEpisodeMetadata(show);
-        preloadArtwork();
-      })
-      .catch(() => {});
-  }
-}
-
 // Open-show handling is DELEGATED from the document once, instead of attaching
 // three listeners to every [data-open-show] element on every render(). The old
 // per-element wiring re-walked the whole catalog/addon DOM each render (and
@@ -22593,7 +23237,6 @@ function preloadOpenShow(id, target = {}) {
 // that ran for seconds during the post-navigation enrichment render-burst, which
 // is what froze the Schedule/Favorites switch. Delegation is O(1) per render.
 let _openButtonsDelegated = false;
-let _lastPreloadHoverId = "";
 function wireOpenButtons() {
   if (_openButtonsDelegated) return;
   _openButtonsDelegated = true;
@@ -22606,29 +23249,7 @@ function wireOpenButtons() {
   const buttonFrom = (event) => (event.target && event.target.closest)
     ? event.target.closest("[data-open-show]")
     : null;
-  // pointerover/focusin bubble (unlike pointerenter/focus), so one document
-  // listener covers every card. Dedupe on the hovered id so we don't re-run the
-  // state.shows lookup on every intra-card mousemove.
-  const onHover = (event) => {
-    const button = buttonFrom(event);
-    if (!button) return;
-    const id = button.dataset.openShow;
-    const target = {
-      seasonNumber: button.dataset.openSeason,
-      episodeNumber: button.dataset.openEpisode,
-      providerAnimeSlug: button.dataset.openProviderSlug,
-      providerEpisodeId: button.dataset.openProviderEpisode
-    };
-    const preloadKey = `${id}:${target.seasonNumber || ""}:${target.episodeNumber || ""}:${target.providerEpisodeId || ""}`;
-    if (preloadKey === _lastPreloadHoverId) return;
-    _lastPreloadHoverId = preloadKey;
-    preloadOpenShow(id, target);
-  };
-  document.addEventListener("pointerover", onHover, { passive: true });
-  // Phones do not hover. Start the same canonical preload on touch/pen press so
-  // the detail shell can reveal its blurred background immediately on open.
-  document.addEventListener("pointerdown", onHover, { passive: true });
-  document.addEventListener("focusin", onHover);
+  // Catalogue navigation warms only the title the viewer actually opens.
   document.addEventListener("click", (e) => {
     const button = buttonFrom(e);
     if (!button) return;
@@ -23036,7 +23657,7 @@ fakePlay.addEventListener("click", () => {
     const background = getWatchBackdropArtwork(show, ep.season);
     frame.style.setProperty("--watch-bg", background ? `url("${background}")` : "none");
     renderPlayerPopupMessage(frame, currentEpisodeLabel(), "");
-    schedulePlaybackSourceOptions(show, ep.episode, seasonNumber, { autoReplay: true });
+    Promise.resolve(playActiveShow()).catch(() => {});
     // Keep the episode list up rather than swapping it for the source picker -
     // see selectEpisodeByPosition. Servers stay reachable from the Servers
     // button under the player.
@@ -23076,7 +23697,7 @@ function openTrailerModal(id, site, watchUrl) {
       <div class="trailer-modal-frame">
         <iframe src="${escapeHtml(trailerModalEmbedUrl(id, site))}"
           title="Trailer" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+          ${legacyIframeFullscreenAttribute()} referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div>
     </div>
   `;
@@ -23562,9 +24183,14 @@ function hideInstallRecommendation({ dismissed = false } = {}) {
   }, 180);
 }
 
+function installRecommendationHomeVisible() {
+  return state.route === "home" && !/^\/(?:anime|watch)\//.test(location.pathname)
+    && !document.body.matches(".watch-detail-open, .player-cinema-open, .has-embedded-player, .is-tv");
+}
+
 function showInstallRecommendation(mode = "native") {
   const card = document.getElementById("installRecommendation");
-  if (!card || !canOfferInstallRecommendation()) return;
+  if (!card || !canOfferInstallRecommendation() || !installRecommendationHomeVisible()) return;
   installRecommendationMode = mode;
   card.dataset.stepsOpen = "false";
   const hint = document.getElementById("installRecommendationHint");
@@ -23622,11 +24248,13 @@ function setupInstallRecommendation() {
   });
 
   window.addEventListener("beforeinstallprompt", (event) => {
-    event.preventDefault();
     deferredInstallPrompt = event;
     if (state.route === "settings") renderSettings();
-    if (!canOfferInstallRecommendation()) return;
-    scheduleInstallRecommendation("native", 2200);
+    event.userChoice?.then(() => {
+      if (deferredInstallPrompt !== event) return;
+      deferredInstallPrompt = null;
+      if (state.route === "settings") renderSettings();
+    }).catch(() => {});
   });
 
   window.addEventListener("appinstalled", () => {
@@ -23670,7 +24298,7 @@ function handleCatalogModeChange(on) {
   resetCatalogModeControls();
   if (on) state.sourcePickerFilter = "all";
   syncAdultModeChrome();
-  if (on) state.isLoadingCatalog = !catalogShows().length;
+  if (on) state.isLoadingCatalog = !state.shows.some(AdultMode.isSourceContent);
   refreshCatalogStatus();
   renderNow();
 
@@ -23920,7 +24548,7 @@ function wireAuthEvents() {
       if (typeof AdultMode === "undefined") return;
 
       // Toggle the adult mode state
-      await AdultMode.toggle();
+      await AdultMode.toggle({ confirmFn: confirmAdultMode });
 
       // Update UI to reflect new state
       syncAdultModeChrome();
@@ -24262,7 +24890,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1007");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1050");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

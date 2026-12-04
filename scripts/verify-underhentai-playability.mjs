@@ -1,23 +1,9 @@
 import { readFile } from "node:fs/promises";
+import embeds from "../lib/underhentai-embeds.cjs";
 
 const CATALOG = "scraper/underhentai_catalog.json";
 const DETAILS = "scraper/underhentai_details.json";
-const PLAYBACK_HOSTS = new Set([
-  "krakenfiles.com",
-  "luluvdo.com",
-  "lulustream.com",
-  "gupload.xyz",
-  "hentaiplayer.com"
-]);
-
-function isSupportedEmbed(value) {
-  try {
-    const host = new URL(String(value || "")).hostname.toLowerCase().replace(/^www\./, "");
-    return PLAYBACK_HOSTS.has(host);
-  } catch {
-    return false;
-  }
-}
+const { isSupportedUnderHentaiEmbed: isSupportedEmbed } = embeds;
 
 function hasPlayableRoute(item) {
   return Array.isArray(item?.episodes) && item.episodes.some((episode) =>
@@ -115,7 +101,8 @@ for (const item of catalogItems) {
     if (!hasPlayableEpisode(episode)) {
       missingEpisodePlayback.push(`${item.slug}#${episodeNumber}`);
     }
-    if (!hasEpisodeGallery(episode)) {
+    const unavailableGallery = episode.galleryStatus === "unavailable" && Array.isArray(episode.screenshots) && !episode.screenshots.length;
+    if (!hasEpisodeGallery(episode) && !unavailableGallery) {
       missingGallery.push(`${item.slug}#${episodeNumber}`);
     }
     (Array.isArray(episode.sourceOptions) ? episode.sourceOptions : []).forEach((source, index) => {
@@ -144,4 +131,4 @@ if (missingDetails.length || incompleteDetails.length || missingPlayback.length 
   throw new Error(`Adult catalog verification failed (${examples}).`);
 }
 
-console.log(`Verified playable details, artwork, backgrounds, and galleries for all ${catalogItems.length} adult titles, ${episodeCount} episodes, and ${releaseCount} release routes.`);
+console.log(`Verified playable details, artwork, backgrounds, and gallery availability for all ${catalogItems.length} adult titles, ${episodeCount} episodes, and ${releaseCount} release routes.`);

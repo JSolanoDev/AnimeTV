@@ -239,6 +239,8 @@ function sourceRaceContext(overrides = {}) {
     RELIABLE_PLAYBACK_TOTAL_BUDGET_MS: 14000,
     RELIABLE_PLAYBACK_PRIMARY_PROBE_MS: 5000,
     RELIABLE_PLAYBACK_BACKUP_DELAY_MS: 450,
+    sourceOptionsBackgroundLookups: new Map(),
+    playbackLookupKey: () => "selected-episode",
     AdultMode: { isAdultContent: () => false },
     wait: () => new Promise(() => {}),
     getSelectedEpisodeSource: () => null,
@@ -267,6 +269,24 @@ function sourceRaceContext(overrides = {}) {
   return sandbox;
 }
 
+test("container readiness completes before the playback verification budget begins", async () => {
+  let now = 0;
+  const source = { id: "neutral-hls", type: "direct", videoUrl: "https://media.test/episode.m3u8" };
+  const sandbox = sourceRaceContext({
+    Date: { now: () => now },
+    ensureBackendReady: async () => { now = 20000; },
+    hasFreshVerifiedPlaybackSource: () => true,
+    isFastPreferredPlaybackSource: () => true
+  });
+  const selected = await sandbox.prepareReliablePlaybackSource({}, { sourceOptions: [source] });
+  assert.equal(selected.id, source.id);
+  const preparation = section(clientSource, "async function prepareReliablePlaybackSource(", "function renderDirectVideoPlayer(");
+  assert.ok(preparation.indexOf("await ensureBackendReady()") < preparation.indexOf("const startedAt = Date.now()"));
+  const playback = section(clientSource, "async function runActivePlaybackAttempt(", "function isExternalIframeEpisode(");
+  assert.ok(playback.indexOf("await ensureBackendReady()") < playback.indexOf("schedulePlaybackSourceOptions(show"));
+  assert.match(playback, /await ensureBackendReady\(\);\s*if \(!isPlaybackAttemptCurrent/);
+});
+
 test("HLS: available AnimeAV1 metadata leaves AnimeYT and backups dormant", async () => {
   const { sandbox, calls, completed } = playbackFallbackContext({ primaryFound: true, language: "sub" });
   sandbox.animeYTTarget = () => ({ slug: "sample-series" });
@@ -277,6 +297,68 @@ test("HLS: available AnimeAV1 metadata leaves AnimeYT and backups dormant", asyn
   await sandbox.attachPlaybackSourceOptions({}, { sourceOptions: [] }, 1);
   await completed;
   assert.deepEqual(calls, ["animeav1:primary:start", "animeav1:primary:end"]);
+});
+
+test("a mapped native backup releases Play while HLS discovery is still waiting", async () => {
+  const { sandbox, calls, completed } = playbackFallbackContext({ language: "sub" });
+  let finishPrimary, backupStarted;
+  const primary = new Promise(resolve => { finishPrimary = resolve; });
+  const backup = new Promise(resolve => { backupStarted = resolve; });
+  sandbox.animeYTTarget = () => ({ slug: "sample-series" });
+  sandbox.Date = { now: () => 1000 };
+  sandbox.wait = ms => ms === 450 ? Promise.resolve() : new Promise(() => {});
+  sandbox.attachAnimeAv1Sources = () => { calls.push("primary"); return primary; };
+  sandbox.attachAnimeYTSources = async (_show, episode, options) => {
+    calls.push("mapped");
+    assert.equal(options.priority, "high");
+    episode.sourceOptions.push({id: "animeyt-omega", provider: "AnimeYT", type: "direct", videoUrl: "https://archive.org/download/sample/episode.mp4"});
+    backupStarted();
+  };
+  const episode = { sourceOptions: [] };
+  const lookup = sandbox.attachPlaybackSourceOptions({}, episode, 1, {eagerFallbacks: true});
+  try {
+    await new Promise(setImmediate);
+    assert.deepEqual(calls, ["primary", "mapped"]);
+    await backup;
+    assert.equal(await lookup, episode);
+    assert.notEqual(episode.playbackSourceLookupComplete, true);
+  } finally {
+    finishPrimary();
+    await completed;
+  }
+  assert.deepEqual(calls, ["primary", "mapped"]);
+});
+
+test("Play promotes an in-flight browse lookup without repeating the primary or restarting its head start", async () => {
+  const { sandbox, calls, completed } = playbackFallbackContext({ language: "sub" });
+  const show = {}, episode = { sourceOptions: [] };
+  let finish, now = 100;
+  const primary = new Promise(resolve => { finish = resolve; });
+  Object.assign(sandbox, {
+    Date: { now: () => now }, pendingSourceLookups: new Map(), state: { playIntent: false },
+    animeYTTarget: () => ({ slug: "sample" }),
+    wait: ms => ms === 0 ? Promise.resolve() : new Promise(() => {}),
+    attachAnimeAv1Sources: () => { calls.push("primary"); return primary; },
+    attachAnimeYTSources: async (_show, ep, options) => {
+      assert.equal(options.priority, "high");
+      calls.push("backup");
+      ep.sourceOptions.push({id:"animeyt-omega", provider:"AnimeYT", type:"direct", videoUrl:"https://archive.org/download/sample/episode.mp4"});
+    }
+  });
+  vm.runInContext(section(clientSource, "function schedulePlaybackSourceOptions(", "function stripSeasonFromTitle("), sandbox);
+  const browse = sandbox.schedulePlaybackSourceOptions(show, episode);
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, ["primary"]);
+  now += 750;
+  sandbox.state.playIntent = true;
+  const play = sandbox.schedulePlaybackSourceOptions(show, episode);
+  sandbox.schedulePlaybackSourceOptions(show, episode);
+  try {
+    await new Promise(setImmediate);
+    assert.deepEqual(calls, ["primary", "backup"]);
+  } finally { finish(); }
+  await Promise.all([browse, play, completed]);
+  assert.deepEqual(calls, ["primary", "backup"]);
 });
 
 test("AnimeYT: a native-source miss retains the existing primary lookup", async () => {
@@ -578,6 +660,23 @@ test("reliability: the fast primary head start does not abort a healthy cold che
   assert.ok(budgets[0] >= 1200 && budgets[0] <= 3000);
 });
 
+test("a Play verification can finish during handoff without restarting its media request", async () => {
+  const source = { id: "slow-source" };
+  let checks = 0;
+  const sandbox = sourceRaceContext({
+    isFastPreferredPlaybackSource: () => true,
+    verifyReliablePlaybackCandidate: async (_episode, candidate, options) => {
+      checks++;
+      return options.timeoutMs >= 4000 ? candidate : null;
+    }
+  });
+  const result = await sandbox.prepareReliablePlaybackSource({}, { sourceOptions: [source] }, {
+    eagerBackups: true, softFailures: true, timeoutMs: 3000, primaryProbeMs: 850
+  });
+  assert.equal(result?.id, source.id);
+  assert.equal(checks, 1);
+});
+
 test("reliability: an already available backup does not wait for unrelated discovery", async () => {
   const primary = { id: "primary" };
   const backup = { id: "backup" };
@@ -663,6 +762,37 @@ function mediaProbeContext(fetchWithTimeout) {
   return sandbox;
 }
 
+test("HLS verification retries one temporary fragment failure within its original deadline", async () => {
+  const counts = new Map();
+  const sandbox = mediaProbeContext(async url => {
+    const count = (counts.get(url) || 0) + 1;
+    counts.set(url, count);
+    if (url.endsWith(".m3u8")) return new Response("#EXTM3U\n#EXTINF:4,\nfirst.ts\n#EXTINF:4,\nsecond.ts\n");
+    if (url.endsWith("second.ts") && count === 1) return new Response(null, {
+      status: 502, headers: { "Retry-After": "0" }
+    });
+    return new Response(new Uint8Array(512), { headers: { "Content-Type": "video/mp2t" } });
+  });
+  assert.equal(await sandbox.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, {
+    retry: { used: false }, timeoutMs: 1500
+  }), true);
+  assert.deepEqual([...counts.values()], [1, 1, 2]);
+});
+
+test("missing media and backoffs beyond the probe deadline do not trigger retries", async () => {
+  for (const [status, retryAfter] of [[404, "0"], [503, "10"]]) {
+    let calls = 0;
+    const sandbox = mediaProbeContext(async () => {
+      calls++;
+      return new Response(null, { status, headers: { "Retry-After": retryAfter } });
+    });
+    assert.equal(await sandbox.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, {
+      retry: { used: false }, timeoutMs: 1500
+    }), false);
+    assert.equal(calls, 1);
+  }
+});
+
 test("readiness: HLS headers followed by a stalled body release the fallback race", async () => {
   let cancelled = 0;
   const sandbox = mediaProbeContext(async () => ({
@@ -689,6 +819,35 @@ test("readiness: oversized manifests cannot consume unbounded memory", async () 
   }));
   assert.equal(await sandbox.probeHlsManifest("https://cdn.test/episode.m3u8"), false);
   assert.equal(cancelled, 1);
+});
+
+test("startup: a reusable VOD init file warms alongside the two required fragments", async () => {
+  const map = '#EXT-X-MAP:URI="/api/source?fixture=init"';
+  const fragments = "#EXTINF:4,\nfirst.m4s\n#EXTINF:4,\nsecond.m4s";
+  async function run(tags, options = {}, connection = {}) {
+    const playlist = ["#EXTM3U", tags, fragments, "#EXT-X-ENDLIST"].join("\n");
+    const sandbox = mediaProbeContext(async () => new Response(playlist));
+    sandbox.navigator = { connection };
+    const calls = [];
+    sandbox.probeMediaBytes = async (url, _ref, _ms, _mode, opts) => {
+      calls.push({ url, opts });
+      if (url.includes("fixture=init")) return new Promise(() => {});
+      return true;
+    };
+    assert.equal(await sandbox.probeHlsManifest("https://cdn.test/ep.m3u8", "", 0, {
+      prefetchSegment: true, cacheMode: "default", ...options
+    }), true);
+    return calls;
+  }
+  const calls = await run(map);
+  assert.equal(calls.length, 3);
+  assert.equal(calls.find(call => call.url.includes("fixture=init")).opts.maxBytes, 256 * 1024);
+  for (const tags of [map + ",BYTERANGE=\"800@0\"", map + "\n" + map, map.replace("/api/source?", "https://other.test/?")]) {
+    assert.equal((await run(tags)).length, 2);
+  }
+  assert.equal((await run(map, { prefetchSegment: false })).length, 2);
+  assert.equal((await run(map, {}, { saveData: true })).length, 2);
+  assert.equal((await run(map, {}, { effectiveType: "slow-2g" })).length, 2);
 });
 
 test("readiness: embed and resolver JSON bodies share their existing total deadline", async () => {
@@ -739,6 +898,18 @@ test("readiness: servers ignoring a seek range cannot pass continuation verifica
       rangeStart: 1024 * 1024
     }), expected);
   }
+});
+
+test("cached verification expires with a signed media URL including through the same-origin relay", () => {
+  const sandbox = vm.createContext({ URL, location: new URL("https://local.test"), PLAYBACK_SOURCE_HEALTH_OK_TTL_MS: 90000 });
+  vm.runInContext(section(clientSource, "function playbackUrlExpiresAt(", "function inspectPlaybackSourceHealth("), sandbox);
+  const now = Date.now();
+  const verified = url => sandbox.hasFreshVerifiedPlaybackSource({ verifiedPlayable: true, verifiedAt: now, videoUrl: url });
+  const dead = "https://media.test/a?expires=" + Math.floor(now / 1000 - 1);
+  assert.equal(verified(dead), false);
+  assert.equal(verified("/api/source?url=" + encodeURIComponent(dead)), false);
+  assert.equal(verified("https://media.test/a?exp=" + (now + 5000)), true);
+  assert.equal(verified("https://media.test/a?key=opaque"), true);
 });
 
 test("readiness: reaching the segment byte cap is not proof of a complete fragment", async () => {
@@ -1059,6 +1230,7 @@ function animeAv1SourceContext() {
     section(clientSource, "let _playerShellPrefetched", "function mergeAnimeAv1SourcesIntoEpisode("),
     sandbox
   );
+  vm.runInContext(section(clientSource, "function animeAv1CatalogSlugForShow(", "function animeAv1LatestEpisodeIdentity("), sandbox);
   return {
     sandbox,
     releaseFetch,
@@ -1939,7 +2111,8 @@ test("7f2d. intent warming verifies only the best primary and never fans out to 
     isFastPreferredPlaybackSource: (source) => source.id === "voe",
     verifiedFallbackPreference: (source) => source.id === "voe" ? 0 : 7,
     pickFallbackRaceCandidates: (sources) => sources.slice(0, 3),
-    verifyReliablePlaybackCandidate: async (_value, source) => {
+    verifyReliablePlaybackCandidate: async (_value, source, options) => {
+      assert.equal(options.softFailure, true, "intent checks must not blacklist a slow source");
       checked.push(source.id);
       return source;
     },
@@ -1976,11 +2149,50 @@ test("7f2d. intent warming verifies only the best primary and never fans out to 
   assert.equal(episode._reliablePrimaryWarmPromise, null);
 });
 
+test("moving across episode rows does not launch provider lookups for every row", () => {
+  let runTimer, eligible = true, warms = 0;
+  const listeners = {};
+  const button = { isConnected: true, addEventListener: (event, fn) => { listeners[event] = fn; } };
+  const sandbox = vm.createContext({ window: {
+    setTimeout(fn) { runTimer = fn; return 1; },
+    clearTimeout() { runTimer = undefined; }
+  } });
+  vm.runInContext(section(clientSource, "function bindEpisodeRowWarmup(", "function renderEpisodeList("), sandbox);
+  const cancelOnPlay = sandbox.bindEpisodeRowWarmup(button, () => eligible, () => { warms++; });
+  listeners.pointerenter({ pointerType: "touch" });
+  assert.equal(runTimer, undefined);
+  listeners.pointerenter({ pointerType: "mouse" });
+  listeners.pointerleave();
+  listeners.focus({});
+  listeners.blur();
+  assert.equal(runTimer, undefined);
+  listeners.focus({});
+  cancelOnPlay();
+  assert.equal(runTimer, undefined);
+  listeners.focus({});
+  eligible = false;
+  runTimer();
+  assert.equal(warms, 0);
+  eligible = true;
+  button.isConnected = false;
+  listeners.focus({});
+  runTimer();
+  assert.equal(warms, 0);
+  button.isConnected = true;
+  listeners.focus({});
+  runTimer();
+  assert.equal(warms, 1);
+  runTimer = undefined;
+  listeners.pointerenter({});
+  assert.equal(runTimer, undefined);
+});
+
 test("7f2e. episode intent and adjacent playback warm the shared source path before a click", () => {
   const renderer = section(clientSource, "function renderEpisodeList(", "function episodeDisplaySubtitle(");
   const warmup = section(clientSource, "function warmEpisodePlaybackIntent(", "function renderDirectVideoPlayer(");
   const playback = section(clientSource, "async function runActivePlaybackAttempt(", "function isExternalIframeEpisode(");
-  assert.match(renderer, /button\.addEventListener\("pointerenter", warmPrimary/);
+  assert.match(renderer, /bindEpisodeRowWarmup\(button,/);
+  assert.match(renderer, /warmPrimaryPlaybackIntent\(show,/);
   assert.match(renderer, /button\.addEventListener\("pointerdown", warmForPlay/);
   assert.match(renderer, /warmEpisodePlaybackIntent\(show, episode, seasonNumber, options\)/);
   assert.match(renderer, /eagerBackups:\s*true/);
@@ -2234,8 +2446,8 @@ test("7f7. a failed primary gets one bounded backup-provider handoff before the 
   assert.match(playback, /primaryProbeMs:\s*RELIABLE_PLAYBACK_FAST_PRIMARY_MS/);
   assert.match(playback, /softFailures:\s*true/);
   assert.ok(backupLookup > firstVerification);
-  assert.ok(boundedWait > backupLookup);
-  assert.ok(secondVerification > boundedWait);
+  assert.equal(boundedWait, -1, "check available media while remaining backups load");
+  assert.ok(secondVerification > backupLookup);
   assert.ok(finalError > secondVerification);
 });
 
@@ -2783,6 +2995,13 @@ test("11c11. iframe media-error state is exposed before recovery and cleared on 
   assert.equal(failedOnEvent, true);
   message({ source: contentWindow, data: { vcmd: "playing" } });
   assert.equal(controller.playbackFailed, false);
+  message({ source: contentWindow, data: { vcmd: "time", val: { position: 82, duration: 1400, buffer: 110 } } });
+  message({ source: contentWindow, data: { vcmd: "qualities", val: [] } });
+  assert.equal(controller.currentTime, 82);
+  assert.equal(controller.duration, 1400);
+  assert.equal(controller.bufferedEnd, 110);
+  message({ source: contentWindow, data: { vcmd: "time", val: { position: 0 } } });
+  assert.equal(controller.currentTime, 0);
   controller.destroy();
   assert.equal(listeners.size, 0);
 });
@@ -3399,8 +3618,8 @@ test("20. a resolved URL mounts after the first episode-row click", async () => 
   assert.equal(lateSourceEpisode.videoUrl, undefined);
 });
 
-test("21. an episode-row click reaches source scheduling with canonical season identity", () => {
-  let scheduled = null;
+test("21. an episode-row click starts bounded playback without waiting for background discovery", () => {
+  let plays = 0;
   let loadingFeedback = null;
   const episode = { id: "show-s2-e3", episode: 3, canonicalEpisode: 3 };
   const season = { season: 2, part: 1, episodes: [episode] };
@@ -3436,9 +3655,8 @@ test("21. an episode-row click reaches source scheduling with canonical season i
     renderPlayerPopupMessage: (_frame, label, message) => {
       loadingFeedback = { label, message };
     },
-    schedulePlaybackSourceOptions: (_show, value, canonicalSeason, options) => {
-      scheduled = { value, canonicalSeason, options };
-    },
+    schedulePlaybackSourceOptions: () => { throw new Error("row must not wait for a pending background sweep"); },
+    playActiveShow: () => { plays++; return new Promise(() => {}); },
     renderEpisodeList() {},
     refreshFocusables() {},
     Math
@@ -3448,11 +3666,17 @@ test("21. an episode-row click reaches source scheduling with canonical season i
   vm.runInContext(section(clientSource, "let activePlaybackAttemptSequence", "function stopActivePlayback()"), sandbox);
   vm.runInContext(section(clientSource, "function selectEpisodeByPosition(", "function showEpisodeListTab("), sandbox);
   sandbox.selectEpisodeByPosition(0, 0, true);
-  assert.equal(scheduled.value, episode);
-  assert.equal(scheduled.canonicalSeason, 2);
-  assert.equal(scheduled.options.autoReplay, true);
+  assert.equal(plays, 1);
+  assert.equal(state.activeEpisode.episode, episode);
+  assert.equal(state.playIntent, true);
   assert.equal(sandbox.location.pathname, "/watch/show/s2-part-1-e3");
   assert.deepEqual(loadingFeedback, { label: "Season 2 Part 1 Episode 3", message: "" });
+  sandbox.selectEpisodeByPosition(0, 0, false);
+  assert.equal(plays, 1, "browsing an episode does not autoplay");
+  sandbox.getDetailSeasons = () => [{ ...season, episodes: [{ id: "new-first-row", canonicalEpisode: 1 }, episode] }];
+  sandbox.selectEpisodeByPosition(0, 0, true, [season]);
+  assert.equal(state.activeEpisode.episode, episode, "the pressed row keeps its identity across a catalog reorder");
+  assert.equal(sandbox.location.pathname, "/watch/show/s2-part-1-e3");
 });
 
 test("AnimeAV1 source warmup coalesces concurrent requests for one episode", async () => {
@@ -3509,6 +3733,35 @@ test("a late source lookup never remounts an already buffered player", async () 
   assert.equal(replayCount, 1);
 });
 
+test("regular details warm one preferred local HLS playlist even when UPN is unavailable", async () => {
+  const { sandbox } = animeAv1SourceContext();
+  const show = { id: "animeav1-neutral" };
+  const sources = [{ type: "direct", videoUrl: "/api/source?fixture=vod" }];
+  const reads = [];
+  Object.assign(sandbox, {
+    state: { activeShow: show, playIntent: false },
+    navigator: { connection: {} },
+    shouldPreferHlsLookup: () => true, shouldPreferUpnShareLookup: () => false,
+    animeAv1CatalogSlugForShow: () => "neutral",
+    attachAnimeAv1Sources: async (_show, episode) => { episode.sourceOptions = sources; },
+    getEpisodePlaybackSources: e => e.sourceOptions, isFastPreferredPlaybackSource: () => true,
+    hasRecentlyFailedPlaybackFamily: () => false, sourceDirectUrl: s => s.videoUrl,
+    isLocalSourceProxyUrl: u => u.startsWith("/api/source?"), streamTypeFromUrl: () => "hls",
+    fallbackReferer: () => "", FALLBACK_PROBE_TIMEOUT_MS: 4000,
+    probeHlsManifest: async (url, _ref, _depth, options) => { reads.push([url, options.manifestOnly, options.cacheMode]); }
+  });
+  const target = { episodeNumber: 1, warmPlaylist: true };
+  await sandbox.warmPrimaryPlaybackIntent(show, target);
+  assert.deepEqual(reads, [[sources[0].videoUrl, true, "default"]]);
+  await sandbox.warmPrimaryPlaybackIntent(show, { ...target, warmPlaylist: false });
+  sandbox.navigator.connection.saveData = true;
+  await sandbox.warmPrimaryPlaybackIntent(show, target);
+  sandbox.navigator.connection.saveData = false;
+  sandbox.state.playIntent = true;
+  await sandbox.warmPrimaryPlaybackIntent(show, target);
+  assert.equal(reads.length, 1);
+});
+
 test("AnimeAV1 card intent warms the exact provider episode for later playback", async () => {
   const { sandbox, releaseFetch, prefetched, getFetchCount, getLastFetchUrl } = animeAv1SourceContext();
   const show = { animeAv1Slug: "movie-example" };
@@ -3527,16 +3780,131 @@ test("AnimeAV1 card intent warms the exact provider episode for later playback",
   await sandbox.attachAnimeAv1Sources(show, playbackEpisode);
   assert.equal(getFetchCount(), 1, "playback should reuse the intent-warmed response");
   assert.equal(playbackEpisode.sourceOptions.length, 1);
+  sandbox.prefetchPlayerShell();
+  sandbox.prefetchPlayerShell();
   assert.deepEqual(
     prefetched,
     [
       "/player/player.html?v=765",
       "/player/player.css?v=765",
       "/player/player.js?v=765",
-      "https://cdn.jsdelivr.net/npm/artplayer/dist/artplayer.js",
+      "https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js",
       "https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js"
     ]
   );
+});
+
+test("startup: direct watch links warm player assets before asynchronous source preparation", async () => {
+  const calls = [];
+  let finishLanguage;
+  const show = { id: "neutral-show" };
+  const sandbox = vm.createContext({
+    state: { activeShow: show, playIntent: true },
+    document: { querySelector: () => ({}) },
+    activePlaybackRun: { attempt: 2 },
+    prefetchPlayerShell: () => calls.push("player-assets"),
+    ensureWatchLanguageChoice: () => {
+      calls.push("language");
+      return new Promise(resolve => { finishLanguage = resolve; });
+    }
+  });
+  vm.runInContext(section(clientSource, "async function runActivePlaybackAttempt(", "function isExternalIframeEpisode("), sandbox);
+  const pending = sandbox.runActivePlaybackAttempt({}, { attempt: 1 });
+  assert.deepEqual(calls, ["player-assets", "language"], "assets must overlap the existing preparation, not wait for the source");
+  finishLanguage();
+  await pending;
+  sandbox.state.activeShow = null;
+  await sandbox.runActivePlaybackAttempt({}, { attempt: 3 });
+  assert.equal(calls.length, 2, "an inactive page must not prefetch player assets");
+});
+
+test("startup: the player and native fallback use the same pinned playback libraries", () => {
+  const artplayer = "https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js";
+  const hls = "https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js";
+  const html = readFileSync(new URL("../player/player.html", import.meta.url), "utf8");
+  const prefetch = section(clientSource, "function prefetchPlayerShell(", "function warmAnimeAv1PlaybackIntent(");
+  assert.ok(html.includes(artplayer) && prefetch.includes(artplayer));
+  assert.ok(html.includes(hls) && prefetch.includes(hls));
+  assert.ok(section(clientSource, "function loadHlsScript(", "function originalStreamUrlFromProxy(").includes(hls));
+  assert.ok(!clientSource.includes("hls.js@1.5.17"), "the fallback must reuse the main player's warmed HLS version");
+});
+
+test("AnimeAV1 detail hydration skips the title index for a known provider identity", async () => {
+  const lookups = [];
+  const c = vm.createContext({
+    _animeAv1SlugCache: new Map(),
+    resolveAnimeAv1SlugFromCatalog: async show => {
+      lookups.push(show.id);
+      return { slug: "matched-ova", key: "exact", matchedTitle: show.title };
+    }
+  });
+  vm.runInContext(section(clientSource, "function animeAv1ProviderSlugForShow(", "function animeAv1LatestEpisodeIdentity("), c);
+  vm.runInContext(section(clientSource, "async function hydrateAnimeAv1Slug(", "let _playerShellPrefetched"), c);
+  for (const show of [{ animeAv1Slug: "S2-OVA" }, { _av1Slug: "S2-OVA" }, { id: "animeav1-S2-OVA" }]) {
+    await c.hydrateAnimeAv1Slug(show);
+    assert.equal(show.animeAv1Slug, "S2-OVA");
+    assert.equal(show.animeAv1SlugChecked, true);
+  }
+  const unknown = { id: "anilist-123", title: "The OVA" };
+  await c.hydrateAnimeAv1Slug(unknown);
+  assert.deepEqual(lookups, ["anilist-123"]);
+  assert.equal(unknown.animeAv1Slug, "matched-ova");
+});
+
+test("AnimeAV1 reuses its whitespace lookup and preserves exact titles and first-match order", () => {
+  const c = vm.createContext({
+    _animeAv1SlugCache: new Map(), _animeAv1CompactTitleIndexes: new WeakMap(),
+    normalizeTitle: s => s, animeAv1SearchCandidates: show => [show.title]
+  });
+  vm.runInContext(section(clientSource, "function applyAnimeAv1SlugFromMap(", "async function resolveAnimeAv1SlugFromCatalog("), c);
+  let scans = 0;
+  const titles = new Proxy({ "ab c": "first", "a bc": "second" }, {
+    ownKeys(obj) { scans++; return Reflect.ownKeys(obj); }
+  });
+  const find = (title, map = titles) => c.applyAnimeAv1SlugFromMap({ title }, map)?.slug;
+  assert.equal(find("a bc"), "second");
+  assert.equal(scans, 0);
+  assert.equal(find("abc"), "first");
+  assert.equal(find("missing"), undefined);
+  assert.equal(scans, 1);
+  assert.equal(find("abc", { "a bc": "replacement" }), "replacement");
+});
+
+test("AnimeAV1 shares an episode miss but retries upstream errors and honors explicit refresh", async () => {
+  const { sandbox, advanceTime } = animeAv1SourceContext();
+  let status = 404, requests = 0;
+  sandbox.fetchWithTimeout = async () => {
+    requests++;
+    return { status, ok: false, json: async () => ({ sources: [] }) };
+  };
+  const read = (ep, forceRefresh = false) => sandbox.fetchAnimeAv1EpisodeSourcePayload("sample", ep, { forceRefresh });
+  await read(7);
+  await read(7);
+  assert.equal(requests, 1);
+  await read(8);
+  assert.equal(requests, 2);
+  advanceTime(61000);
+  await read(7);
+  assert.equal(requests, 3);
+  status = 502;
+  await read(7, true);
+  await read(7);
+  assert.equal(requests, 5);
+});
+
+test("provider routes retain case and episode zero without a redundant title lookup", async () => {
+  const { sandbox, releaseFetch, getLastFetchUrl } = animeAv1SourceContext();
+  let searches = 0;
+  sandbox.hydrateAnimeAv1Slug = async show => { searches++; show.animeAv1Slug = "Found"; };
+  releaseFetch();
+  const show = { id: "animeav1-FromCatalog" };
+  for (const [series, override, expected] of [[show, "", "FromCatalog"], [show, "PartTwo", "PartTwo"], [{}, "", "Found"]]) {
+    await sandbox.attachAnimeAv1Sources(series, { providerEpisodeId: 0, providerAnimeSlug: override });
+    const url = new URL(getLastFetchUrl(), "https://example.test");
+    assert.equal(url.searchParams.get("slug"), expected);
+    assert.equal(url.searchParams.get("episode"), "0");
+  }
+  assert.equal(searches, 1);
 });
 
 test("AnimeAV1 episode payloads expire and a confirmed failure bypasses cached source metadata", async () => {
@@ -3567,15 +3935,16 @@ test("AnimeAV1 episode payloads expire and a confirmed failure bypasses cached s
   assert.equal(getLastFetchOptions().cache, "no-store");
 });
 
-test("the main Play action marks intent before scheduling source resolution", () => {
+test("the main Play action marks intent before starting bounded playback", () => {
   const handler = section(
     clientSource,
     'fakePlay.addEventListener("click",',
     'castButton?.addEventListener("click",'
   );
   const intentAt = handler.indexOf("state.playIntent = true;");
-  const scheduleAt = handler.indexOf("schedulePlaybackSourceOptions(");
-  assert.ok(intentAt >= 0 && scheduleAt > intentAt);
+  const playAt = handler.indexOf("playActiveShow(");
+  assert.ok(intentAt >= 0 && playAt > intentAt);
+  assert.doesNotMatch(handler, /schedulePlaybackSourceOptions\(/);
 });
 
 test("22. catalog dedupe cannot erase a baked franchise chain", () => {
@@ -3862,4 +4231,278 @@ test("stale Continue Watching seasons reconcile against authoritative catalog se
     sandbox.authoritativeWatchSeason({ seasons: [{ season: 1 }, { season: 2 }] }, 3),
     3
   );
+});
+
+test("final verification consumes a pending normal lookup even when backup discovery settled empty", async () => {
+  const episode = { sourceOptions: [] };
+  const source = { id: "late-feed-source" };
+  let finish;
+  const pendingDiscovery = new Promise(resolve => { finish = resolve; });
+  const verified = [];
+  const sandbox = sourceRaceContext({
+    verifyReliablePlaybackCandidate: async (_episode, candidate) => {
+      verified.push(candidate.id);
+      return candidate;
+    }
+  });
+  const playback = sandbox.prepareReliablePlaybackSource({}, episode, { pendingDiscovery });
+  await new Promise(setImmediate);
+  episode.sourceOptions.push(source);
+  finish();
+  assert.equal((await playback)?.id, source.id);
+  assert.deepEqual(verified, [source.id]);
+});
+
+test("a timed-out episode lookup recovers once through the cached endpoint and verifies media", async () => {
+  let current = true;
+  let cancelDuringLookup = false;
+  const calls = [];
+  const c = vm.createContext({
+    Date, state: { playIntent: true }, RELIABLE_PLAYBACK_PRIMARY_PROBE_MS: 5000,
+    isPlaybackAttemptCurrent: () => current, isScraperEnabled: () => true,
+    preferredWatchLanguageForEpisode: () => "sub",
+    claimEpisodeProviderRefresh: () => true,
+    attachAnimeAv1Sources: async (_s, _e, opts) => {
+      calls.push(["lookup", opts.priority, Boolean(opts.forceRefresh), opts.recoverTimeout]);
+      if (cancelDuringLookup) current = false;
+    },
+    prepareReliablePlaybackSource: async (_s, _e, opts) => {
+      calls.push(["verify", opts.primaryOnly]); return "verified";
+    }
+  });
+  vm.runInContext(section(clientSource, "async function recoverTimedOutEpisodeLookup(", "function playActiveShow("), c);
+  const episode = { _animeAv1LookupTimeoutAt: Date.now() };
+  assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), "verified");
+  assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), null);
+  assert.deepEqual(calls, [["lookup", "high", false, true], ["verify", true]]);
+  cancelDuringLookup = true;
+  episode._animeAv1LookupTimeoutAt = Date.now();
+  assert.equal(await c.recoverTimedOutEpisodeLookup({}, episode, {}), null);
+  assert.equal(calls.length, 3);
+});
+
+test("late discovery leaves a bounded media window on the same Play attempt", async () => {
+  const episode = { sourceOptions: [] };
+  const source = { id: "late-episode" };
+  let now = 0;
+  let finishDiscovery;
+  const pendingDiscovery = new Promise(resolve => { finishDiscovery = resolve; });
+  const budgets = [];
+  const sandbox = sourceRaceContext({
+    Date: class extends Date { static now() { return now; } },
+    verifyReliablePlaybackCandidate: async (_episode, candidate, options) => {
+      budgets.push(options.timeoutMs);
+      return options.timeoutMs >= 4000 ? candidate : null;
+    }
+  });
+  const playback = sandbox.prepareReliablePlaybackSource({}, episode, { pendingDiscovery, timeoutMs: 10000 });
+  await new Promise(setImmediate);
+  now = 9500;
+  episode.sourceOptions.push(source);
+  finishDiscovery();
+  assert.equal((await playback)?.id, source.id);
+  assert.deepEqual(budgets, [5000]);
+});
+
+test("an arriving primary source can start verification while optional providers are pending", async () => {
+  const episode = { sourceOptions: [] };
+  const preferred = { id: "preferred" };
+  let completeNormal, completeBackup;
+  const pendingDiscovery = new Promise(resolve => { completeNormal = resolve; });
+  const backup = new Promise(resolve => { completeBackup = resolve; });
+  const checked = [];
+  let beginBackups, extraSweeps = 0;
+  const sandbox = sourceRaceContext({
+    wait: ms => new Promise(resolve => { if (ms === 450 && !beginBackups) beginBackups = resolve; }),
+    sourceOptionsBackgroundLookups: new Map([["selected-episode", backup]]),
+    attachPlaybackFailureFallbacks: () => { extraSweeps++; return backup; },
+    isFastPreferredPlaybackSource: source => source === preferred,
+    verifyReliablePlaybackCandidate: async (_episode, source, options) => {
+      checked.push({ id: source.id, prefetch: options.prefetchSegment });
+      return source;
+    }
+  });
+  const playback = sandbox.prepareReliablePlaybackSource({}, episode, { eagerBackups: true, seasonNumber: 1, pendingDiscovery, prefetchSegment: true });
+  await new Promise(setImmediate);
+  beginBackups();
+  await new Promise(setImmediate);
+  episode.sourceOptions.push(preferred);
+  completeNormal();
+  await new Promise(setImmediate);
+  try {
+    assert.deepEqual(checked, [{ id: "preferred", prefetch: true }]);
+    assert.equal(extraSweeps, 0);
+  } finally {
+    completeBackup();
+    await playback;
+  }
+});
+
+test("overlapping TioAnime searches share a request and can retry a failed lookup", async () => {
+  let calls = 0;
+  const sandbox = vm.createContext({
+    _tioAnimeSlugCache: new Map(), _tioAnimeSlugInflight: new Map(), _tioAnimeMissCache: new Set(),
+    TIOANIME_SEARCH_TIMEOUT_MS: 2000, tioAnimeIsDown: () => false, markTioAnimeDown: () => {},
+    tioAnimeSlugFromSearchPayload: data => data.slug,
+    fetchWithTimeout: async () => (++calls === 1 ? { ok: false, status: 503 }
+      : { ok: true, json: async () => ({ ok: true, slug: "neutral-series" }) })
+  });
+  vm.runInContext(section(clientSource, "async function fetchTioAnimeSlugSearch(", "async function ensureTioAnimeSlugCatalog("), sandbox);
+  const lookup = () => sandbox.fetchTioAnimeSlugSearch("title", "Neutral Series", "t:neutral-series");
+  assert.deepEqual(await Promise.all([lookup(), lookup()]), ["", ""]);
+  assert.equal(calls, 1);
+  assert.deepEqual(await Promise.all([lookup(), lookup()]), ["neutral-series", "neutral-series"]);
+  assert.equal(await lookup(), "neutral-series");
+  assert.equal(calls, 2);
+});
+
+
+test("a prompt primary lookup starts playback without an optional provider sweep", async () => {
+  const source = { id: "preferred" };
+  const episode = { sourceOptions: [] };
+  let backups = 0;
+  const sandbox = sourceRaceContext({
+    isFastPreferredPlaybackSource: () => true,
+    verifyReliablePlaybackCandidate: async (_ep, candidate) => candidate,
+    attachPlaybackFailureFallbacks: async () => { backups++; }
+  });
+  const pendingDiscovery = Promise.resolve().then(() => { episode.sourceOptions.push(source); });
+  const result = await sandbox.prepareReliablePlaybackSource({}, episode, { eagerBackups: true, pendingDiscovery });
+  assert.equal(result, source);
+  assert.equal(backups, 0);
+});
+
+test("a first Play mounts the verified stream even if discovery rebuilds the source list", async () => {
+  const primary = { id: "primary", type: "direct", videoUrl: "/api/source?fixture=one" };
+  const episode = { id: "e2", sourceOptions: [primary], sourceOptionsPending: true };
+  const show = { id: "show" };
+  const mounts = [];
+  const state = { activeShow: show, activeEpisode: { episode }, playIntent: true };
+  const frame = {};
+  const sandbox = vm.createContext({
+    state, document: { querySelector: () => frame }, window: {},
+    activePlaybackRun: { attempt: 1 },
+    prefetchPlayerShell() {}, ensureWatchLanguageChoice() {}, ensureBackendReady() {},
+    playbackSelectionKey: () => "show:e2", selectedSeasonIdentity: () => ({ seasonNumber: 1 }),
+    playbackLookupKey: () => "show:e2", pendingSourceLookups: new Map(), sourceOptionsBackgroundLookups: new Map(),
+    getSelectedEpisodeSource: ep => ep.sourceOptions[0] || null,
+    getEpisodePlaybackSources: ep => ep.sourceOptions, getPlayableUrl: () => "",
+    currentEpisodeLabel: () => "Episode 2", renderPlayerPopupMessage() {},
+    RELIABLE_PLAYBACK_FAST_TARGET_MS: 3000, RELIABLE_PLAYBACK_FAST_PRIMARY_MS: 850,
+    prepareReliablePlaybackSource: async () => {
+      episode.sourceOptions = [];
+      return primary;
+    },
+    isPlaybackAttemptCurrent: () => state.activeEpisode.episode === episode,
+    isExternalIframeEpisode: () => false, isEmbedUrl: () => false,
+    renderDirectVideoPlayer: (_frame, url, _episode, _context, source) => mounts.push({ url, source })
+  });
+  vm.runInContext(section(clientSource, "async function runActivePlaybackAttempt(", "function isExternalIframeEpisode("), sandbox);
+  await sandbox.runActivePlaybackAttempt({ allowSourceLookup: false }, { attempt: 1 });
+  assert.deepEqual(mounts, [{ url: primary.videoUrl, source: primary }]);
+  sandbox.prepareReliablePlaybackSource = async () => {
+    state.activeEpisode = { episode: { id: "next" } };
+    return primary;
+  };
+  await sandbox.runActivePlaybackAttempt({ allowSourceLookup: false }, { attempt: 1 });
+  assert.equal(mounts.length, 1, "a late verification must respect navigation");
+});
+
+test("the last backup failure still sees a primary verified during that check", async () => {
+  const mirror = { id: "mirror" };
+  const primary = { id: "primary", type: "direct", videoUrl: "https://media.test/episode.m3u8" };
+  const episode = { sourceOptions: [] };
+  let now = 0;
+  const checked = [];
+  const sandbox = sourceRaceContext({
+    Date: { now: () => now },
+    attachPlaybackFailureFallbacks: async () => { episode.sourceOptions.push(mirror); },
+    hasFreshVerifiedPlaybackSource: source => source === primary,
+    verifyReliablePlaybackCandidate: async (_ep, source) => {
+      checked.push(source.id);
+      episode.sourceOptions.push(primary);
+      now = 850;
+      return null;
+    }
+  });
+  const result = await sandbox.prepareReliablePlaybackSource({}, episode, { timeoutMs: 900, eagerBackups: true });
+  assert.equal(result, primary);
+  assert.deepEqual(checked, ["mirror"], "an already verified route needs no second probe");
+});
+
+test("pressing an episode with an empty list shares primary discovery with the first Play", async () => {
+  const primary = { id: "primary" };
+  const episode = { sourceOptions: [] };
+  const calls = [];
+  const sandbox = sourceRaceContext({
+    prefetchPlayerShell() {},
+    ensureBackendReady: async () => {},
+    RELIABLE_PLAYBACK_FAST_TARGET_MS: 3000, RELIABLE_PLAYBACK_FAST_PRIMARY_MS: 850,
+    schedulePlaybackSourceOptions: (_show, ep, season, options) => {
+      assert.equal(season, 2);
+      assert.equal(options.eagerFallbacks, true);
+      calls.push("discovery");
+      return Promise.resolve().then(() => { ep.sourceOptions.push(primary); });
+    },
+    attachPlaybackFailureFallbacks: async () => { calls.push("backup"); },
+    isFastPreferredPlaybackSource: () => true,
+    verifyReliablePlaybackCandidate: async (_ep, candidate) => { calls.push("verify"); return candidate; }
+  });
+  const show = {};
+  const press = sandbox.warmEpisodePlaybackIntent(show, episode, 2, { eagerBackups: true });
+  await Promise.resolve();
+  const click = sandbox.prepareReliablePlaybackSource(show, episode, { eagerBackups: true });
+  assert.deepEqual(await Promise.all([press, click]), [primary, primary]);
+  assert.deepEqual(calls, ["discovery", "verify"]);
+});
+
+test("a joining Play gets the first source while the full server sweep is still running", async () => {
+  const episode = {};
+  const firstReady = Promise.resolve(episode);
+  const sandbox = vm.createContext({
+    playbackLookupKey: () => "same-episode",
+    state: { playIntent: true }, pendingPlaybackPromotions: new Map(),
+    pendingSourceLookups: new Map([["same-episode", firstReady]]),
+    sourceOptionsBackgroundLookups: new Map([["same-episode", new Promise(() => {})]])
+  });
+  vm.runInContext(section(clientSource, "function schedulePlaybackSourceOptions(", "function stripSeasonFromTitle("), sandbox);
+  assert.equal(sandbox.schedulePlaybackSourceOptions({}, episode), firstReady);
+});
+
+test("a verified primary releases Play during the backup window", async () => {
+  const primary = { id: "primary" };
+  const backup = { id: "backup" };
+  let now = 0, finishPrimary, finishBackup, selected;
+  const timers = new Map();
+  const first = new Promise(resolve => { finishPrimary = resolve; });
+  const second = new Promise(resolve => { finishBackup = resolve; });
+  const checks = [];
+  const sandbox = sourceRaceContext({
+    Date: { now: () => now },
+    wait: ms => new Promise(resolve => timers.set(ms, resolve)),
+    isFastPreferredPlaybackSource: source => source === primary,
+    verifyReliablePlaybackCandidate: (_ep, source) => {
+      checks.push(source.id);
+      return source === primary ? first : second;
+    }
+  });
+  const run = sandbox.prepareReliablePlaybackSource({}, { sourceOptions: [primary, backup] }, {
+    eagerBackups: true, softFailures: true, timeoutMs: 3000, primaryProbeMs: 850
+  }).then(source => { selected = source; });
+  await new Promise(setImmediate);
+  now = 850;
+  timers.get(850)();
+  await new Promise(setImmediate);
+  now = 1750;
+  timers.get(900)();
+  await new Promise(setImmediate);
+  assert.ok(checks.includes("backup"));
+  finishPrimary(primary);
+  await new Promise(setImmediate);
+  try {
+    assert.equal(selected, primary, "Play must not wait for the backup's timeout");
+  } finally {
+    finishBackup(backup);
+    await run;
+  }
 });

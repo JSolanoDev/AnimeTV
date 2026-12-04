@@ -1,0 +1,86 @@
+# Playback reliability validation
+
+Production baseline is v1049, b8f167d. The original v1046 readiness and validation work is already in this release. The historical v1045 source revision is 7b00f95, preserved in main's history. No rollback or production change has been made during this investigation.
+
+## Baseline measurement
+
+70 fresh production Chrome contexts, one at a time. 20 attempts each for Nia E2, FX E9 and Tetsuryou E7, plus 10 other regular episodes. 70 rendered frames, 140 successful seeks, zero page exceptions. Nearest-rank median 2.290 s, P95 5.031 s, maximum 7.085 s. 27 of 70 within two seconds. No marked cold response during this sample. The first exploratory instrumentation run timed out despite media responses and is recorded separately as inconclusive. The previous deployment observed cold playback by 43.27 s without an exact first-frame timestamp.
+
+## Local candidate v1050
+
+- A source lookup that receives an explicit Worker startup marker joins the bounded shared readiness check. Its provider deadline restarts only for the single replay. Cancellation, ordinary provider failures and other API deadlines retain their behavior.
+- The Worker permits a one-second retry only after a running container exhausts its full startup deadline. A launch failure keeps a ten-second backoff. One basic instance and five-minute idle sleep remain configured.
+- Server initialization defers the image transformer and the AnimeYT HTML parser until first use. Seven fresh Node processes per revision on this machine measured median module load of 347 ms before and 59 ms after. This excludes platform provisioning.
+- Verified source reuse honors explicit Unix expiry timestamps. Provider payload maps are limited to 256 entries each. JKAnime stays disabled by default, AnimeNeon stays enabled and existing tab-level cooldowns apply.
+- Mock cold-start concurrency at 10, 25, 50 and 100 callers shared one launch and one probe per batch. Direct production measurements use one caller only. The browser regression runner records rendered frames, seeks and sanitized endpoint timings to the specified JSONL.
+
+## Overlay comparison and cold-start fix
+
+- Aggregated `.cache/v1050-preview.jsonl` (70 contexts, `v1050` client overlay against `v1049` production backend) vs `.cache/v1049-rendered.jsonl` (70 contexts):
+  - `v1049`: 70/70 rendered frames, 140/140 seeks, 0 page errors, 0 cold responses; median 2.290 s, P95 5.031 s, max 7.085 s, 27/70 within 2 s.
+  - `v1050` overlay: 68/70 rendered frames, 136/136 seeks on rendered attempts, 0 page errors, 2 cold-start `first frame/TimeoutError` failures (indices 0 and 68). Excluding failures: median 2.862 s, P95 6.043 s, max 17.755 s, 16/70 within 2 s. Including failures at the tail: median 2.871 s, P95 16.148 s, max `TimeoutError`.
+- Root cause of the 2 cold-start failures: `ensureBackendReady()` in `js/utils.js` only retried `/api/health` once after a marked `503` `starting` response. Both cold attempts saw two consecutive marked `503` responses (~23–25 s total), tripped the 10 s `backendUnavailableUntil` cooldown, and blocked Play from ever sending a provider request.
+- Fix: bounded `ensureBackendReady()` to up to 3 `starting` retries within a 50 s startup window (`js/utils.js` and `android/app/src/main/assets/js/utils.js`), added unit coverage in `scripts/test-api-cache-efficiency.mjs`, and rebuilt `dist/` and `public/`.
+- Re-validated `v1050` overlay against `v1049` production backend in `.cache/v1050-preview-retryfix.jsonl` (70 contexts, warm container): 70/70 rendered frames, 140/140 seeks, 0 page errors, 0 cold responses; median 2.856 s, P95 5.052 s, max 16.361 s, 15/70 within 2 s.
+
+## Antigravity handoff and release decision
+
+Antigravity completed the Linux and Docker checks for cc23101. Its uncommitted timing experiment gave the primary source 2.2 seconds before a competing media check, up from 850 ms. All 70 episodes rendered and 140 seeks landed. Median first frame was 2.915 s, P95 5.122 s and maximum 8.160 s. Only 10 attempts met two seconds. The preceding sample reached two seconds 15 times with a shorter primary wait. Samples ran at different times. The candidate retains the earlier timings.
+
+The shared readiness deadline now caps the final health probe at the time remaining in the 50-second budget. A virtual-clock regression exercises a final probe with six seconds left. The browser fixture exercises one, two and three marked startup responses with five concurrent reads in a fresh Chrome context. It requires a decoded neutral WebM frame and checks that provider work starts after readiness. These simulations exercise the browser helper and container controller. They do not measure Cloudflare provisioning or a full production player.
+
+### Playback and provider evidence
+
+Warm v1050 browser overlay with the retained timers, against the v1049 backend. Times below are seconds, using nearest-rank percentiles over 20 starts per title.
+
+| Episode | Median | P95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Nia Liston E2 | 3.336 | 5.052 | 16.361 |
+| FX Senshi Kurumi-chan E9 | 2.107 | 4.681 | 9.525 |
+| Tetsuryou E7 | 2.460 | 3.271 | 3.465 |
+
+The complete 70-run sample includes ten additional episodes. All 70 selected AnimeAV1, recorded frames, advanced two seconds and passed both seeks. There were zero unhandled page errors and zero waiting events during 140.8 seconds of short observations. No lookup with the same full provider URL repeated within an attempt. Seventeen AnimeNeon lookups returned 200. AnimeYT returned nineteen 404s and three 502s. TioAnime returned six 404s and three 200s. JKAnime was disabled. Successful lookup counts alone cannot establish that those providers decoded video.
+
+First video-response headers, including initialization fragments, arrived at median 1.145 s and P95 3.019 s after the click. FX's slowest recorded source lookup took 5.596 s to reach response headers, followed by a 2.098 s manifest response. These browser timings include network, the relay and upstream work. They cannot attribute all the delay to an individual provider. The sample cannot establish long-session rebuffering, physical Chromecast or mobile landscape behavior.
+
+The v1050 candidate keeps the same one-instance limit, five-minute sleep and security settings. Added scheduled uptime is zero. A continuously running basic instance would provision 1 GiB memory and 4 GB disk for 720 hours in a 30-day month. At the rates reviewed during this investigation that is about $6.93 for memory and disk if monthly allowances are otherwise unused, plus CPU, Workers and applicable network charges. Actual incremental cost depends on existing usage. [Cloudflare Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/)
+
+Production is held on v1049 because the measured 2-second median and 3-second P95 release gates remain unmet. Baseline and overlay use different runs with real provider variance. The next performance comparison should isolate source response versus fragment transfer on the same title and provider while retaining full playable-fragment validation. Raw sanitized samples are in `.cache/v1049-rendered.jsonl`, `.cache/v1050-preview-retryfix.jsonl` and `.cache/v1050-preview-optimized.jsonl`.
+
+## December 3 validation
+
+Commit `277fb66` passed [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47267262280) and [Cloudflare container integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47267262313). All 24 simulated cold starts recovered through a presented frame. Minimum was 1.146 s, median 3.364 s and maximum 11.188 s. An isolated AnimeNeon attempt for FX E9 after backend readiness made one source lookup, exceeded its provider deadline and timed out at the 65-second browser assertion. Thus the independent December check did not reproduce earlier successful Neon playback.
+
+The table gives time from click in seconds for the retained warm overlay sample. Each cell contains median / P95 over 20 attempts. Each milestone uses its own distribution. The first video response may contain initialization data.
+
+| Episode | AnimeAV1 source headers | HLS manifest headers | First video headers | Presented frame |
+| --- | --- | --- | --- | --- |
+| Nia E2 | 0.134 / 0.700 | 0.795 / 1.464 | 1.028 / 1.756 | 3.336 / 5.052 |
+| FX E9 | 0.145 / 1.938 | 0.817 / 3.035 | 1.047 / 3.634 | 2.107 / 4.681 |
+| Tetsuryou E7 | 0.106 / 0.234 | 0.764 / 1.181 | 1.130 / 1.890 | 2.460 / 3.271 |
+
+Both production hostnames returned HTTP 200 with v1049 assets and reported ready. The next investigation should trace Nia E2 from media headers through the end of the first playable fragment, append to the media buffer and first presentation. Those milestones are needed to distinguish transfer time from player initialization. For FX E9 the P95 manifest header time alone exceeded three seconds.
+
+### Milestone trace and timing comparison
+
+- Instrumented Nia E2 (8 starts in `.cache/v1050-nia-trace.jsonl`, 8/8 rendered, 1.55 MB first fragment) and FX E9 (5 starts in `.cache/v1050-fx-trace.jsonl`, 5/5 rendered, 395 KB first fragment) using `scripts/observe-playback.mjs`:
+  - Player initialization through first frame presentation (`playerDocument -> presentationAt`) took **184–326 ms** on Nia E2 (1.55 MB first fragment served from HTTP cache in 4–7 ms, buffered in ~45–56 ms, presented ~17–101 ms later) and **179–362 ms** on FX E9.
+  - Pre-player fragment transfer and validation (`inspectPlaybackSourceHealth` / `probeHlsManifest` downloading both `seg0` and `seg1` completely) accounted for ~85–90% of startup latency (`playerDocument` at 1.596–3.664 s on Nia E2; 0.804–4.706 s on FX E9).
+- Back-to-back 30-sample comparison (`BENCH_LIMIT=30`):
+  - `v1049` (`.cache/v1049-dec3-cmp.jsonl`, 850/3000 timings): 30/30 rendered, 60/60 seeks, 0 errors; median **2.129 s**, P95 **5.040 s**, max **6.471 s**, 12/30 within 2 s.
+  - `v1050` with `1800/3800` experiment (`.cache/v1050-dec3-opt.jsonl`): 30/30 rendered, 60/60 seeks, 0 errors; median **2.346 s**, P95 **8.847 s**, max **10.362 s**, 7/30 within 2 s.
+  - Reverted `client.js` and `android/app/src/main/assets/client.js` back to the retained `850/3000` timings and rebuilt `dist/` and `public/`.
+
+### Candidate C — Progressive HLS fragment validation (`v1051` candidate)
+
+- Updated `probeHlsManifest` in `client.js` and `android/app/src/main/assets/client.js` to download the first fragment (`index === 0`) completely for cache warming while validating the second consecutive fragment (`index === 1`) with a 64 KB Range continuation check (retaining full-fragment validation for `animeav1.uns.bio` UPN segments in `probeMediaBytes`).
+- Added regression tests in `scripts/test-api-cache-efficiency.mjs` covering invalid first fragments, invalid second fragments, and truncated media responses.
+- Full 70-sample benchmark (`.cache/v1051-candc-70.jsonl`, `BENCH_DIST=dist`, warm container):
+  - **70/70** rendered frames, **140/140** seeks, **0** page errors, **0** failures.
+  - Median **1.785 s** (vs `2.290 s` in `v1049`), P95 **3.688 s** (vs `5.031 s`), max **4.392 s** (vs `7.085 s`), **41/70 (59%)** within 2 s (vs `27/70` / `39%`).
+  - Per-episode (20 each): Nia E2 median **1.998 s** / P95 **4.184 s** (10/20 <= 2 s); FX E9 median **1.702 s** / P95 **3.092 s** (12/20 <= 2 s); Tetsuryou E7 median **1.360 s** / P95 **2.685 s** (17/20 <= 2 s); other 10 median **2.811 s** / P95 **4.330 s**.
+- Commit `9d1ab51` passed [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47271728676) and [Cloudflare container integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47271728698).
+- 60-second sustained playback soak test (`BENCH_DIST=dist`) on Nia E2 (`57.34 s` advanced), FX E9 (`57.03 s` advanced), and Tetsuryou E7 (`60.01 s` advanced): **0** stalls, **0** page errors, and **6/6** forward/backward seeks passed.
+- Added UPN post-64 KB failure and ignored/mismatched `Range` regression tests in `scripts/test-api-cache-efficiency.mjs` (88/88 passed); `scripts/test-cold-start-e2e.mjs` passed **24/24** simulated cold starts (`min 1.122 s`, `median 3.341 s`, `max 11.161 s`).
+- Candidate D note: `seg0` must remain a complete no-Range download in `probeHlsManifest` to satisfy AnimeAV1's CDN policy and avoid duplicate 1.55–1.68 MB transfers between parent validation and the player iframe.
+- Release gate status: median (`1.785 s <= 2 s`), rendered frames (`70/70`), seeks (`140/140`), page errors (`0`), 60 s sustained playback (`0` stalls), cold-start simulation (`24/24`), and Linux CI/container integration all pass. Warm P95 (`3.688 s` vs `<= 3 s`) and `<= 2 s` share (`58.6%` vs `>= 80%`) remain gated by upstream `seg0` transfer (`1.55–1.68 MB`) and uncached `other10` provider lookups (`P95 1.383 s`). Production remains on `v1049` pending explicit approval or isolated staging deployment.

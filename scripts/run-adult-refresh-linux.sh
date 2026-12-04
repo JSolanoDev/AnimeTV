@@ -4,16 +4,37 @@ set -euo pipefail
 umask 077
 export GIT_TERMINAL_PROMPT=0
 check_auth=0
-if (($# > 0)); then
-  [[ "$#" == "1" && "$1" == "--check-auth" ]] || { echo "Usage: run-adult-refresh-linux.sh [--check-auth]"; exit 2; }
-  check_auth=1
-fi
+scheduled=0
+host_action=""
+if [[ "${0##*/}" == "zenkaitv-embed-host" && "$#" == "0" ]]; then set -- --list-hosts; fi
+case "$#:${1-}" in
+  0:) ;;
+  1:--check-auth) check_auth=1 ;;
+  1:--scheduled) scheduled=1 ;;
+  1:--list-hosts) host_action=list ;;
+  2:--approve-host) host_action=approve ;;
+  *) echo "Usage: run-adult-refresh-linux.sh [--check-auth | --scheduled | --list-hosts | --approve-host HOST]"; exit 2 ;;
+esac
 
 state="${ZENKAITV_ADULT_STATE_DIR:-${HOME}/.local/state/zenkaitv-adult-refresh}"
+export ZENKAITV_ADULT_STATE_DIR="$state"
 repository="${ZENKAITV_ADULT_REPOSITORY_URL:-https://github.com/JSolanoDev/AnimeTV.git}"
 checkout="${state}/checkout"
+candidate_path="${state}/refresh-candidate"
 deploy_key="${ZENKAITV_ADULT_DEPLOY_KEY:-}"
 known_hosts="${ZENKAITV_ADULT_KNOWN_HOSTS:-${state}/github_known_hosts}"
+
+if [[ -n "$host_action" ]]; then
+  review="$checkout/scripts/review-lulustream-host.mjs"
+  [[ -f "$review" ]] || { echo "The refresher has not downloaded the host review command yet." >&2; exit 1; }
+  if [[ "$host_action" == "list" ]]; then exec node "$review" list; fi
+  exec 9>"${state}/refresh.lock"
+  flock -w 300 9 || { echo "A catalog refresh is still running. Try approving again after it finishes." >&2; exit 1; }
+  timeout --kill-after=5s 2m node "$review" approve "$2"
+  flock -u 9
+  systemctl --user start --no-block zenkaitv-adult-refresh.service
+  exit
+fi
 
 executables=(node npm git flock timeout)
 if [[ -n "$deploy_key" ]]; then executables+=(ssh stat); else executables+=(gh); fi
@@ -28,7 +49,7 @@ if ! flock -n 9; then
 fi
 
 # Avoid re-crawling when a persistent timer catches up just after a manual run.
-if [[ "$check_auth" == "0" && "${ZENKAITV_ADULT_FORCE_REFRESH:-0}" != "1" && -f "${state}/last-completed-at" ]]; then
+if [[ "$check_auth" == "0" && "$scheduled" == "0" && "${ZENKAITV_ADULT_FORCE_REFRESH:-0}" != "1" && -f "${state}/last-completed-at" ]]; then
   read -r previous <"${state}/last-completed-at" || previous=""
   now="$(date +%s)"
   if [[ "$previous" =~ ^[0-9]{1,12}$ ]]; then
@@ -43,7 +64,19 @@ fi
 mkdir -p "${state}/logs"
 log="${state}/logs/$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
 stage="initialization"
-trap 'code=$?; if ((code != 0)); then printf "Catalog refresh failed during %s (exit %s). Private log: %s\n" "$stage" "$code" "$log" >&2; fi' EXIT
+candidate=""
+finish() {
+  local code=$?
+  if [[ -n "$candidate" ]] && ! git -C "$checkout" worktree remove --force "$candidate" >>"$log" 2>&1; then
+    echo "The temporary catalog worktree will be cleaned up on the next run." >&2
+    if ((code == 0)); then code=1; fi
+  fi
+  if ((code != 0)); then
+    printf "Catalog refresh failed during %s (exit %s). Private log: %s\n" "$stage" "$code" "$log" >&2
+  fi
+  exit "$code"
+}
+trap finish EXIT
 
 run() {
   stage="$1"
@@ -90,6 +123,17 @@ if [[ "$check_auth" == "1" ]]; then
   exit 0
 fi
 
+# The permanent checkout stays clean even if the machine loses power mid-write or mid-push.
+if [[ -e "$candidate_path" || -L "$candidate_path" ]]; then
+  worktrees="$(git worktree list --porcelain)"
+  if [[ $'\n'"$worktrees"$'\n' == *$'\n'"worktree $candidate_path"$'\n'* ]]; then
+    run "Remove interrupted temporary catalog worktree" git worktree remove --force "$candidate_path"
+  else
+    echo "Unexpected path at $candidate_path; preserving it." >&2
+    exit 1
+  fi
+fi
+
 export npm_config_cache="${state}/npm-cache"
 fingerprint="$( { sha256sum package.json package-lock.json; node --version; npm --version; } | sha256sum | cut -d ' ' -f 1)"
 installed=""
@@ -99,7 +143,40 @@ if [[ "$fingerprint" != "$installed" || ! -d node_modules ]]; then
   printf '%s\n' "$fingerprint" >"${state}/dependencies.sha256"
 fi
 
+provider_fingerprint=""
+if [[ "$scheduled" == "1" ]]; then
+  stage="Check provider for catalog updates"
+  printf '%s\n' "$stage"
+  if provider_fingerprint="$(timeout --kill-after=10s 2m node scripts/build-underhentai-catalog.mjs --fingerprint 2>>"$log")"; then
+    [[ "$provider_fingerprint" =~ ^[0-9a-f]{64}$ ]] || { echo "Provider fingerprint is invalid." >&2; exit 1; }
+  else
+    code=$?
+    if [[ "$code" == "75" ]]; then
+      echo "Provider unavailable during the update check; the next scheduled run will check again."
+      exit 0
+    fi
+    exit "$code"
+  fi
+  previous_time=""
+  previous_fingerprint=""
+  if [[ -f "${state}/last-validated-fingerprint" ]]; then
+    read -r previous_time previous_fingerprint <"${state}/last-validated-fingerprint" || previous_time=""
+  fi
+  if [[ "${ZENKAITV_ADULT_FORCE_REFRESH:-0}" != "1" && "$provider_fingerprint" == "$previous_fingerprint" && "$previous_time" =~ ^[0-9]{1,12}$ ]]; then
+    now="$(date +%s)"
+    previous_time=$((10#$previous_time))
+    if ((now >= previous_time && now - previous_time < 86400)); then
+      echo "Provider listing, sitemap, and release calendar are unchanged; the latest validated catalog is current."
+      exit 0
+    fi
+  fi
+fi
+
 run "Test refresh and publication protections" node --test scripts/test-adult-refresh.mjs scripts/test-linux-adult-refresh.mjs scripts/test-catalog-commit-race.mjs scripts/test-adult-releases.mjs
+run "Create temporary catalog worktree" git worktree add --detach --quiet "$candidate_path" HEAD
+candidate="$candidate_path"
+if [[ -d "$checkout/node_modules" ]]; then ln -s "$checkout/node_modules" "$candidate/node_modules"; fi
+cd "$candidate"
 export UNDERHENTAI_CRAWL_CONCURRENCY=2 UNDERHENTAI_DETAIL_CONCURRENCY=2 UNDERHENTAI_WATCH_CONCURRENCY=2 UNDERHENTAI_REQUEST_INTERVAL_MS=550
 run "Refresh with bounded requests and transactional rollback" timeout --signal=TERM --kill-after=30s 45m node scripts/refresh-adult-catalog.mjs
 run "Validate publication eligibility" node scripts/check-adult-refresh-status.mjs --allow-preserved-outage
@@ -116,9 +193,15 @@ case "$status" in
     echo "Validated adult catalog published. Vercel Git integration handles deployment."
     ;;
   unchanged) echo "Provider check passed; no changes to publish or deploy." ;;
-  stale) echo "Provider unavailable; validated existing catalog preserved. Nothing published or deployed." ;;
+  stale) echo "Validated existing catalog preserved. Nothing published or deployed." ;;
   *) echo "Unknown refresh status; refusing to publish."; exit 1 ;;
 esac
+node scripts/review-lulustream-host.mjs record "$report"
 cp "$report" "${state}/latest-report.json.tmp"
 mv "${state}/latest-report.json.tmp" "${state}/latest-report.json"
-date +%s >"${state}/last-completed-at"
+now="$(date +%s)"
+if [[ -n "$provider_fingerprint" && "$status" != "stale" ]]; then
+  printf '%s %s\n' "$now" "$provider_fingerprint" >"${state}/last-validated-fingerprint.tmp"
+  mv "${state}/last-validated-fingerprint.tmp" "${state}/last-validated-fingerprint"
+fi
+printf '%s\n' "$now" >"${state}/last-completed-at"

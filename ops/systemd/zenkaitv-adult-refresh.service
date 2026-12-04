@@ -1,10 +1,14 @@
 [Unit]
 Description=Validate and publish the ZenkaiTV adult catalog
+StartLimitIntervalSec=50min
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/bash %h/.local/libexec/zenkaitv-adult-refresh.sh
+ExecStart=/usr/bin/bash %h/.local/libexec/zenkaitv-adult-refresh.sh --scheduled
 TimeoutStartSec=65min
+Restart=on-failure
+RestartSec=10min
 UMask=0077
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 Environment=ZENKAITV_ADULT_STATE_DIR=%h/.local/state/zenkaitv-adult-refresh

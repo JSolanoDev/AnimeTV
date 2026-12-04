@@ -9,6 +9,9 @@ import test from "node:test";
 import { ADULT_SNAPSHOT_FILES, refreshAdultCatalog as refreshCatalogTransaction } from "./refresh-adult-catalog.mjs";
 import { AdultUpstreamUnavailableError, createAdultFetcher } from "./lib/adult-upstream.mjs";
 import { prepareAdultArtwork } from "./prepare-adult-artwork.mjs";
+import embeds from "../lib/underhentai-embeds.cjs";
+import { REVIEW_CODE, unapprovedLuluPlayers, writeHostReview } from "./lib/underhentai-host-review.mjs";
+import { approveHost, recordReview } from "./review-lulustream-host.mjs";
 
 // Transaction-only fixtures deliberately omit artwork; availability has separate fixtures below.
 const refreshAdultCatalog = options => refreshCatalogTransaction({ prepareArtwork: async () => null, ...options });
@@ -385,6 +388,100 @@ test("the actual catalog builder returns the outage exit code after a single 403
   assert.match(child.stderr, /HTTP 403/);
   assert.equal((await readFile(join(root, "requests.log"), "utf8")).trim(), "request");
   assert.deepEqual(await snapshot(root), before);
+});
+
+test("the catalog and playback server accept LuluStream's new hostname and ignore unrelated embeds", () => {
+  const { isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = embeds;
+  const player = "https://lplaygo.com/e/neutral-media";
+  const legacy = "https://www.lulustream.com/e/neutral-media";
+  const unrelated = "https://lplaygo.com.example.test/e/neutral-media";
+  const html = '<iframe src="//lplaygo.com/e/neutral-media"></iframe>'
+    + '<iframe src="' + unrelated + '"></iframe><script>const legacy = "' + legacy + '";</script>';
+  assert.deepEqual(parseUnderHentaiEmbeds(html, value => value), [player, legacy]);
+  assert.equal(isLuluStreamEmbed(player), true);
+  assert.equal(isLuluStreamEmbed(legacy), true);
+  assert.equal(isLuluStreamEmbed(unrelated), false);
+  assert.equal(isSupportedUnderHentaiEmbed("ftp://lplaygo.com/e/neutral-media"), false);
+});
+
+const watchUrl = "https://www.underhentai.net/watch/?id=neutral";
+const candidate = { host: "replacement.example.com", watchUrl, embedUrl: "https://replacement.example.com/player/neutral" };
+const playerTab = src => '<div class="watch-panel"><div class="tab-content">'
+  + '<div id="lls" class="tab-pane"><iframe src="' + src + '" allowfullscreen></iframe></div></div></div>';
+
+test("host discovery only considers the real LuluStream player tab", () => {
+  const ad = '<iframe src="https://ad.example.com/e/neutral" allowfullscreen></iframe>';
+  assert.deepEqual(unapprovedLuluPlayers(ad + playerTab(candidate.embedUrl), watchUrl), [candidate]);
+  assert.deepEqual(unapprovedLuluPlayers(ad + playerTab("https://lplaygo.com/new-player/neutral"), watchUrl), []);
+  assert.deepEqual(unapprovedLuluPlayers(playerTab("http://replacement.example.com/player/neutral"), watchUrl), []);
+  assert.deepEqual(unapprovedLuluPlayers(playerTab("https://127.0.0.1/player/neutral"), watchUrl), []);
+  assert.deepEqual(unapprovedLuluPlayers(playerTab(candidate.embedUrl), "https://other.example.com/watch/?id=neutral"), []);
+});
+
+test("the details builder reports an unknown player host without replacing details", async t => {
+  const root = await fixture(t);
+  const titleUrl = "https://www.underhentai.net/neutral-series/";
+  const item = { slug: "neutral-series", url: titleUrl, sourceOrder: 0, episodeCount: 1 };
+  await writeFile(join(root, "scraper/underhentai_catalog.json"), JSON.stringify({ items: [item] }));
+  const before = await readFile(join(root, "scraper/underhentai_details.json"), "utf8");
+  const hook = join(root, "player-fixture.mjs");
+  const pages = {
+    [titleUrl]: '<div class="ep2-header">Episode 1</div><a class="ep2-stream" href="/watch/?id=neutral">Stream</a>',
+    [watchUrl]: playerTab(candidate.embedUrl)
+  };
+  await writeFile(hook, "const pages = " + JSON.stringify(pages) + ";\n"
+    + "globalThis.fetch = async url => new Response(pages[url], {status: pages[url] ? 200 : 404});\n");
+  const script = fileURLToPath(new URL("./build-underhentai-details.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, ["--import", pathToFileURL(hook).href, script], {
+    cwd: root, encoding: "utf8", timeout: 10000
+  });
+  assert.equal(result.status, 76, result.stderr);
+  assert.deepEqual(JSON.parse(await readFile(join(root, "artifacts/adult-embed-host-review.json"), "utf8")), [candidate]);
+  assert.equal(await readFile(join(root, "scraper/underhentai_details.json"), "utf8"), before);
+});
+
+test("an unapproved player host retains both snapshots and saves review evidence without publishing", async t => {
+  const root = await fixture(t);
+  const before = await snapshot(root);
+  const report = await refreshAdultCatalog({ root, run: async script => {
+    if (script !== "build-underhentai-details.mjs") return;
+    await writeSnapshot(root, "unapproved");
+    await writeHostReview([candidate], root);
+    throw Object.assign(new Error("Playback host requires approval"), { code: REVIEW_CODE });
+  } });
+  assert.equal(report.status, "stale");
+  assert.deepEqual(report.hostReview, [candidate.host]);
+  assert.equal(JSON.stringify(report).includes(candidate.embedUrl), false);
+  assert.deepEqual(await snapshot(root), before);
+  const gate = await checkRefreshReport(root);
+  assert.equal(gate.status, 0, gate.stderr);
+  assert.equal(gate.output, "changes_detected=false");
+});
+
+test("an operator can only add an observed host after direct playback verification", async t => {
+  const root = await fixture(t);
+  await writeFile(join(root, "pending-lulustream-hosts.json"), JSON.stringify([candidate]));
+  const writes = [];
+  const remote = { sha: "a".repeat(40), content: Buffer.from(JSON.stringify(embeds.LULU_HOSTS)).toString("base64") };
+  const request = (args, input) => {
+    if (args[0] === "--method") writes.push(JSON.parse(input));
+    return JSON.stringify(remote);
+  };
+  await assert.rejects(approveHost(root, "ad.example.com", { request }), /observed hostname/);
+  await assert.rejects(approveHost(root, candidate.host, { request, verify: async () => false }), /could not be verified/);
+  assert.deepEqual(writes, []);
+  await approveHost(root, candidate.host, { request, verify: async sample => {
+    assert.deepEqual(sample, candidate);
+    return true;
+  } });
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].branch, "main");
+  assert.equal(writes[0].sha, remote.sha);
+  assert.deepEqual(JSON.parse(Buffer.from(writes[0].content, "base64")), [...embeds.LULU_HOSTS, candidate.host]);
+  const healthy = join(root, "successful-report.json");
+  await writeFile(healthy, JSON.stringify({ status: "fresh" }));
+  await recordReview(root, healthy);
+  await assert.rejects(readFile(join(root, "pending-lulustream-hosts.json")), { code: "ENOENT" });
 });
 
 const ART_POSTER = "https://static.underhentai.net/assets/neutral-poster.jpg";

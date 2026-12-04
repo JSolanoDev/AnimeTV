@@ -38,20 +38,33 @@ function gateway(path, options, fetchImpl) {
     { containerMedia: true, fetchImpl, cache: null });
 }
 
-test("concurrent cold requests share one start and local readiness probe; warm requests do not probe", async () => {
+for (const users of [10, 25, 50, 100]) {
+  test(`${users} concurrent cold callers share one startup and one readiness probe`, async () => {
+    const { container, state } = fakeContainer();
+    const backend = new ContainerBackend(container, {});
+    const responses = await Promise.all(Array.from({ length: users }, (_, n) =>
+      backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test?n=" + n))));
+    assert.ok(responses.every(response => response.ok));
+    assert.equal(state.starts, 1);
+    assert.equal(state.probes, 1);
+    assert.equal(state.calls, users);
+    assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
+    await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+    assert.equal(state.probes, 1);
+    container.running = false;
+    await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+    assert.equal(state.starts, 2);
+    assert.equal(state.probes, 2);
+  });
+}
+
+test("a failed container launch retains its longer retry interval", async () => {
   const { container, state } = fakeContainer();
-  const backend = new ContainerBackend(container, {});
-  await Promise.all(Array.from({ length: 10 }, (_, n) => backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test?n=" + n))));
-  assert.equal(state.starts, 1);
-  assert.equal(state.probes, 1);
-  assert.equal(state.calls, 10);
-  assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
-  await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
-  assert.equal(state.probes, 1);
-  container.running = false;
-  await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
-  assert.equal(state.starts, 2);
-  assert.equal(state.probes, 2);
+  container.start = () => { throw new Error("Placement unavailable"); };
+  const result = await new ContainerBackend(container, {}).fetch(new Request(INTERNAL_ORIGIN + "/api/health"));
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("retry-after"), "10");
+  assert.equal(state.calls, 0);
 });
 
 test("one cancelled caller does not cancel another caller's startup", async () => {
@@ -107,6 +120,66 @@ test("failed source delivery is never retried by the container controller", asyn
   const backend = new ContainerBackend(container, {});
   await assert.rejects(backend.fetch(new Request(INTERNAL_ORIGIN + "/api/source?url=opaque")), /source outage/);
   assert.equal(state.calls, 1);
+});
+
+test("the startup deadline includes idle configuration and exposes only a local startup marker", async () => {
+  const { container, state } = fakeContainer();
+  container.setInactivityTimeout = () => new Promise(() => {});
+  const backend = new ContainerBackend(container, {}, { readinessTimeoutMs: 20 });
+  const result = await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("x-zenkai-backend-state"), "starting");
+  assert.equal(result.headers.get("retry-after"), "1");
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  assert.equal(state.calls, 0);
+});
+
+test("a container started during the running check is probed before forwarding exactly once", async () => {
+  const { container, state } = fakeContainer();
+  container.start = () => { container.running = true; throw new Error("Container already running"); };
+  const backend = new ContainerBackend(container, {});
+  assert.equal((await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"))).status, 200);
+  assert.equal(state.probes, 1);
+  assert.equal(state.calls, 1);
+});
+
+test("provider 503 responses are never marked as backend startup or retried", async () => {
+  const { container, state } = fakeContainer(() => Response.json({ ok: false, source: "neutral-provider" }, { status: 503 }));
+  const result = await new ContainerBackend(container, {}).fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("x-zenkai-backend-state"), null);
+  assert.equal(state.calls, 1);
+});
+
+test("a stalled readiness body is bounded before any source handler runs", async () => {
+  const { container, state } = fakeContainer();
+  container.getTcpPort = () => ({ fetch: async () => ({ ok: true, json: () => new Promise(() => {}) }) });
+  const backend = new ContainerBackend(container, {}, { readinessTimeoutMs: 20 });
+  const result = await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+  assert.equal(result.status, 503);
+  assert.equal(state.calls, 0);
+});
+
+test("the gateway preserves startup markers but never marks provider outages or caches either error", async () => {
+  for (const startup of [true, false]) {
+    const { container, state } = fakeContainer(() => Response.json({ ok: false }, {
+      status: 503, headers: { "Cache-Control": "no-store" }
+    }));
+    if (startup) container.start = () => { throw new Error("Neutral startup failure"); };
+    const backend = new ContainerBackend(container, {});
+    let forwards = 0;
+    const response = await gateway("/api/animeav1/sources?episode=1", {}, (url, options) => {
+      forwards++;
+      return backend.fetch(new Request(url, options));
+    });
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get("x-zenkai-backend-state"), startup ? "starting" : null);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-zenkai-gateway-cache"), "BYPASS");
+    assert.equal(forwards, 1);
+    assert.equal(state.calls, startup ? 0 : 1);
+    assert.equal((await response.json()).ok, false);
+  }
 });
 
 test("only explicitly allowed runtime secrets are passed and public config rejects privileged Supabase keys", () => {
@@ -277,8 +350,38 @@ test("staging config and CLI restrict deployments and cannot change DNS or enabl
   assert.equal(JSON.parse(readFileSync(join(root, "wrangler.staging.json"), "utf8")).vars.BACKEND_ORIGIN, "https://zenkaitv.com");
   const workflow = readFileSync(join(root, ".github/workflows/cloudflare-container-check.yml"), "utf8");
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /push:\s+branches: \["cloudflare-validation\/\*\*"\]/);
+  assert.match(workflow, /push:\s+branches: \["cloudflare-validation\/\*\*", "codex\/network-service-worker-audit", "codex\/console-reliability-v1021", "codex\/episode-startup-v1022", "codex\/seek-startup-reliability-v1023", "codex\/artwork-stall-reliability-v1024", "codex\/security-performance-nov4", "codex\/provider-analytics-reliability", "codex\/animeneon-reliability-v1033", "codex\/playback-catalog-startup", "codex\/v1036-playback-validation"\]/);
   assert.doesNotMatch(workflow, /secrets\.|contents: write|schedule:|deploy:staging|branches: \[main\]/);
+});
+
+test("the approved review branches run CI without triggering hosted publishing", () => {
+  const check = readFileSync(join(root, ".github/workflows/cloudflare-container-check.yml"), "utf8");
+  const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  assert.match(ci, /push:\s+branches: \[main, "codex\/network-service-worker-audit", "codex\/console-reliability-v1021", "codex\/episode-startup-v1022", "codex\/seek-startup-reliability-v1023", "codex\/artwork-stall-reliability-v1024", "codex\/security-performance-nov4", "codex\/provider-analytics-reliability", "codex\/animeneon-reliability-v1033", "codex\/playback-catalog-startup", "codex\/v1036-playback-validation"\]/);
+  assert.match(ci, /npm exec --yes --package=eslint@8 -- eslint/);
+  assert.doesNotMatch(ci, /npm i --no-save eslint/);
+  assert.doesNotMatch(ci, /npm run adult:setup/);
+  for (const step of ["test:releases", "test:cloudflare:production", "cloudflare:production:dry-run", "cloudflare:containers:integration"]) {
+    assert.ok(check.includes(step));
+  }
+  assert.doesNotMatch(check, /secrets\.|contents: write|production:deploy|deploy:staging|CLOUDFLARE_APPROVE_/);
+  const vercel = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
+  assert.deepEqual(vercel.git.deploymentEnabled, {
+    "codex/network-service-worker-audit": false,
+    "codex/console-reliability-v1021": false,
+    "codex/episode-startup-v1022": false,
+    "codex/seek-startup-reliability-v1023": false,
+    "codex/artwork-stall-reliability-v1024": false,
+    "codex/security-performance-nov4": false,
+    "codex/provider-analytics-reliability": false,
+    "codex/animeneon-reliability-v1033": false,
+    "codex/playback-catalog-startup": false,
+    "codex/v1036-playback-validation": false
+  });
+  for (const name of ["cloudflare-production.yml", "cloudflare-container-staging.yml"]) {
+    const workflow = readFileSync(join(root, ".github/workflows", name), "utf8");
+    assert.doesNotMatch(workflow, /network-service-worker-audit|console-reliability-v1021|episode-startup-v1022|seek-startup-reliability-v1023|artwork-stall-reliability-v1024|security-performance-nov4|provider-analytics-reliability|animeneon-reliability-v1033|playback-catalog-startup|v1036-playback-validation|Verify Cloudflare container/);
+  }
 });
 
 test("hosted deployment requires explicit approval and the exact repository and staging branch", () => {

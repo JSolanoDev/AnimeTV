@@ -1,6 +1,9 @@
+import gallery from "../lib/underhentai-gallery.cjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createAdultFetcher, isAdultUpstreamUnavailable } from "./lib/adult-upstream.mjs";
+import { isWatchPage, REVIEW_EXIT, sampleLuluWatchPages, unapprovedLuluPlayers, writeHostReview } from "./lib/underhentai-host-review.mjs";
+import embeds from "../lib/underhentai-embeds.cjs";
 
 const BASE_URL = "https://www.underhentai.net";
 const CATALOG = resolve("scraper", "underhentai_catalog.json");
@@ -10,13 +13,7 @@ const TITLE_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.UNDERHENTAI
 const WATCH_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.UNDERHENTAI_WATCH_CONCURRENCY || 2)));
 const REQUEST_INTERVAL_MS = Math.max(250, Number(process.env.UNDERHENTAI_REQUEST_INTERVAL_MS || 550));
 const USER_AGENT = "Mozilla/5.0 (compatible; ZenkaiTVAdultCatalog/1.0)";
-const ALLOWED_EMBED_HOSTS = new Set([
-  "krakenfiles.com", "www.krakenfiles.com",
-  "luluvdo.com", "www.luluvdo.com",
-  "lulustream.com", "www.lulustream.com",
-  "gupload.xyz", "www.gupload.xyz",
-  "hentaiplayer.com", "www.hentaiplayer.com"
-]);
+const { isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = embeds;
 
 function decodeHtml(value = "") {
   return String(value)
@@ -134,7 +131,7 @@ function parseTitlePage(html, catalogItem) {
     const sectionStart = header.index + header[0].length;
     const sectionEnd = sectionMatches[sectionIndex + 1]?.index ?? html.length;
     const section = html.slice(sectionStart, sectionEnd);
-    const screenshots = [
+    const pageImages = [
       ...[...section.matchAll(/\bdata-src\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)].map((match) => match[1] || match[2] || match[3] || ""),
       ...[...section.matchAll(/https:\/\/static\.underhentai\.net\/thumbs\/[^"'\s<>]+/gi)].map((match) => match[0])
     ].map(normalizeImageUrl).filter((value, index, values) => value && values.indexOf(value) === index);
@@ -175,12 +172,14 @@ function parseTitlePage(html, catalogItem) {
         embeds: []
       };
     });
+    const screenshots = gallery.episodeGallery(pageImages, sourceOptions, number);
     return {
       episode: number,
       number,
       title: `Episode ${number}`,
       image: screenshots[0] || catalogItem.banner || parsedImage,
       screenshots,
+      ...(screenshots.length ? {} : { galleryStatus: "unavailable" }),
       sourceOptions,
       locked: !sourceOptions.length
     };
@@ -215,30 +214,8 @@ function parseTitlePage(html, catalogItem) {
   };
 }
 
-function parseEmbeds(html = "") {
-  const embeds = [];
-  const candidates = [
-    ...[...String(html).matchAll(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)].map((match) => match[1] || match[2] || match[3] || ""),
-    ...[...String(html).matchAll(/https:\/\/(?:www\.)?(?:krakenfiles\.com|luluvdo\.com|lulustream\.com|gupload\.xyz|hentaiplayer\.com)\/[^"'\s<>\\]+/gi)].map((match) => match[0])
-  ];
-  for (const candidate of candidates) {
-    try {
-      const parsed = new URL(decodeHtml(candidate).replace(/\\\//g, "/"), BASE_URL);
-      if (ALLOWED_EMBED_HOSTS.has(parsed.hostname.toLowerCase()) && !embeds.includes(parsed.toString())) {
-        embeds.push(parsed.toString());
-      }
-    } catch {
-      // Ignore malformed provider URLs.
-    }
-  }
-  return embeds;
-}
-
 function hasPlayableEmbed(sourceOption = {}) {
-  return Array.isArray(sourceOption.embeds)
-    && sourceOption.embeds.some((embed) => {
-      try { return ALLOWED_EMBED_HOSTS.has(new URL(embed).hostname.toLowerCase()); } catch { return false; }
-    });
+  return Array.isArray(sourceOption.embeds) && sourceOption.embeds.some(isSupportedUnderHentaiEmbed);
 }
 
 function needsDetailRefresh(catalogItem = {}, detail = null) {
@@ -270,7 +247,11 @@ async function main() {
   const refreshAll = String(process.env.UNDERHENTAI_REFRESH_ALL_DETAILS || "") === "1";
   const itemsToRefresh = refreshAll || existingBySlug.size === 0
     ? items
-    : items.filter((item) => Number(item.sourceOrder) < 24 || needsDetailRefresh(item, existingBySlug.get(item.slug)));
+    : items.filter((item) => {
+      const previous = existingBySlug.get(item.slug);
+      return Number(item.sourceOrder) < 24 || needsDetailRefresh(item, previous)
+        || Date.parse(item.metadataCheckedAt) > Date.parse(previous.metadataCheckedAt || existing.generatedAt);
+    });
   console.log(`Loading ${itemsToRefresh.length} detail pages for ${items.length} eligible titles.`);
 
   const parsed = await mapConcurrent(
@@ -285,11 +266,8 @@ async function main() {
     .map((item) => {
       const detail = parsedBySlug.get(item.slug) || existingBySlug.get(item.slug);
       if (!detail) return null;
-      const episodes = Array.isArray(detail.episodes) ? detail.episodes : [];
-      const screenshots = uniqueImages([
-        ...(Array.isArray(detail.screenshots) ? detail.screenshots : []),
-        ...episodes.flatMap((episode) => Array.isArray(episode?.screenshots) ? episode.screenshots : [])
-      ]);
+      const episodes = (detail.episodes || []).map(gallery.cleanSnapshotEpisode);
+      const screenshots = uniqueImages(episodes.flatMap(episode => episode.screenshots));
       const titleArtwork = bestArtwork(
         item.mainWallpaper,
         item.image,
@@ -312,6 +290,7 @@ async function main() {
       return {
         ...item,
         ...detail,
+        episodes,
         image: titleArtwork,
         mainWallpaper: titleArtwork,
         poster: titleArtwork,
@@ -336,10 +315,11 @@ async function main() {
     })
     .filter(Boolean);
   const jobs = [];
+  const sampledPages = sampleLuluWatchPages(existing);
   details.forEach((item) => {
     item.episodes.forEach((episode) => {
       episode.sourceOptions.forEach((sourceOption) => {
-        if (!Array.isArray(sourceOption.embeds) || !sourceOption.embeds.length) {
+        if (!Array.isArray(sourceOption.embeds) || !sourceOption.embeds.length || sampledPages.has(sourceOption.watchUrl)) {
           jobs.push({ item, episode, sourceOption });
         }
       });
@@ -351,13 +331,16 @@ async function resolveKrakenFiles(embedUrl) {
   return null;
 }
 
+  const hostReview = [];
   await mapConcurrent(
     jobs,
     WATCH_CONCURRENCY,
     async (job) => {
       try {
-        const watchHtml = await fetchText(job.sourceOption.watchUrl);
-        const embeds = parseEmbeds(watchHtml);
+        const watchUrl = job.sourceOption.watchUrl;
+        const watchHtml = await fetchText(watchUrl, { redirect: isWatchPage(watchUrl) ? "manual" : "follow" });
+        hostReview.push(...unapprovedLuluPlayers(watchHtml, watchUrl));
+        const embeds = parseUnderHentaiEmbeds(watchHtml, decodeHtml);
         job.sourceOption.embeds = embeds;
       } catch (error) {
         if (isAdultUpstreamUnavailable(error)) throw error;
@@ -370,6 +353,12 @@ async function resolveKrakenFiles(embedUrl) {
     "Watch pages"
   );
   throwIfUnavailable();
+  if (hostReview.length) {
+    await writeHostReview(hostReview);
+    console.warn("Unapproved host detected in the LuluStream player tab.");
+    process.exitCode = REVIEW_EXIT;
+    return;
+  }
 
   const allSourceOptions = details.flatMap((item) => item.episodes.flatMap((episode) => episode.sourceOptions));
   const allEpisodes = details.flatMap((item) => item.episodes);

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
-const { CompositeAdultSourceAdapter } = require("../js/adult-source-adapter.js");
+const { CompositeAdultSourceAdapter, UnderHentaiAdultSourceAdapter, HentaiOceanAdultSourceAdapter } = require("../js/adult-source-adapter.js");
 const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const section = (source, start, end) => {
@@ -14,6 +14,48 @@ const section = (source, start, end) => {
   assert.ok(from >= 0 && to > from);
   return source.slice(from, to);
 };
+
+test("JKAnime shares simultaneous title lookups and recovers from transient failures", async () => {
+  const responses = [new Response(null, { status: 503 }), Response.json({ ok: false, retryable: true }),
+    Response.json({ ok: true, slug: "sample" })];
+  let count = 0;
+  const c = vm.createContext({ fetchWithTimeout: async () => responses[count++] });
+  vm.runInContext(section(client, "const _jkAnimeSlugCache", "async function ensureJKAnimeSlugCatalog"), c);
+  const lookup = () => c.fetchJKAnimeSlugSearch("title", "Sample", "t:sample");
+  await Promise.all([assert.rejects(lookup(), /503/), assert.rejects(lookup(), /503/)]);
+  assert.equal(count, 1);
+  await assert.rejects(lookup(), /temporarily unavailable/);
+  assert.deepEqual(await Promise.all([lookup(), lookup(), lookup()]), ["sample", "sample", "sample"]);
+  assert.equal(await lookup(), "sample");
+  assert.equal(count, 3);
+});
+
+test("a JKAnime search outage expires independently of the successful title cache", async () => {
+  let now = 1000;
+  let attempts = 0;
+  const c = vm.createContext({
+    Date: { now: () => now }, jkAnimeSlugSearchCache: new Map(),
+    JKANIME_SLUG_CACHE_TTL_MS: 12 * 3600000, JKANIME_MISS_CACHE_TTL_MS: 480000,
+    normalizeTitle: text => text.trim(), sendJson: (response, data) => { response.data = data; },
+    findJKAnimeSlugForShow: async () => {
+      if (++attempts === 1) throw new Error("temporary");
+      return { slug: "sample", title: "Sample" };
+    }
+  });
+  vm.runInContext(section(server, "async function handleJKAnimeSearch(", "async function handleJKAnimeSources("), c);
+  const url = new URL("https://example.test/api/jkanime/search?title=sample");
+  const response = {};
+  await c.handleJKAnimeSearch(url, response);
+  await c.handleJKAnimeSearch(url, response);
+  assert.equal(response.data.retryable, true);
+  assert.equal(attempts, 1);
+  now += 15001;
+  await c.handleJKAnimeSearch(url, response);
+  assert.equal(response.data.slug, "sample");
+  now += 15001;
+  await c.handleJKAnimeSearch(url, response);
+  assert.equal(attempts, 2);
+});
 
 test("catalog joins normalize each title once instead of scanning every pair", () => {
   const adapter = new CompositeAdultSourceAdapter();
@@ -28,23 +70,15 @@ test("catalog joins normalize each title once instead of scanning every pair", (
   assert.deepEqual(merged.map(item => item.id), primary.map(item => item.id));
 });
 
-test("indexed matches preserve first-source ordering across conflicting aliases", () => {
+test("gallery joins prefer the canonical title and decline ambiguous aliases and different installments", () => {
   const adapter = new CompositeAdultSourceAdapter();
-  const secondary = [
-    { id: "early", title: "Other Title", aliases: ["Shared Alias"] },
-    { id: "late", title: "Exact Title" },
-    { id: "empty", title: "" }
-  ];
-  adapter._mergeCatalogs([], secondary);
-  for (const item of [
-    { title: "Exact Title", aliases: ["Shared Alias"] },
-    { title: "EXACT TITLE The Animation" },
-    { title: "Missing Title" },
-    { title: "" }
-  ]) {
-    const wanted = adapter._keys(item);
-    const previous = secondary.find(candidate => adapter._keys(candidate).some(key => wanted.includes(key))) || null;
-    assert.equal(adapter._findExactOceanMatch(item), previous);
+  const first = { title: "Other Title", aliases: ["Shared Alias"] };
+  const exact = { title: "Exact Title", aliases: ["Shared Alias"] };
+  adapter._mergeCatalogs([], [first, exact]);
+  assert.equal(adapter._findExactOceanMatch({ title: "Exact Title", aliases: ["Shared Alias"] }), exact);
+  assert.equal(adapter._findExactOceanMatch({ title: "Exact Title The Animation" }), exact);
+  for (const title of ["Shared Alias", "Exact Title 2", "Exact Title (Part Two)", ""]) {
+    assert.equal(adapter._findExactOceanMatch({ title }), null);
   }
 });
 
@@ -58,8 +92,70 @@ test("a refreshed source replaces the title index and retains unmatched rows", (
   assert.equal(adapter._findExactOceanMatch({ title: "New Series" }), next);
 });
 
+function adultRefreshHarness() {
+  const primary = new UnderHentaiAdultSourceAdapter();
+  const secondary = new HentaiOceanAdultSourceAdapter();
+  const rows = (adapter, prefix, count) => Array.from({ length: count }, (_, index) => ({
+    id: `${prefix}-${index}`, title: `Neutral ${prefix} Series ${index} Alpha`, isAdult: true,
+    adultSource: adapter.name
+  }));
+  const primaryRows = rows(primary, "primary", 983);
+  const secondaryRows = rows(secondary, "secondary", 269);
+  let primaryFailure = false;
+  let secondaryFailure = false;
+  let emptyPrimary = false;
+  let requests = 0;
+  primary.listLatest = async () => {
+    requests++;
+    if (primaryFailure) throw new Error("Neutral primary unavailable");
+    return emptyPrimary ? [] : primaryRows;
+  };
+  secondary.listLatest = async () => {
+    requests++;
+    if (secondaryFailure) throw new Error("Neutral secondary unavailable");
+    return secondaryRows;
+  };
+  return { adapter: new CompositeAdultSourceAdapter([primary, secondary]), primaryRows, secondaryRows,
+    failPrimary: () => { primaryFailure = true; }, failSecondary: () => { secondaryFailure = true; },
+    emptyPrimary: () => { emptyPrimary = true; }, recover: () => { primaryFailure = secondaryFailure = emptyPrimary = false; },
+    requests: () => requests };
+}
+
+test("a partial provider refresh keeps the full previously loaded catalog without retries", async () => {
+  for (const failure of ["failPrimary", "failSecondary", "emptyPrimary"]) {
+    const h = adultRefreshHarness();
+    const full = await h.adapter.listLatest();
+    assert.equal(full.length, 1252);
+    assert.equal(h.adapter.catalogRefreshComplete, true);
+    h[failure]();
+    const partial = await h.adapter.listLatest();
+    assert.equal(partial.length, full.length);
+    assert.deepEqual(partial.map(item => item.id), full.map(item => item.id));
+    assert.equal(h.adapter.catalogRefreshComplete, false);
+    assert.equal(h.requests(), 4, "only one request per provider per refresh");
+    h.recover();
+    h.primaryRows.push({ id: "new-primary", title: "Neutral New Release", isAdult: true, adultSource: "UnderHentai" });
+    assert.equal((await h.adapter.listLatest()).length, 1253);
+    assert.equal(h.adapter.catalogRefreshComplete, true);
+  }
+});
+
+test("a cold refresh restores saved provider catalogs and never imports regular or unknown sources", async () => {
+  const h = adultRefreshHarness();
+  h.adapter.restoreCatalog([...h.primaryRows, ...h.secondaryRows,
+    { id: "regular", isAdult: false, adultSource: "UnderHentai" },
+    { id: "unknown", isAdult: true, adultSource: "Unknown" }]);
+  h.failPrimary(); h.failSecondary();
+  assert.equal((await h.adapter.listLatest()).length, 1252);
+  assert.equal(h.adapter.catalogRefreshComplete, false);
+  assert.equal(h.requests(), 2);
+  const empty = adultRefreshHarness();
+  empty.failPrimary(); empty.failSecondary();
+  await assert.rejects(empty.adapter.listLatest(), /unavailable/);
+});
+
 function loadHarness({ age = 0, empty = false, fail = false } = {}) {
-  const items = [{ id: "fixture", isAdult: true }];
+  const items = [{ id: "fixture", isAdult: true, adultSource: "Fixture" }];
   const now = 1_000_000;
   let requests = 0;
   let reads = 0;
@@ -73,7 +169,8 @@ function loadHarness({ age = 0, empty = false, fail = false } = {}) {
       if (fail) throw new Error("Fixture unavailable");
       return items;
     } }) },
-    AdultMode: { isEnabled: () => false, isAdultContent: item => item.isAdult === true },
+    AdultMode: { isEnabled: () => false, isAdultContent: item => item.isAdult === true,
+      isSourceContent: item => item?.isAdult === true && typeof item.adultSource === "string" && !!item.adultSource.trim() },
     isolateAdultSourceMetadata: item => item,
     render() {},
     readResponseCache: () => { reads++; return null; },
@@ -110,6 +207,23 @@ test("a failed refresh keeps existing cards and does not mark stale data fresh",
   assert.equal((await h.c.loadAdultCatalog()).length, 1);
   assert.equal(h.c.adultCatalogLoadedAt, before);
   assert.equal(h.c.state.shows.length, 1);
+});
+
+test("partial provider results preserve regular rows and do not overwrite the durable complete snapshot", async () => {
+  const h = loadHarness({ age: 400000 });
+  h.c.state.shows = [{ id: "regular" }, { id: "saved-adult", isAdult: true, adultSource: "Fixture" }];
+  const before = h.c.adultCatalogLoadedAt;
+  let writes = 0;
+  let restored;
+  h.c.AdultSourceRegistry.get = () => ({ name: "Fixture", catalogRefreshComplete: false,
+    restoreCatalog: items => { restored = items; },
+    listLatest: async () => [...restored, { id: "new-adult", isAdult: true, adultSource: "Fixture" }] });
+  h.c.writeDurableAdultCatalog = async () => { writes++; };
+  const items = await h.c.loadAdultCatalog();
+  assert.deepEqual(Array.from(items, item => item.id), ["saved-adult", "new-adult"]);
+  assert.deepEqual(Array.from(h.c.state.shows, item => item.id), ["regular", "saved-adult", "new-adult"]);
+  assert.equal(h.c.adultCatalogLoadedAt, before);
+  assert.equal(writes, 0);
 });
 
 test("an in-flight addon load cannot replace a newer full catalog", async () => {
@@ -250,6 +364,7 @@ test("anime details paint before franchise and episode-list work", async () => {
     Date,
     Promise,
     getShowKey: (value) => value.id,
+    resolveDiamondOpenTarget: () => null,
     resolveJojoOpenTarget: () => null,
     warmSkipTimes() {},
     updateRouteMeta() {},
@@ -335,6 +450,34 @@ test("catalog replacement enriches the live detail object instead of orphaning i
   assert.equal(state.shows[0], open);
   assert.equal(open.franchiseSeasons.length, 2);
   assert.equal(state.catalogTier, "full");
+});
+
+test("full catalog arrival keeps the selected watch episode and its active media verification", () => {
+  const open = { id: "bootstrap-show", animeAv1Slug: "neutral" };
+  const refresh = { ...open, id: "full-show" };
+  const selection = { episode: { id: "bootstrap-e2", episode: 2 }, seasonIndex: 0, episodeIndex: 0 };
+  const fullSeason = { season: 1, episodes: [{ episode: 1 }, { episode: 2, id: "placeholder-e2" }, { episode: 3 }] };
+  const route = { name: "watch", params: { animeId: "neutral" }, target: { playIntent: true, seasonNumber: 1, episodeNumber: 2 } };
+  const state = { shows: [open], activeShow: open, activeEpisode: selection, currentRouteInfo: route, playIntent: true };
+  const c = vm.createContext({
+    state, mergeShows: items => items, invalidateScheduleData() {}, reconcileAnimeAv1LatestInventory() {},
+    findShowBySlugOrId: () => refresh, selectedEpisodeMatchesTarget: (_show, row, target) => row?.episode.episode === target.episodeNumber,
+    getCanonicalEpisodeNumber: ep => ep.episode, parseEpisodeNumber: Number, ensureFranchiseShowsInCatalog() {},
+    overlay: { hidden: false }, window: { requestAnimationFrame: fn => fn() },
+    scheduleAiringEnrichment() {}, signalAppLoader() {}, renderEpisodeList() {}, syncWatchHeading() {}, refreshFocusables() {},
+    getDetailSeasons: () => [fullSeason], getEpisodeUrl: () => "", setEpisodeChunkIndex() {}
+  });
+  vm.runInContext(section(client, "let activePlaybackAttemptSequence", "function stopActivePlayback()"), c);
+  vm.runInContext(section(client, "function catalogShowsShareIdentity(", "function regularCatalogSnapshot("), c);
+  vm.runInContext(section(client, "function applyOpenTarget(", "function selectedEpisodeMatchesTarget("), c);
+  const key = c.playbackSelectionKey();
+  c.replaceRegularCatalog([refresh], "full");
+  assert.equal(state.activeShow.id, "full-show");
+  assert.equal(state.activeEpisode.episode, selection.episode);
+  assert.equal(state.activeEpisode.episodeIndex, 1);
+  assert.equal(state.activeEpisode.season, fullSeason);
+  assert.equal(c.playbackSelectionKey(), key);
+  assert.notEqual(c.playbackSelectionKey(open, { ...selection, episode: { episode: 3, id: "e3" } }), key);
 });
 
 test("full catalog arrival rebinds a colliding sequel slug to its relation identity", () => {
@@ -996,7 +1139,7 @@ test("local-only retired files cannot change the production catalog total", asyn
     assert.equal(responseHeaders["Cache-Control"], "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
     assert.equal(responseHeaders["Vercel-CDN-Cache-Control"], "public, s-maxage=300, stale-while-revalidate=600");
   }
-  assert.match(client, /multi-source-v14/, "retired browser snapshots must not be restored after upgrading");
+  assert.match(client, /multi-source-v15/, "retired browser snapshots must not be restored after upgrading");
 });
 
 test("catalog cold builds reuse the bundled snapshot instead of fan-out metadata calls", () => {
@@ -1025,6 +1168,24 @@ test("catalog omits scrape timestamps but keeps playback inventory", () => {
   assert.equal(compact.items[0].sourceInventoryCheckedAt, item.sourceInventoryCheckedAt);
   assert.equal(compact.items[0].description, item.description);
   assert.equal(item.lastScrapedAt, "2026-09-17T00:00:00Z");
+});
+
+test("baked schedule enrichment cannot downgrade a newly persisted provider release", () => {
+  const item = { id: "animeav1-neutral", title: "Neutral", source: "AnimeAV1",
+    sourceInventoryChecked: true, sourceEpisodeIds: [1, 2, 3, 4], sourceEpisodeCount: 4,
+    sourcePlayableEpisodeCount: 4, lastEpisodeAt: "2026-10-09T12:30:30.205Z" };
+  const c = vm.createContext({ Date, JSON, root: "/neutral", path: { join: (...parts) => parts.join("/") },
+    fs: { readFileSync: () => JSON.stringify({ items: [item] }) },
+    applyRegularSourceFallback: value => value,
+    readArtworkMap: () => ({}),
+    readAiringMap: () => ({ [item.id]: { sourceEpisodeCount: 3, lastEpisodeAt: "2026-10-02T12:30:00Z" } }),
+    buildArtworkIdentityIndex: () => ({ byAniList: new Map(), byMal: new Map() }),
+    mergeExactArtworkRecords: () => ({}) });
+  vm.runInContext(section(server, "function readScrapedRegularCatalogItems(", "function handleScrapedCatalog("), c);
+  const [row] = c.readScrapedRegularCatalogItems();
+  assert.equal(row.sourceEpisodeCount, 4);
+  assert.equal(row.lastEpisodeAt, item.lastEpisodeAt);
+  assert.deepEqual(Array.from(row.sourceEpisodeIds), [1, 2, 3, 4]);
 });
 
 test("catalog reads have a separate shared-IP limit without lifting other API limits", () => {
@@ -1134,6 +1295,42 @@ test("identical visible-card warmups share one run and baked cards need no upstr
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.filter((call) => call === "canonical").length, 1);
   assert.equal(baked._metadataPreloadComplete, true);
+});
+
+test("startup catalog updates share an idle slot and read the current releases when it runs", () => {
+  const loads = [], timers = [], idle = [], warmed = [];
+  let current = ["cached"], reads = 0;
+  const c = vm.createContext({
+    document: { readyState: "loading" },
+    window: {
+      addEventListener: (_event, fn) => loads.push(fn),
+      setTimeout: fn => timers.push(fn),
+      requestIdleCallback: fn => idle.push(fn)
+    },
+    latestMetadataWarmScheduled: false, HOME_INITIAL_CARD_LIMIT: 12,
+    buildLatestEpisodesList: () => { reads++; return current; },
+    warmVisibleShowMetadata: (shows, limit) => warmed.push([shows, limit])
+  });
+  vm.runInContext(section(client, "function scheduleVisibleMetadataWarm(", "function warmTioAnimeSlugCatalog("), c);
+  c.scheduleVisibleMetadataWarm();
+  c.scheduleVisibleMetadataWarm();
+  assert.equal(loads.length, 1);
+  loads.shift()();
+  c.document.readyState = "complete";
+  c.scheduleVisibleMetadataWarm();
+  assert.equal(timers.length, 1);
+  timers.shift()();
+  current = ["latest"];
+  assert.equal(reads, 0);
+  idle.shift()();
+  assert.deepEqual(warmed, [[current, 12]]);
+  c.scheduleVisibleMetadataWarm();
+  c.scheduleVisibleMetadataWarm(["specific"], 1);
+  assert.equal(timers.length, 2);
+  timers.splice(0).forEach(fn => fn());
+  idle.splice(0).forEach(fn => fn());
+  assert.equal(reads, 2);
+  assert.deepEqual(warmed[2], [["specific"], 1]);
 });
 
 test("generic upstream retries stop on 429 and honor Retry-After", async () => {

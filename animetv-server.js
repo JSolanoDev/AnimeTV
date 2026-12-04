@@ -9,12 +9,16 @@ const { spawn } = require("child_process");
 const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { gzip } = require("zlib");
+const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
+const { LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
-let sharp = null;
-try {
-  sharp = require("sharp");
-} catch {
-  sharp = null;
+let imageProcessor;
+function getImageProcessor() {
+  if (imageProcessor === undefined) {
+    try { imageProcessor = require("sharp"); }
+    catch { imageProcessor = null; }
+  }
+  return imageProcessor;
 }
 
 const root = path.resolve(__dirname);
@@ -149,18 +153,6 @@ const UNDERHENTAI_HEADERS = {
   "Accept-Language": "en-US,en;q=0.9",
   Referer: UNDERHENTAI_BASE
 };
-const UNDERHENTAI_ALLOWED_EMBED_HOSTS = new Set([
-  "krakenfiles.com",
-  "www.krakenfiles.com",
-  "luluvdo.com",
-  "www.luluvdo.com",
-  "lulustream.com",
-  "www.lulustream.com",
-  "gupload.xyz",
-  "www.gupload.xyz",
-  "hentaiplayer.com",
-  "www.hentaiplayer.com"
-]);
 const BLOCKED_PLAYBACK_HOSTS = new Set([
   "candy.ai",
   "www.candy.ai",
@@ -675,6 +667,8 @@ const IMAGE_PROXY_MAX_HEIGHT = 3840;
 const IMAGE_PROXY_DEFAULT_WIDTH = 360;
 const IMAGE_PROXY_WEBP_QUALITY = 70;
 const imageProxyInflight = new Map();
+const imageOriginInflight = new Map();
+const imageRetryAfter = new Map();
 const STRICT_TRANSPORT_SECURITY = "max-age=31536000; includeSubDomains; preload";
 const SECURITY_HEADERS = {
   "Referrer-Policy": "no-referrer",
@@ -1610,15 +1604,23 @@ async function handleImageProxy(url, response) {
   response.end(image.buffer);
 }
 
-async function buildImageProxyPayload(url, source) {
+async function fetchOriginalImage(source) {
   // Keep the deadline active through the body, not just until headers arrive.
-  const upstream = await fetch(source.toString(), {
+  const options = {
     headers: {
       Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
     },
     signal: AbortSignal.timeout(10000)
-  });
+  };
+  let upstream = await fetch(source.toString(), options);
+  if ([502, 503, 504].includes(upstream.status) && !upstream.headers.has("retry-after")
+    && (imageRetryAfter.get(source.hostname) || 0) <= Date.now() && !options.signal.aborted) {
+    // Limit retries across the whole CDN during an outage, including different image sizes.
+    imageRetryAfter.set(source.hostname, Date.now() + 10000);
+    await upstream.body?.cancel();
+    upstream = await fetch(source.toString(), options);
+  }
   if (!upstream.ok) {
     try { await upstream.body?.cancel?.(); } catch { /* already closed */ }
     return { error: `Image upstream returned HTTP ${upstream.status}`, status: upstream.status };
@@ -1641,6 +1643,13 @@ async function buildImageProxyPayload(url, source) {
     return { error: "Image is too large", status: 413 };
   }
 
+  return { buffer: originalBuffer, type: contentType };
+}
+
+async function buildImageProxyPayload(url, source) {
+  const original = await coalesceInflight(imageOriginInflight, source.href, () => fetchOriginalImage(source));
+  if (original.error) return original;
+  const { buffer: originalBuffer, type: contentType } = original;
   const requestedWidth = Math.max(
     64,
     Math.min(IMAGE_PROXY_MAX_WIDTH, Number(url.searchParams.get("w") || IMAGE_PROXY_DEFAULT_WIDTH) || IMAGE_PROXY_DEFAULT_WIDTH)
@@ -1661,7 +1670,8 @@ async function buildImageProxyPayload(url, source) {
   let outputBuffer = originalBuffer;
   let outputType = contentType;
   let optimized = false;
-  if (sharp && !/svg|gif/i.test(contentType)) {
+  const sharp = /svg|gif/i.test(contentType) ? null : getImageProcessor();
+  if (sharp) {
     try {
       outputBuffer = await sharp(originalBuffer, { animated: false, limitInputPixels: 36_000_000 })
         .rotate()
@@ -1885,6 +1895,7 @@ module.exports.parseAnimeAv1Info = parseAnimeAv1Info;
 module.exports.parseAnimeAv1Latest = parseAnimeAv1Latest;
 module.exports.animeAv1RelativeReleaseAt = animeAv1RelativeReleaseAt;
 module.exports.resolveUnderHentaiPortraitArtwork = resolveUnderHentaiPortraitArtwork;
+module.exports.verifyLuluStreamAlias = async embedUrl => Boolean(await resolveLuluStream(embedUrl, true));
 module.exports.splitDescriptionForTranslation = splitDescriptionForTranslation;
 module.exports.animeNeonStaticCandidates = animeNeonStaticCandidates;
 module.exports.applyAnimeNeonAvailability = applyAnimeNeonAvailability;
@@ -2353,6 +2364,39 @@ function recordSourceFailure(key, error) {
   });
 }
 
+const mediaRetryAfter = new Map();
+
+async function fetchMediaWithRecovery(target, signal, read, timeoutMs = 12000) {
+  const startedAt = Date.now();
+  let response;
+  let failure;
+  try {
+    response = await read(timeoutMs);
+    if (![502, 503, 504].includes(response.status) || response.headers.has("retry-after")) return response;
+  } catch (error) {
+    if (!["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"].includes(error?.cause?.code || error?.code)) throw error;
+    failure = error;
+  }
+  // Recover one quick gateway/connection failure before it becomes a URL
+  // cooldown. Parallel segment reads share the same host retry allowance.
+  const now = Date.now();
+  const host = new URL(target).hostname;
+  if (signal?.aborted || now - startedAt >= timeoutMs || now - startedAt > 1500 || (mediaRetryAfter.get(host) || 0) > now) {
+    if (failure) throw failure;
+    return response;
+  }
+  mediaRetryAfter.delete(host);
+  if (mediaRetryAfter.size >= 200) mediaRetryAfter.delete(mediaRetryAfter.keys().next().value);
+  mediaRetryAfter.set(host, now + 10000);
+  if (response) void response.body?.cancel().catch(() => {});
+  return read(timeoutMs - (now - startedAt));
+}
+
+function fetchPlaybackLookup(target, headers, timeoutMs) {
+  return fetchMediaWithRecovery(target, undefined,
+    remainingMs => fetchWithTimeout(target, { headers }, remainingMs), timeoutMs);
+}
+
 async function fetchSourcePlaylistSnapshot(target, headers) {
   const controller = new AbortController();
   const error = new Error("Upstream playlist deadline exceeded");
@@ -2364,7 +2408,8 @@ async function fetchSourcePlaylistSnapshot(target, headers) {
   try {
     // Keep the deadline through body decoding, not only until headers arrive.
     return await Promise.race([deadline, (async () => {
-      const upstream = await fetch(target, { headers, signal: controller.signal });
+      const upstream = await fetchMediaWithRecovery(target, controller.signal,
+        () => fetch(target, { headers, signal: controller.signal }));
       return {
         status: upstream.status,
         statusText: upstream.statusText,
@@ -2515,7 +2560,7 @@ async function handleSourceProxy(request, url, response) {
     const isZilla = targetHost === "player.zilla-networks.com";
     const isGupload = targetHost === "gupload.xyz" || targetHost === "www.gupload.xyz";
     const isStreamTapeMedia = targetHost === "streamtape.com" && targetUrl.pathname === "/get_video";
-    const isLuluMedia = /(?:^|\.)(?:luluvdo|lulustream)\.com$/i.test(refererHost);
+    const isLuluMedia = isLuluStreamHost(refererHost);
     const zillaHash = isZilla
       ? targetUrl.pathname.match(/^\/(?:m3u8|segs)\/([a-f0-9]{32})(?:\/|$)/i)?.[1] || ""
       : "";
@@ -2630,7 +2675,8 @@ async function handleSourceProxy(request, url, response) {
       : "";
     const upstream = canCoalescePlaylist
       ? await fetchCoalescedSourcePlaylist(target, headers, playlistCacheKey)
-      : await fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, 12000);
+      : await fetchMediaWithRecovery(relayTarget, relayController.signal,
+        (remainingMs) => fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs));
     if (!upstream.ok) {
       recordSourceFailure(failureKey, upstreamHttpError("Media", upstream));
       log("warn", "Source relay upstream rejected request", {
@@ -3624,7 +3670,7 @@ function hasVerifiedRegularSourceFallback(item = {}) {
     && Number(item?.fallbackPlayableEpisodeCount || 0) === Object.keys(episodeMap).length;
 }
 
-function readScrapedRegularCatalogItems() {
+function readScrapedRegularCatalogItems({ inventoryOnly = false } = {}) {
   const applyAvailability = typeof applyAnimeNeonAvailability === "function"
     ? (item) => animeYTProvider.enrich(applyAnimeNeonAvailability(item))
     : (item) => item;
@@ -3645,6 +3691,7 @@ function readScrapedRegularCatalogItems() {
         return isAnimeAv1 && (!confirmedEmpty || hasVerifiedRegularSourceFallback(item));
       });
       if (!items.length) continue;
+      if (inventoryOnly) return items;
       // Ship the pre-resolved artwork with the row. Without this the client has to
       // run AniList-search -> anilistId -> TMDB-search -> backdrop per show, on
       // demand, which is why only ~4 of 1177 rows ever had a TMDB backdrop and the
@@ -3772,8 +3819,10 @@ function readScrapedRegularCatalogItems() {
             season: item.season || airingHit.season || "",
             seasonYear: item.seasonYear || airingHit.seasonYear || null,
             status: item.status || airingHit.airingStatus || (meta ? meta.airingStatus : "") || "",
-            ...(airingHit.sourceEpisodeCount ? { sourceEpisodeCount: airingHit.sourceEpisodeCount } : {}),
-            ...(airingHit.lastEpisodeAt ? { lastEpisodeAt: airingHit.lastEpisodeAt } : {}),
+            ...(airingHit.sourceEpisodeCount ? { sourceEpisodeCount: Math.max(Number(item.sourceEpisodeCount) || 0,
+              Number(airingHit.sourceEpisodeCount) || 0) } : {}),
+            ...(airingHit.lastEpisodeAt ? { lastEpisodeAt: (Date.parse(item.lastEpisodeAt || "") || 0)
+              > (Date.parse(airingHit.lastEpisodeAt) || 0) ? item.lastEpisodeAt : airingHit.lastEpisodeAt } : {}),
             ...(airingHit.broadcastDay && (!airingHit.anilistId || !artHit.anilistId
               || Number(airingHit.anilistId) === Number(artHit.anilistId)) ? {
               broadcastDay: airingHit.broadcastDay,
@@ -7627,46 +7676,62 @@ async function handleTioAnimeSources(url, response) {
     return;
   }
 
-  // Cache so the same slug+episode isn't fetched on every source-picker open
   const cacheKey = `${slug}:${episode}`;
-  const cached   = tioAnimeSourceCache.get(cacheKey);
+  const cached = tioAnimeSourceCache.get(cacheKey);
   const cachedTtl = cached?.data?.ok ? TIOANIME_CACHE_TTL_MS : TIOANIME_MISS_CACHE_TTL_MS;
-  if (!forceRefresh && cached && Date.now() - cached.ts < cachedTtl) {
-    const status = cached.data.ok ? 200 : 404;
-    sendJson(response, cached.data, status, cached.data.ok ? REGULAR_SOURCE_SUCCESS_CACHE_HEADERS : REGULAR_SOURCE_MISS_CACHE_HEADERS);
+  // Only verified absence may use the short public miss cache. Outages and
+  // unrecognized provider pages must never become cached missing episodes.
+  if (!forceRefresh && cached && (cached.data.ok || cached.data.notFound)
+    && Date.now() - cached.ts < cachedTtl) {
+    sendJson(response, cached.data, cached.data.ok ? 200 : 404,
+      cached.data.ok ? REGULAR_SOURCE_SUCCESS_CACHE_HEADERS : REGULAR_SOURCE_MISS_CACHE_HEADERS);
     return;
   }
 
   try {
     const inflightKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey;
-    const result = await coalesceInflight(tioAnimeSourceInflight, inflightKey, async () => {
+    const { data, status } = await coalesceInflight(tioAnimeSourceInflight, inflightKey, async () => {
+      const cooldown = playbackProviderCooldownError("tioanime");
+      if (cooldown) throw cooldown;
       try {
         const data = await fetchTioAnimeEpisodeSourcesDirect(slug, episode);
-        return { data, status: data.ok ? 200 : 404 };
+        return { data, status: data.notFound ? 404 : 200 };
       } catch (err) {
         if (!HOSTED_RUNTIME && !isLoopbackUrl(TIOANIME_SERVICE)) {
           const upstream = await fetchWithTimeout(
             `${TIOANIME_SERVICE}/api/sources?slug=${encodeURIComponent(slug)}&episode=${encodeURIComponent(episode)}`,
             {}, 9000
           );
-          return { data: await upstream.json(), status: upstream.status };
+          if (!upstream.ok && upstream.status !== 404 && upstream.status !== 410) {
+            throw upstreamHttpError("TioAnime service", upstream);
+          }
+          const data = await upstream.json();
+          if (upstream.status === 404 || upstream.status === 410) {
+            return { data: { ...data, ok: false, notFound: true, upstreamStatus: upstream.status, sources: [] }, status: 404 };
+          }
+          return { data, status: 200 };
         }
         throw err;
       }
     });
-    const { data, status } = result;
-    tioAnimeSourceCache.set(cacheKey, { data, ts: Date.now() });
-    sendJson(response, data, status, forceRefresh
+    if (data.ok || data.notFound) tioAnimeSourceCache.set(cacheKey, { data, ts: Date.now() });
+    sendJson(response, data, status, forceRefresh || (!data.ok && !data.notFound)
       ? SOURCE_REFRESH_CACHE_HEADERS
       : (data.ok ? REGULAR_SOURCE_SUCCESS_CACHE_HEADERS : REGULAR_SOURCE_MISS_CACHE_HEADERS));
   } catch (err) {
+    const retryAfterMs = recordPlaybackProviderFailure("tioanime", err);
+    if (cached?.data?.ok) {
+      sendJson(response, { ...cached.data, stale: true }, 200, SOURCE_REFRESH_CACHE_HEADERS);
+      return;
+    }
     sendJson(response, {
-      ok: false,
+      ok: false, notFound: false,
       error: "TioAnime sources unavailable.",
       detail: err.message,
-      slug,
-      episode
-    }, 503, forceRefresh ? SOURCE_REFRESH_CACHE_HEADERS : REGULAR_SOURCE_MISS_CACHE_HEADERS);
+      upstreamStatus: Number(err.status) || undefined,
+      retryAfterMs, slug, episode, sources: []
+    }, 503, { ...SOURCE_REFRESH_CACHE_HEADERS,
+      ...(retryAfterMs ? { "Retry-After": String(Math.ceil(retryAfterMs / 1000)) } : {}) });
   }
 }
 
@@ -7741,11 +7806,16 @@ async function fetchTioAnimeEpisodeSourcesDirect(slug, episode) {
   }
   const episodeUrl = `${TIOANIME_BASE}/ver/${encodeURIComponent(safeSlug)}-${epNum}`;
   const upstream = await fetchWithTimeout(episodeUrl, { headers: TIOANIME_HEADERS }, 9000);
-  if (!upstream.ok) {
-    return { ok: false, error: `TioAnime episode page returned HTTP ${upstream.status}.`, sources: [] };
+  if (upstream.status === 404 || upstream.status === 410) {
+    return { ok: false, notFound: true, upstreamStatus: upstream.status,
+      error: `TioAnime episode page returned HTTP ${upstream.status}.`, sources: [] };
   }
+  if (!upstream.ok) throw upstreamHttpError("TioAnime episode", upstream);
   const html = await upstream.text();
   const sources = parseTioAnimeVideoSources(html, episodeUrl);
+  if (!sources.length) {
+    throw Object.assign(new Error("TioAnime episode source data unavailable."), { status: 502 });
+  }
   const playableSources = sources.filter((source) => {
     const prov = String(source.provider).toLowerCase();
     const url = String(source.url).toLowerCase();
@@ -8107,7 +8177,8 @@ async function handleJKAnimeSearch(url, response) {
   }
   const cacheKey = normalizeTitle(`${id || ""} ${title || ""}`) || String(id || title);
   const cached = jkAnimeSlugSearchCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < JKANIME_SLUG_CACHE_TTL_MS) {
+  const ttl = cached?.data?.retryable ? 15000 : cached?.data?.found === false ? JKANIME_MISS_CACHE_TTL_MS : JKANIME_SLUG_CACHE_TTL_MS;
+  if (cached && Date.now() - cached.ts < ttl) {
     sendJson(response, cached.data);
     return;
   }
@@ -8699,9 +8770,15 @@ async function fetchAnimeNeonSearch(title, language, forceRefresh = false) {
       endpoint.searchParams.set("lang", lang);
       const upstream = await fetchWithTimeout(endpoint, { headers: ANIMENEON_HEADERS }, HOSTED_RUNTIME ? 6500 : 9000);
       if (!upstream.ok) throw upstreamHttpError("AnimeNeon search", upstream);
-      const payload = await upstream.json();
+      let payload;
+      try { payload = await upstream.json(); } catch {
+        throw Object.assign(new Error("AnimeNeon search returned invalid data."), { status: 502 });
+      }
       const data = animeNeonDataNode(payload);
-      const results = Array.isArray(data?.animes) ? data.animes : [];
+      if (!Array.isArray(data?.animes)) {
+        throw Object.assign(new Error("AnimeNeon search data unavailable."), { status: 502 });
+      }
+      const results = data.animes;
       setAnimeNeonCache(animeNeonSearchCache, key, { items: results, ts: Date.now() });
       return results;
     });
@@ -8816,13 +8893,14 @@ async function fetchAnimeNeonEpisode(identity, episodeNumber, forceRefresh = fal
         setAnimeNeonCache(animeNeonSourceCache, key, { data: miss, ts: Date.now() });
         return miss;
       }
-      const payload = await upstream.json();
+      let payload;
+      try { payload = await upstream.json(); } catch {
+        throw Object.assign(new Error("AnimeNeon episode returned invalid data."), { status: 502 });
+      }
       const data = animeNeonDataNode(payload);
       const actualEpisode = Number(data?.episode?.number);
       if (!Number.isFinite(actualEpisode) || actualEpisode !== Number(episodeNumber)) {
-        const miss = { ok: false, notFound: true, sources: [], error: "Episode identity did not match." };
-        setAnimeNeonCache(animeNeonSourceCache, key, { data: miss, ts: Date.now() });
-        return miss;
+        throw Object.assign(new Error("AnimeNeon episode identity unavailable or mismatched."), { status: 502 });
       }
 
       const rawSources = (Array.isArray(data?.groups) ? data.groups : [])
@@ -8868,8 +8946,11 @@ async function fetchAnimeNeonEpisode(identity, episodeNumber, forceRefresh = fal
           ...server,
           provider: String(server.provider || "AnimeNeon")
         }));
+      if (!sources.length) {
+        throw Object.assign(new Error("AnimeNeon episode sources unavailable."), { status: 502 });
+      }
       const result = {
-        ok: sources.length > 0,
+        ok: true,
         source: "AnimeNeon",
         title: data?.anime?.title || "",
         language: data?.anime?.language || "",
@@ -8885,7 +8966,7 @@ async function fetchAnimeNeonEpisode(identity, episodeNumber, forceRefresh = fal
     });
   } catch (error) {
     recordPlaybackProviderFailure("animeneon", error);
-    if (cached?.data?.ok) return cached.data;
+    if (cached?.data?.ok) return { ...cached.data, stale: true };
     throw error;
   }
 }
@@ -8951,7 +9032,7 @@ async function handleAnimeNeonSources(url, response) {
           const data = await fetchAnimeNeonEpisode(identity, episodeNumber, forceRefresh);
           if (!data?.ok || !data.sources?.length) continue;
           const audio = language === "Lat" ? "es-419" : language === "Cast" ? "es" : "ja";
-          const headers = forceRefresh ? SOURCE_REFRESH_CACHE_HEADERS : REGULAR_SOURCE_SUCCESS_CACHE_HEADERS;
+          const headers = forceRefresh || data.stale ? SOURCE_REFRESH_CACHE_HEADERS : REGULAR_SOURCE_SUCCESS_CACHE_HEADERS;
           sendJson(response, {
             ...data,
             match: { slug: identity.slug, nanoid: identity.nanoid, title: item.title, language },
@@ -9596,15 +9677,13 @@ async function resolveUpnShareEmbed(embedUrl = "") {
   const videoId = upnShareVideoId(embedUrl);
   if (!videoId) return null;
   const origin = "https://animeav1.uns.bio";
-  const upstream = await fetchWithTimeout(`${origin}/api/v1/video?id=${encodeURIComponent(videoId)}`, {
-    headers: {
-      ...GENERIC_CRAWL_HEADERS,
-      Accept: "application/octet-stream,*/*;q=0.8",
-      Referer: `${origin}/`,
-      Origin: origin
-    }
+  const upstream = await fetchPlaybackLookup(`${origin}/api/v1/video?id=${encodeURIComponent(videoId)}`, {
+    ...GENERIC_CRAWL_HEADERS,
+    Accept: "application/octet-stream,*/*;q=0.8",
+    Referer: `${origin}/`,
+    Origin: origin
   }, HOSTED_RUNTIME ? 7000 : 10000);
-  if (!upstream.ok) throw new Error(`UPNShare player returned HTTP ${upstream.status}.`);
+  if (!upstream.ok) throw upstreamHttpError("UPNShare player", upstream);
   const payload = decryptUpnSharePayload(await upstream.text());
   // cfNative is the same H.264/AAC ladder as source, but its master and child
   // manifests are served through UPNShare's edge in under a second. The raw
@@ -9786,9 +9865,8 @@ async function handleResolveEmbed(reqUrl, response) {
       let requestReferer = referer;
       let html = "";
       for (let redirectCount = 0; redirectCount < 3; redirectCount += 1) {
-        const upstream = await fetchWithTimeout(resolvedTarget, {
-          headers: { ...GENERIC_CRAWL_HEADERS, Referer: requestReferer }
-        }, HOSTED_RUNTIME ? 8000 : 12000);
+        const upstream = await fetchPlaybackLookup(resolvedTarget,
+          { ...GENERIC_CRAWL_HEADERS, Referer: requestReferer }, HOSTED_RUNTIME ? 8000 : 12000);
         if (!upstream.ok) throw upstreamHttpError("Embed", upstream);
         html = await upstream.text();
         const redirect = extractEmbedPageRedirect(html, resolvedTarget);
@@ -10025,7 +10103,8 @@ async function handleAnimeAv1Sources(url, response) {
   const cacheKey = `${safeSlug}:${providerEpisodeId}:${variant}`;
   const cached = animeAv1SourceCache.get(cacheKey);
   const cachedTtl = cached?.data?.ok ? ANIMEAV1_CACHE_TTL_MS : ANIMEAV1_MISS_CACHE_TTL_MS;
-  if (!forceRefresh && cached && Date.now() - cached.ts < cachedTtl) {
+  const pendingRefresh = animeAv1SourceInflight.get(cacheKey + ":refresh");
+  if (!forceRefresh && !pendingRefresh && cached && Date.now() - cached.ts < cachedTtl) {
     const status = animeAv1CachedSourceStatus(cached);
     sendJson(response, cached.data, status, animeAv1SourceResponseHeaders(status));
     return;
@@ -10033,10 +10112,12 @@ async function handleAnimeAv1Sources(url, response) {
 
   try {
     const inflightKey = forceRefresh ? `${cacheKey}:refresh` : cacheKey;
-    let lookup = animeAv1SourceInflight.get(inflightKey);
+    let lookup = pendingRefresh || animeAv1SourceInflight.get(inflightKey);
     if (!lookup) {
       lookup = fetchAnimeAv1EpisodeSourcesDirect(safeSlug, providerEpisodeId, variant)
         .then((data) => {
+          const newer = animeAv1SourceCache.get(cacheKey);
+          if (!forceRefresh && newer !== cached && newer?.data.ok) return newer;
           const status = data.ok ? 200 : 404;
           animeAv1SourceCache.set(cacheKey, { data, status, ts: Date.now() });
           return { data, status };
@@ -10047,8 +10128,13 @@ async function handleAnimeAv1Sources(url, response) {
       animeAv1SourceInflight.set(inflightKey, lookup);
     }
     const { data, status } = await lookup;
-    sendJson(response, data, status, forceRefresh ? SOURCE_REFRESH_CACHE_HEADERS : animeAv1SourceResponseHeaders(status));
+    sendJson(response, data, status, forceRefresh || pendingRefresh ? SOURCE_REFRESH_CACHE_HEADERS : animeAv1SourceResponseHeaders(status));
   } catch (error) {
+    const newer = animeAv1SourceCache.get(cacheKey);
+    if (!forceRefresh && newer !== cached && newer?.data.ok) {
+      sendJson(response, newer.data, 200, SOURCE_REFRESH_CACHE_HEADERS);
+      return;
+    }
     const status = /HTTP 404|not found/i.test(error.message) ? 404 : 503;
     const data = {
       ok: false,
@@ -10066,7 +10152,7 @@ async function handleAnimeAv1Sources(url, response) {
     if (shouldCacheAnimeAv1SourceStatus(status)) {
       animeAv1SourceCache.set(cacheKey, { data, status, ts: Date.now() });
     }
-    sendJson(response, data, status, forceRefresh ? SOURCE_REFRESH_CACHE_HEADERS : animeAv1SourceResponseHeaders(status));
+    sendJson(response, data, status, forceRefresh || pendingRefresh ? SOURCE_REFRESH_CACHE_HEADERS : animeAv1SourceResponseHeaders(status));
   }
 }
 
@@ -10610,7 +10696,7 @@ function animeAv1ProviderPathSlug(value = "") {
   if (!safeSlug) return "";
   if (!animeAv1ProviderPathSlugMap) {
     animeAv1ProviderPathSlugMap = new Map();
-    for (const item of readScrapedRegularCatalogItems()) {
+    for (const item of readScrapedRegularCatalogItems({ inventoryOnly: true })) {
       const siteMatch = String(item.siteUrl || "").match(/animeav1\.com\/media\/([^/?#]+)/i);
       const exact = String(item.animeAv1Slug || siteMatch?.[1] || "").trim();
       if (!/^[a-z0-9-]+$/i.test(exact)) continue;
@@ -11748,14 +11834,7 @@ function readUnderHentaiDetails() {
 }
 
 function hasUnderHentaiDirectEmbed(sourceOption = {}) {
-  return Array.isArray(sourceOption.embeds)
-    && sourceOption.embeds.some((embed) => {
-      try {
-        return UNDERHENTAI_ALLOWED_EMBED_HOSTS.has(new URL(embed).hostname.toLowerCase());
-      } catch {
-        return false;
-      }
-    });
+  return Array.isArray(sourceOption.embeds) && sourceOption.embeds.some(isSupportedUnderHentaiEmbed);
 }
 
 function chooseUnderHentaiDisplayImage(image = "", banner = "") {
@@ -11836,6 +11915,8 @@ function findTitleMatch(underHentaiItem, collection) {
 }
 
 function prepareUnderHentaiSnapshotItem(item = {}) {
+  const episodes = (item.episodes || []).map(cleanSnapshotEpisode);
+  item = { ...item, episodes, screenshots: episodes.flatMap(episode => episode.screenshots) };
   const slug = String(item.slug || "").toLowerCase();
   const mainWallpaper = decodeUnderHentaiImage(item.mainWallpaper || item.image || item.poster || item.cover || "");
   const legacyBanner = decodeUnderHentaiImage(item.banner || "");
@@ -12516,8 +12597,14 @@ async function findHanimeArtwork(title = "", sourceSlug = "") {
 async function handleHanimeArtwork(url, response) {
   const title = String(url.searchParams.get("title") || "").trim().slice(0, 180);
   const slug = String(url.searchParams.get("slug") || "").trim().slice(0, 220);
-  if (!title || !normalizeAdultSourceTitle(title)) {
+  if (!title) {
     sendJson(response, { ok: false, error: "Missing adult title." }, 400);
+    return;
+  }
+  // This provider's matcher needs a romanized title. Other artwork providers can
+  // still match a native-script title without guessing from the URL slug.
+  if (!normalizeAdultSourceTitle(title)) {
+    sendJson(response, { ok: true, source: "Hanime", adultOnly: true, artwork: null });
     return;
   }
   try {
@@ -12611,7 +12698,7 @@ function parseUnderHentaiTitlePage(html = "", sourceUrl = "") {
     const sectionStart = header.index + header[0].length;
     const sectionEnd = sectionMatches[sectionIndex + 1]?.index ?? html.length;
     const section = html.slice(sectionStart, sectionEnd);
-    const screenshots = [
+    const pageImages = [
       ...[...section.matchAll(/\bdata-src\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)].map((match) => match[1] || match[2] || match[3] || ""),
       ...[...section.matchAll(/https:\/\/static\.underhentai\.net\/thumbs\/[^"'\s<>]+/gi)].map((match) => match[0])
     ].map(decodeUnderHentaiImage).filter((value, index, values) => value && values.indexOf(value) === index);
@@ -12659,6 +12746,7 @@ function parseUnderHentaiTitlePage(html = "", sourceUrl = "") {
         audio: metadata.audio || ""
       };
     });
+    const screenshots = episodeGallery(pageImages, sourceOptions, number);
     episodes.set(number, {
       episode: number,
       number,
@@ -12822,23 +12910,6 @@ async function handleUnderHentaiDetails(url, response) {
   const { status, payload } = await lookup;
   sendJson(response, payload, status);
 }
-function parseUnderHentaiEmbeds(html = "") {
-  const urls = [];
-  const candidates = [
-    ...[...String(html).matchAll(/<iframe\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi)].map((match) => match[1] || match[2] || match[3] || ""),
-    ...[...String(html).matchAll(/https:\/\/(?:www\.)?(?:krakenfiles\.com|luluvdo\.com|lulustream\.com|gupload\.xyz|hentaiplayer\.com)\/[^"'\s<>\\]+/gi)].map((match) => match[0])
-  ];
-  for (const candidate of candidates) {
-    try {
-      const parsed = new URL(decodeHtmlEntities(candidate).replace(/\\\//g, "/"), UNDERHENTAI_BASE);
-      if (UNDERHENTAI_ALLOWED_EMBED_HOSTS.has(parsed.hostname.toLowerCase()) && !urls.includes(parsed.toString())) {
-        urls.push(parsed.toString());
-      }
-    } catch { /* malformed provider URL */ }
-  }
-  return urls;
-}
-
 async function verifyAdultMediaUrl(mediaUrl = "", refererHost = "", attempts = 2, refererUrl = "") {
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
@@ -12946,22 +13017,28 @@ function unpackPackerScript(script = "") {
   });
 }
 
-async function resolveLuluStream(embedUrl = "") {
+async function resolveLuluStream(embedUrl = "", verifyReplacement = false) {
   const cacheKey = String(embedUrl || "");
   const cached = luluStreamDirectCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < 1000 * 60 * 15) return cached.url;
 
   try {
     const parsed = new URL(embedUrl);
-    if (!/(?:^|\.)(?:luluvdo|lulustream)\.com$/i.test(parsed.hostname)) return "";
+    if (verifyReplacement) {
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port || !luluAliasHost(parsed.hostname)) return "";
+    } else if (!isLuluStreamEmbed(embedUrl)) return "";
     const mediaId = parsed.pathname.match(/\/(?:embed|e)\/([a-z0-9_-]+)(?:\/|$)/i)?.[1] || "";
-    const providerPages = [];
-    if (mediaId) providerPages.push(new URL(`https://www.lulustream.com/e/${mediaId}`));
-    if (!providerPages.some((page) => page.toString() === parsed.toString())) providerPages.push(parsed);
+    const providerPages = [parsed];
+    if (!verifyReplacement && mediaId && ["luluvdo.com", "lulustream.com"].includes(luluAliasHost(parsed.hostname))) {
+      for (const host of LULU_HOSTS.slice(-2).reverse()) {
+        if (host !== luluAliasHost(parsed.hostname)) providerPages.push(new URL(`https://${host}/e/${mediaId}`));
+      }
+    }
 
     for (const providerPage of providerPages) {
       const providerHost = providerPage.hostname.toLowerCase();
       const upstream = await fetchWithRetry(providerPage.toString(), {
+        ...(verifyReplacement ? { redirect: "manual" } : {}),
         headers: {
           "User-Agent": UNDERHENTAI_HEADERS["User-Agent"],
           Accept: "*/*",
@@ -12971,8 +13048,8 @@ async function resolveLuluStream(embedUrl = "") {
           "Sec-Fetch-Mode": "cors",
           "Sec-Fetch-Site": "cross-site"
         }
-      }, 1);
-      if (!upstream.ok) continue;
+      }, 1).catch(() => null);
+      if (!upstream?.ok) continue;
       const html = await upstream.text();
       for (const scriptMatch of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
         if (!scriptMatch[1].includes("eval(function(p,a,c,k,e,d)")) continue;
@@ -13336,13 +13413,7 @@ async function handleUnderHentaiStream(url, response) {
         ...(Array.isArray(sourceOption?.embeds) ? sourceOption.embeds : []),
         ...(Array.isArray(bundledSourceOption?.embeds) ? bundledSourceOption.embeds : [])
       ].filter((embed, index, values) => values.indexOf(embed) === index);
-      embeds = knownEmbeds.filter((embed) => {
-        try {
-          return UNDERHENTAI_ALLOWED_EMBED_HOSTS.has(new URL(embed).hostname.toLowerCase()) && !isBlockedPlaybackUrl(embed);
-        } catch {
-          return false;
-        }
-      });
+      embeds = knownEmbeds.filter((embed) => isSupportedUnderHentaiEmbed(embed) && !isBlockedPlaybackUrl(embed));
       const watchReference = sourceOption.watchUrl || bundledSourceOption?.watchUrl || "";
       if (watchReference) {
         const watchUrl = new URL(watchReference);
@@ -13352,7 +13423,7 @@ async function handleUnderHentaiStream(url, response) {
           try {
             const upstream = await fetchWithRetry(watchUrl.toString(), { headers: UNDERHENTAI_HEADERS }, 2);
             if (upstream.ok) {
-              const liveEmbeds = parseUnderHentaiEmbeds(await upstream.text());
+              const liveEmbeds = parseUnderHentaiEmbeds(await upstream.text(), decodeHtmlEntities);
               if (liveEmbeds.length) embeds = [...new Set([...liveEmbeds, ...embeds])];
             }
           } catch {
@@ -13371,7 +13442,7 @@ async function handleUnderHentaiStream(url, response) {
 
     const indexedEmbeds = embeds.map((embed, index) => ({ embed, index }));
     const providerTiers = [
-      indexedEmbeds.filter(({ embed }) => /^https?:\/\/(?:www\.)?(?:luluvdo|lulustream)\.com\//i.test(embed)),
+      indexedEmbeds.filter(({ embed }) => isLuluStreamEmbed(embed)),
       indexedEmbeds.filter(({ embed }) => /hentaiplayer/i.test(embed)),
       indexedEmbeds.filter(({ embed }) => /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed)),
       indexedEmbeds.filter(({ embed }) => /krakenfiles/i.test(embed))
@@ -13381,7 +13452,7 @@ async function handleUnderHentaiStream(url, response) {
       const isKraken = /krakenfiles/i.test(embed);
       const isHentaiPlayer = /hentaiplayer/i.test(embed);
       const isZoPlayer = /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed);
-      const isLuluStream = /^https?:\/\/(?:www\.)?(?:luluvdo|lulustream)\.com\//i.test(embed);
+      const isLuluStream = isLuluStreamEmbed(embed);
       let directUrl = null;
       let subtitleTracks = [];
       if (isKraken) {
@@ -13810,19 +13881,22 @@ async function handleTmdbSearch(url, response) {
   const cached = tmdbSearchCache.get(cacheKey);
   try {
     if (cached && Date.now() - cached.ts < TMDB_CACHE_TTL_MS) {
-      return sendJson(response, { ok: true, configured: true, cached: true, results: cached.data }, 200, TMDB_SEARCH_CACHE_HEADERS);
+      return sendJson(response, { ok: true, configured: true, cached: true, results: cached.data,
+        ...(cached.yearFallbackApplied ? { yearFallbackApplied: true } : {}) }, 200, TMDB_SEARCH_CACHE_HEADERS);
     }
     const wantMovie = String(url.searchParams.get("type") || "").toLowerCase() === "movie";
-    const sliced = await coalesceInflight(tmdbInflight, `search:${cacheKey}`, async () => {
+    const searchResult = await coalesceInflight(tmdbInflight, `search:${cacheKey}`, async () => {
       const route = wantMovie ? "/search/movie" : "/search/tv";
       const yearKey = wantMovie ? "primary_release_year" : "first_air_date_year";
       const params = { query, include_adult: includeAdult ? "true" : "false", language: "en-US" };
       if (year) params[yearKey] = year;
       let payload = await tmdbFetch(route, params);
       let results = Array.isArray(payload.results) ? payload.results : [];
+      let yearFallbackApplied = false;
       if (year && !results.length) {
         const fallbackParams = { query, include_adult: includeAdult ? "true" : "false", language: "en-US" };
         payload = await tmdbFetch(route, fallbackParams);
+        yearFallbackApplied = true;
         results = Array.isArray(payload.results) ? payload.results : [];
       }
       // A movie result carries title/original_title/release_date. Alias them to the
@@ -13830,10 +13904,11 @@ async function handleTmdbSearch(url, response) {
       const found = results.slice(0, 10).map((r) => (wantMovie
         ? { ...r, name: r.name || r.title, original_name: r.original_name || r.original_title, first_air_date: r.first_air_date || r.release_date, media_type: "movie" }
         : r));
-      tmdbSearchCache.set(cacheKey, { data: found, ts: Date.now() });
-      return found;
+      tmdbSearchCache.set(cacheKey, { data: found, ts: Date.now(), yearFallbackApplied });
+      return { results: found, yearFallbackApplied };
     });
-    sendJson(response, { ok: true, configured: true, results: sliced }, 200, TMDB_SEARCH_CACHE_HEADERS);
+    sendJson(response, { ok: true, configured: true, results: searchResult.results,
+      ...(searchResult.yearFallbackApplied ? { yearFallbackApplied: true } : {}) }, 200, TMDB_SEARCH_CACHE_HEADERS);
   } catch (error) {
     log("warn", "TMDB search failed", {
       query,

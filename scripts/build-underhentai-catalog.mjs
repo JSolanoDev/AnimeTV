@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createAdultFetcher, isAdultUpstreamUnavailable } from "./lib/adult-upstream.mjs";
@@ -214,16 +215,27 @@ function sitemapLocations(xml = "") {
     .filter(Boolean);
 }
 
-async function loadSitemapListings() {
+async function loadSitemapListings({ required = false } = {}) {
   try {
     const sitemapHtml = await fetchText(SITEMAP_INDEX_URL);
-    const postSitemaps = sitemapLocations(sitemapHtml).filter((url) => /\/post-sitemap\d*\.xml(?:\?|$)/i.test(url));
+    const postSitemaps = sitemapLocations(sitemapHtml).filter((value) => {
+      try {
+        const url = new URL(value);
+        return url.origin === BASE_URL && /^\/post-sitemap\d*\.xml$/i.test(url.pathname);
+      } catch { return false; }
+    });
     const documents = await Promise.allSettled(postSitemaps.map((url) => fetchText(url)));
     const listings = [];
     const seen = new Set();
     for (const result of documents) {
-      if (result.status !== "fulfilled") continue;
-      for (const value of sitemapLocations(result.value)) {
+      if (result.status !== "fulfilled") {
+        if (required) throw result.reason;
+        continue;
+      }
+      const records = result.value.matchAll(/<url\b[^>]*>([\s\S]*?)<\/url>/gi);
+      for (const [, record] of records) {
+        const [value] = sitemapLocations(record);
+        if (!value) continue;
         try {
           const url = new URL(value, BASE_URL);
           const parts = url.pathname.split("/").filter(Boolean);
@@ -231,16 +243,47 @@ async function loadSitemapListings() {
           const slug = parts[0].toLowerCase();
           if (!slug || seen.has(slug)) continue;
           seen.add(slug);
-          listings.push({ slug, title: slug.replace(/[-_]+/g, " "), url: url.toString(), image: "", page: 0, discoveredFrom: "sitemap" });
+          const lastModified = Date.parse(record.match(/<lastmod>([^<]+)<\/lastmod>/i)?.[1]);
+          listings.push({ slug, title: slug.replace(/[-_]+/g, " "), url: url.toString(), image: "", page: 0,
+            discoveredFrom: "sitemap", lastModified });
         } catch { /* malformed sitemap entry */ }
       }
     }
+    if (required && !listings.length) throw new Error("The provider sitemap returned no titles.");
     return listings;
   } catch (error) {
-    if (isAdultUpstreamUnavailable(error)) throw error;
+    if (required || isAdultUpstreamUnavailable(error)) throw error;
     console.warn(`Sitemap discovery unavailable: ${error.message}`);
     return [];
   }
+}
+
+async function printProviderFingerprint() {
+  const { parseReleases } = await import("./lib/underhentai-releases.mjs");
+  const { readLuluPlayer, sampleLuluWatchPages } = await import("./lib/underhentai-host-review.mjs");
+  const { default: playback } = await import("../lib/underhentai-embeds.cjs");
+  const year = new Date().getUTCFullYear();
+  const homepage = parseListing(await fetchText(BASE_URL + "/"), 1);
+  const sitemap = await loadSitemapListings({ required: true });
+  const { entries } = parseReleases(await fetchText(BASE_URL + "/releases/" + year + "/"), year);
+  if (!homepage.length || !entries.length) throw new Error("The provider listing or release calendar returned no items.");
+  const details = await readFile(DETAILS_FALLBACK, "utf8").then(JSON.parse).catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return { items: [] };
+  });
+  const playerUrls = [];
+  for (const url of sampleLuluWatchPages(details)) {
+    try {
+      const html = await fetchText(url, { redirect: "manual" });
+      playerUrls.push(readLuluPlayer(html, url).map(sample => sample.embedUrl).sort());
+    } catch (error) {
+      if (isAdultUpstreamUnavailable(error)) throw error;
+      playerUrls.push([]);
+    }
+  }
+  const fingerprint = [homepage, sitemap.map(({ slug, lastModified }) => [slug, lastModified]).sort(),
+    entries, playback.LULU_HOSTS, playerUrls];
+  console.log(createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex"));
 }
 
 function extractMetadata(html, item) {
@@ -328,8 +371,9 @@ async function main() {
     loadSitemapListings()
   ]);
   throwIfUnavailable();
+  const modifiedAtBySlug = new Map(sitemapItems.map(({ slug, lastModified }) => [slug, lastModified]));
   const seen = new Set();
-  const listed = [...pages.flat(), ...sitemapItems]
+  const listed = [...pages.flat(), ...sitemapItems.map(({ lastModified, ...item }) => item)]
     .filter((item) => item.slug && !seen.has(item.slug) && seen.add(item.slug))
     .map((item, sourceOrder) => ({ ...item, sourceOrder }));
   console.log(`Found ${listed.length} title pages across ${lastPage} listing pages and ${sitemapItems.length} sitemap entries.`);
@@ -414,6 +458,7 @@ async function main() {
   const metadataTargets = mergedListings.filter((item) => (
     item.sourceOrder < RECENT_DETAIL_LIMIT
     || (!existingBySlug.has(item.slug) && !knownExcluded.has(item.slug))
+    || modifiedAtBySlug.get(item.slug) > Date.parse(item.metadataCheckedAt || existing.generatedAt)
     || (existingBySlug.has(item.slug) && !Number(item.episodeCount))
     || excludedRechecks.has(item.slug)
   ));
@@ -487,7 +532,7 @@ async function main() {
   );
 }
 
-main().catch((error) => {
+(process.argv.includes("--fingerprint") ? printProviderFingerprint() : main()).catch((error) => {
   console.error(error);
   process.exitCode = isAdultUpstreamUnavailable(error) ? 75 : 1;
 });

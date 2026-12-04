@@ -12,6 +12,7 @@ const slice = (startMarker, endMarker) => {
 };
 
 const code = [
+  slice("function hqImage(", "function isRetiredAdultArtwork("),
   slice("function isRetiredAdultArtwork(", "\nfunction imageDeliveryUrl"),
   slice("function imageDeliveryUrl(", "\n// One canonical backdrop"),
   slice("function cinematicArtworkSourceUrl(", "\n// Builds a responsive srcset"),
@@ -43,6 +44,19 @@ const img = (naturalWidth, naturalHeight, currentSrc, hasSrcset = true) => ({
   naturalWidth, naturalHeight, currentSrc,
   getAttribute: (a) => (a === "srcset" && hasSrcset ? "x" : null)
 });
+const suppliedCover = "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b5996-FFxRlbRQmJ5F.jpg";
+check("use the published AniList size and filename", ctx.hqImage(suppliedCover), suppliedCover);
+
+const resolverSource = fs.readFileSync("js/image-resolver.js", "utf8");
+let now = 1000;
+const failures = vm.createContext({ URL, location: new URL("https://app.test/browse"), Date: {now: () => now},
+  localStorage: {removeItem() {}}, FAILED_CACHE_KEY: "unused", FAILED_CACHE_MAX: 400 });
+vm.runInContext(resolverSource.slice(resolverSource.indexOf("let _failedMemory"), resolverSource.indexOf("function firstValidImage(")), failures);
+failures.markImageFailed("/api/image?src=fixture&w=360");
+check("same failed proxy source is skipped at other sizes", failures.isImageFailed("https://app.test/api/image?src=fixture&w=2560"), true);
+check("proxy failure leaves direct delivery available", failures.isImageFailed("fixture"), false);
+now += 61000;
+check("a recovered proxy source can be used again", failures.isImageFailed("/api/image?src=fixture&w=160"), false);
 
 const TMDB = "https://image.tmdb.org/t/p/original/abc.jpg";
 const TMDB780 = "https://image.tmdb.org/t/p/w780/abc.jpg";
@@ -143,6 +157,43 @@ check("Native HD artwork is not blurred just because no 2K upload exists",
 check("High-resolution portrait still requires containment", artworkDimensionsAreUseful(img(2000, 3000, "", false), "carousel"), false);
 ctx.CINEMATIC_BACKDROP_WIDTH = 1280;
 check("Mobile 1280x720 hero stays sharp", artworkDimensionsAreUseful(img(1280, 720, "", false), "carousel"), true);
+
+/* ---- the real carousel preload block is valid before it enters the DOM ---- */
+const preloadBlock = src.match(/  if \(art(?: && deliveredArt)?\) \{[\r\n]+    let lcp = document\.getElementById\("lcpPreload"\);[\s\S]*?[\r\n]  \}/)?.[0];
+check("carousel preload block is covered", Boolean(preloadBlock), true);
+if (preloadBlock) {
+  let connected = null;
+  const inserted = [];
+  const removed = [];
+  const preloadContext = vm.createContext({
+    art: "https://image.example/hero.jpg",
+    deliveredArt: "/api/image?src=hero&w=2560&q=92",
+    document: {
+      getElementById: () => connected,
+      createElement: () => ({ removeAttribute: (name) => removed.push(name) }),
+      head: { appendChild: (link) => { inserted.push(link.href || ""); connected = link; } }
+    }
+  });
+  vm.runInContext(preloadBlock, preloadContext);
+  check("new preload already has its canonical href when connected", inserted, [preloadContext.deliveredArt]);
+  check("hero preload remains high-priority image preload", [connected.rel, connected.as, connected.fetchPriority], ["preload", "image", "high"]);
+  preloadContext.deliveredArt = "/api/image?src=second-hero&w=2560&q=92";
+  vm.runInContext(preloadBlock, preloadContext);
+  check("slide changes reuse one preload element", inserted.length, 1);
+  check("slide changes update the canonical href", connected.href, preloadContext.deliveredArt);
+  check("stale responsive preload hints are removed", ["imagesrcset", "imagesizes"].every((name) => removed.includes(name)), true);
+  connected = null;
+  inserted.length = 0;
+  preloadContext.deliveredArt = "";
+  vm.runInContext(preloadBlock, preloadContext);
+  check("unresolved canonical artwork never inserts an empty preload", inserted.length, 0);
+  connected = null;
+  inserted.length = 0;
+  preloadContext.art = "";
+  preloadContext.deliveredArt = "/api/image?src=irrelevant";
+  vm.runInContext(preloadBlock, preloadContext);
+  check("missing artwork does not create a preload", inserted.length, 0);
+}
 
 console.log(rows.join("\n"));
 const failed = rows.filter((r) => r.startsWith("FAIL")).length;

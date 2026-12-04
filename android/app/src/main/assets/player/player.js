@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  if (window.Artplayer) window.Artplayer.LOG_VERSION = false;
+
   const params = new URLSearchParams(window.location.search);
   const sourceUrl = firstParam("src", "url", "videoUrl", "file");
   const castSourceUrl = firstParam("castSrc") || sourceUrl;
@@ -9,7 +11,8 @@
   const poster = firstParam("poster", "thumb") || "";
   const subtitle = firstParam("subtitle", "sub") || "";
   const tracks = parseTracks(params.get("tracks"));
-  const startAt = Number(params.get("start") || 0);
+  const savedPosition = Number(params.get("start"));
+  const startAt = Number.isFinite(savedPosition) && savedPosition > 0 ? savedPosition : 0;
   const fit = String(params.get("fit") || params.get("scale") || "contain").toLowerCase();
   const forceSubtitles = params.get("forceSubtitles") === "1";
   let hasNextEpisode = params.get("hasNext") === "1";
@@ -37,6 +40,7 @@
   let startupTimer = null;
   let stallTimer = null;
   let recoveryTimer = null;
+  let recoveryReloadCleanup = null;
   let hlsRecoveryTimer = null;
   let recoveryCount = 0;
   let networkRecoveryCount = 0;
@@ -2265,16 +2269,18 @@
       send("ready", getStatus());
       send("loadedmetadata", getStatus());
       armStartupWatchdog();
-      if (startAt > 0) {
-        armSeekRecoveryGrace();
-        try { art.seek = startAt; } catch (error) {}
-      }
       if (forceSubtitles && art.subtitle) {
         try { art.subtitle.show = true; } catch (error) {}
       }
     });
 
+    let initialMetadata = true;
     art.on("video:loadedmetadata", () => {
+      if (initialMetadata && !hls && startAt > 0 && startAt < playableDuration(video)) {
+        armSeekRecoveryGrace();
+        video.currentTime = startAt;
+      }
+      initialMetadata = false;
       send("loadedmetadata", getStatus());
       reportResolution();
     });
@@ -2353,7 +2359,9 @@
     });
     art.on("video:timeupdate", () => {
       const position = video.currentTime || 0;
-      if (position > lastProgressPosition + 0.2 || position < lastProgressPosition) {
+      if (video.seeking || Date.now() < seekRecoveryUntil || recoveryReloadCleanup || position < lastProgressPosition) {
+        lastProgressPosition = position;
+      } else if (position > lastProgressPosition + 0.2) {
         clearStallWatchdog();
         finishRebufferObservation(video);
         recoveryCount = 0;
@@ -2398,7 +2406,7 @@
       clearTimeout(resumeTimer);
       unmuteArmed = false;
     };
-    const unmute = () => {
+    const unmute = (event) => {
       cleanup();
       if (art?.video !== video) return;
       if (!video.muted) return;
@@ -2408,9 +2416,11 @@
       // would pause the very video the viewer just asked to hear. We have a user
       // gesture now, so resume on the next tick and let the click mean what it
       // plainly meant: start this properly, with sound.
-      resumeTimer = setTimeout(() => {
-        if (art?.video === video && video.paused) video.play?.().catch(() => {});
-      }, 0);
+      if (event.type === "pointerdown" && !video.paused) {
+        resumeTimer = setTimeout(() => {
+          if (art?.video === video && video.paused) video.play?.().catch(() => {});
+        }, 0);
+      }
       send("volume", getStatus());
     };
     document.addEventListener("pointerdown", unmute, { once: true });
@@ -2465,6 +2475,7 @@
       // reliable than low-latency live tuning when a segment arrives slowly.
       lowLatencyMode: false,
       startFragPrefetch: true,
+      startPosition: startAt || -1,
       backBufferLength: 60,
       // Keep a larger forward cushion for inconsistent third-party VOD hosts,
       // while conservative ABR prevents a brief bandwidth spike from selecting
@@ -2494,10 +2505,12 @@
       fragLoadingMaxRetry: isAnimeAv1UpnStream ? 0 : 1,
       fragLoadingRetryDelay: 600
     });
-    hls.attachMedia(video);
-    hls.on(window.Hls.Events.MEDIA_ATTACHED, () => {
-      hls.loadSource(url);
-    });
+    if (startAt > 0) {
+      // A replacement VOD can be shorter than its saved viewing position.
+      hls.once(window.Hls.Events.LEVEL_LOADED, (_, { details }) => {
+        if (!details.live && details.totalduration > 0 && startAt >= details.totalduration) hls.startLoad(0);
+      });
+    }
     hls.on(window.Hls.Events.MANIFEST_PARSED, (_, data) => {
       const levels = (data?.levels || []).map((level, index) => ({
         index,
@@ -2575,6 +2588,8 @@
       showError("HLS stream failed", "The HLS stream could not be loaded. Try another source.");
       send("error", "hls-fatal");
     });
+    hls.once(window.Hls.Events.MEDIA_ATTACHED, () => hls.loadSource(url));
+    hls.attachMedia(video);
   }
 
   function scheduleHlsReload(video, reason, attempt) {
@@ -2856,7 +2871,9 @@
     if (!video) return;
     const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
     // Measured from whichever end is authoritative, so +/-10 stays +/-10 on the TV.
-    const nextTime = Math.max(0, Math.min(duration, currentPlaybackTime() + delta));
+    const position = currentPlaybackTime();
+    const nextTime = Math.max(0, Math.min(duration, position + delta));
+    if (nextTime === position) return;
     if (isCasting()) {
       castSeek(nextTime);
       showSeekToast(delta);
@@ -2865,10 +2882,6 @@
     try {
       armSeekRecoveryGrace();
       art.seek = nextTime;
-      if (video.paused) {
-        const playAttempt = video.play?.();
-        if (playAttempt && typeof playAttempt.catch === "function") playAttempt.catch(() => {});
-      }
       hideLoading();
       showSeekToast(delta);
       send("seek", getStatus());
@@ -2897,6 +2910,7 @@
   function armStartupWatchdog() {
     clearStartupWatchdog();
     startupTimer = setTimeout(() => {
+      startupTimer = null;
       const video = art?.video;
       if (!video || elements.error.hidden === false) return;
       if (video.readyState >= 2 || bufferedAhead(video) > 0.5) {
@@ -2956,11 +2970,15 @@
 
   function scheduleRecovery(reason) {
     const video = art?.video;
-    if (!video || recoveryTimer || bufferedAhead(video) > 2) return;
+    // waiting is normal before the first frame. Reloading here discards a
+    // healthy cold transfer before the startup watchdog has assessed it.
+    if (!playbackHasStarted && startupTimer) return;
+    if (!video || video.paused || video.ended || document.hidden || recoveryTimer || bufferedAhead(video) > 2) return;
     const seekGraceRemaining = seekRecoveryUntil - Date.now();
     if (seekGraceRemaining > 0) {
       recoveryTimer = setTimeout(() => {
         recoveryTimer = null;
+        if (art?.video !== video) return;
         scheduleRecovery("seek-timeout");
       }, seekGraceRemaining + 100);
       return;
@@ -2968,21 +2986,50 @@
     recoveryTimer = setTimeout(() => {
       recoveryTimer = null;
       const currentVideo = art?.video;
-      if (!currentVideo || bufferedAhead(currentVideo) > 2 || elements.error.hidden === false) return;
+      if (currentVideo !== video || video.paused || video.ended || document.hidden
+        || bufferedAhead(video) > 2 || elements.error.hidden === false) return;
       if (!currentVideo.paused && currentVideo.readyState >= 3) return;
+      // hls.js owns in-flight segment requests. Its network recovery and the
+      // independent stall watchdog still handle a genuinely stopped stream.
+      if (hls?.loadingEnabled) {
+        const fragments = hls.inFlightFragments;
+        if (fragments?.main?.state === "FRAG_LOADING" || fragments?.audio?.state === "FRAG_LOADING") return;
+      }
       recoveryCount += 1;
       send("recover", { reason, count: recoveryCount, ...getStatus() });
       if (hls) {
         try { hls.startLoad(currentVideo.currentTime || -1); } catch (error) {}
       } else if (currentVideo.readyState < 2 && recoveryCount <= 2) {
-        try { currentVideo.load(); } catch (error) {}
+        reloadVideoAtPosition(currentVideo);
       }
       const playAttempt = currentVideo.play?.();
       if (playAttempt && typeof playAttempt.catch === "function") playAttempt.catch(() => {});
     }, 1200);
   }
 
+  function reloadVideoAtPosition(video) {
+    recoveryReloadCleanup?.();
+    const position = Math.max(0, Number(video.currentTime) || 0);
+    const cleanup = () => {
+      video.removeEventListener("loadedmetadata", restore);
+      if (recoveryReloadCleanup === cleanup) recoveryReloadCleanup = null;
+    };
+    const restore = () => {
+      cleanup();
+      if (art?.video !== video || video.error || elements.error.hidden === false) return;
+      // load() resets currentTime. Restore the seek only after the new resource
+      // has metadata, while retaining the same URL and browser request headers.
+      try { video.currentTime = Math.min(position, playableDuration(video) || position); } catch (error) {}
+    };
+    recoveryReloadCleanup = cleanup;
+    playerCleanups.push(cleanup);
+    video.addEventListener("loadedmetadata", restore, { once: true });
+    try { video.load(); } catch (error) { cleanup(); }
+  }
+
   function armSeekRecoveryGrace() {
+    recoveryReloadCleanup?.();
+    lastProgressPosition = Number(art?.video?.currentTime || 0);
     seekRecoveryUntil = Date.now() + 8000;
     cancelRebufferObservation();
     resetPlaybackHealth(art?.video);

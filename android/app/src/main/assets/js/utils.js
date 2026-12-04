@@ -144,21 +144,152 @@ function writeResponseCache(key, data) {
 }
 
 async function timedRequest(label, task) {
-  console.time(label);
+  const timeline = globalThis.performance;
+  const start = timeline?.now?.();
   try {
     return await task();
   } finally {
-    console.timeEnd(label);
+    if (start !== undefined && timeline.measure) {
+      try {
+        timeline.clearMeasures(label);
+        timeline.measure(label, { start, end: timeline.now() });
+      } catch { /* User Timing options are unavailable on older WebViews. */ }
+    }
+  }
+}
+
+let backendReadyAt = 0;
+let backendReadiness = null;
+let backendUnavailableUntil = 0;
+
+function waitForBackendReadiness(promise, signal) {
+  if (signal?.aborted) return Promise.reject(new DOMException("Request cancelled", "AbortError"));
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => { signal.removeEventListener("abort", abort); reject(new DOMException("Request cancelled", "AbortError")); };
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+async function ensureBackendReady(signal) {
+  if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+  if (!/^https?:$/.test(new URL(location.href || location.origin).protocol)) return;
+  if (backendReadyAt && Date.now() - backendReadyAt < 4 * 60 * 1000) return;
+  if (Date.now() < backendUnavailableUntil) throw new Error("Backend temporarily unavailable");
+  if (!backendReadiness) {
+    const controller = new AbortController();
+    const probeTimeoutMs = 24000; // Container startup allows 20 seconds plus transport time.
+    let timer = window.setTimeout(() => controller.abort(), probeTimeoutMs);
+    let retryTimer;
+    // One local check covers a sleeping container; provider timeouts start afterward.
+    backendReadiness = (async () => {
+      const check = () => waitForBackendReadiness(fetch("/api/health", {
+        cache: "no-store", signal: controller.signal
+      }), controller.signal);
+      const startedAt = Date.now();
+      const maxStartupWindowMs = 50000;
+      let response = await check();
+      for (let retry = 0; retry < 3 && Date.now() - startedAt < maxStartupWindowMs
+        && response.status === 503 && response.headers.get("x-zenkai-backend-state") === "starting"; retry++) {
+        const retryAfter = response.headers.get("retry-after") ?? "1";
+        if (!/^\d+$/.test(retryAfter) || Number(retryAfter) > 10) break;
+        const delay = Number(retryAfter) * 1000;
+        const remaining = maxStartupWindowMs - (Date.now() - startedAt);
+        if (delay >= remaining) break;
+        await response.body?.cancel();
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => controller.abort(), Math.min(remaining, delay + probeTimeoutMs));
+        await waitForBackendReadiness(new Promise(resolve => {
+          retryTimer = window.setTimeout(resolve, delay);
+        }), controller.signal);
+        window.clearTimeout(retryTimer);
+        response = await check();
+      }
+      if (!response.ok) { await response.body?.cancel(); throw new Error("Backend temporarily unavailable"); }
+      const health = await waitForBackendReadiness(response.json(), controller.signal);
+      if (health.ok !== true || health.app !== "ZenkaiTV" || health.api !== "ready") {
+        throw new Error("Backend temporarily unavailable");
+      }
+      backendReadyAt = Date.now();
+      backendUnavailableUntil = 0;
+    })().catch(() => {
+      backendReadyAt = 0;
+      backendUnavailableUntil = Date.now() + 10000;
+      throw new Error("Backend temporarily unavailable");
+    }).finally(() => {
+      window.clearTimeout(timer);
+      window.clearTimeout(retryTimer);
+      backendReadiness = null;
+    });
+  }
+  return waitForBackendReadiness(backendReadiness, signal);
+}
+
+// A direct episode/detail visit will need this same readiness promise. Start it
+// while the deferred player and catalog scripts are still loading.
+if (typeof document !== "undefined" && document.visibilityState === "visible"
+  && /^\/(?:watch|anime)\/[^/]/.test(location.pathname)
+  && navigator.onLine !== false && !navigator.connection?.saveData) {
+  ensureBackendReady().catch(() => {});
+}
+
+function isBackendRead(url, options) {
+  if (String(options.method || "GET").toUpperCase() !== "GET") return false;
+  const parsed = new URL(url, location.href || location.origin);
+  return parsed.origin === location.origin && /^https?:$/.test(parsed.protocol)
+    && parsed.pathname.startsWith("/api/")
+    && !["/api/health", "/api/source", "/api/image"].includes(parsed.pathname);
+}
+
+async function waitForBackendStartup(signal) {
+  if (signal.aborted) throw new DOMException("Request cancelled", "AbortError");
+  // A marked startup response invalidates the last ready result. Join the
+  // same bounded health check as new callers, including its Retry-After.
+  backendReadyAt = 0;
+  try {
+    await ensureBackendReady(signal);
+    return true;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return false;
   }
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
+  const backendRead = isBackendRead(url, options);
+  if (backendRead) await ensureBackendReady(options.signal);
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  const abort = () => controller.abort(options.signal?.reason);
+  if (options.signal?.aborted) abort();
+  else options.signal?.addEventListener("abort", abort, { once: true });
+  const armDeadline = () => window.setTimeout(() => {
+    controller.abort(new DOMException("Request deadline exceeded", "TimeoutError"));
+  }, timeoutMs);
+  let timeout = armDeadline();
   try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    if (response.status !== 503 || response.headers.get("x-zenkai-backend-state") !== "starting"
+      || String(options.method || "GET").toUpperCase() !== "GET") return response;
+    const parsed = new URL(url, location.href || location.origin);
+    if (parsed.origin !== location.origin || !parsed.pathname.startsWith("/api/")
+      || ["/api/health", "/api/source"].includes(parsed.pathname)) return response;
+    // The Worker rejected this read before it reached a provider. Charge
+    // readiness to its own bounded check, preserving navigation cancellation.
+    const episodeLookup = /^\/api\/(?:animeav1|animeneon|animeyt|jkanime|tioanime)\/sources$/.test(parsed.pathname);
+    if (episodeLookup) window.clearTimeout(timeout);
+    if (!await waitForBackendStartup(controller.signal)) return response;
+    await response.body?.cancel();
+    if (controller.signal.aborted) throw new DOMException("Request cancelled", "AbortError");
+    if (episodeLookup) timeout = armDeadline();
     return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.reason?.name === "TimeoutError") throw controller.signal.reason;
+    if (controller.signal.aborted) throw new DOMException("Request cancelled", "AbortError");
+    throw error;
   } finally {
     window.clearTimeout(timeout);
+    options.signal?.removeEventListener("abort", abort);
   }
 }
 

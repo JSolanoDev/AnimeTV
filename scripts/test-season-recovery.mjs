@@ -3,6 +3,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { explicitOfflineSeasonNumber } from "./lib/offline-identity.mjs";
 
 const require = createRequire(import.meta.url);
 const utils = require("../js/utils.js");
@@ -12,6 +13,108 @@ const clientSource = readFileSync(new URL("../client.js", import.meta.url), "utf
 const imageSource = readFileSync(new URL("../js/image-resolver.js", import.meta.url), "utf8");
 const serverSource = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const utilsSource = readFileSync(new URL("../js/utils.js", import.meta.url), "utf8");
+
+const diamondRows = [
+  [18689, 18689, "Diamond no Ace", 2013, 75, 1],
+  [21085, 30230, "Diamond no Ace: Second Season", 2015, 51, 2],
+  [105749, 38731, "Diamond no Ace act II", 2019, 52, 3],
+  [177634, 58877, "Diamond no Ace act II: Second Season", 2026, 13, 4],
+  [213658, 64505, "Diamond no Ace act II: Second Season Part 2", 2026, 1, 2]
+].map(([anilistId, malId, title, year, episodes, canonicalSeasonNumber]) => ({
+  anilistId, malId, title, year, episodes, format: "TV", canonicalSeasonNumber
+}));
+
+test("Diamond cour numbering overrides stale Season 2 without rewriting inventory", () => {
+  const original = JSON.stringify(diamondRows);
+  const groups = SeasonNormalization.normalizeFranchise(diamondRows).groups;
+  assert.deepEqual(groups.map(g => [g.title, g.episodeCount]), [
+    ["Season 1", 75], ["Season 2", 51], ["Season 3", 52], ["Season 4 Part 1", 13], ["Season 4 Part 2", 1]
+  ]);
+  assert.equal(JSON.stringify(diamondRows), original);
+  for (const [title, expected] of [["Diamond no Ace act II", 3], ["Ace of Diamond Act II Season 2 Part 2", 4],
+    ["Diamond no Ace: Act II Second Season", 4]]) {
+    assert.equal(SeasonNormalization.parseTitle(title).seasonNumber, expected);
+    assert.equal(explicitOfflineSeasonNumber({ title, synonyms: ["Act II Season 2"] }), expected);
+  }
+  assert.equal(SeasonNormalization.diamondEntryScope({ title: "Diamond no Ace Second Season OVA", format: "OVA" }), null);
+  assert.equal(SeasonNormalization.diamondEntryScope({ ...diamondRows[4], adultSource: "NeutralFixture" }), null);
+  assert.equal(SeasonNormalization.diamondEntryScope({ title: "Diamond no Ace act II Second Season Part 3" }), null);
+  assert.equal(SeasonNormalization.parseTitle("Other Series Second Season Part 2").seasonNumber, 2);
+  const withOva = SeasonNormalization.normalizeFranchise([...diamondRows, {
+    anilistId: 98582, title: "Diamond no Ace: Second Season OVA", format: "OVA", year: 2016,
+    episodes: 2, canonicalSeasonNumber: 2
+  }]).groups;
+  assert.equal(withOva.find(g => g.title === "Season 2").episodeCount, 51);
+  assert.equal(withOva.find(g => g.type === "special").episodeCount, 2);
+});
+
+const diamondSeasons = diamondRows.slice(0, 4).map(row => ({ season_number: row.canonicalSeasonNumber,
+  name: "Neutral Season", episode_count: row.episodes, poster_path: "/neutral-season.jpg" }));
+const diamondEpisodes = Array.from({ length: 14 }, (_, i) => ({ episode_number: i + 1,
+  name: `Current Cour Episode ${i + 1}`, air_date: i < 13 ? "2026-04-05" : "2026-10-11", still_path: `/current-${i + 1}.jpg` }));
+
+test("Diamond second cour repairs old metadata, maps local 1 to TMDB 14 and reuses cache", async () => {
+  const requests = [];
+  const c = context(async url => {
+    requests.push(url);
+    return { ok: true, json: async () => url.includes("/api/tmdb/tv?")
+      ? { show: { seasons: diamondSeasons, number_of_episodes: 203, backdrop_path: "/old.jpg", poster_path: "/old.jpg" } }
+      : { season: { episodes: diamondEpisodes } } };
+  });
+  const anime = { ...diamondRows[4], id: "diamond-part-2", tmdbId: 60761, _tmdbResolved: true,
+    _artworkPinned: true, tmdbBackdrop: "old-background", tmdbPoster: "old-poster", sourceEpisodeIds: [1],
+    sourceEpisodeCount: 1, providerEpisodeOffset: 0, tmdbEpisodesByNum: { 1: { title: "Wrong 2015 Episode" } } };
+  c.localStorage.setItem("zenkaitv:tmdb-match:v18:213658", JSON.stringify({ savedAt: Date.now(), data: {
+    tmdbId: 60761, episodeStills: { 1: "wrong.jpg" }, episodesByNum: { 1: { title: "Wrong 2015 Episode" } }, seasons: diamondSeasons
+  } }));
+  assert.equal(c.resolver.getSeasonEpisodeMeta(anime, 4, 1), null);
+  await c.resolver.hydrateTmdbImages(anime);
+  assert.equal(anime.tmdbEpisodesByNum[1].title, "Current Cour Episode 14");
+  assert.equal(anime.tmdbEpisodesByNum[1].aired, "2026-10-11");
+  assert.equal(Object.keys(anime.tmdbEpisodesByNum).length, 1);
+  assert.ok(anime.tmdbEpisodeStills[1].includes("current-14.jpg"));
+  assert.ok(anime.tmdbBackdrop.endsWith("/dZwWHWxCJaLoDmXPtLI0alF6qrq.jpg"));
+  assert.equal(anime.tmdbPoster, SeasonNormalization.diamondEntryScope(anime).posterUrl);
+  assert.deepEqual(anime.sourceEpisodeIds, [1]);
+  assert.equal(anime.providerEpisodeOffset, 0, "metadata offset must not alter source requests");
+  assert.equal(requests.length, 2, "only series and Season 4 are read, not all franchise seasons");
+  assert.ok(requests[1].endsWith("season=4"));
+  await c.resolver.hydrateTmdbImages({ ...diamondRows[4], id: "diamond-restored", sourceEpisodeCount: 1 });
+  assert.equal(requests.length, 2);
+});
+
+test("Diamond split-cour still caches stay separate and future second-cour episodes are not capped", async () => {
+  let requests = 0;
+  const c = context(async () => { requests++; return { ok: true, json: async () => ({ season: {
+    episodes: [...diamondEpisodes, { episode_number: 15, name: "Future Observed Metadata", still_path: "/current-15.jpg" }]
+  } }) }; });
+  for (const [row, count, first] of [[diamondRows[3], 13, 1], [diamondRows[4], 2, 14]]) {
+    const anime = { ...row, id: `diamond-${first}`, tmdbId: 60761, tmdbSeasons: diamondSeasons, sourceEpisodeCount: count };
+    const season = { season: 4, anilistId: row.anilistId, episodeCount: count, providerEpisodeOffset: 0 };
+    await Promise.all([c.resolver.ensureSeasonStills(anime, 4, season), c.resolver.ensureSeasonStills(anime, 4, season)]);
+    assert.equal(c.resolver.getSeasonEpisodeMeta(anime, 4, 1).title, `Current Cour Episode ${first}`);
+    assert.equal(Object.keys(anime.tmdbStillsBySeason[4]).length, count);
+    assert.equal(c.resolver.getSeasonEpisodeMeta(anime, 4, count + 1), null);
+    await c.resolver.ensureSeasonStills(anime, 4, season);
+  }
+  assert.equal(requests, 2, "each cour refreshes once; concurrent/repeated calls reuse its result");
+});
+
+test("old Diamond second-cour watch links keep the episode and map to Season 4 only on that exact title", () => {
+  const c = context();
+  vm.runInContext(section(clientSource, "function resolveDiamondOpenTarget(", "function resolveJojoOpenTarget("), c);
+  const legacy = { seasonNumber: 2, seasonPart: 2, episodeNumber: 1, skipHistory: true, playIntent: true };
+  const repaired = c.resolveDiamondOpenTarget(diamondRows[4], legacy);
+  assert.equal(repaired.show, diamondRows[4]);
+  assert.equal(repaired.target.seasonNumber, 4);
+  assert.equal(repaired.target.seasonPart, 2);
+  assert.equal(repaired.target.episodeNumber, 1);
+  assert.equal(repaired.target.playIntent, true);
+  assert.equal(repaired.target.skipHistory, true);
+  assert.equal(c.resolveDiamondOpenTarget(diamondRows[1], legacy), null);
+  assert.equal(c.resolveDiamondOpenTarget(diamondRows[3], legacy), null);
+  assert.equal(c.resolveDiamondOpenTarget(diamondRows[4], { ...legacy, seasonNumber: 4 }), null);
+});
 function section(source, start, end) {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from + start.length);
@@ -164,6 +267,41 @@ test("every JoJo selector entry keeps its exact episode range and original provi
   assert.equal(shows.find(s => s.anilistId === 131942).sourceEpisodeIds.length, 38);
 });
 
+test("Steel Ball Run release cards use absolute numbering while Stone Ocean keeps its batch", () => {
+  const c = context();
+  const shows = jojoCatalog(c);
+  c.extractSeasonNumber = () => 1;
+  vm.runInContext(section(clientSource, "function jojoLatestReleaseCard(", "function buildAnimeAv1ReleaseCards("), c);
+  vm.runInContext(section(clientSource, "function cardEpisodeNumber(", "function cardMeta("), c);
+  const first = shows[7];
+  const before = JSON.stringify(first);
+  const card = c.jojoLatestReleaseCard({ ...first, episode: 4, _av1Episode: 4,
+    _av1ProviderEpisode: 4, _av1Slug: "neutral-190327", lastEpisodeAt: "2026-10-09T12:30:00Z" });
+  assert.equal(card.anilistId, 190327);
+  assert.match(card.title, /Steel Ball Run$/);
+  assert.equal(card._av1Episode, 4);
+  assert.equal(card._av1ProviderEpisode, 4);
+  assert.equal(c.cardEpisodeNumber(card), 4);
+  assert.equal(c.getCardTarget(card).seasonNumber, 7);
+  assert.equal(c.getCardTarget(card).episodeNumber, 4);
+  assert.equal(c.resolveJojoOpenTarget(card, c.getCardTarget(card)).target.episodeNumber, 4);
+  assert.equal(c.jojoLatestReleaseCard(card)._av1Episode, 4, "repeated rendering is idempotent");
+  assert.equal(first.title, JSON.parse(before).title);
+  assert.deepEqual(first.sourceEpisodeIds, JSON.parse(before).sourceEpisodeIds);
+  assert.equal(c.getCardTarget(first).episodeNumber, 1);
+  const next = c.jojoLatestReleaseCard({ ...card, episode: 5, _av1Episode: 5, _av1ProviderEpisode: 5 });
+  assert.equal(next._av1Episode, 5);
+  assert.equal(next._av1ProviderEpisode, 5);
+  const cached = c.jojoLatestReleaseCard({ ...first, episode: 4 });
+  assert.equal(cached.anilistId, 190327);
+  assert.equal(cached._av1Episode, 4);
+  assert.equal(cached._av1ProviderEpisode, 4);
+  const stone = c.jojoLatestReleaseCard({ ...shows[5], episode: 25, _av1ProviderEpisode: 25 });
+  assert.equal(SeasonNormalization.jojoEntryScope(stone).partNumber, 3);
+  assert.equal(stone._av1Episode, 1);
+  assert.equal(stone._av1ProviderEpisode, 25);
+});
+
 test("live JoJo relation lists apply the same inventory boundaries as baked lists", () => {
   const c = context();
   const shows = jojoCatalog(c);
@@ -222,8 +360,8 @@ test("JoJo detail panels render the same scoped counts as their selectors withou
   assert.equal(c.getDetailSeasons(parts[1])[0].episodes[0].canonicalEpisode, 1);
   assert.equal(c.getDetailSeasons(parts[2])[0].episodes[0].providerAnimeSlug, "neutral-131942");
   assert.equal(shows[5].sourceEpisodeIds.length, 38);
-  assert.equal(c.getDetailSeasons(shows[7])[0].episodes.length, 1);
-  assert.equal(c.getDetailSeasons(shows[8])[0].episodes.length, 2);
+  assert.equal(c.getDetailSeasons(shows[7])[0].episodes.length, 3);
+  assert.equal(c.getDetailSeasons(shows[8])[0].episodes.length, 3);
 });
 
 test("legacy combined Stone Ocean watch links resolve to the correct batch and provider episode", () => {
@@ -248,11 +386,13 @@ test("legacy Steel Ball Run episode links and adjacent controls preserve the mea
   const shows = jojoCatalog(c);
   c.ensureFranchiseShowsInCatalog(shows[7]);
   for (const episode of [2, 3]) {
-    const resolved = c.resolveJojoOpenTarget(shows[7], { seasonNumber: 7, episodeNumber: episode });
-    assert.equal(resolved.target.seasonPart, 2);
+    const resolved = c.resolveJojoOpenTarget(shows[8], { seasonNumber: 7, seasonPart: 2, episodeNumber: episode - 1 });
+    assert.equal(resolved.show, shows[7]);
+    assert.equal(resolved.target.seasonPart, "");
     assert.equal(resolved.target.seasonNumber, 7);
-    assert.equal(resolved.target.episodeNumber, episode - 1);
-    assert.equal(c.getDetailSeasons(resolved.show)[0].episodes[episode - 2].providerEpisodeId, episode);
+    assert.equal(resolved.target.episodeNumber, episode);
+    assert.equal(c.getDetailSeasons(resolved.show)[0].episodes[episode - 1].providerEpisodeId, episode);
+    assert.equal(c.resolveJojoOpenTarget(shows[7], { seasonNumber: 7, episodeNumber: episode }), null);
   }
   vm.runInContext(section(clientSource, "function getEpisodeNavigationTargets(", "function renderPlayerEpisodeActions("), c);
   for (const show of [shows[7], shows[8]]) {
@@ -260,9 +400,10 @@ test("legacy Steel Ball Run episode links and adjacent controls preserve the mea
     c.state.activeShow = show;
     c.state.activeEpisode = { season, episode: season.episodes[0], seasonIndex: 0, episodeIndex: 0 };
     const nav = c.getEpisodeNavigationTargets();
-    const target = season.part === 1 ? nav.next : nav.previous;
-    assert.equal(target.seasonNumber, 7);
-    assert.equal(target.seasonPart, season.part === 1 ? 2 : 1);
+    assert.equal(nav.previous, null);
+    assert.equal(nav.next.episodeIndex, 1);
+    c.state.activeEpisode = { season, episode: season.episodes.at(-1), seasonIndex: 0, episodeIndex: season.episodes.length - 1 };
+    assert.equal(c.getEpisodeNavigationTargets().next, null, "no wrap back to another batch at the last release");
   }
 });
 
@@ -344,7 +485,7 @@ test("JoJo direct-route warmup fetches the absolute provider ID once instead of 
   const warmed = [];
   c.prefetchPlayerShell = () => {};
   c.isScraperEnabled = provider => provider === "animeav1";
-  c.shouldPreferUpnShareLookup = () => true;
+  c.shouldPreferHlsLookup = () => true;
   c.warmAnimeAv1PlaybackIntent = (show, target) => { warmed.push(target); return Promise.resolve(null); };
   vm.runInContext(section(clientSource, "function warmPrimaryPlaybackIntent(", "async function attachAnimeAv1Sources("), c);
   await c.warmPrimaryPlaybackIntent(shows[6], { episodeNumber: 1 });
@@ -361,8 +502,8 @@ test("all JoJo arcs select the correct TMDB season, including both Stardust cour
     const anime = { ...entry, id: `anilist-${entry.anilistId}`, tmdbId: 45790, tmdbSeasons };
     assert.equal(c.resolver.pickTmdbSeason(anime, { seasons: tmdbSeasons }).season.season_number, scope.tmdbSeasonNumber);
     await c.resolver.ensureSeasonStills(anime, scope.seasonNumber, { ...entry, part: scope.partNumber, episodeCount: scope.count });
-    assert.equal(c.resolver.getSeasonEpisodeMeta(anime, scope.seasonNumber, 1).title, `Neutral ${scope.offset + 1}`);
-    assert.equal(Object.keys(anime.tmdbEpisodesBySeasonNum[scope.seasonNumber]).length, scope.count);
+    assert.equal(c.resolver.getSeasonEpisodeMeta(anime, scope.seasonNumber, 1).title, `Neutral ${scope.seasonNumber === 7 ? 1 : scope.offset + 1}`);
+    assert.equal(Object.keys(anime.tmdbEpisodesBySeasonNum[scope.seasonNumber]).length, scope.seasonNumber === 7 ? 12 : scope.count);
   }
 });
 
@@ -593,6 +734,143 @@ test("deep links match the exact season rather than a newer title prefix", () =>
   assert.equal(c.findShowBySlugOrId("shiguang-dailiren"), null);
   c.state.addonSections = [{ items: [base] }];
   assert.equal(c.findShowBySlugOrId("shiguang-dailiren"), base);
+});
+
+test("Steel Ball Run has one Season 6 selector and four observed episodes on either title", () => {
+  const c = context();
+  const shows = jojoCatalog(c);
+  Object.assign(shows[7], { sourceEpisodeIds: [1, 2, 3, 4], sourceEpisodeCount: 4 });
+  const map = new Map(shows.map(show => [String(show.anilistId), show]));
+  vm.runInContext(section(clientSource, "function buildSeasonNav(", "function resetEpisodePanelScroll("), c);
+  vm.runInContext(section(clientSource, "function selectedSeasonIdentity(", "function normalizeDisplayText("), c);
+  for (const show of [shows[7], shows[8], shows[5]]) {
+    c.ensureFranchiseShowsInCatalog(show);
+    const raw = c.buildSeasonListFromBakedChain(show, map);
+    const list = c.combineSteelBallRunSeasonList(raw, show);
+    const steel = list.filter(season => season.season === 7);
+    assert.equal(steel.length, 1);
+    assert.equal(steel[0].title, "Season 6: Steel Ball Run");
+    assert.equal(steel[0].part, null);
+    assert.deepEqual(Array.from(steel[0].episodes, episode => episode.episode), [1, 2, 3, 4]);
+    assert.deepEqual(Array.from(list.filter(season => season.season === 6), season => season.episodes.length), [12, 12, 14]);
+    const nav = c.buildSeasonNav(show, c.getDetailSeasons(show), list);
+    assert.equal(nav.filter(entry => entry.label === "Season 6: Steel Ball Run").length, 1);
+    if (show !== shows[5]) {
+      assert.equal(nav.at(-1).isCurrent, true);
+      assert.deepEqual({ ...c.selectedSeasonIdentity(show) }, { seasonNumber: 7, seasonPart: "" });
+    }
+  }
+});
+
+test("the combined Steel Ball Run list preserves inventory holes and expands when a real release arrives", () => {
+  const c = context();
+  const shows = jojoCatalog(c);
+  Object.assign(shows[7], { sourceEpisodeIds: [1, 3, 4], sourceEpisodeCount: 4 });
+  assert.deepEqual(Array.from(c.getDetailSeasons(shows[8])[0].episodes, ep => ep.episode), [1, 3, 4]);
+  shows[7].sourceEpisodeIds.push(5);
+  shows[7].sourceEpisodeCount = 5;
+  assert.deepEqual(Array.from(c.getDetailSeasons(shows[7])[0].episodes, ep => ep.providerEpisodeId), [1, 3, 4, 5]);
+  shows[7].sourceEpisodeIds.push(13);
+  shows[7].sourceEpisodeCount = 13;
+  assert.deepEqual(Array.from(c.getDetailSeasons(shows[7])[0].episodes, ep => ep.providerEpisodeId), [1, 3, 4, 5, 13],
+    "observed future releases are not capped to an old planned total");
+});
+
+test("legacy Steel Ball Run progress and links become absolute without overwriting newer saved positions", () => {
+  const c = context();
+  const shows = jojoCatalog(c);
+  const key = (show, season, episode) => `${show.id}:s${season}:e${episode}`;
+  const map = { [key(shows[8], 7, 3)]: { lastPosition: 123, progress: 10 } };
+  c.buildWatchKey = key;
+  c.getAnimeTrackId = show => show.id;
+  c.getWatchMap = () => map;
+  let writes = 0;
+  c.persistWatchMap = () => writes++;
+  const resolved = c.resolveJojoOpenTarget(shows[8], { seasonNumber: 7, seasonPart: 2, episodeNumber: 3 });
+  assert.equal(resolved.show, shows[7]);
+  assert.equal(resolved.target.episodeNumber, 4);
+  assert.equal(map[key(shows[7], 7, 4)].lastPosition, 123);
+  assert.equal(map[key(shows[8], 7, 3)].lastPosition, 123, "legacy data remains available");
+  map[key(shows[7], 7, 4)].lastPosition = 222;
+  assert.equal(c.resolveJojoOpenTarget(shows[7], { seasonNumber: 7, episodeNumber: 4 }), null);
+  assert.equal(map[key(shows[7], 7, 4)].lastPosition, 222);
+  assert.equal(writes, 1);
+  c.reconcileWatchMapSeasons = () => false;
+  c.isResumableWatchEntry = entry => !!entry.progress;
+  c.sanitizeWatchEntry = () => {};
+  vm.runInContext(section(clientSource, "function getContinueWatchingList(", "let _cwTimer ="), c);
+  assert.equal(c.getContinueWatchingList().length, 1, "a migrated episode does not appear twice in Continue Watching");
+  assert.equal(c.resolveJojoOpenTarget(shows[7], { seasonNumber: 7, seasonPart: 1, episodeNumber: 4 }).target.episodeNumber, 4);
+  assert.equal(c.resolveJojoOpenTarget(shows[8], { seasonNumber: 7, episodeNumber: 3 }).target.episodeNumber, 4);
+  assert.equal(c.resolveJojoOpenTarget(shows[8], {}).show, shows[7]);
+});
+
+test("Steel Ball Run progress ignores a provider's Season 1 wrapper", () => {
+  const c = context();
+  const shows = jojoCatalog(c);
+  vm.runInContext(section(clientSource, "function authoritativeWatchSeason(", "// Catalog corrections"), c);
+  const anchor = { ...shows[7], seasons: [{ season: 1 }] };
+  assert.equal(c.authoritativeWatchSeason(anchor, 7), 7);
+  assert.equal(c.authoritativeWatchSeason(anchor, 1), 7);
+  assert.equal(c.authoritativeWatchSeason({ title: "Neutral series", seasons: [{ season: 1 }] }, 7), 1);
+});
+
+test("separate Steel Ball Run source pages combine without changing their provider episode IDs", () => {
+  const c = context();
+  const shows = jojoCatalog(c);
+  Object.assign(shows[7], { sourceEpisodeIds: [1], sourceEpisodeCount: 1 });
+  Object.assign(shows[8], { id: "animeav1-neutral-stages", animeAv1Slug: "neutral-stages",
+    sourceInventoryChecked: true, sourceEpisodeIds: [1, 2, 3], sourceEpisodeCount: 3 });
+  const season = c.getDetailSeasons(shows[7])[0];
+  assert.deepEqual(Array.from(season.episodes, ep => ep.episode), [1, 2, 3, 4]);
+  assert.deepEqual(Array.from(season.episodes, ep => ep.providerEpisodeId), [1, 1, 2, 3]);
+  assert.equal(season.episodes[3].providerAnimeSlug, "neutral-stages");
+});
+
+test("combined Steel Ball Run metadata repairs old rebased titles and stills without repeated requests", async () => {
+  let requests = 0;
+  const c = context(async () => {
+    requests++;
+    return { ok: true, json: async () => ({ season: { episodes: Array.from({ length: 4 }, (_, i) => ({
+      episode_number: i + 1, name: `Neutral Stage ${i + 1}`, still_path: `/neutral-stage-${i + 1}.jpg`
+    })) } }) };
+  });
+  const shows = jojoCatalog(c);
+  Object.assign(shows[7], { sourceEpisodeIds: [1, 2, 3, 4], sourceEpisodeCount: 4 });
+  for (const show of [shows[7], shows[8]]) {
+    Object.assign(show, { tmdbId: 45790, tmdbSeasons: stoneOceanSeasons,
+      _tmdbEpisodeScope: "jojo:7:1:11", tmdbEpisodesByNum: { 1: { title: "Old rebased title" } } });
+    const season = c.getDetailSeasons(show)[0];
+    await c.resolver.ensureSeasonStills(show, 7, season);
+    assert.equal(c.resolver.getSeasonEpisodeMeta(show, 7, 4).title, "Neutral Stage 4");
+    assert.ok(c.resolver.getEpisodeStill(show, { episode: 4 }, 7).includes("neutral-stage-4.jpg"));
+    assert.equal(Object.keys(show.tmdbEpisodesBySeasonNum[7]).length, 4);
+    assert.equal(c.getDetailSeasons(show)[0].episodes.length, 4);
+    await c.resolver.ensureSeasonStills(show, 7, season);
+  }
+  assert.equal(requests, 2, "each identity requests metadata once, not on every render");
+});
+
+test("a fresh Steel Ball Run continuation URL never selects the premiere sharing its MAL ID", () => {
+  const c = context();
+  const routerSource = readFileSync(new URL("../js/router.js", import.meta.url), "utf8");
+  vm.runInContext(section(routerSource, "function slugify(", "function safeDecode("), c);
+  c.appRouter = () => ({ slugify: c.slugify });
+  const chain = jojoChain();
+  const anchor = { ...chain.find(entry => entry.anilistId === 190327),
+    id: "animeav1-steel-ball-run-jojo-no-kimyou-na-bouken",
+    animeAv1Slug: "steel-ball-run-jojo-no-kimyou-na-bouken", franchiseSeasons: chain,
+    sourceInventoryChecked: true, sourceEpisodeIds: [1, 2, 3, 4], sourceEpisodeCount: 4 };
+  c.state.shows = [anchor];
+  const slug = "jojo-no-kimyou-na-bouken-steel-ball-run-2nd-and-3rd-stage";
+  const continuation = c.findShowBySlugOrId(slug);
+  assert.equal(continuation.anilistId, 210482);
+  assert.equal(continuation.malId, anchor.malId);
+  assert.equal(SeasonNormalization.jojoEntryScope(continuation).partNumber, 2);
+  const season = c.getDetailSeasons(continuation)[0];
+  assert.deepEqual(Array.from(season.episodes, episode => episode.providerEpisodeId), [1, 2, 3, 4]);
+  assert.equal(c.findShowBySlugOrId(slug), continuation);
+  assert.equal(c.findShowBySlugOrId(anchor.animeAv1Slug), anchor);
 });
 
 test("a bare number in a standalone title is not invented as a season", () => {

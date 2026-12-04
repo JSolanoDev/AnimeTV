@@ -33,7 +33,7 @@ test("Linux updater preserves pacing, locks, publication gates, and private logs
   assert.doesNotMatch(source, /git reset|git push .*--force|gh auth token|sudo|VERCEL_DEPLOY_HOOK/);
 });
 
-test("daily timer is persistent, unprivileged, and isolated from regular scheduling", () => {
+test("hourly timer persists across downtime and the unprivileged service retries failures", () => {
   const service = readFileSync(join(root, "ops/systemd/zenkaitv-adult-refresh.service"), "utf8");
   const deployKeyOverride = readFileSync(join(root, "ops/systemd/zenkaitv-adult-refresh-deploy-key.conf"), "utf8");
   const timer = readFileSync(join(root, "ops/systemd/zenkaitv-adult-refresh.timer"), "utf8");
@@ -45,8 +45,12 @@ test("daily timer is persistent, unprivileged, and isolated from regular schedul
   assert.match(service, /EnvironmentFile=-%h\/\.local\/state\/zenkaitv-adult-refresh\/auth\.env/);
   assert.match(deployKeyOverride, /EnvironmentFile=\r?\nEnvironmentFile=%h\/\.local\/state\/zenkaitv-adult-refresh\/auth\.env/);
   assert.match(deployKeyOverride, /UnsetEnvironment=DBUS_SESSION_BUS_ADDRESS SSH_AUTH_SOCK GH_TOKEN GITHUB_TOKEN/);
-  assert.match(timer, /OnCalendar=\*-\*-\* 06:17:00 UTC/);
+  assert.match(timer, /OnCalendar=\*-\*-\* \*:17:00 UTC/);
   assert.match(timer, /Persistent=true/);
+  assert.match(service, /ExecStart=.* --scheduled/);
+  assert.match(service, /Restart=on-failure/);
+  assert.match(service, /RestartSec=10min/);
+  assert.match(service, /StartLimitBurst=3/);
   assert.match(workflow, /if: github\.event_name != 'schedule' \|\| vars\.ADULT_REFRESH_EXTERNAL != 'true'/);
 });
 
@@ -88,6 +92,15 @@ function fixture({ deployKey = false } = {}) {
     write(`scripts/${name}`, 'import test from "node:test"; test("neutral validation", () => {});\n');
   }
   write("scripts/check-adult-refresh-status.mjs", readFileSync(join(root, "scripts/check-adult-refresh-status.mjs"), "utf8"));
+  for (const file of ["lib/underhentai-embeds.cjs", "lib/lulustream-hosts.json"]) {
+    write(file, readFileSync(join(root, file)));
+  }
+  write("scripts/review-lulustream-host.mjs", "import {recordReview} from "
+    + JSON.stringify(new URL("./review-lulustream-host.mjs", import.meta.url).href)
+    + ";\nawait recordReview(process.env.ZENKAITV_ADULT_STATE_DIR, process.argv[3]);\n");
+  write("scripts/build-underhentai-catalog.mjs", 'if (!process.argv.includes("--fingerprint")) process.exit(2);\n'
+    + 'if (process.env.FIXTURE_PROBE_UNAVAILABLE === "1") process.exit(75);\n'
+    + 'console.log((process.env.FIXTURE_REVISION || "a").repeat(64));\n');
   write("scripts/refresh-adult-catalog.mjs", `import { mkdirSync, writeFileSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 appendFileSync(join(process.env.ZENKAITV_ADULT_STATE_DIR, "calls"), "check\\n");
@@ -199,6 +212,44 @@ test("Linux refuses dirty checkouts without discarding existing work", { skip: !
     assert.equal(readFileSync(note, "utf8"), "Preserve this local work.");
     assert.equal(readFileSync(join(f.state, "calls"), "utf8"), "check\n");
   } finally { f.cleanup(); }
+});
+
+test("scheduled checks refresh a changed catalog immediately and retry an unvalidated revision", { skip: !linux }, (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  const run = (extra = {}) => {
+    const result = f.run(extra, [wrapper, "--scheduled"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    return result.stdout;
+  };
+  const checks = () => readFileSync(join(f.state, "calls"), "utf8").trim().split("\n").length;
+  run();
+  assert.match(run(), /release calendar are unchanged/);
+  assert.match(run({ FIXTURE_PROBE_UNAVAILABLE: "1" }), /next scheduled run/);
+  assert.equal(checks(), 1);
+  run({ FIXTURE_REVISION: "b", FIXTURE_STATUS: "stale" });
+  assert.match(readFileSync(join(f.state, "last-validated-fingerprint"), "utf8"), /a{64}/);
+  run({ FIXTURE_REVISION: "b", FIXTURE_STATUS: "fresh" });
+  assert.equal(checks(), 3);
+  assert.equal(existsSync(join(f.state, "published")), true);
+  writeFileSync(join(f.state, "last-validated-fingerprint"), "1 " + "b".repeat(64) + "\n");
+  run({ FIXTURE_REVISION: "b" });
+  assert.equal(checks(), 4);
+});
+
+test("Linux recovers an interrupted candidate without changing the permanent checkout", { skip: !linux }, (t) => {
+  const f = fixture();
+  t.after(f.cleanup);
+  assert.equal(f.run().status, 0);
+  const checkout = join(f.state, "checkout");
+  const candidate = join(f.state, "refresh-candidate");
+  f.git("-C", checkout, "worktree", "add", "--detach", candidate, "HEAD");
+  writeFileSync(join(candidate, "partial-generated-catalog.json"), "{}");
+  const result = f.run({ ZENKAITV_ADULT_FORCE_REFRESH: "1" });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /Remove interrupted temporary catalog worktree/);
+  assert.equal(existsSync(candidate), false);
+  assert.equal(f.git("-C", checkout, "status", "--porcelain"), "");
 });
 
 test("Linux bounds network stages and preserves a failed authentication attempt", { skip: !linux }, () => {

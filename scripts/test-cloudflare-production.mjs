@@ -5,6 +5,30 @@ import { handleGateway, SECURITY_HEADERS } from "../ops/cloudflare/gateway.mjs";
 import { handleProductionGateway } from "../ops/cloudflare/production-gateway.mjs";
 import { INTERNAL_ORIGIN } from "../ops/cloudflare/container-runtime.mjs";
 import { validateProductionEvent, validateProductionDeployment } from "./cloudflare-production-policy.mjs";
+import { waitForPushedVersion } from "./cloudflare-production-docker.mjs";
+
+test("container publishing waits for propagation of its own Worker version without repeating a write", async () => {
+  const id = "abcd1234-0000-4000-8000-000000000000";
+  const reads = [];
+  let now = 0;
+  const pause = async ms => { now += ms; };
+  const read = async path => {
+    reads.push(path);
+    if (path === "deployments") return { success: true, result: { deployments: [
+      { versions: [{ version_id: now ? id : "unrelated" }] }
+    ] } };
+    assert.equal(path, "versions/" + id);
+    return now < 12000 ? { success: false, errors: [{ code: 100146 }] } : { success: true, result: { id } };
+  };
+  assert.equal(await waitForPushedVersion("abcd1234", read, pause, () => now), true);
+  assert.deepEqual(reads, ["deployments", "deployments", ...Array(3).fill("versions/" + id)]);
+  now = 0;
+  assert.equal(await waitForPushedVersion("abcd1234", async () => ({
+    success: true, result: { deployments: [] }
+  }), pause, () => now), false);
+  assert.equal(now, 90000);
+  assert.equal(await waitForPushedVersion("abcd1234", async () => ({ success: false }), pause, () => now), false);
+});
 
 const env = { BACKEND_ORIGIN: INTERNAL_ORIGIN, ASSETS: { fetch: () => new Response("neutral frontend") } };
 const options = { containerMedia: true, cache: null, fetchImpl: (_url, init) => {
@@ -82,6 +106,21 @@ test("daily publishing checks current main, skips unchanged snapshots and record
   assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /cache-hit != 'true'/);
   assert.match(workflow, /if: success\(\)/);
+  const integration = workflow.indexOf("npm run cloudflare:containers:prepare && npm run cloudflare:containers:integration");
+  const productionSnapshot = workflow.indexOf("npm run cloudflare:production:prepare && npm run cloudflare:production:dry-run");
+  const deploy = workflow.indexOf("run: npm run cloudflare:production:deploy");
+  assert.ok(integration > 0 && integration < productionSnapshot && productionSnapshot < deploy,
+    "Staging integration must retain its noindex assets; rebuild production assets before publishing");
   assert.ok(workflow.indexOf("check-cloudflare-hosted-readiness.mjs production") < workflow.indexOf("actions/cache/save@"));
   assert.doesNotMatch(workflow, /contents: write|pull_request|download-artifact|head_sha|ref: \$\{/);
+});
+
+test("catalog updates skip legacy Vercel hooks only while Cloudflare production is enabled", () => {
+  for (const file of ["scrape-catalog.yml", "refresh-latest-artwork.yml", "refresh-adult-catalog.yml"]) {
+    const workflow = readFileSync(".github/workflows/" + file, "utf8");
+    const hook = workflow.slice(workflow.search(/- name: Trigger (?:configured )?Vercel deploy hook/));
+    assert.match(hook, /if: steps\.commit-catalog\.outputs\.changes_detected == 'true' && vars\.CLOUDFLARE_PRODUCTION_ENABLED != 'true'/);
+    assert.match(hook, /secrets\.VERCEL_DEPLOY_HOOK_URL/);
+    assert.match(hook, /curl .*\"\$VERCEL_DEPLOY_HOOK_URL\"/);
+  }
 });
