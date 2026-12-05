@@ -1434,3 +1434,47 @@ test("TMDB TV treats a missing upstream id as a cacheable result", async () => {
   assert.equal(second.body.cached, true);
   assert.equal(second.body.notFound, true);
 });
+
+test("adult detail and Play share one lookup and a failed lookup can be retried", async () => {
+  const show = { id: "fixture", episodes: [] };
+  let calls = 0, finish, reject;
+  const c = vm.createContext({
+    state: { shows: [show] }, adultDetailFlights: new WeakMap(),
+    AdultSourceRegistry: { get: () => ({ getDetails() {
+      calls++;
+      return new Promise((resolve, fail) => { finish = resolve; reject = fail; });
+    } }) },
+    isolateAdultSourceMetadata() {}, hydrateAdultCinematicArtwork: async () => {}
+  });
+  vm.runInContext(section(client, "async function hydrateAdultShowDetails(", "function syncAdultModeChrome("), c);
+  const load = () => c.hydrateAdultShowDetails(show);
+  const pending = [load(), load()];
+  assert.equal(calls, 1);
+  reject(new Error("temporary fixture failure"));
+  assert.ok((await Promise.allSettled(pending)).every(r => r.status === "rejected"));
+  const retry = load();
+  assert.equal(calls, 2);
+  finish({ episodes: [] });
+  assert.equal(await retry, show);
+  assert.equal(await load(), show);
+  assert.equal(calls, 2);
+});
+
+test("adult episode list builds screenshot groups only when Gallery is opened", () => {
+  const groups = section(client, "const adultEpisodeGalleryGroups", "// Chunking/pagination");
+  let visited = 0;
+  const c = vm.createContext({
+    isAdultDetailShow: true, show: {},
+    seasons: [{ season: 1, episodes: Array.from({ length: 24 }, () => ({
+      screenshots: Array(8).fill("fixture.png")
+    })) }],
+    getSeasonDisplayTitle: () => "Season 1",
+    episodeEntryTitle() { visited++; return "Fixture"; }
+  });
+  const count = tab => vm.runInContext('(() => { const tab = "' + tab + '"; ' + groups +
+    'return adultEpisodeGalleryGroups.flatMap(g => g.screenshots).length; })()', c);
+  assert.equal(count("episodes"), 0);
+  assert.equal(visited, 0);
+  assert.equal(count("gallery"), 192);
+  assert.equal(visited, 24);
+});

@@ -771,7 +771,7 @@ test("HLS verification retries one temporary fragment failure within its origina
     if (url.endsWith("second.ts") && count === 1) return new Response(null, {
       status: 502, headers: { "Retry-After": "0" }
     });
-    return new Response(new Uint8Array(512), { headers: { "Content-Type": "video/mp2t" } });
+    return new Response(new Uint8Array(512).fill(0x47), { headers: { "Content-Type": "video/mp2t" } });
   });
   assert.equal(await sandbox.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, {
     retry: { used: false }, timeoutMs: 1500
@@ -878,7 +878,7 @@ test("readiness: a healthy HLS playlist still verifies two real fragments", asyn
     calls.push(url);
     return url.endsWith("m3u8")
       ? new Response("#EXTM3U\n#EXTINF:6,\nfirst.ts\n#EXTINF:6,\nsecond.ts\n#EXT-X-ENDLIST\n")
-      : new Response(new Uint8Array(64 * 1024), { headers: { "Content-Type": "video/mp2t" } });
+      : new Response(new Uint8Array(64 * 1024).fill(0x47), { headers: { "Content-Type": "video/mp2t" } });
   });
   assert.equal(await sandbox.probeHlsManifest("https://cdn.test/episode.m3u8"), true);
   assert.deepEqual(calls, ["https://cdn.test/episode.m3u8", "https://cdn.test/first.ts", "https://cdn.test/second.ts"]);
@@ -2384,7 +2384,7 @@ test("7f5. every selected source proves media and progressive mirrors prove cont
   assert.match(clientSource, /requiresSustainedProbe\s*=\s*\/\(\?:mp4upload\|yourupload\|youupload\|streamtape\)/);
   assert.match(clientSource, /rangeEnd\s*=\s*rangeStart \+ rangeSize - 1/);
   assert.match(clientSource, /reader\.read\(\)/);
-  assert.match(clientSource, /minimumBytes\s*=\s*requiresSustainedProbe\s*\?\s*128\s*\*\s*1024\s*:\s*32\s*\*\s*1024/);
+  assert.match(clientSource, /requiresSustainedProbe && receivedBytes < rangeSize/);
   assert.match(clientSource, /bytesPerSecond\s*>=\s*96\s*\*\s*1024/);
   assert.match(clientSource, /rangeStart:\s*1024 \* 1024/);
   assert.match(clientSource, /Promise\.all\(\[firstProbe, continuationProbe\]\)/);
@@ -2420,7 +2420,7 @@ test("7f5b. HLS verification warms the segment used by a resumed episode", () =>
   assert.match(clientSource, /startTime:\s*Math\.max\(0, Number\(getResumePosition\(episode\)\)/);
   assert.match(clientSource, /cacheCompleteSegment\s*\?\s*\{\}\s*:\s*\{ Range:/);
   assert.match(clientSource, /maxCachedSegmentBytes\s*=\s*12 \* 1024 \* 1024/);
-  assert.match(clientSource, /if \(!streamEnded\) await reader\?\.cancel/);
+  assert.match(clientSource, /if \(!streamEnded\) reader\?\.cancel/);
 });
 
 test("7f6. VOE VOD fragments use a short shared CDN cache", () => {
@@ -4505,4 +4505,41 @@ test("a verified primary releases Play during the backup window", async () => {
     finishBackup(backup);
     await run;
   }
+});
+
+test("a backup discovered while late primary fragments are being verified still gets checked", async () => {
+  let now = 0;
+  const timers = [];
+  const checked = [];
+  let completeDiscovery, failPrimary;
+  const discovery = new Promise(resolve => { completeDiscovery = resolve; });
+  const primary = { id: "primary" };
+  const backup = { id: "backup" };
+  const episode = { sourceOptions: [] };
+  const sandbox = sourceRaceContext({
+    Date: { now: () => now },
+    wait: ms => new Promise(resolve => timers.push({ ms, resolve })),
+    attachPlaybackFailureFallbacks: () => discovery,
+    verifyReliablePlaybackCandidate: async (_ep, source) => {
+      checked.push(source.id);
+      if (source === primary) return new Promise(resolve => { failPrimary = resolve; });
+      return source;
+    }
+  });
+  const result = sandbox.prepareReliablePlaybackSource({}, episode, { timeoutMs: 14000, pendingDiscovery: discovery });
+  await new Promise(setImmediate);
+  timers.find(t => t.ms === 2800).resolve();
+  await new Promise(setImmediate);
+  now = 8460;
+  episode.sourceOptions.push(primary);
+  timers.find(t => t.ms === 250).resolve();
+  await new Promise(setImmediate);
+  now = 9373;
+  episode.sourceOptions.push(backup);
+  completeDiscovery();
+  await new Promise(setImmediate);
+  now = 11000;
+  failPrimary(null);
+  assert.equal((await result)?.id, "backup");
+  assert.deepEqual(checked, ["primary", "backup"]);
 });

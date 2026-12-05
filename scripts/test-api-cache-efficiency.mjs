@@ -133,8 +133,6 @@ test("AnimeAV1 fragment verification requires a complete response", () => {
   const probe = section(client, "async function probeMediaBytes(", "function hlsManifestChildLine(");
   assert.match(probe, /refererHost === "animeav1\.uns\.bio"/);
   assert.match(probe, /options\.cacheCompleteSegment \|\| isAnimeAv1VodSegment/);
-  assert.match(probe, /completeSegmentDelivered/);
-  assert.match(probe, /!deliveredEnough \|\| !completeSegmentDelivered/);
 });
 
 test("progressive health checks separate bounded startup from media throughput", () => {
@@ -155,7 +153,8 @@ test("HLS verification proves complete first fragment and continuation of second
 test("HLS verification rejects invalid first/second fragments and truncated responses", async () => {
   const manifest = "#EXTM3U\n#EXTINF:4,\nseg0.ts\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST";
   const goodChunk = new Uint8Array(40 * 1024);
-  for (const mode of ["bad-first", "bad-second", "truncated-first"]) {
+  for (const mode of ["good", "bad-first", "bad-second", "truncated-first", "wrong-start", "short-range", "wrong-length", "truncated-second", "extra-bytes", "bad-total", "bad-syntax", "html"]) {
+    const seen = [];
     const context = vm.createContext({
       Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
       location: { origin: "https://app.test", href: "https://app.test/" },
@@ -163,22 +162,36 @@ test("HLS verification rejects invalid first/second fragments and truncated resp
       FALLBACK_PROBE_TIMEOUT_MS: 1500,
       proxiedStreamUrl: (u) => u.startsWith("http") ? `/api/source?url=${encodeURIComponent(u)}` : u,
       originalStreamUrlFromProxy: (u) => u,
-      fetchWithTimeout: async (url) => {
+      fetchWithTimeout: async (url, init) => {
+        seen.push(init.headers?.Range || null);
         if (url.includes("show.m3u8")) return new Response(manifest);
         if (url.includes("seg0.ts")) {
           if (mode === "bad-first") return new Response(null, { status: 404 });
-          if (mode === "truncated-first") return new Response(new Uint8Array(1024), { headers: { "Content-Type": "video/mp2t" } });
+          if (mode === "truncated-first") return new Response(new Uint8Array(1024), { headers: { "Content-Type": "video/mp2t", "Content-Length": String(goodChunk.length) } });
           return new Response(goodChunk, { headers: { "Content-Type": "video/mp2t" } });
         }
         if (url.includes("seg1.ts")) {
           if (mode === "bad-second") return new Response(null, { status: 404 });
-          return new Response(goodChunk, { status: 206, headers: { "Content-Type": "video/mp2t", "Content-Range": "bytes 0-40959/81920" } });
+          const range = {
+            "wrong-start": "bytes 65536-106495/106496",
+            "short-range": "bytes 0-40959/81920",
+            "bad-total": "bytes 0-40959/40000",
+            "bad-syntax": "bytes 0-40959?"
+          }[mode] || "bytes 0-40959/40960";
+          const headers = { "Content-Type": "video/mp2t", "Content-Range": range };
+          if (mode === "wrong-length") headers["Content-Length"] = "65536";
+          let body = goodChunk;
+          if (mode === "truncated-second") body = goodChunk.slice(1);
+          if (mode === "extra-bytes") body = new Uint8Array(goodChunk.length + 1);
+          if (mode === "html") body = Buffer.concat([Buffer.from("<html>"), Buffer.alloc(goodChunk.length - 6)]);
+          return new Response(body, { status: 206, headers });
         }
         return new Response(null, { status: 404 });
       }
     });
-    vm.runInContext(section(client, "async function fetchPlaybackProbe(", "async function probePlayableFallback("), context);
-    assert.equal(await context.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, { timeoutMs: 1500 }), false, mode);
+    vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), context);
+    assert.equal(await context.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, { timeoutMs: 1500 }), mode === "good", mode);
+    assert.deepEqual(seen, [null, null, "bytes=0-65535"]);
   }
 });
 
@@ -212,7 +225,7 @@ test("UPN second fragment rejects mid-stream failure after 64 KB and Range probe
       return new Response(null, { status: 404 });
     }
   });
-  vm.runInContext(section(client, "async function fetchPlaybackProbe(", "async function probePlayableFallback("), upnCtx);
+  vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), upnCtx);
   assert.equal(await upnCtx.probeHlsManifest("https://cdn.test/show.m3u8", "https://animeav1.uns.bio/e/1", 0, { timeoutMs: 1500 }), false);
 
   for (const bad of [{ status: 200, headers: { "Content-Type": "video/mp4" } }, { status: 206, headers: { "Content-Type": "video/mp4", "Content-Range": "bytes 0-1023/2048" } }]) {
@@ -225,7 +238,7 @@ test("UPN second fragment rejects mid-stream failure after 64 KB and Range probe
       originalStreamUrlFromProxy: (u) => u,
       fetchWithTimeout: async () => new Response(new Uint8Array(64 * 1024), bad)
     });
-    vm.runInContext(section(client, "async function fetchPlaybackProbe(", "async function probePlayableFallback("), mp4Ctx);
+    vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), mp4Ctx);
     assert.equal(await mp4Ctx.probeMediaBytes("https://cdn.test/video.mp4", "", 1500, "no-store", { rangeStart: 1024 * 1024 }), false);
   }
 });

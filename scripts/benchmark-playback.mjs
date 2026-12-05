@@ -20,7 +20,10 @@ for (let round = 0; round < 20; round++) {
 const observeSeconds = Number(process.env.BENCH_OBSERVE_SECONDS || 2);
 if (!Number.isFinite(observeSeconds) || observeSeconds < 2 || observeSeconds > 360) throw new Error("Observation must be between 2 and 360 seconds");
 const failPrimary = process.env.BENCH_FAIL_PRIMARY === "1";
-if (failPrimary && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
+const slowPrimary = process.env.BENCH_SLOW_PRIMARY === "1";
+const mobile = process.env.BENCH_MOBILE === "1";
+if (failPrimary && slowPrimary) throw new Error("Select only one primary-provider fault");
+if ((failPrimary || slowPrimary) && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
   throw new Error("Controlled provider failure requires isolated staging");
 }
 const file = process.argv[2];
@@ -33,7 +36,10 @@ try {
     if (process.env.BENCH_TITLE && slug !== process.env.BENCH_TITLE) continue;
     if (index >= Number(process.env.BENCH_LIMIT || cases.length)) break;
     if (completed.some(r => r.index === index && r.slug === slug && r.ep === ep)) continue;
-    const ctx = await browser.newContext(failPrimary ? { serviceWorkers: "block" } : {});
+    const ctx = await browser.newContext({
+      ...(failPrimary || slowPrimary ? { serviceWorkers: "block" } : {}),
+      ...(mobile ? { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } } : {})
+    });
     const page = await ctx.newPage();
     const row = { index, slug, ep, utc: new Date().toISOString(), origin, isolatedProvider: provider || null, readiness: [], providers: [], media: [], errors: 0, seeks: [], playback: false };
     if (failPrimary) {
@@ -42,6 +48,17 @@ try {
         row.injectedPrimaryFailures++;
         return route.fulfill({ status: 503, headers: { "content-type": "application/json", "retry-after": "10" },
           body: JSON.stringify({ ok: false, unavailable: true }) });
+      });
+    }
+    if (mobile) row.mobileViewport = true;
+    if (slowPrimary) {
+      row.delayedPrimary = [];
+      await ctx.route(origin + "/api/animeav1/sources?*", async route => {
+        const started = performance.now();
+        const response = await route.fetch({ maxRetries: 0 });
+        await new Promise(resolveDelay => setTimeout(resolveDelay, Math.max(0, 8460 - (performance.now() - started))));
+        row.delayedPrimary.push({ status: response.status(), elapsedMs: Math.round(performance.now() - started) });
+        try { await route.fulfill({ response }); } finally { await response.dispose(); }
       });
     }
     if (process.env.BENCH_DIST) {
