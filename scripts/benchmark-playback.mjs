@@ -242,6 +242,7 @@ try {
           }
         }
       } catch { row.traceIncomplete = true; }
+      if (slowPrimary) await ctx.unrouteAll({ behavior: "wait" });
       await ctx.close();
     }
     row.click = click;

@@ -165,3 +165,25 @@ Per-trial times below are seconds. All 20 trials rendered, passed forward and ba
 **Release decision — category 3, blocked by demonstrated reliability issues.** Candidate C missed the mandatory 70/70 warm frame gate and accepts a misaligned partial response. The staging-only production-sized tests qualify timing and recovery behavior for this sample. They do not authorize a performance exception. Correct the partial response contract and reproduce the slow-provider cancellation case before reconsidering release. Repeat the paired regression and real idle-start qualification on the corrected release.
 
 At the closing production check, both hostnames still returned HTTP 200 with v1049 assets. Independent [main publishing](https://github.com/JSolanoDev/AnimeTV/actions/runs/47437247925) continued during the qualification interval. The final read-only production snapshot was Worker `b216e46e-bc2f-45e8-aad8-739f859c5648` at 100% and production image `sha256:9ba6cfde15c8cf68088364a045005029cbe4b10b2bbec560ba6b10e7287e3085`, cap one. Reconfirm this pair before any future approved rollout. The staging Worker still served the separately deployed Candidate C tree. Sanitized per-attempt evidence and lifecycle snapshots are in the local `.cache/v1051-dec04-cold-*.jsonl` and `.cache/v1051-dec04-cold-proof.jsonl`.
+
+## v1052 staging qualification
+
+The staged application is commit `39378d27eb03eec1f01ace72d4b9e03b93ddcf60`. Promotion `4c363c4cc4a4a88e24452570f503b643fc09e55e` has the same tree. The hosted client SHA-256 is `c3cffb5fb5ebd4b944ee59f4cc7a9d01d1cf21774e348a5634a4f8a0cd073eb5`. Both production hosts served v1049 on December 5. [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47482698367), [Docker integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47482698366) and [staging readiness](https://github.com/JSolanoDev/AnimeTV/actions/runs/47482711363) passed.
+
+Candidate C accepted byte 65536 when it requested byte zero. The new verifier checks the interval, total size, actual body length, time limit and EOF. A complete HLS segment can satisfy an ignored zero-based range. Nonzero progressive seeks require a matching partial response. The first fragment uses no Range header. UPN requires complete fragments.
+
+A deterministic replay exposed a discovery race. When a backup arrived during the primary fragment check, the verifier could return without checking the new source. It now takes a final snapshot and gives an untested backup one bounded verification window. The 850 ms head start and 3000 ms fast pass are unchanged. Historical network timings establish the sequence but cannot identify every abort's owner.
+
+### Controlled Chrome tests
+
+The neutral 32-second fixture exercises the built client and player. The combined replay delivers the primary after 8460 ms and the backup after 9373 ms, delays the manifest by 989 ms and interrupts the primary fragment. The backup rendered and presented frames after seeking to 12 and 2 seconds. Other cases covered a slow healthy primary, delayed readiness, bad ranges, truncation, complete HTTP 200 segments, failed first fragments, cancellation and switching episodes. When all media failed, the error UI offered Retry and recovered on the same page.
+
+Simultaneous adult detail and Play calls now share one lookup. The Episodes tab defers gallery construction until Gallery opens. The 24-episode fixture avoided building 192 hidden thumbnails. Desktop and mobile-sized Chrome each presented the neutral clip and both seeks. These checks exercise the adult UI and player. Physical Android, Chromecast and live adult-provider availability were outside this sample.
+
+Build the static client and run `node scripts/test-playback-recovery-browser.mjs` with Chrome, Playwright and ffmpeg. Set `PLAYWRIGHT_MODULE` and `FFMPEG_PATH` when needed.
+
+### Hosted qualification
+
+The first delayed-provider trial received four marked readiness 503s and timed out before discovery. The second received the delayed primary after 8474 ms, rendered after 9631 ms and passed both seeks. The runner now waits for intercepted requests before closing the context. Paired trials use normal service workers and provider requests.
+
+Production promotion is pending qualification. The v1049 rollback procedure remains recorded above.
