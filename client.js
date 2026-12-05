@@ -30,6 +30,7 @@ function installAdBlockGuards() {
 let anipubCatalogCache = readResponseCache("anipub-full-catalog", CATALOG_CACHE_TTL);
 let anipubCatalogLoadingPromise = null;
 let adultCatalogLoadingPromise = null;
+const adultDetailFlights = new WeakMap();
 let adultCatalogLoadedAt = 0;
 const anipubEpisodesCache = new Map();
 if (!localStorage.getItem(LANGUAGE_PREFERENCES_KEY)) setDefaultLanguage("japanese", "spanish");
@@ -2864,7 +2865,15 @@ async function loadAdultCatalog(force = false) {
 }
 
 async function hydrateAdultShowDetails(show) {
-  if (!show || show.adultDetailsLoaded || typeof AdultSourceRegistry === "undefined") return show;
+  if (!show || typeof AdultSourceRegistry === "undefined") return show;
+  if (adultDetailFlights.has(show)) return adultDetailFlights.get(show);
+  if (show.adultDetailsLoaded) return show;
+  const flight = loadAdultShowDetails(show).finally(() => adultDetailFlights.delete(show));
+  adultDetailFlights.set(show, flight);
+  return flight;
+}
+
+async function loadAdultShowDetails(show) {
   isolateAdultSourceMetadata(show);
   const adapter = AdultSourceRegistry.get();
   const details = await adapter.getDetails(show.adultId || show.slug || show.id);
@@ -5116,7 +5125,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1050";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1052";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -12954,7 +12963,7 @@ function renderEpisodeList(show, options = {}) {
     ? (state.activeDetailTab === "gallery" ? "gallery" : "episodes")
     : (state.activeDetailTab === "seasons" ? "seasons" : "episodes");
   const cardSeasons = franchiseList.length ? franchiseList : seasons;
-  const adultEpisodeGalleryGroups = isAdultDetailShow
+  const adultEpisodeGalleryGroups = isAdultDetailShow && tab === "gallery"
     ? seasons.flatMap((season, seasonIndex) => {
         const seasonLabel = getSeasonDisplayTitle(show, season) || season.title || `Season ${season?.season || seasonIndex + 1}`;
         return (season?.episodes || []).map((episode, episodeIndex) => {
@@ -21018,55 +21027,80 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
       await response.body?.cancel().catch(() => {});
       return false;
     }
-    const acceptedType = /^(video|audio)\//.test(contentType)
-      || /application\/(?:octet-stream|mp4)/.test(contentType)
-      || /video|audio|octet-stream|mp4/i.test(contentRange);
-    const acceptedUrl = /\.(?:mp4|m4v|webm|mov|ts|m4s|aac)(?:$|[?#])/i.test(originalStreamUrlFromProxy(url));
-    const plausible = response.ok
-      && !contentType.includes("text/html")
-      && (acceptedType || Boolean(contentRange) || acceptedUrl);
-    const deliveredRangeStart = contentRange.match(/^bytes\s+(\d+)-/i)?.[1];
-    const continuationMatches = !rangeStart || (
-      response.status === 206 && Number(deliveredRangeStart) === rangeStart
-    );
-    if (!plausible || !continuationMatches || !response.body?.getReader) {
-      await response.body?.cancel().catch(() => {});
+    const acceptedType = /^(?:video|audio)\//.test(contentType)
+      || /^application\/(?:octet-stream|mp4)\b/.test(contentType);
+    const mediaPath = /\.(?:mp4|m4v|webm|mov|ts|m4s|aac)$/i.test(originalPath) || isAnimeAv1VodSegment;
+    const declared = response.headers.get("content-length");
+    const length = declared === null ? null : Number(declared);
+    const encoded = !/^(?:identity)?$/i.test(response.headers.get("content-encoding") || "");
+    let valid = acceptedType || (!contentType && mediaPath);
+    let expectedBytes = encoded ? null : length;
+    if (declared !== null && (!/^\d+$/.test(declared) || !Number.isSafeInteger(length))) valid = false;
+    if (response.status === 206) {
+      const match = /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange);
+      const start = Number(match?.[1]);
+      const end = Number(match?.[2]);
+      const total = match?.[3] === "*" ? null : Number(match?.[3]);
+      expectedBytes = end - start + 1;
+      valid &&= !encoded && Number.isSafeInteger(start) && Number.isSafeInteger(end)
+        && start === rangeStart && end >= start && Number.isSafeInteger(expectedBytes)
+        && (total === null || (Number.isSafeInteger(total) && total > end))
+        && (cacheCompleteSegment ? total === end + 1 : end === Math.min(rangeEnd, (total ?? Infinity) - 1))
+        && (length === null || length === expectedBytes);
+    } else {
+      // A server may send the whole HLS segment despite the zero-based Range.
+      // Consume that bounded representation to EOF. It cannot prove a progressive seek.
+      valid &&= response.status === 200 && !contentRange && rangeStart === 0
+        && (cacheCompleteSegment || options.allowFullSegment === true);
+    }
+    if (!valid || expectedBytes > readLimit || !response.body?.getReader) {
+      response.body?.cancel().catch(() => {});
       return false;
     }
 
-    // Waiting only for response headers lets a stalled host look healthy. Read
-    // enough body data to prove the server is actually delivering media before
-    // giving it to the player. The request remains bounded and is cancelled as
-    // soon as a small sample arrives.
     reader = response.body.getReader();
     const bodyStartedAt = Date.now();
-    const minimumBytes = requiresSustainedProbe ? 128 * 1024 : 32 * 1024;
+    const remainingMs = Math.max(0, timeoutMs - (Date.now() - startedAt));
+    if (!remainingMs) return false;
     let receivedBytes = 0;
-    while (
-      !streamEnded
-      && (
-        receivedBytes < minimumBytes
-        || (cacheCompleteSegment && receivedBytes < readLimit)
-      )
-    ) {
-      const remainingMs = Math.max(0, timeoutMs - (Date.now() - startedAt));
-      if (remainingMs < 50) break;
-      let timeoutId = 0;
-      const chunk = await Promise.race([
-        reader.read(),
-        new Promise((resolve) => {
-          timeoutId = window.setTimeout(() => resolve(null), remainingMs);
-        })
+    const prefix = new Uint8Array(64);
+    let prefixLength = 0;
+    const readBody = async () => {
+      while (true) {
+        const { done, value } = await reader.read();
+        streamEnded = done;
+        if (done) return receivedBytes > 0 && (expectedBytes === null || receivedBytes === expectedBytes);
+        if (!value?.byteLength) continue;
+        if (!rangeStart && prefixLength < prefix.length) {
+          const part = value.subarray(0, prefix.length - prefixLength);
+          prefix.set(part, prefixLength);
+          prefixLength += part.length;
+        }
+        receivedBytes += value.byteLength;
+        if (receivedBytes > readLimit || (expectedBytes !== null && receivedBytes > expectedBytes)) return false;
+      }
+    };
+    let timer;
+    try {
+      const complete = await Promise.race([
+        readBody(),
+        new Promise(resolve => { timer = window.setTimeout(() => resolve(false), remainingMs); })
       ]);
-      if (timeoutId) window.clearTimeout(timeoutId);
-      if (!chunk) break;
-      streamEnded = Boolean(chunk.done);
-      receivedBytes += Number(chunk.value?.byteLength || 0);
+      if (!complete || (requiresSustainedProbe && receivedBytes < rangeSize)) return false;
+    } finally {
+      window.clearTimeout(timer);
     }
-    const deliveredEnough = receivedBytes >= minimumBytes || (!requiresSustainedProbe && streamEnded && receivedBytes > 0);
-    const completeSegmentDelivered = !cacheCompleteSegment
-      || streamEnded;
-    if (!deliveredEnough || !completeSegmentDelivered) return false;
+    const signature = String.fromCharCode(...prefix.subarray(0, prefixLength));
+    if (/^\s*(?:<!doctype|<html|<\?xml|#EXTM3U|\{\s*"|\[\s*\{)/i.test(signature)) return false;
+    if (response.status === 200 && !cacheCompleteSegment) {
+      // An ignored range is useful only as an entire identifiable HLS segment.
+      // AES-128 HLS has no cleartext signature and must end on a block boundary.
+      const isSegment = prefix[0] === 0x47 || /^(?:ID3|OggS)/.test(signature)
+        || /^(?:ftyp|styp|moof|sidx|mdat|emsg|free)$/.test(signature.slice(4, 8))
+        || (prefix[0] === 0xff && (prefix[1] & 0xf0) === 0xf0)
+        || (prefix[0] === 0x0b && prefix[1] === 0x77);
+      if (!isSegment && !(options.encryptedSegment && receivedBytes % 16 === 0)) return false;
+    }
     if (!requiresSustainedProbe) return true;
     // Startup latency is already bounded by timeoutMs. Measure sustained media
     // delivery from the first response body instead, so a short resolver/CDN
@@ -21076,7 +21110,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
   } catch {
     return false;
   } finally {
-    if (!streamEnded) await reader?.cancel().catch(() => {});
+    if (!streamEnded) reader?.cancel().catch(() => {});
   }
 }
 
@@ -21156,7 +21190,11 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       // used by hls.js and warms the cache for immediate frame 1. The second
       // remains a 64 KB continuation check except for AnimeAV1 UPN, whose
       // media policy in probeMediaBytes still verifies every full fragment.
-      { cacheCompleteSegment: index === 0, retry: options.retry, priority: options.prefetchSegment ? "high" : "auto" }
+      {
+        cacheCompleteSegment: index === 0, allowFullSegment: true,
+        encryptedSegment: /^#EXT-X-KEY:METHOD=AES-128[,\r\n]/m.test(manifest),
+        retry: options.retry, priority: options.prefetchSegment ? "high" : "auto"
+      }
     ));
     // The decoder also needs the initialization section of fragmented MP4.
     // Let the player reuse that small file while the media checks are in flight.
@@ -21898,7 +21936,15 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
         const tickMs = Math.min(250, Math.max(0, lateDiscoveryDeadline - Date.now()));
         await Promise.race([completion, wait(tickMs)]);
         verifiedBackup = await verifyAvailableCandidates();
-        if (backupComplete) break;
+        if (backupComplete) {
+          // Discovery can finish while verifyAvailableCandidates() is reading
+          // another provider's fragments. Its snapshot predates that arrival.
+          if (!verifiedBackup && collectCandidates().length) {
+            if (!softFailures) deadlineAt = Math.max(deadlineAt, Date.now() + RELIABLE_PLAYBACK_PRIMARY_PROBE_MS);
+            verifiedBackup = await verifyAvailableCandidates();
+          }
+          break;
+        }
       }
     }
 
@@ -24890,7 +24936,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1050");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1052");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

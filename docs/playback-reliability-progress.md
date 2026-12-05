@@ -84,3 +84,84 @@ Both production hostnames returned HTTP 200 with v1049 assets and reported ready
 - Added UPN post-64 KB failure and ignored/mismatched `Range` regression tests in `scripts/test-api-cache-efficiency.mjs` (88/88 passed); `scripts/test-cold-start-e2e.mjs` passed **24/24** simulated cold starts (`min 1.122 s`, `median 3.341 s`, `max 11.161 s`).
 - Candidate D note: `seg0` must remain a complete no-Range download in `probeHlsManifest` to satisfy AnimeAV1's CDN policy and avoid duplicate 1.55–1.68 MB transfers between parent validation and the player iframe.
 - Release gate status: median (`1.785 s <= 2 s`), rendered frames (`70/70`), seeks (`140/140`), page errors (`0`), 60 s sustained playback (`0` stalls), cold-start simulation (`24/24`), and Linux CI/container integration all pass. Warm P95 (`3.688 s` vs `<= 3 s`) and `<= 2 s` share (`58.6%` vs `>= 80%`) remain gated by upstream `seg0` transfer (`1.55–1.68 MB`) and uncached `other10` provider lookups (`P95 1.383 s`). Production remains on `v1049` pending explicit approval or isolated staging deployment.
+
+## December 4 hosted Candidate C qualification
+
+Candidate `a331d6f306baca9076d0b9f49fa485dee9c6f017` passed [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47272859881) and [Docker integration and staging dry run](https://github.com/JSolanoDev/AnimeTV/actions/runs/47272859754). Staging promotion `bf008e4ac30718b681548cf490f35c6f3a794eea` preserves the staging branch history and has exactly the candidate's Git tree, `074d2cecdb4b3c3b88de53bf0c39d0ddfb745a87`. The [staging deployment](https://github.com/JSolanoDev/AnimeTV/actions/runs/47335313835) passed its Linux, Docker, dry-run, publication and hosted readiness steps. The live HTML matches after LF normalization, and the client, service worker, player and utility script match the local build hashes. Candidate C at this commit uses asset generation 1050. A future production release needs a unique asset generation if that generation has previously been served there.
+
+| Resource | Staging | Production at start of qualification |
+| --- | --- | --- |
+| Worker | zenkaitv-container-staging | zenkaitv |
+| Worker version at 100% | a29695ba-4439-4104-9d53-7ce27089c768 | ce120bc6-13e3-4e9c-bc36-f1c79431ae3f |
+| Container | zenkai-backend-staging | zenkai-backend-production |
+| Live image SHA-256 | f5b84185dc30aa19245e8adddaceffa7a473eb2715275db1e9cf39c3441fc978 | 816a843ded248dc2c11f6fe2a415f141debd0133893c93a14f7ef7c4bcf570ac |
+| Durable Object instance name | staging-backend-v1 | production-backend-v1 |
+
+The account API confirmed distinct application IDs and Durable Object namespace IDs. Each Worker binds BACKEND to its own class namespace. Staging has its own workers.dev hostname, one basic instance, and a five-minute inactivity timeout. Its config has no production routes or database/storage bindings. Browser checks use fresh unsigned-in sessions. Both production hostnames served v1049 and reported ready. The first post-deploy staging startup 503 followed by HTTP 200 and zero seconds of backend uptime is recorded separately from the idle-start series.
+
+**Qualification finding.** The second HLS fragment probe requests bytes 0–65535 and accepts a 206 response starting at byte 65536. The matching-offset control passed, and a UPN second fragment that failed after 70000 bytes correctly failed validation with both browser requests issued without Range. The existing mismatched-range test covers a progressive MP4 probe with a nonzero requested start. Its negative HLS fixtures also omit manifest parsing helpers from their VM, allowing rejection before the fragment paths are reached. A follow-up should validate the returned offset on a zero-based 206 and test the normal manifest entry point with known-good controls and observed fragment requests. The frozen candidate was qualified as submitted.
+
+**Production rollout plan, conditional on separate approval.** Bring the reviewed application changes from a331d6f onto current main while preserving catalog publishes, record the exact integration SHA, and rerun Linux CI, Docker integration, asset verification and the staging matrix for the resulting release. Capture the then-live production Worker version, image digest and asset hashes immediately before rollout. The approved main-only workflow executes `npm run cloudflare:production:prepare`, `npm run cloudflare:production:dry-run` and `npm run cloudflare:production:deploy` against wrangler.production.json. Validate both hostnames, release hashes, health, container image and real first-frame plus ±10-second seeks on all three mandatory titles. Monitor fresh-session timeouts, warm median, P95 and two-second share alongside marked startup responses and provider failures. Hold on a new first-frame or seek failure; compare matched samples and provider outcomes. For rollback restore the recorded v1049 Worker to 100%, verify its container independently and restore the paired image on the existing production application if needed. Recheck health, assets, playback and seeking. Reconcile main before the next catalog publish so it retains the corrected release.
+
+**Resource estimate.** One running basic instance uses 1 GiB memory and 4 GB disk. At published marginal rates beyond allowances, memory plus disk is about $0.0100 per active hour, plus at most $0.018 per hour of fully used 0.25 vCPU. Twenty five-minute idle tails alone correspond to roughly 1.67 active hours. Tests add playback time, Worker/DO requests and media egress. Actual incremental cost depends on account allowances and active CPU. No keep-alive or scale increase was introduced. [Cloudflare Containers pricing](https://developers.cloudflare.com/containers/platform/pricing/)
+
+### Paired warm Cloudflare results
+
+Fresh Chrome sessions ran sequentially against the actual hosts. Each pair used the same episode and alternated which host went first. Both backends reported ready and at least five seconds of uptime on all 70 attempts per host. Timings are nearest-rank click-to-presented-frame values.
+
+| Environment | Frames | Successful / planned seeks | Page errors | Median | P95 among starts that rendered | Slowest rendered | Within 2 s, all attempts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Candidate C staging | 69/70 | 138/140 | 0 | 1.157 s | 1.969 s | 6.311 s | 66/70 (94.3%) |
+| v1049 production | 70/70 | 140/140 | 0 | 1.110 s | 2.663 s | 7.960 s | 60/70 (85.7%) |
+
+Ranking the staging timeout after all rendered attempts puts P95 at 2.309 s and leaves the maximum a timeout. Both seeks passed on all 69 rendered staging attempts. The missed attempt was Nia E2, with backend uptime 15 s and no marked startup response. AnimeAV1 lookup headers took 8.463 s; the manifest completed 9.575 s after click. Both fragment checks were cancelled before completion. The iframe never presented a frame within the browser deadline. All successful starts on both hosts used AnimeAV1. Independent pipeline traces put median click-to-player-document at 943 ms on staging and 878 ms in production; player-document-to-presentation medians were 212 and 235 ms. The median first HLS fragment was 1.55 MB on Nia and 0.395 MB on FX. On FX the staging gateway typically spent 391 ms awaiting the container response to the first manifest. This includes internal and upstream work. Host placement, cache warmth, provider load and transfer variation limit causal attribution.
+
+Staging recorded 139 partial media responses with status 206 for requests for bytes 0–65535. No UPN media request was identified among these selected playback samples; the UPN request-shape and interrupted-body controls ran separately. Service-worker Resource Timing covered 56/70 attempts per host. Across that coverage the selected first playable fragment was never observed downloading twice. One other repeated network response with the same resource ID and encoded size above 64 KiB occurred per host across startup, observation and seeking. The broader zero-duplicate gate is unproven. No active provider cooldown was observed at teardown in the 56 instrumented warm attempts per host. Sanitized run records are in `.cache/v1051-dec04-stage.jsonl` and `.cache/v1051-dec04-prod.jsonl`. The qualification harness supports a staging-only injected primary failure and extended observation without modifying the deployed application.
+
+### Sustained playback and fallback
+
+On hosted staging, Nia E2, FX E9 and Tetsuryou E7 each advanced 120 seconds, recorded zero waiting events during the observation, then passed both ten-second seeks. First frames arrived at 1.252 s, 1.785 s and 1.498 s respectively. All three selected AnimeAV1 and had zero page exceptions. In a fresh FX E9 session with AnimeNeon as the only enabled provider, a frame was presented at 4.099 s and both seeks passed. This verifies that episode and provider in that session. In a separate staging-only fault test, Chrome intercepted three primary lookup attempts with a synthetic 503. AnimeYT presented a frame at 3.520 s, advanced 120 s without a waiting event, and passed both seeks. That context blocked the service worker for request interception. The teardown snapshot showed no active provider cooldown. [Qualification harness Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47338412968) and [Docker integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47338413133) passed.
+
+### Twenty real Cloudflare cold starts
+
+From 22:31 UTC December 4 to 00:10 UTC December 5, each staging playback trial followed the configured idle lifecycle. Read-only control-plane sampling confirmed an inactive placement with no start timestamp before browser traffic. After each trial the placement was running, and its new start or transition timestamp and fresh backend uptime established a real restart. The placement ID can persist across restarts. The controller waited between trials without sending application keep-alives. Cases rotated Nia E2, FX E9, Tetsuryou E7. All 20 rendered, advanced and passed both seeks (40/40). Zero page exceptions, repeated identical provider lookups or active provider cooldowns at teardown were observed.
+
+| Stage | Median | P95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Detail document request to Worker response headers | 0.170 s | 0.252 s | 0.361 s |
+| First observed backend request to control-plane running transition, approximate | 0.529 s | 0.991 s | 1.160 s |
+| Page navigation to first successful readiness response completion | 2.235 s | 2.715 s | 31.962 s |
+| First successful selected-provider lookup, request to headers | 2.189 s | 2.453 s | 2.650 s |
+| Episode click to presented frame | 4.415 s | 5.282 s | 33.497 s |
+| Page navigation to presented frame | 6.371 s | 7.214 s | 35.146 s |
+
+The running transition uses two clocks and approximates a lifecycle milestone. Cloudflare's internal allocation, image pull and process initialization intervals were unavailable separately. Fifteen of 20 clicks rendered within five seconds. None of the 20 fresh page visits reached a frame in five seconds. Trial 12 recorded the only marked startup 503 in the measured requests. Its health request started 0.283 s after navigation and reached 503 headers 20.322 s later. The next health request began at 30.608 s and completed ready at 31.962 s. Source lookup followed readiness; both seeks succeeded. The remaining 19 trials had one successful health check each.
+
+Per-trial times below are seconds. All 20 trials rendered, passed forward and backward seeking, and recorded zero page errors. The ready column starts at navigation, and lookup measures request-to-headers for the selected provider.
+
+| Trial | Episode | Worker headers | Ready | Lookup | Click to frame | Visit to frame |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Nia E2 | 0.174 | 2.170 | 2.099 | 4.204 | 6.492 |
+| 2 | FX E9 | 0.155 | 2.149 | 2.189 | 4.728 | 6.695 |
+| 3 | Tetsuryou E7 | 0.252 | 2.235 | 2.378 | 5.282 | 7.214 |
+| 4 | Nia E2 | 0.177 | 2.091 | 2.311 | 4.415 | 6.069 |
+| 5 | FX E9 | 0.190 | 2.357 | 2.650 | 5.159 | 6.749 |
+| 6 | Tetsuryou E7 | 0.147 | 2.543 | 2.366 | 4.729 | 6.397 |
+| 7 | Nia E2 | 0.155 | 2.225 | 2.132 | 3.836 | 5.971 |
+| 8 | FX E9 | 0.178 | 2.134 | 2.279 | 4.232 | 6.379 |
+| 9 | Tetsuryou E7 | 0.156 | 2.031 | 2.130 | 3.828 | 5.534 |
+| 10 | Nia E2 | 0.216 | 2.715 | 2.289 | 5.063 | 6.746 |
+| 11 | FX E9 | 0.183 | 1.944 | 2.106 | 3.684 | 5.574 |
+| 12 | Tetsuryou E7 | 0.106 | 31.962 | 1.745 | 33.497 | 35.146 |
+| 13 | Nia E2 | 0.159 | 2.272 | 2.453 | 4.638 | 6.371 |
+| 14 | FX E9 | 0.167 | 2.287 | 2.035 | 3.926 | 5.605 |
+| 15 | Tetsuryou E7 | 0.361 | 2.537 | 2.238 | 4.499 | 6.325 |
+| 16 | Nia E2 | 0.220 | 2.395 | 2.001 | 4.239 | 5.985 |
+| 17 | FX E9 | 0.170 | 2.557 | 2.073 | 4.731 | 6.414 |
+| 18 | Tetsuryou E7 | 0.154 | 2.150 | 2.210 | 4.320 | 5.990 |
+| 19 | Nia E2 | 0.077 | 2.083 | 2.413 | 5.027 | 6.451 |
+| 20 | FX E9 | 0.186 | 2.310 | 1.755 | 3.954 | 5.630 |
+
+**Release decision — category 3, blocked by demonstrated reliability issues.** Candidate C missed the mandatory 70/70 warm frame gate and accepts a misaligned partial response. The staging-only production-sized tests qualify timing and recovery behavior for this sample. They do not authorize a performance exception. Correct the partial response contract and reproduce the slow-provider cancellation case before reconsidering release. Repeat the paired regression and real idle-start qualification on the corrected release.
+
+At the closing production check, both hostnames still returned HTTP 200 with v1049 assets. Independent [main publishing](https://github.com/JSolanoDev/AnimeTV/actions/runs/47437247925) continued during the qualification interval. The final read-only production snapshot was Worker `b216e46e-bc2f-45e8-aad8-739f859c5648` at 100% and production image `sha256:9ba6cfde15c8cf68088364a045005029cbe4b10b2bbec560ba6b10e7287e3085`, cap one. Reconfirm this pair before any future approved rollout. The staging Worker still served the separately deployed Candidate C tree. Sanitized per-attempt evidence and lifecycle snapshots are in the local `.cache/v1051-dec04-cold-*.jsonl` and `.cache/v1051-dec04-cold-proof.jsonl`.

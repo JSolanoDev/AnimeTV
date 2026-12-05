@@ -17,18 +17,50 @@ for (let round = 0; round < 20; round++) {
   cases.push(...mandatory);
   if (round < additional.length) cases.push([additional[round], 1]);
 }
+const observeSeconds = Number(process.env.BENCH_OBSERVE_SECONDS || 2);
+if (!Number.isFinite(observeSeconds) || observeSeconds < 2 || observeSeconds > 360) throw new Error("Observation must be between 2 and 360 seconds");
+const failPrimary = process.env.BENCH_FAIL_PRIMARY === "1";
+const slowPrimary = process.env.BENCH_SLOW_PRIMARY === "1";
+const mobile = process.env.BENCH_MOBILE === "1";
+if (failPrimary && slowPrimary) throw new Error("Select only one primary-provider fault");
+if ((failPrimary || slowPrimary) && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
+  throw new Error("Controlled provider failure requires isolated staging");
+}
 const file = process.argv[2];
 if (!file) throw new Error("Supply a JSONL results file for this release");
 const completed = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   for (const [index, [slug, ep]] of cases.entries()) {
+    if (process.env.BENCH_INDEX !== undefined && index !== Number(process.env.BENCH_INDEX)) continue;
     if (process.env.BENCH_TITLE && slug !== process.env.BENCH_TITLE) continue;
     if (index >= Number(process.env.BENCH_LIMIT || cases.length)) break;
     if (completed.some(r => r.index === index && r.slug === slug && r.ep === ep)) continue;
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({
+      ...(failPrimary || slowPrimary ? { serviceWorkers: "block" } : {}),
+      ...(mobile ? { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } } : {})
+    });
     const page = await ctx.newPage();
     const row = { index, slug, ep, utc: new Date().toISOString(), origin, isolatedProvider: provider || null, readiness: [], providers: [], media: [], errors: 0, seeks: [], playback: false };
+    if (failPrimary) {
+      row.injectedPrimaryFailures = 0;
+      await ctx.route(origin + "/api/animeav1/sources?*", route => {
+        row.injectedPrimaryFailures++;
+        return route.fulfill({ status: 503, headers: { "content-type": "application/json", "retry-after": "10" },
+          body: JSON.stringify({ ok: false, unavailable: true }) });
+      });
+    }
+    if (mobile) row.mobileViewport = true;
+    if (slowPrimary) {
+      row.delayedPrimary = [];
+      await ctx.route(origin + "/api/animeav1/sources?*", async route => {
+        const started = performance.now();
+        const response = await route.fetch({ maxRetries: 0 });
+        await new Promise(resolveDelay => setTimeout(resolveDelay, Math.max(0, 8460 - (performance.now() - started))));
+        row.delayedPrimary.push({ status: response.status(), elapsedMs: Math.round(performance.now() - started) });
+        try { await route.fulfill({ response }); } finally { await response.dispose(); }
+      });
+    }
     if (process.env.BENCH_DIST) {
       // Replace the changed client scripts in this context. All upstream calls, response
       // statuses, media bytes, CSP and player scripts come from the live site.
@@ -69,12 +101,18 @@ try {
       const end = req.timing().responseEnd;
       if (item && end >= 0) item.end = req.timing().startTime + end;
     });
+    row.failedRequests = [];
+    page.on("requestfailed", req => {
+      const url = new URL(req.url());
+      if (url.origin !== origin || !/^\/api\/(?:health$|source$|[^/]+\/sources$)/.test(url.pathname)) return;
+      if (row.failedRequests.length < 64) row.failedRequests.push({ path: url.pathname, reason: req.failure()?.errorText, at: Date.now() });
+    });
     page.on("pageerror", () => row.errors++);
     page.on("response", res => {
       const req = res.request(), url = new URL(res.url());
       if (url.origin !== origin) return;
       const path = url.pathname, t = req.timing(), h = res.headers();
-      const measurement = { path, status: res.status(), start: t.startTime, headersMs: Math.round(t.responseStart), dnsMs: t.domainLookupEnd < 0 ? null : t.domainLookupEnd - t.domainLookupStart, connectMs: t.connectEnd < 0 ? null : t.connectEnd - t.connectStart };
+      const measurement = { path, starting: h["x-zenkai-backend-state"] === "starting", status: res.status(), start: t.startTime, headersMs: Math.round(t.responseStart), dnsMs: t.domainLookupEnd < 0 ? null : t.domainLookupEnd - t.domainLookupStart, connectMs: t.connectEnd < 0 ? null : t.connectEnd - t.connectStart };
       measurements.set(req, measurement);
       if (path === "/api/health") {
         const health = { ...measurement, starting: h["x-zenkai-backend-state"] === "starting" };
@@ -89,13 +127,17 @@ try {
         seen.add(signature);
       }
       if (path === "/api/source" && row.media.length < 24) {
-        const item = { ...measurement, id: idFor(req.url()), type: h["content-type"]?.split(";")[0], redirect: !!req.redirectedFrom() };
+        const item = { ...measurement, id: idFor(req.url()), range: req.headers().range || null, contentRange: h["content-range"] || null,
+          gatewayMs: Number(h["server-timing"]?.match(/(?:^|, ?)[ ]*gateway;dur=([0-9.]+)/)?.[1]) || null,
+          upn: url.searchParams.get("refererHost") === "animeav1.uns.bio", type: h["content-type"]?.split(";")[0], redirect: !!req.redirectedFrom() };
         row.media.push(item);
         measurements.set(req, item);
       }
     });
     try {
-      await page.goto(origin + "/anime/" + slug, { waitUntil: "domcontentloaded", timeout: 30000 });
+      const detail = await page.goto(origin + "/anime/" + slug, { waitUntil: "domcontentloaded", timeout: 30000 });
+      const t = detail?.request().timing();
+      row.document = t ? { start: t.startTime, headersMs: t.responseStart, status: detail.status() } : null;
       const tab = page.locator('#episodeList [data-detail-tab="episodes"]');
       await tab.waitFor({ timeout: 22000 });
       if (await tab.getAttribute("aria-selected") !== "true") await tab.click();
@@ -137,7 +179,7 @@ try {
         return ["animeav1", "animeyt", "animeneon", "tioanime", "jkanime"].find(name => identity.includes(name)) || "unattributed";
       });
       row.validationMs = await page.evaluate(() => window.validation);
-      const observation = await video.evaluate(v => new Promise(resolveObservation => {
+      const observation = await video.evaluate((v, seconds) => new Promise(resolveObservation => {
         const start = performance.now(), position = v.currentTime, before = window.stalls;
         let ticket;
         const finish = advanced => {
@@ -145,13 +187,13 @@ try {
           v.cancelVideoFrameCallback(ticket);
           resolveObservation({ ms: Math.round(performance.now() - start), advanced, waits: window.stalls - before });
         };
-        const timer = setTimeout(() => finish(false), 6000);
+        const timer = setTimeout(() => finish(false), seconds * 1000 + 4000);
         const next = (_, f) => {
-          if (f.mediaTime - position >= 2) finish(true);
+          if (f.mediaTime - position >= seconds) finish(true);
           else ticket = v.requestVideoFrameCallback(next);
         };
         ticket = v.requestVideoFrameCallback(next);
-      }));
+      }), observeSeconds);
       row.observation = observation;
       phase = "seek";
       for (const key of ["ArrowRight", "ArrowLeft"]) {
@@ -177,6 +219,15 @@ try {
       row.resources = [];
       row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);
       try {
+        row.coolingProviders = await page.evaluate(names =>
+          typeof playbackProviderIsCoolingDown === "function" ? names.filter(name => playbackProviderIsCoolingDown(name)) : null, providers);
+        row.workerResources = [];
+        for (const worker of ctx.serviceWorkers()) {
+          if (new URL(worker.url()).origin !== origin) continue;
+          for (const { url, ...entry } of await worker.evaluate(readResourceTimings)) {
+            row.workerResources.push({ ...entry, id: idFor(url) });
+          }
+        }
         for (const frame of page.frames()) {
           const isPlayer = new URL(frame.url()).pathname.startsWith("/player/");
           if (!isPlayer && frame !== page.mainFrame()) continue;
