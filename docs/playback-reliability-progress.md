@@ -117,3 +117,51 @@ Fresh Chrome sessions ran sequentially against the actual hosts. Each pair used 
 Ranking the staging timeout after all rendered attempts puts P95 at 2.309 s and leaves the maximum a timeout. Both seeks passed on all 69 rendered staging attempts. The missed attempt was Nia E2, with backend uptime 15 s and no marked startup response. AnimeAV1 lookup headers took 8.463 s; the manifest completed 9.575 s after click. Both fragment checks were cancelled before completion. The iframe never presented a frame within the browser deadline. All successful starts on both hosts used AnimeAV1. Independent pipeline traces put median click-to-player-document at 943 ms on staging and 878 ms in production; player-document-to-presentation medians were 212 and 235 ms. The median first HLS fragment was 1.55 MB on Nia and 0.395 MB on FX. On FX the staging gateway typically spent 391 ms awaiting the container response to the first manifest. This includes internal and upstream work. Host placement, cache warmth, provider load and transfer variation limit causal attribution.
 
 Staging recorded 139 partial media responses with status 206 for requests for bytes 0–65535. No UPN media request was identified among these selected playback samples; the UPN request-shape and interrupted-body controls ran separately. Service-worker Resource Timing covered 56/70 attempts per host. Across that coverage the selected first playable fragment was never observed downloading twice. One other repeated network response with the same resource ID and encoded size above 64 KiB occurred per host across startup, observation and seeking. The broader zero-duplicate gate is unproven. No active provider cooldown was observed at teardown in the 56 instrumented warm attempts per host. Sanitized run records are in `.cache/v1051-dec04-stage.jsonl` and `.cache/v1051-dec04-prod.jsonl`. The qualification harness supports a staging-only injected primary failure and extended observation without modifying the deployed application.
+
+### Sustained playback and fallback
+
+On hosted staging, Nia E2, FX E9 and Tetsuryou E7 each advanced 120 seconds, recorded zero waiting events during the observation, then passed both ten-second seeks. First frames arrived at 1.252 s, 1.785 s and 1.498 s respectively. All three selected AnimeAV1 and had zero page exceptions. In a fresh FX E9 session with AnimeNeon as the only enabled provider, a frame was presented at 4.099 s and both seeks passed. This verifies that episode and provider in that session. In a separate staging-only fault test, Chrome intercepted three primary lookup attempts with a synthetic 503. AnimeYT presented a frame at 3.520 s, advanced 120 s without a waiting event, and passed both seeks. That context blocked the service worker for request interception. The teardown snapshot showed no active provider cooldown. [Qualification harness Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47338412968) and [Docker integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47338413133) passed.
+
+### Twenty real Cloudflare cold starts
+
+From 22:31 UTC December 4 to 00:10 UTC December 5, each staging playback trial followed the configured idle lifecycle. Read-only control-plane sampling confirmed an inactive placement with no start timestamp before browser traffic. After each trial the placement was running, and its new start or transition timestamp and fresh backend uptime established a real restart. The placement ID can persist across restarts. The controller waited between trials without sending application keep-alives. Cases rotated Nia E2, FX E9, Tetsuryou E7. All 20 rendered, advanced and passed both seeks (40/40). Zero page exceptions, repeated identical provider lookups or active provider cooldowns at teardown were observed.
+
+| Stage | Median | P95 | Maximum |
+| --- | ---: | ---: | ---: |
+| Detail document request to Worker response headers | 0.170 s | 0.252 s | 0.361 s |
+| First observed backend request to control-plane running transition, approximate | 0.529 s | 0.991 s | 1.160 s |
+| Page navigation to first successful readiness response completion | 2.235 s | 2.715 s | 31.962 s |
+| First successful selected-provider lookup, request to headers | 2.189 s | 2.453 s | 2.650 s |
+| Episode click to presented frame | 4.415 s | 5.282 s | 33.497 s |
+| Page navigation to presented frame | 6.371 s | 7.214 s | 35.146 s |
+
+The running transition uses two clocks and approximates a lifecycle milestone. Cloudflare's internal allocation, image pull and process initialization intervals were unavailable separately. Fifteen of 20 clicks rendered within five seconds. None of the 20 fresh page visits reached a frame in five seconds. Trial 12 recorded the only marked startup 503 in the measured requests. Its health request started 0.283 s after navigation and reached 503 headers 20.322 s later. The next health request began at 30.608 s and completed ready at 31.962 s. Source lookup followed readiness; both seeks succeeded. The remaining 19 trials had one successful health check each.
+
+Per-trial times below are seconds. All 20 trials rendered, passed forward and backward seeking, and recorded zero page errors. The ready column starts at navigation, and lookup measures request-to-headers for the selected provider.
+
+| Trial | Episode | Worker headers | Ready | Lookup | Click to frame | Visit to frame |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Nia E2 | 0.174 | 2.170 | 2.099 | 4.204 | 6.492 |
+| 2 | FX E9 | 0.155 | 2.149 | 2.189 | 4.728 | 6.695 |
+| 3 | Tetsuryou E7 | 0.252 | 2.235 | 2.378 | 5.282 | 7.214 |
+| 4 | Nia E2 | 0.177 | 2.091 | 2.311 | 4.415 | 6.069 |
+| 5 | FX E9 | 0.190 | 2.357 | 2.650 | 5.159 | 6.749 |
+| 6 | Tetsuryou E7 | 0.147 | 2.543 | 2.366 | 4.729 | 6.397 |
+| 7 | Nia E2 | 0.155 | 2.225 | 2.132 | 3.836 | 5.971 |
+| 8 | FX E9 | 0.178 | 2.134 | 2.279 | 4.232 | 6.379 |
+| 9 | Tetsuryou E7 | 0.156 | 2.031 | 2.130 | 3.828 | 5.534 |
+| 10 | Nia E2 | 0.216 | 2.715 | 2.289 | 5.063 | 6.746 |
+| 11 | FX E9 | 0.183 | 1.944 | 2.106 | 3.684 | 5.574 |
+| 12 | Tetsuryou E7 | 0.106 | 31.962 | 1.745 | 33.497 | 35.146 |
+| 13 | Nia E2 | 0.159 | 2.272 | 2.453 | 4.638 | 6.371 |
+| 14 | FX E9 | 0.167 | 2.287 | 2.035 | 3.926 | 5.605 |
+| 15 | Tetsuryou E7 | 0.361 | 2.537 | 2.238 | 4.499 | 6.325 |
+| 16 | Nia E2 | 0.220 | 2.395 | 2.001 | 4.239 | 5.985 |
+| 17 | FX E9 | 0.170 | 2.557 | 2.073 | 4.731 | 6.414 |
+| 18 | Tetsuryou E7 | 0.154 | 2.150 | 2.210 | 4.320 | 5.990 |
+| 19 | Nia E2 | 0.077 | 2.083 | 2.413 | 5.027 | 6.451 |
+| 20 | FX E9 | 0.186 | 2.310 | 1.755 | 3.954 | 5.630 |
+
+**Release decision — category 3, blocked by demonstrated reliability issues.** Candidate C missed the mandatory 70/70 warm frame gate and accepts a misaligned partial response. The staging-only production-sized tests qualify timing and recovery behavior for this sample. They do not authorize a performance exception. Correct the partial response contract and reproduce the slow-provider cancellation case before reconsidering release. Repeat the paired regression and real idle-start qualification on the corrected release.
+
+At the closing production check, both hostnames still returned HTTP 200 with v1049 assets. Independent [main publishing](https://github.com/JSolanoDev/AnimeTV/actions/runs/47437247925) continued during the qualification interval. The final read-only production snapshot was Worker `b216e46e-bc2f-45e8-aad8-739f859c5648` at 100% and production image `sha256:9ba6cfde15c8cf68088364a045005029cbe4b10b2bbec560ba6b10e7287e3085`, cap one. Reconfirm this pair before any future approved rollout. The staging Worker still served the separately deployed Candidate C tree. Sanitized per-attempt evidence and lifecycle snapshots are in the local `.cache/v1051-dec04-cold-*.jsonl` and `.cache/v1051-dec04-cold-proof.jsonl`.
