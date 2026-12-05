@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-05T09:44:00.782Z",
-  "count": 6690,
+  "generatedAt": "2026-12-05T15:35:58.191Z",
+  "count": 6689,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -1402,8 +1402,8 @@
       "nextAiringAt": 1797001200000,
       "nextAiringEpisodeNumber": 23,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 21,
-      "lastEpisodeAt": "2026-11-27T16:43:04.291Z"
+      "sourceEpisodeCount": 22,
+      "lastEpisodeAt": "2026-12-04T16:43:47.179Z"
     },
     "animeav1-neko-to-ryuu": {
       "anilistId": 186863,
@@ -3601,7 +3601,7 @@
     },
     "animeav1-steel-ball-run-jojo-no-kimyou-na-bouken": {
       "anilistId": 190327,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "WINTER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 1,
@@ -3700,15 +3700,26 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ],
-      "sourceEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
       "lastEpisodeAt": "2026-11-27T13:25:09.268Z"
     },
     "animeav1-beastars-final-season-part-2": {
@@ -7289,7 +7300,7 @@
           "anilistId": 206244,
           "title": "Luo Xiaohei Zhan Ji: Xue Qian Pian",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 6,
           "season": "FALL",
           "seasonYear": 2026,
@@ -31204,8 +31215,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796479200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797084000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 97940,
@@ -31509,12 +31520,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -31706,12 +31728,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -31776,8 +31809,8 @@
       "season": "WINTER",
       "seasonYear": 1996,
       "anilistEpisodeCount": 1205,
-      "nextAiringAt": 1796461200000,
-      "nextAiringEpisodeNumber": 1222,
+      "nextAiringAt": 1797066000000,
+      "nextAiringEpisodeNumber": 1223,
       "franchiseSeasons": [],
       "broadcastDay": "Saturdays",
       "broadcastTime": "18:00",
@@ -32773,12 +32806,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -33111,12 +33155,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -33506,12 +33561,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -34879,7 +34945,7 @@
     },
     "anilist-190327": {
       "anilistId": 190327,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "WINTER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 1,
@@ -34978,15 +35044,26 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ],
-      "sourceEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
       "lastEpisodeAt": "2026-11-27T13:25:09.268Z"
     },
     "anilist-185262": {
@@ -36011,8 +36088,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796477400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797082200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 180523,
@@ -36037,8 +36114,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-11-28T13:47:03.693Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-05T13:43:05.094Z"
     },
     "anilist-139630": {
       "anilistId": 139630,
@@ -37353,8 +37430,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796392800000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796997600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 161645,
@@ -37401,8 +37478,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-27T15:25:19.317Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-04T15:11:22.445Z"
     },
     "anilist-175409": {
       "anilistId": 175409,
@@ -42964,12 +43041,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -43074,12 +43162,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -89037,12 +89136,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -89350,12 +89460,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -89620,12 +89741,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -89794,12 +89926,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -89904,12 +90047,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -90090,12 +90244,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -101711,39 +101876,6 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
-    },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
     },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
@@ -171482,8 +171614,8 @@
       "nextAiringAt": 1797035400000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-28T02:07:50.131Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-05T01:11:55.796Z"
     },
     "animeav1-tougen-anki-nikko-kegon-no-taki-hen": {
       "anilistId": 204650,
@@ -171517,8 +171649,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-27T16:16:50.139Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-04T16:13:46.726Z"
     },
     "animeav1-kusuriya-no-hitorigoto-3rd-season": {
       "anilistId": 195516,
@@ -171574,8 +171706,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-27T15:25:19.317Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-04T15:11:22.445Z"
     },
     "animeav1-tokyo-revengers-santen-sensou-hen": {
       "anilistId": 178083,
@@ -171631,8 +171763,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-27T17:18:26.473Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-04T17:15:52.631Z"
     },
     "animeav1-koori-no-jouheki-2nd-season": {
       "anilistId": 213805,
@@ -171811,8 +171943,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796477400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797082200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 180523,
@@ -171837,8 +171969,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-11-28T13:47:03.693Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-05T13:43:05.094Z"
     },
     "anilist-186497": {
       "anilistId": 186497,
@@ -171985,8 +172117,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796482800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797087600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-11-28T16:41:04.660Z"
@@ -171997,8 +172129,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796481000000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797085800000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 9,
       "lastEpisodeAt": "2026-11-28T16:12:07.118Z"
@@ -172009,8 +172141,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796479200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797084000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 97940,
@@ -172044,11 +172176,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 20,
-      "nextAiringAt": 1796462700000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797067500000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-28T15:25:53.214Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-05T15:30:22.845Z"
     },
     "animeav1-zombie-sagashitemasu": {
       "anilistId": 199007,
@@ -172056,11 +172188,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796481000000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797085800000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-28T15:16:15.312Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-05T15:27:39.145Z"
     },
     "animeav1-romelia-senki": {
       "anilistId": 180894,
@@ -172068,8 +172200,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796472000000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797076800000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 180894,
@@ -172094,8 +172226,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-28T13:16:14.119Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-05T13:24:08.061Z"
     },
     "animeav1-tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu": {
       "anilistId": 187402,
@@ -172103,11 +172235,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796475600000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797080400000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-11-28T13:20:29.877Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-05T13:26:19.953Z"
     },
     "animeav1-seitokai-ni-mo-ana-wa-aru": {
       "anilistId": 191656,
@@ -172115,8 +172247,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796484600000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797089400000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 8,
       "lastEpisodeAt": "2026-11-21T19:33:03.689Z"
@@ -174912,7 +175044,7 @@
     },
     "anilist-210482": {
       "anilistId": 210482,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
@@ -175011,12 +175143,23 @@
           "anilistId": 210482,
           "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 2nd & 3rd STAGE",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790294400000,
           "order": 9
+        },
+        {
+          "anilistId": 220622,
+          "title": "JoJo no Kimyou na Bouken: Steel Ball Run - 4th-6th STAGE",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1813881600000,
+          "order": 10
         }
       ]
     },
@@ -181969,7 +182112,7 @@
           "anilistId": 206244,
           "title": "Luo Xiaohei Zhan Ji: Xue Qian Pian",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 6,
           "season": "FALL",
           "seasonYear": 2026,
@@ -182024,7 +182167,7 @@
           "anilistId": 206244,
           "title": "Luo Xiaohei Zhan Ji: Xue Qian Pian",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 6,
           "season": "FALL",
           "seasonYear": 2026,
@@ -182073,8 +182216,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796394600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1796999400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 177474,
@@ -182099,8 +182242,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-27T16:16:50.139Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-04T16:13:46.726Z"
     },
     "anilist-8795": {
       "anilistId": 8795,
@@ -192073,8 +192216,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796401380000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797006180000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 120120,
@@ -192121,8 +192264,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-27T17:18:26.473Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-04T17:15:52.631Z"
     },
     "anilist-100745": {
       "anilistId": 100745,
@@ -238088,7 +238231,7 @@
           "anilistId": 206244,
           "title": "Luo Xiaohei Zhan Ji: Xue Qian Pian",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 6,
           "season": "FALL",
           "seasonYear": 2026,
@@ -240139,7 +240282,7 @@
     },
     "anilist-206244": {
       "anilistId": 206244,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 6,
@@ -240183,7 +240326,7 @@
           "anilistId": 206244,
           "title": "Luo Xiaohei Zhan Ji: Xue Qian Pian",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 6,
           "season": "FALL",
           "seasonYear": 2026,
@@ -241349,8 +241492,8 @@
       "nextAiringAt": 1796999400000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-27T16:16:08.907Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-04T16:12:55.222Z"
     },
     "animeav1-toaru-anbu-no-item": {
       "anilistId": 186742,
@@ -241358,11 +241501,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796995800000,
+      "nextAiringAt": 1797600600000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-27T15:46:47.487Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-04T15:40:21.769Z"
     },
     "anilist-130253": {
       "anilistId": 130253,
@@ -241458,11 +241601,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796459400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797064200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-28T13:15:51.126Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-05T13:23:05.732Z"
     },
     "animeav1-kyoufu-collector": {
       "anilistId": 203473,
@@ -241470,8 +241613,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796481900000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797086700000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 8,
       "lastEpisodeAt": "2026-11-28T17:20:07.981Z"
@@ -242041,8 +242184,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796472000000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797076800000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 180894,
@@ -242067,8 +242210,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-28T13:16:14.119Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-05T13:24:08.061Z"
     },
     "anilist-219243": {
       "anilistId": 219243,
@@ -242112,8 +242255,8 @@
       "nextAiringAt": 1796990400000,
       "nextAiringEpisodeNumber": 7,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 5,
-      "lastEpisodeAt": "2026-11-27T13:26:52.807Z"
+      "sourceEpisodeCount": 6,
+      "lastEpisodeAt": "2026-12-04T12:21:30.147Z"
     },
     "anilist-195515": {
       "anilistId": 195515,
@@ -242690,13 +242833,13 @@
       "lastEpisodeAt": "2026-12-01T14:44:51.262Z"
     },
     "animeav1-juuou-mujin-dandivine": {
-      "anilistId": 213068,
+      "anilistId": null,
       "airingStatus": "RELEASING",
       "season": "",
       "seasonYear": null,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796830200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 9,
       "lastEpisodeAt": "2026-12-02T17:15:47.099Z"
@@ -265875,10 +266018,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -266127,6 +266266,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -266218,18 +266373,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -276321,6 +276464,10 @@
     },
     "anilist-156289": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx156289-IShQd1NSFCPa.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-220622": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx220622-hndO4F9uiIRV.jpg",
       "anilistBanner": ""
     },
     "anilist-110802": {
