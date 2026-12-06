@@ -190,7 +190,7 @@ async function ensureBackendReady(signal) {
       const startedAt = Date.now();
       const maxStartupWindowMs = 50000;
       let response = await check();
-      for (let retry = 0; retry < 3 && Date.now() - startedAt < maxStartupWindowMs
+      for (let retry = 0; retry < 8 && Date.now() - startedAt < maxStartupWindowMs
         && response.status === 503 && response.headers.get("x-zenkai-backend-state") === "starting"; retry++) {
         const retryAfter = response.headers.get("retry-after") ?? "1";
         if (!/^\d+$/.test(retryAfter) || Number(retryAfter) > 10) break;
