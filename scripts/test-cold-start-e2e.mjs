@@ -17,11 +17,11 @@ let fixtureVideo;
 let containerState = null;
 let backend = null;
 
-function resetColdContainer({ markedResponses, failFirstLaunch = false }) {
+function resetColdContainer({ markedResponses, failFirstLaunch = false, failLaunches = failFirstLaunch ? 1 : 0 }) {
   containerState = {
     running: false,
     bootAt: Infinity,
-    failFirstLaunch,
+    failLaunches,
     starts: 0,
     healthProbes: 0,
     providerCalls: [],
@@ -31,7 +31,7 @@ function resetColdContainer({ markedResponses, failFirstLaunch = false }) {
     get running() { return containerState.running; },
     start() {
       containerState.starts++;
-      if (containerState.failFirstLaunch && containerState.starts === 1) {
+      if (containerState.starts <= containerState.failLaunches) {
         throw new Error("Simulated container launch transient failure");
       }
       containerState.running = true;
@@ -204,6 +204,61 @@ try {
     medianMs: durations[Math.floor(durations.length / 2)],
     maxMs: durations[durations.length - 1]
   });
+
+  // Reproduce the exact 4-consecutive-503 (Retry-After: 10) staging sequence:
+  // 1) Recovery on the 5th check (~40s) followed by decoded WebM frame presentation.
+  // 2) Clean terminal failure when 503s exceed the 50s shared startup window.
+  for (const [label, markedResponses, failLaunches, shouldRecover] of [
+    ["four-503-recover-on-5th", 4, 4, true],
+    ["exhausted-50s-window", 20, Infinity, false]
+  ]) {
+    resetColdContainer({ markedResponses, failLaunches });
+    assert.equal(containerState.running, false);
+    assert.equal(backend.ready, false);
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.goto(`${origin}/cold-fixture`, { waitUntil: "domcontentloaded" });
+    const outcome = await page.evaluate(async (expectOk) => {
+      const urls = ["/api/animeav1/sources?episode=1", "/api/animeav1/sources?episode=2", "/api/anilist/media?id=1"];
+      if (!expectOk) {
+        try {
+          await Promise.all(urls.map(u => fetchWithTimeout(u)));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, message: err.message };
+        }
+      }
+      const responses = await Promise.all(urls.map(u => fetchWithTimeout(u)));
+      const payload = await responses[0].json();
+      const video = document.createElement("video");
+      video.muted = true;
+      document.body.append(video);
+      const frame = new Promise((resolve, reject) => {
+        const deadline = setTimeout(() => reject(new Error("No decoded fixture frame")), 5000);
+        video.requestVideoFrameCallback((_, info) => {
+          clearTimeout(deadline);
+          if (info.presentedFrames > 0 && info.width > 0) resolve();
+          else reject(new Error("Empty fixture frame"));
+        });
+      });
+      video.src = payload.sources[0].videoUrl;
+      await Promise.all([video.play(), frame]);
+      video.pause();
+      return { ok: true, statuses: responses.map(r => r.status) };
+    }, shouldRecover);
+    if (shouldRecover) {
+      assert.deepEqual(outcome, { ok: true, statuses: [200, 200, 200] }, label);
+      assert.equal(containerState.health503s, 4, label);
+      assert.equal(containerState.providerCalls.length, 2, label);
+    } else {
+      assert.equal(outcome.ok, false, label);
+      assert.match(outcome.message, /Backend temporarily unavailable/, label);
+      assert.equal(containerState.health503s, 5, label);
+      assert.equal(containerState.providerCalls.length, 0, label);
+    }
+    console.log("READINESS_REGRESSION", label, outcome);
+    await ctx.close();
+  }
 } finally {
   await browser.close();
   server.close();
