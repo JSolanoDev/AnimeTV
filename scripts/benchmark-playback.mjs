@@ -115,7 +115,8 @@ try {
       const measurement = { path, starting: h["x-zenkai-backend-state"] === "starting", status: res.status(), start: t.startTime, headersMs: Math.round(t.responseStart), dnsMs: t.domainLookupEnd < 0 ? null : t.domainLookupEnd - t.domainLookupStart, connectMs: t.connectEnd < 0 ? null : t.connectEnd - t.connectStart };
       measurements.set(req, measurement);
       if (path === "/api/health") {
-        const health = { ...measurement, starting: h["x-zenkai-backend-state"] === "starting" };
+        // Correlate a failed readiness check with the specific Cloudflare request.
+        const health = { ...measurement, retryAfter: h["retry-after"] ?? null, ray: h["cf-ray"] ?? null };
         row.readiness.push(health);
         measurements.set(req, health);
         if (res.ok()) void res.json().then(body => { health.uptimeSeconds = body.uptimeSeconds; }).catch(() => {});
@@ -139,9 +140,13 @@ try {
       const t = detail?.request().timing();
       row.document = t ? { start: t.startTime, headersMs: t.responseStart, status: detail.status() } : null;
       const tab = page.locator('#episodeList [data-detail-tab="episodes"]');
-      await tab.waitFor({ timeout: 22000 });
-      if (await tab.getAttribute("aria-selected") !== "true") await tab.click();
       const entry = page.locator('#episodeList [data-season-index="0"][data-episode-index="' + (ep - 1) + '"]').first();
+      await tab.waitFor({ state: "attached", timeout: 22000 });
+      // On compact screens the Episodes tab is hidden when its rows are already visible.
+      if (!await entry.isVisible() && await tab.isVisible() && await tab.getAttribute("aria-selected") !== "true") {
+        await tab.click();
+      }
+      await entry.waitFor({ timeout: 22000 });
       await page.evaluate(() => {
         window.validation = [];
         const verify = window.inspectPlaybackSourceHealth;
@@ -242,6 +247,7 @@ try {
           }
         }
       } catch { row.traceIncomplete = true; }
+      if (slowPrimary) await ctx.unrouteAll({ behavior: "wait" });
       await ctx.close();
     }
     row.click = click;

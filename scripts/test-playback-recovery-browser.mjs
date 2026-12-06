@@ -1,0 +1,209 @@
+// Run against a local static build, using a neutral ffmpeg test pattern.
+import assert from "node:assert/strict";
+import http from "node:http";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { resolve, join, extname, sep } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
+  ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href : "playwright");
+const media = mkdtempSync(join(tmpdir(), "zenkai-neutral-"));
+const dist = resolve("dist");
+const delay = ms => new Promise(done => setTimeout(done, ms));
+const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+  ".mp4": "video/mp4", ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl" };
+let scenario = "", restore = false;
+const fragments = [];
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname === "/api/source") {
+      const upstream = new URL(url.searchParams.get("url"));
+      const [, provider, name] = upstream.pathname.split("/");
+      if (!/^(?:test\.m3u8|test\.mp4|s\d+\.ts)$/.test(name)) throw Error("Unknown fixture");
+      let data = readFileSync(join(media, name));
+      if (name.endsWith(".m3u8")) {
+        data = Buffer.from(data.toString().replace(/^s\d+\.ts$/gm,
+          file => "/api/source?url=" + encodeURIComponent(new URL(file, upstream).href)));
+      }
+      const headers = { "Content-Type": mime[extname(name)], "Accept-Ranges": "bytes" };
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+      const first = Number(range?.[1] || 0);
+      const last = Math.min(Number(range?.[2] || data.length - 1), data.length - 1);
+      const fault = !restore && provider === "primary";
+      if (fault && scenario === "late-primary-abort") {
+        if (name === "test.m3u8") await delay(989);
+        if (name === "s0.ts") { await delay(1450); return res.destroy(); }
+        if (name === "s1.ts") await delay(1181);
+      }
+      if (name.endsWith(".ts")) fragments.push({ provider, name, range: req.headers.range || null });
+      if (fault && name === "s0.ts" && ["cancel", "switch", "abort-primary"].includes(scenario)) {
+        await delay(400);
+        if (scenario === "abort-primary") return res.destroy();
+      }
+      if (fault && scenario === "first-fails" && name === "s0.ts" ||
+          !restore && scenario === "all-fail" && name !== "test.m3u8") {
+        res.writeHead(404); return res.end();
+      }
+      if (range && !(fault && scenario === "full-200" && name === "s1.ts")) {
+        const offset = fault && scenario === "wrong-range" && name === "s1.ts" ? 1 : 0;
+        headers["Content-Range"] = "bytes " + (first + offset) + "-" + (last + offset) + "/" + data.length;
+        data = data.subarray(first, last + 1);
+        if (fault && scenario === "truncated" && name === "s1.ts") data = data.subarray(1);
+        res.writeHead(206, { ...headers, "Content-Length": data.length }); return res.end(data);
+      }
+      res.writeHead(200, { ...headers, "Content-Length": data.length }); return res.end(data);
+    }
+    if (url.pathname.startsWith("/api/")) {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ ok: true, results: [], sources: [] }));
+    }
+    const path = resolve(dist, "." + (url.pathname === "/" ? "/index.html" : url.pathname));
+    if (!path.startsWith(dist + sep)) throw Error("Unknown path");
+    const data = readFileSync(path);
+    res.writeHead(200, { "Content-Type": mime[extname(path)] || "application/octet-stream" }); res.end(data);
+  } catch { if (!res.headersSent) res.writeHead(404); res.end(); }
+});
+let browser;
+try {
+  const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
+  const ff = args => execFileSync(ffmpeg, ["-loglevel", "error", ...args], { cwd: media });
+  ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", "-t", "32", "-c:v", "libx264",
+    "-preset", "ultrafast", "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "test.mp4"]);
+  ff(["-i", "test.mp4", "-c", "copy", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename", "s%d.ts", "test.m3u8"]);
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch({ channel: "chrome" });
+  for (scenario of ["slow", "slow-cold", "late-primary-abort", "first-fails", "wrong-range", "full-200", "truncated",
+    "abort-primary", "switch", "cancel", "all-fail", "adult-detail", "adult-mobile"]) {
+    if (process.env.RECOVERY_CASE && process.env.RECOVERY_CASE !== scenario) continue;
+    restore = false;
+    fragments.length = 0;
+    const ctx = await browser.newContext({ serviceWorkers: "block",
+      ...(scenario === "adult-mobile" ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : {}) });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on("pageerror", err => errors.push(err.name));
+    try {
+      await page.goto(origin, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => typeof playActiveShow === "function");
+      await page.evaluate(async kind => {
+        const show = { id: "fixture-show", title: "Neutral fixture", episodes: [] };
+        const episode = { id: "fixture-2", episode: 2, season: 1, title: "Fixture", sourceOptions: [] };
+        show.episodes = [episode];
+        const season = { season: 1, episodes: [episode] };
+        show.seasons = [season];
+        state.activeShow = show;
+        state.activeEpisode = { season, episode, seasonIndex: 0, episodeIndex: 0 };
+        state.playIntent = true;
+        state.watchLanguageChoice = "sub";
+        // Replace external discovery only. Selection, probes, frame creation,
+        // error UI and retry are the release implementation.
+        const waitMs = ms => new Promise(done => setTimeout(done, ms));
+        let readiness = null, primary = null, backup = null;
+        window.ensureBackendReady = () => readiness ||= waitMs(kind === "slow-cold" ? 800 : 0);
+        const makeSource = (provider, file) => ({
+          id: provider, label: provider === "backup" ? "AnimeYT" : "AnimeAV1",
+          provider: provider === "backup" ? "AnimeYT" : "AnimeAV1", type: "direct", videoUrl: "/api/source?url=" +
+            encodeURIComponent("https://media.fixture.invalid/" + provider + "/" + file)
+        });
+        const slow = kind.startsWith("slow") || kind === "late-primary-abort";
+        const startedAt = performance.now();
+        window.schedulePlaybackSourceOptions = () => primary ||= waitMs(slow ? 8460 : 10).then(() => {
+          episode.sourceOptions.push(makeSource("primary", "test.m3u8"));
+        });
+        window.attachPlaybackFailureFallbacks = (_show, ep, opts) => {
+          if (opts?.refreshProviderKeys?.length > 1) backup = null;
+          const backupDelay = kind === "late-primary-abort" ? Math.max(0, 9373 - (performance.now() - startedAt)) : slow ? 9600 : 700;
+          return backup ||= waitMs(backupDelay).then(() => {
+            if (!ep.sourceOptions.some(s => s.id === "backup")) ep.sourceOptions.push(makeSource("backup", "test.mp4"));
+          });
+        };
+        window.refreshFailedPlaybackProviders = () => Promise.resolve();
+        window.fixtureNext = () => {
+          stopActivePlayback();
+          const next = { id: "fixture-3", episode: 3, season: 1, title: "Next fixture", sourceOptions: [makeSource("next", "test.mp4")] };
+          state.activeEpisode = { season, episode: next, seasonIndex: 0, episodeIndex: 1 };
+          state.playIntent = true;
+          void playActiveShow({ allowSourceLookup: false });
+        };
+        if (kind.startsWith("adult-")) {
+          Object.assign(show, { isAdult: true, adultSource: "underhentai", adultId: "fixture" });
+          const selected = { ...makeSource("primary", "test.mp4"), label: "UnderHentai", provider: "underhentai" };
+          episode.sourceOptions = [selected];
+          window.fixtureLookups = 0;
+          AdultSourceRegistry.get().getDetails = async () => {
+            window.fixtureLookups++;
+            await waitMs(100);
+            return { episodes: [episode], seasons: [season] };
+          };
+          window.hydrateAdultCinematicArtwork = async () => show;
+        }
+        document.querySelector("#videoFrame").style.display = "block";
+        if (kind.startsWith("adult-")) await Promise.all([hydrateAdultShowDetails(show), hydrateAdultShowDetails(show)]);
+        void playActiveShow();
+      }, scenario);
+      if (scenario === "switch" || scenario === "cancel") {
+        for (let i = 0; !fragments.some(f => f.name === "s0.ts") && i < 200; i++) await delay(50);
+        assert.ok(fragments.some(f => f.name === "s0.ts"), "cancellation must occur during fragment verification");
+        if (scenario === "cancel") {
+          await page.evaluate(() => { stopActivePlayback(); state.playIntent = false; });
+          await delay(1500);
+          assert.equal(await page.locator("#animePlayerFrame").count(), 0);
+          assert.deepEqual(errors, []);
+          console.log(scenario, "cancelled without mounting");
+          continue;
+        }
+        await page.evaluate(() => window.fixtureNext());
+      }
+      if (scenario === "all-fail") {
+        const retry = page.locator("#videoFrame [data-retry-episode]");
+        await retry.waitFor({ state: "attached", timeout: 35000 });
+        assert.match(await page.locator("#videoFrame").innerText(), /source unavailable/i);
+        restore = true;
+        await retry.evaluate(el => el.click());
+      }
+      const video = page.frameLocator("#animePlayerFrame").locator("video").first();
+      await video.waitFor({ state: "attached", timeout: 35000 });
+      const samples = await video.evaluate(async v => {
+        v.muted = true;
+        await v.play();
+        const frame = target => new Promise((done, reject) => {
+          const timeout = setTimeout(() => reject(Error("Missing presented frame at " + target)), 7000);
+          const check = (_, f) => {
+            if (!v.seeking && f.width && (target === null || Math.abs(f.mediaTime - target) < 1)) {
+              clearTimeout(timeout); done(f.mediaTime);
+            } else v.requestVideoFrameCallback(check);
+          };
+          v.requestVideoFrameCallback(check);
+        });
+        const samples = [await frame(null)];
+        for (const target of [12, 2]) { v.currentTime = target; samples.push(await frame(target)); }
+        v.pause(); return samples;
+      });
+      const selected = await page.locator("#videoFrame").getAttribute("data-playback-source-id");
+      const expected = scenario === "switch" ? "next" :
+        ["late-primary-abort", "abort-primary", "wrong-range", "truncated", "first-fails", "all-fail"].includes(scenario) ? "backup" : "primary";
+      assert.equal(selected, expected);
+      if (scenario.startsWith("adult-")) assert.equal(await page.evaluate(() => window.fixtureLookups), 1);
+      assert.deepEqual(errors, []);
+      console.log(scenario, selected, "presented frames", samples);
+    } catch (error) {
+      const diagnostic = await page.evaluate(() => ({
+        message: document.querySelector("#videoFrame")?.innerText?.slice(0, 250),
+        ids: state.activeEpisode?.episode?.sourceOptions?.map(s => s.id),
+        verified: state.activeEpisode?.episode?._verifiedFallbackSourceIds,
+        selected: document.querySelector("#videoFrame")?.dataset.playbackSourceId,
+        failures: [...(state.activeEpisode?.episode?._failedSourceIds || [])]
+      })).catch(() => ({}));
+      console.error(scenario, { errors, fragments, diagnostic });
+      throw error;
+    } finally { await ctx.close(); }
+  }
+} finally {
+  await browser?.close();
+  server.close();
+  rmSync(media, { recursive: true, force: true });
+}

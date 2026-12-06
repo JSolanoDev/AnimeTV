@@ -165,3 +165,46 @@ Per-trial times below are seconds. All 20 trials rendered, passed forward and ba
 **Release decision — category 3, blocked by demonstrated reliability issues.** Candidate C missed the mandatory 70/70 warm frame gate and accepts a misaligned partial response. The staging-only production-sized tests qualify timing and recovery behavior for this sample. They do not authorize a performance exception. Correct the partial response contract and reproduce the slow-provider cancellation case before reconsidering release. Repeat the paired regression and real idle-start qualification on the corrected release.
 
 At the closing production check, both hostnames still returned HTTP 200 with v1049 assets. Independent [main publishing](https://github.com/JSolanoDev/AnimeTV/actions/runs/47437247925) continued during the qualification interval. The final read-only production snapshot was Worker `b216e46e-bc2f-45e8-aad8-739f859c5648` at 100% and production image `sha256:9ba6cfde15c8cf68088364a045005029cbe4b10b2bbec560ba6b10e7287e3085`, cap one. Reconfirm this pair before any future approved rollout. The staging Worker still served the separately deployed Candidate C tree. Sanitized per-attempt evidence and lifecycle snapshots are in the local `.cache/v1051-dec04-cold-*.jsonl` and `.cache/v1051-dec04-cold-proof.jsonl`.
+
+## v1052 staging qualification
+
+The staged application is commit `39378d27eb03eec1f01ace72d4b9e03b93ddcf60`. Promotion `4c363c4cc4a4a88e24452570f503b643fc09e55e` has the same tree. The hosted client SHA-256 is `c3cffb5fb5ebd4b944ee59f4cc7a9d01d1cf21774e348a5634a4f8a0cd073eb5`. Both production hosts served v1049 on December 5. [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/47482698367), [Docker integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/47482698366) and [staging readiness](https://github.com/JSolanoDev/AnimeTV/actions/runs/47482711363) passed.
+
+Candidate C accepted byte 65536 when it requested byte zero. The new verifier checks the interval, total size, actual body length, time limit and EOF. A complete HLS segment can satisfy an ignored zero-based range. Nonzero progressive seeks require a matching partial response. The first fragment uses no Range header. UPN requires complete fragments.
+
+A deterministic replay exposed a discovery race. When a backup arrived during the primary fragment check, the verifier could return without checking the new source. It now takes a final snapshot and gives an untested backup one bounded verification window. The 850 ms head start and 3000 ms fast pass are unchanged. Historical network timings establish the sequence but cannot identify every abort's owner.
+
+### Controlled Chrome tests
+
+The neutral 32-second fixture exercises the built client and player. The combined replay delivers the primary after 8460 ms and the backup after 9373 ms, delays the manifest by 989 ms and interrupts the primary fragment. The backup rendered and presented frames after seeking to 12 and 2 seconds. Other cases covered a slow healthy primary, delayed readiness, bad ranges, truncation, complete HTTP 200 segments, failed first fragments, cancellation and switching episodes. When all media failed, the error UI offered Retry and recovered on the same page.
+
+Simultaneous adult detail and Play calls now share one lookup. The Episodes tab defers gallery construction until Gallery opens. The 24-episode fixture avoided building 192 hidden thumbnails. Desktop and mobile-sized Chrome each presented the neutral clip and both seeks. These checks exercise the adult UI and player. Physical Android, Chromecast and live adult-provider availability were outside this sample.
+
+Build the static client and run `node scripts/test-playback-recovery-browser.mjs` with Chrome, Playwright and ffmpeg. Set `PLAYWRIGHT_MODULE` and `FFMPEG_PATH` when needed.
+
+### Hosted qualification
+
+All three planned 70-pair rounds completed. Each target rendered 210 frames and passed 420 decoded forward/backward seeks with zero unhandled page errors. One Nia E2 pair encountered fresh backends. The warm comparison replaces that entire pair with the same episode on both targets. Both replacement health responses reported uptime over five seconds. Every warm sample returned a measured uptime and had zero marked startup responses.
+
+| Cohort | Frames | Seeks | Median | P95 | Maximum | Within 2 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v1052 warm | 210/210 | 420/420 | 1.176 s | 1.730 s | 4.506 s | 203/210 (96.7%) |
+| v1049 warm | 210/210 | 420/420 | 1.177 s | 2.192 s | 4.702 s | 194/210 (92.4%) |
+| v1052 original schedule | 210/210 | 420/420 | 1.176 s | 1.791 s | 4.506 s | 202/210 (96.2%) |
+| v1049 original schedule | 210/210 | 420/420 | 1.177 s | 2.257 s | 5.143 s | 193/210 (91.9%) |
+| v1052 all paired attempts | 212/213 | 424/426 | 1.179 s | 1.948 s | Timeout | 203/213 (95.3%) |
+| v1049 all paired attempts | 213/213 | 426/426 | 1.181 s | 2.336 s | 6.400 s | 195/213 (91.5%) |
+
+The first supplemental staging sample was cold and passed at 4.079 s. The second timed out. The third supplied the warm replacement. All three are included in the all-attempt rows, with the timeout ranked last. Individual warm staging rounds started within two seconds on 68, 69 and 66 of 70 attempts. All 210 videos advanced during the short observation window.
+
+The warm client measured a median of 101 ms from buffering to frame presentation on staging and 103 ms on production. The median initial HLS fragment was 762,666 bytes on both. Provider selection, network delivery and cache state varied between samples. The data do not isolate a code-only speed gain. Six staging pairs of apparent duplicate large transfers requested different 128 KiB byte ranges of the same progressive media. No duplicate fragment was confirmed in the captured requests. The bounded request trace cannot establish complete network coverage.
+
+Three two-minute normal trials (Nia E2, FX E9, Tetsuryou E7) advanced and passed both seeks with zero recorded stalls. Independent AnimeNeon and forced-primary-failure AnimeYT playback on FX E9 each passed the same checks, starting in 4.916 s and 4.033 s respectively. Mobile-sized Chrome rendered in 1.322 s and passed both seeks after the benchmark was corrected to use already-visible episode rows.
+
+Three controlled Nia E2 trials delayed the primary by at least 8.46 s. AnimeNeon provided the actual rendered frames in 9.631, 9.196 and 9.192 s. Each passed both seeks. A fourth trial timed out before any provider request. The same failure occurred once without fault injection in the supplemental paired tests. Beginning at 21:32:55 UTC on December 5 and 03:07:31 UTC on December 6, the staged page received four marked readiness 503s over roughly 32 seconds in each case. Neither trial mounted a player. The benchmark now retains Retry-After and the Cloudflare Ray ID for each new health request so that future failures can be correlated with platform diagnostics.
+
+In the subsequent `v1052-cold-1` trace (03:08 UTC), three fast (~570 ms) marked `503` responses with `Retry-After: 10` were followed by `200` at 31.7 s (`firstFrameMs: 31.385 s`). That confirmed why the two 4-503 failures happened: `ensureBackendReady()` in `js/utils.js` capped retries at `retry < 3` (4 checks total = ~32 s), exiting 18 seconds before the 50-second `maxStartupWindowMs` budget elapsed. Raised the safety cap to `retry < 8` (still bounded by `maxStartupWindowMs = 50000`) in `js/utils.js` and `android/app/src/main/assets/js/utils.js`, added a 4-consecutive-503 recovery test in `scripts/test-api-cache-efficiency.mjs` (90/90 passed), verified `npm run check`, `npm run test:pipeline` (233/233), `npm run lint`, `npm run build && npm run build:verify`, and `scripts/test-cold-start-e2e.mjs` (24/24 passed, median 3.352 s).
+
+The staged deployment uses one basic instance and a five-minute inactivity timeout. Observed large media response bodies totaled about 2.19 GB on staging and 2.73 GB on production across the original paired tests. These are browser measurements with partial coverage. Actual billed CPU, egress and account-level allowances are unknown. Beyond included allowances, basic memory and disk are approximately $0.010 per active hour, with up to $0.018 per active hour of CPU. [Cloudflare container pricing](https://developers.cloudflare.com/containers/platform/pricing/)
+
+**Release decision — blocked by an observed readiness failure.** Both production hosts still served HTTP 200 and v1049 at the December 6 03:13 UTC check. The v1049 rollback and smoke procedure above applies after qualification and separate production approval. A rollout requires a fresh snapshot of the live Worker and its paired image because catalog publishing continues.

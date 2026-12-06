@@ -522,8 +522,30 @@ test("cold readiness tolerates multiple marked starting responses within its bou
     return Response.json({ ok: true });
   }, { cold: true });
   await assert.rejects(stuck.context.fetchWithTimeout("/api/animeav1/sources"), /Backend temporarily unavailable/);
-  assert.equal(stuckChecks, 4);
+  assert.equal(stuckChecks, 9);
   assert.equal(stuck.timers.size, 0);
+
+  let clock = 100000;
+  let fourCalls = 0;
+  const four503s = startupHarness(url => {
+    if (url === "/api/health") {
+      clock += 600;
+      if (++fourCalls <= 4) return new Response(null, { status: 503, headers: {
+        "x-zenkai-backend-state": "starting", "retry-after": "10"
+      } });
+      return readyResponse();
+    }
+    return Response.json({ ok: true });
+  }, { cold: true });
+  four503s.context.Date = { now: () => clock };
+  const origSetTimeout = four503s.context.window.setTimeout;
+  four503s.context.window.setTimeout = (fn, ms) => {
+    if (ms === 10000) { clock += 10000; return origSetTimeout(fn, 0); }
+    return origSetTimeout(fn, ms);
+  };
+  assert.equal((await four503s.context.fetchWithTimeout("/api/animeav1/sources")).status, 200);
+  assert.equal(fourCalls, 5);
+  assert.equal(four503s.timers.size, 0);
 });
 
 test("the last health probe can only consume the time left in the shared startup window", async () => {
