@@ -184,6 +184,25 @@ Build the static client and run `node scripts/test-playback-recovery-browser.mjs
 
 ### Hosted qualification
 
-The first delayed-provider trial received four marked readiness 503s and timed out before discovery. The second received the delayed primary after 8474 ms, rendered after 9631 ms and passed both seeks. The runner now waits for intercepted requests before closing the context. Paired trials use normal service workers and provider requests.
+All three planned 70-pair rounds completed. Each target rendered 210 frames and passed 420 decoded forward/backward seeks with zero unhandled page errors. One Nia E2 pair encountered fresh backends. The warm comparison replaces that entire pair with the same episode on both targets. Both replacement health responses reported uptime over five seconds. Every warm sample returned a measured uptime and had zero marked startup responses.
 
-Production promotion is pending qualification. The v1049 rollback procedure remains recorded above.
+| Cohort | Frames | Seeks | Median | P95 | Maximum | Within 2 s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| v1052 warm | 210/210 | 420/420 | 1.176 s | 1.730 s | 4.506 s | 203/210 (96.7%) |
+| v1049 warm | 210/210 | 420/420 | 1.177 s | 2.192 s | 4.702 s | 194/210 (92.4%) |
+| v1052 original schedule | 210/210 | 420/420 | 1.176 s | 1.791 s | 4.506 s | 202/210 (96.2%) |
+| v1049 original schedule | 210/210 | 420/420 | 1.177 s | 2.257 s | 5.143 s | 193/210 (91.9%) |
+| v1052 all paired attempts | 212/213 | 424/426 | 1.179 s | 1.948 s | Timeout | 203/213 (95.3%) |
+| v1049 all paired attempts | 213/213 | 426/426 | 1.181 s | 2.336 s | 6.400 s | 195/213 (91.5%) |
+
+The first supplemental staging sample was cold and passed at 4.079 s. The second timed out. The third supplied the warm replacement. All three are included in the all-attempt rows, with the timeout ranked last. Individual warm staging rounds started within two seconds on 68, 69 and 66 of 70 attempts. All 210 videos advanced during the short observation window.
+
+The warm client measured a median of 101 ms from buffering to frame presentation on staging and 103 ms on production. The median initial HLS fragment was 762,666 bytes on both. Provider selection, network delivery and cache state varied between samples. The data do not isolate a code-only speed gain. Six staging pairs of apparent duplicate large transfers requested different 128 KiB byte ranges of the same progressive media. No duplicate fragment was confirmed in the captured requests. The bounded request trace cannot establish complete network coverage.
+
+Three two-minute normal trials (Nia E2, FX E9, Tetsuryou E7) advanced and passed both seeks with zero recorded stalls. Independent AnimeNeon and forced-primary-failure AnimeYT playback on FX E9 each passed the same checks, starting in 4.916 s and 4.033 s respectively. Mobile-sized Chrome rendered in 1.322 s and passed both seeks after the benchmark was corrected to use already-visible episode rows.
+
+Three controlled Nia E2 trials delayed the primary by at least 8.46 s. AnimeNeon provided the actual rendered frames in 9.631, 9.196 and 9.192 s. Each passed both seeks. A fourth trial timed out before any provider request. The same failure occurred once without fault injection in the supplemental paired tests. Beginning at 21:32:55 UTC on December 5 and 03:07:31 UTC on December 6, the staged page received four marked readiness 503s over roughly 32 seconds in each case. Neither trial mounted a player. The exact launch failure is unresolved. The benchmark now retains Retry-After and the Cloudflare Ray ID for each new health request so that future failures can be correlated with platform diagnostics.
+
+The staged deployment uses one basic instance and a five-minute inactivity timeout. Observed large media response bodies totaled about 2.19 GB on staging and 2.73 GB on production across the original paired tests. These are browser measurements with partial coverage. Actual billed CPU, egress and account-level allowances are unknown. Beyond included allowances, basic memory and disk are approximately $0.010 per active hour, with up to $0.018 per active hour of CPU. [Cloudflare container pricing](https://developers.cloudflare.com/containers/platform/pricing/)
+
+**Release decision — blocked by an observed readiness failure.** Both production hosts still served HTTP 200 and v1049 at the December 6 03:13 UTC check. The v1049 rollback and smoke procedure above applies after qualification and separate production approval. A rollout requires a fresh snapshot of the live Worker and its paired image because catalog publishing continues.

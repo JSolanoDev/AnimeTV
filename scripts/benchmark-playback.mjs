@@ -115,7 +115,8 @@ try {
       const measurement = { path, starting: h["x-zenkai-backend-state"] === "starting", status: res.status(), start: t.startTime, headersMs: Math.round(t.responseStart), dnsMs: t.domainLookupEnd < 0 ? null : t.domainLookupEnd - t.domainLookupStart, connectMs: t.connectEnd < 0 ? null : t.connectEnd - t.connectStart };
       measurements.set(req, measurement);
       if (path === "/api/health") {
-        const health = { ...measurement, starting: h["x-zenkai-backend-state"] === "starting" };
+        // Correlate a failed readiness check with the specific Cloudflare request.
+        const health = { ...measurement, retryAfter: h["retry-after"] ?? null, ray: h["cf-ray"] ?? null };
         row.readiness.push(health);
         measurements.set(req, health);
         if (res.ok()) void res.json().then(body => { health.uptimeSeconds = body.uptimeSeconds; }).catch(() => {});
