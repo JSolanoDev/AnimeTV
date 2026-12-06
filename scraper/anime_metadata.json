@@ -2461,8 +2461,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dragon-ball-super-beerus",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-06T14:51:45.396664+00:00",
       "episodes": [
         {
@@ -2743,16 +2743,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-06T14:59:17.395Z",
-      "lastEpisodeAt": "2026-11-29T16:31:35.711Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-06T18:09:47.078Z",
+      "lastEpisodeAt": "2026-12-06T16:09:47.038Z",
+      "latestAiredEp": 9,
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku",
@@ -50616,8 +50618,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dark-summoner-to-dekiteiru",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-06T14:52:40.201334+00:00",
       "episodes": [],
       "seasons": [],
@@ -50635,16 +50637,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-06T14:59:17.395Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T17:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-06T18:09:47.078Z",
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-06T17:09:47.038Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-dogulwang",
@@ -90359,8 +90363,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/hotel-inhumans-2nd-season",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-06T14:53:30.866971+00:00",
       "episodes": [
         {
@@ -90418,16 +90422,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-06T14:59:17.395Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T16:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-06T18:09:47.078Z",
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-06T17:51:47.038Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-hanaori-san-wa-tensei-shitemo-kenka-ga-shitai",
@@ -113703,8 +113709,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kanata-kara",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-06T14:54:02.117651+00:00",
       "episodes": [
         {
@@ -113762,16 +113768,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-06T14:59:17.395Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T16:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-06T18:09:47.078Z",
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-06T16:09:47.038Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-kashita-maryoku-wa-revo-barai-de-kyousei-choushuu",
@@ -220723,8 +220731,8 @@
       "score": 69,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tensei-kizoku-kantei-skill-de-nariagaru-3rd-season",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-06T14:56:23.315269+00:00",
       "episodes": [
         {
@@ -220783,16 +220791,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-06T14:59:17.395Z",
+      "sourceInventoryCheckedAt": "2026-12-06T18:09:47.078Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z"
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-06T15:09:47.038Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-tempal-item-no-chikara",
