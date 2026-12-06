@@ -191905,8 +191905,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/seitokai-ni-mo-ana-wa-aru",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-05T14:56:59.360908+00:00",
       "episodes": [
         {
@@ -191963,16 +191963,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-05T15:00:37.303Z",
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-21T19:33:50.184Z"
+      "sourceInventoryCheckedAt": "2026-12-06T01:10:00.334Z",
+      "latestAiredEp": 9,
+      "lastEpisodeAt": "2026-12-05T19:10:00.296Z",
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen",
