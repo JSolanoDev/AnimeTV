@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-06T18:09:51.231Z",
-  "count": 6691,
+  "generatedAt": "2026-12-07T18:34:27.596Z",
+  "count": 6690,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -8948,8 +8948,8 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
           "startedAt": 1798761600000,
           "order": 2
         }
@@ -47022,8 +47022,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T16:27:05.372Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T17:50:16.991Z"
     },
     "anilist-141391": {
       "anilistId": 141391,
@@ -75764,7 +75764,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -79830,7 +79830,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -80173,7 +80173,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -101877,39 +101877,6 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
-    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -104303,7 +104270,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -143810,7 +143777,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -144686,7 +144653,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -154895,7 +154862,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -154961,7 +154928,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -155819,7 +155786,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -155885,7 +155852,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -182816,8 +182783,8 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
           "startedAt": 1798761600000,
           "order": 2
         }
@@ -182826,8 +182793,8 @@
     "anilist-206874": {
       "anilistId": 206874,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "",
-      "seasonYear": null,
+      "season": "WINTER",
+      "seasonYear": 2027,
       "anilistEpisodeCount": null,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -182849,8 +182816,8 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
           "startedAt": 1798761600000,
           "order": 2
         }
@@ -185968,8 +185935,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-29T16:14:16.219Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-06T16:18:28.276Z"
     },
     "anilist-217578": {
       "anilistId": 217578,
@@ -208008,7 +207975,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -222190,7 +222157,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -222203,9 +222170,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1796662800000,
-      "nextAiringEpisodeNumber": 10,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1797267600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 21340,
@@ -222223,7 +222190,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -238108,8 +238075,8 @@
       "nextAiringAt": 1797178800000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T17:18:42.387Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T17:03:52.627Z"
     },
     "animeav1-kanata-kara": {
       "anilistId": 209463,
@@ -238120,8 +238087,8 @@
       "nextAiringAt": 1797174000000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T16:15:44.534Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T16:13:16.587Z"
     },
     "animeav1-hotel-inhumans-2nd-season": {
       "anilistId": 199426,
@@ -238155,8 +238122,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T16:27:05.372Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T17:50:16.991Z"
     },
     "animeav1-yowaki-max-reijou-nanoni-ratsuwan-konyakusha-sama-no-kake-ni-notte-shimatta": {
       "anilistId": 200455,
@@ -240248,11 +240215,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796652000000,
-      "nextAiringEpisodeNumber": 7,
+      "nextAiringAt": 1797256800000,
+      "nextAiringEpisodeNumber": 8,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 6,
-      "lastEpisodeAt": "2026-11-16T14:41:17.348Z"
+      "sourceEpisodeCount": 7,
+      "lastEpisodeAt": "2026-12-07T14:37:33.842Z"
     },
     "animeav1-doumo-suki-na-hito-ni-horegusuri-wo-irai-sareta-majo-desu": {
       "anilistId": 207191,
@@ -240260,11 +240227,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796646600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797251400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-30T14:25:44.190Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-07T13:41:23.572Z"
     },
     "animeav1-tensei-goblin-dakedo-shitsumon-aru": {
       "anilistId": 209219,
@@ -240272,20 +240239,20 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796648400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797253200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-30T14:26:43.061Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-07T16:16:46.899Z"
     },
     "animeav1-mahou-shoujo-ikusei-keikaku-restart": {
       "anilistId": 160803,
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1796662800000,
-      "nextAiringEpisodeNumber": 10,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1797267600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 21340,
@@ -240303,7 +240270,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -241985,8 +241952,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-29T16:14:16.219Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-06T16:18:28.276Z"
     },
     "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku": {
       "anilistId": 205896,
@@ -261693,7 +261660,7 @@
       "anilistBanner": ""
     },
     "anilist-214442": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214442-fi1lkNH4WFJz.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214442-pibXCdTs3IH9.jpg",
       "anilistBanner": ""
     },
     "anilist-3327": {
@@ -266176,10 +266143,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -266428,6 +266391,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -266519,18 +266498,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -276873,7 +276840,7 @@
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/9539-cbmKfF6VCMgm.jpg"
     },
     "anilist-214537": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214537-990UgdCwzNND.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214537-dskUyweQXUPE.jpg",
       "anilistBanner": ""
     },
     "anilist-126304": {
@@ -277103,6 +277070,10 @@
     "anilist-174546": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx174546-AGjBNKezhDIc.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/174546-KY9xpJXhYOjm.jpg"
+    },
+    "anilist-86500": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86500-Q7VwkVZonmPZ.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/86500-xggHCuKiq3xj.jpg"
     },
     "anilist-210681": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx210681-bxawqplu7EjI.jpg",
