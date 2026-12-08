@@ -1833,8 +1833,8 @@
       "score": null,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dark-machine-the-animation",
-      "totalEpisodes": 8,
-      "episode": 8,
+      "totalEpisodes": 9,
+      "episode": 9,
       "lastScrapedAt": "2026-12-08T17:25:02.352685+00:00",
       "episodes": [
         {
@@ -2115,16 +2115,18 @@
         5,
         6,
         7,
-        8
+        8,
+        9
       ],
-      "sourceEpisodeCount": 8,
-      "sourcePlayableEpisodeCount": 8,
+      "sourceEpisodeCount": 9,
+      "sourcePlayableEpisodeCount": 9,
       "sourceDeclaredEpisodeCount": 8,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-08T17:32:56.186Z",
-      "lastEpisodeAt": "2026-11-24T18:14:24.348Z",
-      "latestAiredEp": 7
+      "sourceInventoryCheckedAt": "2026-12-08T20:47:45.526Z",
+      "lastEpisodeAt": "2026-12-08T17:47:45.499Z",
+      "latestAiredEp": 9,
+      "sourceInventoryRetainedEpisodeCount": 8
     },
     {
       "id": "animeav1-chitose-kun-wa-ramune-bin-no-naka-part-2",
@@ -192597,8 +192599,8 @@
       "score": 59,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/sora-wa-akai-kawa-no-hotori",
-      "totalEpisodes": 22,
-      "episode": 22,
+      "totalEpisodes": 23,
+      "episode": 23,
       "lastScrapedAt": "2026-12-08T17:29:17.480297+00:00",
       "episodes": [
         {
@@ -192797,16 +192799,18 @@
         19,
         20,
         21,
-        22
+        22,
+        23
       ],
-      "sourceEpisodeCount": 22,
-      "sourcePlayableEpisodeCount": 22,
+      "sourceEpisodeCount": 23,
+      "sourcePlayableEpisodeCount": 23,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-08T17:32:56.186Z",
+      "sourceInventoryCheckedAt": "2026-12-08T20:47:45.526Z",
       "sourceDeclaredEpisodeCount": 22,
       "sourceInventoryPartial": false,
-      "latestAiredEp": 21,
-      "lastEpisodeAt": "2026-11-24T18:14:24.348Z"
+      "latestAiredEp": 23,
+      "lastEpisodeAt": "2026-12-08T17:47:45.499Z",
+      "sourceInventoryRetainedEpisodeCount": 22
     },
     {
       "id": "animeav1-suterare-seijo-no-isekai-gohan-tabi-kakure-skill-de-camping-car-wo-shoukan-shimashita",
