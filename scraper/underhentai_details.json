@@ -1,7 +1,7 @@
 {
   "source": "UnderHentai",
-  "generatedAt": "2026-12-10T19:19:58.670Z",
-  "catalogGeneratedAt": "2026-12-10T19:18:27.383Z",
+  "generatedAt": "2026-12-10T21:19:57.135Z",
+  "catalogGeneratedAt": "2026-12-10T21:18:21.342Z",
   "count": 986,
   "releaseCount": 5380,
   "playableReleaseCount": 5380,
@@ -49,7 +49,7 @@
       ],
       "episodeCount": 1,
       "releaseCount": 3,
-      "metadataCheckedAt": "2026-12-10T19:18:08.495Z",
+      "metadataCheckedAt": "2026-12-10T21:18:02.462Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -160,7 +160,7 @@
       ],
       "episodeCount": 2,
       "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:09.038Z",
+      "metadataCheckedAt": "2026-12-10T21:18:03.296Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -320,7 +320,7 @@
       ],
       "episodeCount": 1,
       "releaseCount": 3,
-      "metadataCheckedAt": "2026-12-10T19:18:09.588Z",
+      "metadataCheckedAt": "2026-12-10T21:18:03.756Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -438,7 +438,7 @@
       ],
       "episodeCount": 2,
       "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:10.151Z",
+      "metadataCheckedAt": "2026-12-10T21:18:04.110Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -605,7 +605,7 @@
       ],
       "episodeCount": 2,
       "releaseCount": 4,
-      "metadataCheckedAt": "2026-12-10T19:18:10.694Z",
+      "metadataCheckedAt": "2026-12-10T21:18:04.874Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -757,7 +757,7 @@
       ],
       "episodeCount": 3,
       "releaseCount": 7,
-      "metadataCheckedAt": "2026-12-10T19:18:11.244Z",
+      "metadataCheckedAt": "2026-12-10T21:18:05.399Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -953,7 +953,7 @@
       ],
       "episodeCount": 1,
       "releaseCount": 3,
-      "metadataCheckedAt": "2026-12-10T19:18:11.785Z",
+      "metadataCheckedAt": "2026-12-10T21:18:05.751Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -1063,7 +1063,7 @@
       ],
       "episodeCount": 4,
       "releaseCount": 12,
-      "metadataCheckedAt": "2026-12-10T19:18:12.372Z",
+      "metadataCheckedAt": "2026-12-10T21:18:06.317Z",
       "safetyExcluded": false,
       "poster": "https://static.underhentai.net/assets/images/9328-1CA5F9C5.jpg",
       "cover": "https://static.underhentai.net/assets/images/9328-1CA5F9C5.jpg",
@@ -1346,7 +1346,7 @@
       "episodeCount": 2,
       "releaseCount": 6,
       "safetyExcluded": false,
-      "metadataCheckedAt": "2026-12-10T19:18:12.893Z",
+      "metadataCheckedAt": "2026-12-10T21:18:06.859Z",
       "poster": "https://static.underhentai.net/assets/images/11214-E5CCC6C5.jpg",
       "cover": "https://static.underhentai.net/assets/images/11214-E5CCC6C5.jpg",
       "thumbnail": "https://static.underhentai.net/assets/images/11214-E5CCC6C5.jpg",
@@ -1531,7 +1531,7 @@
       ],
       "episodeCount": 2,
       "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:13.446Z",
+      "metadataCheckedAt": "2026-12-10T21:18:07.407Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -1713,7 +1713,7 @@
       ],
       "episodeCount": 6,
       "releaseCount": 18,
-      "metadataCheckedAt": "2026-12-10T19:18:14.047Z",
+      "metadataCheckedAt": "2026-12-10T21:18:08.215Z",
       "safetyExcluded": false,
       "poster": "https://static.underhentai.net/assets/images/10443-C9BBFD17.jpg",
       "cover": "https://static.underhentai.net/assets/images/10443-C9BBFD17.jpg",
@@ -2076,70 +2076,69 @@
       ]
     },
     {
-      "slug": "taimanin-asagi-toraware-no-niku-ningyou",
-      "title": "Taimanin Asagi: Toraware no Niku Ningyou",
-      "url": "https://www.underhentai.net/taimanin-asagi-toraware-no-niku-ningyou/",
-      "image": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "slug": "shoujo-senki-soul-eater",
+      "title": "Shoujo Senki Soul Eater",
+      "url": "https://www.underhentai.net/shoujo-senki-soul-eater/",
+      "image": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
       "page": 1,
-      "officialTitle": "対魔忍アサギ~捕らわれの肉人形~",
-      "brand": "ZIZ",
-      "aired": "Oct 30, 2020",
+      "sourceOrder": 11,
+      "mainWallpaper": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+      "banner": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+      "officialTitle": "少女戦機 ソウルイーター",
+      "description": "A synopsis for \"Shoujo Senki Soul Eater\" has not been added yet.",
+      "aired": "Sep 24, 2010",
+      "brand": "Girls Talk",
       "genres": [
-        "Ahegao",
         "Anal",
         "Big Boobs",
         "Blowjob",
-        "Dark Skin",
         "Gangbang",
-        "Lactation",
+        "Inflation",
+        "Public Sex",
         "Rаpe",
-        "Tentacle",
+        "Virgin",
         "Watersports"
       ],
-      "banner": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-      "episodeCount": 1,
-      "releaseCount": 2,
-      "safetyExcluded": false,
-      "sourceOrder": 11,
-      "mainWallpaper": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-      "poster": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-      "cover": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-      "coverImage": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
       "screenshots": [
-        "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-        "https://static.underhentai.net/thumbs/8046/1/2.jpg",
-        "https://static.underhentai.net/thumbs/8046/1/3.jpg",
-        "https://static.underhentai.net/thumbs/8046/1/4.jpg",
-        "https://static.underhentai.net/thumbs/8046/1/5.jpg",
-        "https://static.underhentai.net/thumbs/8046/1/6.jpg"
+        "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+        "https://static.underhentai.net/thumbs/4813/1/2.jpg",
+        "https://static.underhentai.net/thumbs/4813/1/3.jpg",
+        "https://static.underhentai.net/thumbs/4813/1/4.jpg",
+        "https://static.underhentai.net/thumbs/4813/1/5.jpg",
+        "https://static.underhentai.net/thumbs/4813/1/6.jpg"
       ],
+      "episodeCount": 1,
+      "releaseCount": 3,
+      "metadataCheckedAt": "2026-12-10T21:18:08.744Z",
+      "safetyExcluded": false,
+      "poster": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+      "cover": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+      "coverImage": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
       "images": {
-        "poster": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-        "cover": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
-        "banner": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/8046/1/1.jpg"
+        "poster": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+        "cover": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
+        "banner": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/4813/1/1.jpg"
       },
-      "description": "A synopsis for \"Taimanin Asagi: Toraware no Niku Ningyou\" has not been added yet.",
-      "metadataCheckedAt": "2026-12-10T19:18:14.714Z",
       "episodes": [
         {
           "episode": 1,
           "number": 1,
           "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+          "image": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
           "screenshots": [
-            "https://static.underhentai.net/thumbs/8046/1/1.jpg",
-            "https://static.underhentai.net/thumbs/8046/1/2.jpg",
-            "https://static.underhentai.net/thumbs/8046/1/3.jpg",
-            "https://static.underhentai.net/thumbs/8046/1/4.jpg",
-            "https://static.underhentai.net/thumbs/8046/1/5.jpg",
-            "https://static.underhentai.net/thumbs/8046/1/6.jpg"
+            "https://static.underhentai.net/thumbs/4813/1/1.jpg",
+            "https://static.underhentai.net/thumbs/4813/1/2.jpg",
+            "https://static.underhentai.net/thumbs/4813/1/3.jpg",
+            "https://static.underhentai.net/thumbs/4813/1/4.jpg",
+            "https://static.underhentai.net/thumbs/4813/1/5.jpg",
+            "https://static.underhentai.net/thumbs/4813/1/6.jpg"
           ],
           "sourceOptions": [
             {
@@ -2147,12 +2146,12 @@
               "label": "Raw · None · Japanese",
               "variant": "Raw",
               "format": "MP4",
-              "size": "379 MB",
+              "size": "165 MB",
               "subtitles": "None",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=8046&ep=0",
+              "watchUrl": "https://www.underhentai.net/watch/?id=4813&ep=0",
               "embeds": [
-                "https://lplaygo.com/e/zv7o2sqaw5ss"
+                "https://lplaygo.com/e/jkdwj5u1rd4y"
               ]
             },
             {
@@ -2160,12 +2159,25 @@
               "label": "Subbed · English · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "181 MB",
+              "size": "155 MB",
               "subtitles": "English",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=8046&ep=1",
+              "watchUrl": "https://www.underhentai.net/watch/?id=4813&ep=1",
               "embeds": [
-                "https://lplaygo.com/e/7a3vrjz5gloo"
+                "https://lplaygo.com/e/wsmx5yitldmo"
+              ]
+            },
+            {
+              "releaseIndex": 2,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "83 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=4813&ep=2",
+              "embeds": [
+                "https://lplaygo.com/e/zug31e5v1ouf"
               ]
             }
           ],
@@ -2175,216 +2187,110 @@
       ]
     },
     {
-      "slug": "kagirohi-shaku-kei",
-      "title": "Kagirohi: Shaku Kei",
-      "url": "https://www.underhentai.net/kagirohi-shaku-kei/",
-      "image": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "slug": "inshoku-ou-demar",
+      "title": "Inshoku Ou Demar",
+      "url": "https://www.underhentai.net/inshoku-ou-demar/",
+      "image": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
       "page": 1,
-      "sourceOrder": 12,
-      "mainWallpaper": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-      "banner": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-      "officialTitle": "かぎろひ~勺景~",
-      "description": "A synopsis for \"Kagirohi: Shaku Kei\" has not been added yet.",
-      "aired": "Sep 25, 2009",
-      "brand": "PoRO",
-      "genres": [
-        "Anal",
-        "Fantasy",
-        "Romance",
-        "Rаpe",
-        "Schoolgirl",
-        "Tentacle",
-        "Virgin"
-      ],
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-        "https://static.underhentai.net/thumbs/4194/1/2.jpg",
-        "https://static.underhentai.net/thumbs/4194/1/3.jpg",
-        "https://static.underhentai.net/thumbs/4194/1/4.jpg",
-        "https://static.underhentai.net/thumbs/4194/1/5.jpg",
-        "https://static.underhentai.net/thumbs/4194/1/6.jpg",
-        "https://static.underhentai.net/thumbs/4194/2/1.jpg",
-        "https://static.underhentai.net/thumbs/4194/2/2.jpg",
-        "https://static.underhentai.net/thumbs/4194/2/3.jpg",
-        "https://static.underhentai.net/thumbs/4194/2/4.jpg",
-        "https://static.underhentai.net/thumbs/4194/2/5.jpg",
-        "https://static.underhentai.net/thumbs/4194/2/6.jpg"
-      ],
-      "episodeCount": 2,
-      "releaseCount": 2,
-      "metadataCheckedAt": "2026-12-10T19:18:15.087Z",
-      "safetyExcluded": false,
-      "poster": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-      "cover": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-      "coverImage": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-      "images": {
-        "poster": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-        "cover": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
-        "banner": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/4194/1/1.jpg"
-      },
-      "episodes": [
-        {
-          "episode": 1,
-          "number": 1,
-          "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/4194/1/1.jpg",
-            "https://static.underhentai.net/thumbs/4194/1/2.jpg",
-            "https://static.underhentai.net/thumbs/4194/1/3.jpg",
-            "https://static.underhentai.net/thumbs/4194/1/4.jpg",
-            "https://static.underhentai.net/thumbs/4194/1/5.jpg",
-            "https://static.underhentai.net/thumbs/4194/1/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "300 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=4194&ep=0",
-              "embeds": [
-                "https://lplaygo.com/e/9fbcd16fxgux"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        },
-        {
-          "episode": 2,
-          "number": 2,
-          "title": "Episode 2",
-          "image": "https://static.underhentai.net/thumbs/4194/2/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/4194/2/1.jpg",
-            "https://static.underhentai.net/thumbs/4194/2/2.jpg",
-            "https://static.underhentai.net/thumbs/4194/2/3.jpg",
-            "https://static.underhentai.net/thumbs/4194/2/4.jpg",
-            "https://static.underhentai.net/thumbs/4194/2/5.jpg",
-            "https://static.underhentai.net/thumbs/4194/2/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "300 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=4194&ep=1",
-              "embeds": [
-                "https://lplaygo.com/e/0i3s0u1xptqm"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        }
-      ]
-    },
-    {
-      "slug": "ore-wa-kanojo-o-shinjiteru",
-      "title": "Ore wa Kanojo o Shinjiteru!",
-      "url": "https://www.underhentai.net/ore-wa-kanojo-o-shinjiteru/",
-      "image": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-      "page": 1,
-      "sourceOrder": 13,
-      "mainWallpaper": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-      "banner": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-      "officialTitle": "俺は彼女を信じてる!",
-      "description": "A synopsis for \"Ore wa Kanojo o Shinjiteru!\" has not been added yet.",
-      "aired": "May 27, 2011",
-      "brand": "L.",
+      "officialTitle": "淫触王デマール",
+      "brand": "Pink Pineapple",
+      "aired": "May 30, 2025",
       "genres": [
         "Anal",
         "BDSM",
         "Big Boobs",
         "Blowjob",
-        "Handjob",
-        "Netorare",
-        "Public Sex",
-        "Romance",
+        "Bondage",
+        "Fantasy",
+        "Impregnation",
+        "Inflation",
+        "Lactation",
         "Rаpe",
-        "Schoolgirl"
+        "Tentacle"
       ],
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-        "https://static.underhentai.net/thumbs/1024/1/2.jpg",
-        "https://static.underhentai.net/thumbs/1024/1/3.jpg",
-        "https://static.underhentai.net/thumbs/1024/1/4.jpg",
-        "https://static.underhentai.net/thumbs/1024/1/5.jpg",
-        "https://static.underhentai.net/thumbs/1024/1/6.jpg"
-      ],
+      "banner": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
       "episodeCount": 1,
-      "releaseCount": 2,
-      "metadataCheckedAt": "2026-12-10T19:18:15.798Z",
+      "releaseCount": 3,
       "safetyExcluded": false,
-      "poster": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-      "cover": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-      "coverImage": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+      "sourceOrder": 12,
+      "mainWallpaper": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+      "poster": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+      "cover": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+      "coverImage": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+        "https://static.underhentai.net/thumbs/10281/1/2.jpg",
+        "https://static.underhentai.net/thumbs/10281/1/3.jpg",
+        "https://static.underhentai.net/thumbs/10281/1/4.jpg",
+        "https://static.underhentai.net/thumbs/10281/1/5.jpg",
+        "https://static.underhentai.net/thumbs/10281/1/6.jpg"
+      ],
       "images": {
-        "poster": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-        "cover": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
-        "banner": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/1024/1/1.jpg"
+        "poster": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+        "cover": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
+        "banner": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/10281/1/1.jpg"
       },
+      "description": "Rosalia is a beautiful adventurer who once hunted demons alongside heroes. After retiring from the front lines, she ran an orphanage in a remote area, living a quiet life while taking in orphaned children. But one day, she found an insect in the orphanage… It was a split body of Demar, the King of Lust—a powerful enemy she had defeated during her time as an adventurer. \"You can't be… you're still looking for me…\" Rosalia stood alone, trying to ward off the demonic clutches of revenge, but countless tentacles attacked her ripe body…!?",
+      "metadataCheckedAt": "2026-12-10T21:18:09.222Z",
       "episodes": [
         {
           "episode": 1,
           "number": 1,
           "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+          "image": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
           "screenshots": [
-            "https://static.underhentai.net/thumbs/1024/1/1.jpg",
-            "https://static.underhentai.net/thumbs/1024/1/2.jpg",
-            "https://static.underhentai.net/thumbs/1024/1/3.jpg",
-            "https://static.underhentai.net/thumbs/1024/1/4.jpg",
-            "https://static.underhentai.net/thumbs/1024/1/5.jpg",
-            "https://static.underhentai.net/thumbs/1024/1/6.jpg"
+            "https://static.underhentai.net/thumbs/10281/1/1.jpg",
+            "https://static.underhentai.net/thumbs/10281/1/2.jpg",
+            "https://static.underhentai.net/thumbs/10281/1/3.jpg",
+            "https://static.underhentai.net/thumbs/10281/1/4.jpg",
+            "https://static.underhentai.net/thumbs/10281/1/5.jpg",
+            "https://static.underhentai.net/thumbs/10281/1/6.jpg"
           ],
           "sourceOptions": [
             {
               "releaseIndex": 0,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
               "format": "MP4",
-              "size": "262 MB",
-              "subtitles": "English",
+              "size": "292 MB",
+              "subtitles": "None",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=1024&ep=0",
+              "watchUrl": "https://www.underhentai.net/watch/?id=10281&ep=0",
               "embeds": [
-                "https://lplaygo.com/e/1wy57mv81b8o"
+                "https://lplaygo.com/e/9xlsvt4ispp9"
               ]
             },
             {
               "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MKV",
+              "size": "1098 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=10281&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/xkzb72sinkck"
+              ]
+            },
+            {
+              "releaseIndex": 2,
               "label": "Subbed · Spanish · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "220 MB",
+              "size": "994 MB",
               "subtitles": "Spanish",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=1024&ep=1",
+              "watchUrl": "https://www.underhentai.net/watch/?id=10281&ep=2",
               "embeds": [
-                "https://lplaygo.com/e/bpee772w4mtv"
+                "https://lplaygo.com/e/8tjdyl5wjtbl"
               ]
             }
           ],
@@ -2394,74 +2300,75 @@
       ]
     },
     {
-      "slug": "succubus-stayed-life-the-animation",
-      "title": "Succubus Stayed Life The Animation",
-      "url": "https://www.underhentai.net/succubus-stayed-life-the-animation/",
-      "image": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "slug": "ojou-sama-yomeiri-kousou",
+      "title": "Ojou-sama Yomeiri Kousou!",
+      "url": "https://www.underhentai.net/ojou-sama-yomeiri-kousou/",
+      "image": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
       "page": 1,
-      "sourceOrder": 14,
-      "mainWallpaper": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-      "banner": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-      "officialTitle": "サキュバステードライフ THE ANIMATION",
-      "description": "A synopsis for \"Succubus Stayed Life The Animation\" has not been added yet.",
-      "aired": "Aug 28, 2020",
-      "brand": "Pink Pineapple",
+      "sourceOrder": 13,
+      "mainWallpaper": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+      "banner": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+      "officialTitle": "お嬢様☆嫁入り抗争!",
+      "description": "A synopsis for \"Ojou-sama Yomeiri Kousou!\" has not been added yet.",
+      "aired": "Oct 5, 2012",
+      "brand": "Mary Jane",
       "genres": [
         "Big Boobs",
         "Blowjob",
         "Boob Job",
-        "Handjob",
         "Harem",
+        "Molestation",
+        "Romance",
         "Schoolgirl",
         "Virgin",
-        "Yuri"
+        "Watersports"
       ],
       "screenshots": [
-        "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-        "https://static.underhentai.net/thumbs/7961/1/2.jpg",
-        "https://static.underhentai.net/thumbs/7961/1/3.jpg",
-        "https://static.underhentai.net/thumbs/7961/1/4.jpg",
-        "https://static.underhentai.net/thumbs/7961/1/5.jpg",
-        "https://static.underhentai.net/thumbs/7961/1/6.jpg",
-        "https://static.underhentai.net/thumbs/7961/2/1.jpg",
-        "https://static.underhentai.net/thumbs/7961/2/2.jpg",
-        "https://static.underhentai.net/thumbs/7961/2/3.jpg",
-        "https://static.underhentai.net/thumbs/7961/2/4.jpg",
-        "https://static.underhentai.net/thumbs/7961/2/5.jpg",
-        "https://static.underhentai.net/thumbs/7961/2/6.jpg"
+        "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+        "https://static.underhentai.net/thumbs/3810/1/2.jpg",
+        "https://static.underhentai.net/thumbs/3810/1/3.jpg",
+        "https://static.underhentai.net/thumbs/3810/1/4.jpg",
+        "https://static.underhentai.net/thumbs/3810/1/5.jpg",
+        "https://static.underhentai.net/thumbs/3810/1/6.jpg",
+        "https://static.underhentai.net/thumbs/3810/2/1.jpg",
+        "https://static.underhentai.net/thumbs/3810/2/2.jpg",
+        "https://static.underhentai.net/thumbs/3810/2/3.jpg",
+        "https://static.underhentai.net/thumbs/3810/2/4.jpg",
+        "https://static.underhentai.net/thumbs/3810/2/5.jpg",
+        "https://static.underhentai.net/thumbs/3810/2/6.jpg"
       ],
       "episodeCount": 2,
       "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:16.411Z",
+      "metadataCheckedAt": "2026-12-10T21:18:09.770Z",
       "safetyExcluded": false,
-      "poster": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-      "cover": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-      "coverImage": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+      "poster": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+      "cover": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+      "coverImage": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
       "images": {
-        "poster": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-        "cover": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
-        "banner": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/7961/1/1.jpg"
+        "poster": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+        "cover": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
+        "banner": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/3810/1/1.jpg"
       },
       "episodes": [
         {
           "episode": 1,
           "number": 1,
           "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+          "image": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
           "screenshots": [
-            "https://static.underhentai.net/thumbs/7961/1/1.jpg",
-            "https://static.underhentai.net/thumbs/7961/1/2.jpg",
-            "https://static.underhentai.net/thumbs/7961/1/3.jpg",
-            "https://static.underhentai.net/thumbs/7961/1/4.jpg",
-            "https://static.underhentai.net/thumbs/7961/1/5.jpg",
-            "https://static.underhentai.net/thumbs/7961/1/6.jpg"
+            "https://static.underhentai.net/thumbs/3810/1/1.jpg",
+            "https://static.underhentai.net/thumbs/3810/1/2.jpg",
+            "https://static.underhentai.net/thumbs/3810/1/3.jpg",
+            "https://static.underhentai.net/thumbs/3810/1/4.jpg",
+            "https://static.underhentai.net/thumbs/3810/1/5.jpg",
+            "https://static.underhentai.net/thumbs/3810/1/6.jpg"
           ],
           "sourceOptions": [
             {
@@ -2469,25 +2376,25 @@
               "label": "Raw · None · Japanese",
               "variant": "Raw",
               "format": "MP4",
-              "size": "151 MB",
+              "size": "75 MB",
               "subtitles": "None",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=0",
+              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=0",
               "embeds": [
-                "https://lplaygo.com/e/u7o411fmjb10"
+                "https://lplaygo.com/e/kgmamlnprh3p"
               ]
             },
             {
               "releaseIndex": 1,
               "label": "Subbed · English · Japanese",
               "variant": "Subbed",
-              "format": "MP4",
-              "size": "180 MB",
+              "format": "MKV",
+              "size": "78 MB",
               "subtitles": "English",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=1",
+              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=1",
               "embeds": [
-                "https://lplaygo.com/e/ddrqi3s48hun"
+                "https://lplaygo.com/e/h959m7wriqyn"
               ]
             },
             {
@@ -2495,12 +2402,12 @@
               "label": "Subbed · Spanish · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "230 MB",
+              "size": "110 MB",
               "subtitles": "Spanish",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=2",
+              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=2",
               "embeds": [
-                "https://lplaygo.com/e/ilgicmrz39kf"
+                "https://lplaygo.com/e/j2kw10c2oo46"
               ]
             }
           ],
@@ -2511,14 +2418,14 @@
           "episode": 2,
           "number": 2,
           "title": "Episode 2",
-          "image": "https://static.underhentai.net/thumbs/7961/2/1.jpg",
+          "image": "https://static.underhentai.net/thumbs/3810/2/1.jpg",
           "screenshots": [
-            "https://static.underhentai.net/thumbs/7961/2/1.jpg",
-            "https://static.underhentai.net/thumbs/7961/2/2.jpg",
-            "https://static.underhentai.net/thumbs/7961/2/3.jpg",
-            "https://static.underhentai.net/thumbs/7961/2/4.jpg",
-            "https://static.underhentai.net/thumbs/7961/2/5.jpg",
-            "https://static.underhentai.net/thumbs/7961/2/6.jpg"
+            "https://static.underhentai.net/thumbs/3810/2/1.jpg",
+            "https://static.underhentai.net/thumbs/3810/2/2.jpg",
+            "https://static.underhentai.net/thumbs/3810/2/3.jpg",
+            "https://static.underhentai.net/thumbs/3810/2/4.jpg",
+            "https://static.underhentai.net/thumbs/3810/2/5.jpg",
+            "https://static.underhentai.net/thumbs/3810/2/6.jpg"
           ],
           "sourceOptions": [
             {
@@ -2526,12 +2433,12 @@
               "label": "Raw · None · Japanese",
               "variant": "Raw",
               "format": "MP4",
-              "size": "137 MB",
+              "size": "132 MB",
               "subtitles": "None",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=3",
+              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=3",
               "embeds": [
-                "https://lplaygo.com/e/uwafeowszf3o"
+                "https://lplaygo.com/e/641dt27ro5dh"
               ]
             },
             {
@@ -2539,12 +2446,12 @@
               "label": "Subbed · English · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "161 MB",
+              "size": "132 MB",
               "subtitles": "English",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=4",
+              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=4",
               "embeds": [
-                "https://lplaygo.com/e/f0fenn4f5ek2"
+                "https://lplaygo.com/e/jwahmorto456"
               ]
             },
             {
@@ -2552,12 +2459,12 @@
               "label": "Subbed · Spanish · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "144 MB",
+              "size": "112 MB",
               "subtitles": "Spanish",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=5",
+              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=5",
               "embeds": [
-                "https://lplaygo.com/e/06j85eiorrf5"
+                "https://lplaygo.com/e/z1hel7x3z4tq"
               ]
             }
           ],
@@ -2567,88 +2474,96 @@
       ]
     },
     {
-      "slug": "cartagra-tsukigurui-no-yamai",
-      "title": "Cartagra: Tsukigurui no Yamai",
-      "url": "https://www.underhentai.net/cartagra-tsukigurui-no-yamai/",
-      "image": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "slug": "menhera-ayuri-no-yamanai-onedari-headphone-wa-hazusenai",
+      "title": "Menhera Ayuri no Yamanai Onedari: Headphone wa Hazusenai",
+      "url": "https://www.underhentai.net/menhera-ayuri-no-yamanai-onedari-headphone-wa-hazusenai/",
+      "image": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
       "page": 1,
-      "sourceOrder": 15,
-      "mainWallpaper": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-      "banner": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-      "officialTitle": "カルタグラ ツキ狂イノ病",
-      "description": "A synopsis for \"Cartagra: Tsukigurui no Yamai\" has not been added yet.",
-      "aired": "Apr 25, 2009",
-      "brand": "Milky",
+      "officialTitle": "メンヘラ歩理のヤまないおねだり ~ヘッドホンは はずせない~",
+      "brand": "Collaboration Works",
+      "aired": "Jun 30, 2017",
       "genres": [
-        "BDSM",
+        "Anal",
         "Blowjob",
-        "Boob Job",
-        "Handjob",
-        "Romance",
-        "Rаpe",
-        "Schoolgirl",
-        "Teacher",
-        "Virgin"
+        "Gangbang",
+        "Sex Toys"
       ],
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-        "https://static.underhentai.net/thumbs/2215/1/2.jpg",
-        "https://static.underhentai.net/thumbs/2215/1/3.jpg",
-        "https://static.underhentai.net/thumbs/2215/1/4.jpg",
-        "https://static.underhentai.net/thumbs/2215/1/5.jpg",
-        "https://static.underhentai.net/thumbs/2215/1/6.jpg",
-        "https://static.underhentai.net/thumbs/2215/2/1.jpg",
-        "https://static.underhentai.net/thumbs/2215/2/2.jpg",
-        "https://static.underhentai.net/thumbs/2215/2/3.jpg",
-        "https://static.underhentai.net/thumbs/2215/2/4.jpg",
-        "https://static.underhentai.net/thumbs/2215/2/5.jpg",
-        "https://static.underhentai.net/thumbs/2215/2/6.jpg"
-      ],
+      "banner": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
       "episodeCount": 2,
-      "releaseCount": 2,
-      "metadataCheckedAt": "2026-12-10T19:18:16.906Z",
+      "releaseCount": 4,
       "safetyExcluded": false,
-      "poster": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-      "cover": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-      "thumbnail": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-      "coverImage": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-      "backdrop": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+      "sourceOrder": 14,
+      "mainWallpaper": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+      "poster": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+      "cover": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+      "coverImage": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+        "https://static.underhentai.net/thumbs/6314/1/2.jpg",
+        "https://static.underhentai.net/thumbs/6314/1/3.jpg",
+        "https://static.underhentai.net/thumbs/6314/1/4.jpg",
+        "https://static.underhentai.net/thumbs/6314/1/5.jpg",
+        "https://static.underhentai.net/thumbs/6314/1/6.jpg",
+        "https://static.underhentai.net/thumbs/6314/2/1.jpg",
+        "https://static.underhentai.net/thumbs/6314/2/2.jpg",
+        "https://static.underhentai.net/thumbs/6314/2/3.jpg",
+        "https://static.underhentai.net/thumbs/6314/2/4.jpg",
+        "https://static.underhentai.net/thumbs/6314/2/5.jpg",
+        "https://static.underhentai.net/thumbs/6314/2/6.jpg"
+      ],
       "images": {
-        "poster": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-        "cover": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-        "thumbnail": "https://static.underhentai.net/assets/4d1332d1.jpeg",
-        "banner": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/2215/1/1.jpg"
+        "poster": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+        "cover": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
+        "banner": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/6314/1/1.jpg"
       },
+      "description": "A synopsis for \"Menhera Ayuri no Yamanai Onedari: Headphone wa Hazusenai\" has not been added yet.",
+      "metadataCheckedAt": "2026-12-10T21:18:10.337Z",
       "episodes": [
         {
           "episode": 1,
           "number": 1,
           "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+          "image": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
           "screenshots": [
-            "https://static.underhentai.net/thumbs/2215/1/1.jpg",
-            "https://static.underhentai.net/thumbs/2215/1/2.jpg",
-            "https://static.underhentai.net/thumbs/2215/1/3.jpg",
-            "https://static.underhentai.net/thumbs/2215/1/4.jpg",
-            "https://static.underhentai.net/thumbs/2215/1/5.jpg",
-            "https://static.underhentai.net/thumbs/2215/1/6.jpg"
+            "https://static.underhentai.net/thumbs/6314/1/1.jpg",
+            "https://static.underhentai.net/thumbs/6314/1/2.jpg",
+            "https://static.underhentai.net/thumbs/6314/1/3.jpg",
+            "https://static.underhentai.net/thumbs/6314/1/4.jpg",
+            "https://static.underhentai.net/thumbs/6314/1/5.jpg",
+            "https://static.underhentai.net/thumbs/6314/1/6.jpg"
           ],
           "sourceOptions": [
             {
               "releaseIndex": 0,
-              "label": "Subbed · Spanish · Japanese",
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "127 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/4ajaxm90qnw7"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "205 MB",
-              "subtitles": "Spanish",
+              "size": "210 MB",
+              "subtitles": "English",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=2215&ep=0",
+              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=1",
               "embeds": [
-                "https://lplaygo.com/e/ccbx8elbrz5a"
+                "https://lplaygo.com/e/0733a4lnuvx1"
               ]
             }
           ],
@@ -2659,27 +2574,210 @@
           "episode": 2,
           "number": 2,
           "title": "Episode 2",
-          "image": "https://static.underhentai.net/thumbs/2215/2/1.jpg",
+          "image": "https://static.underhentai.net/thumbs/6314/2/1.jpg",
           "screenshots": [
-            "https://static.underhentai.net/thumbs/2215/2/1.jpg",
-            "https://static.underhentai.net/thumbs/2215/2/2.jpg",
-            "https://static.underhentai.net/thumbs/2215/2/3.jpg",
-            "https://static.underhentai.net/thumbs/2215/2/4.jpg",
-            "https://static.underhentai.net/thumbs/2215/2/5.jpg",
-            "https://static.underhentai.net/thumbs/2215/2/6.jpg"
+            "https://static.underhentai.net/thumbs/6314/2/1.jpg",
+            "https://static.underhentai.net/thumbs/6314/2/2.jpg",
+            "https://static.underhentai.net/thumbs/6314/2/3.jpg",
+            "https://static.underhentai.net/thumbs/6314/2/4.jpg",
+            "https://static.underhentai.net/thumbs/6314/2/5.jpg",
+            "https://static.underhentai.net/thumbs/6314/2/6.jpg"
           ],
           "sourceOptions": [
             {
               "releaseIndex": 0,
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "135 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=2",
+              "embeds": [
+                "https://lplaygo.com/e/6uhr6uvkfzsc"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "151 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=3",
+              "embeds": [
+                "https://lplaygo.com/e/eoc8u38l6v1o"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        }
+      ]
+    },
+    {
+      "slug": "oushun-jogakuen-no-danyuu",
+      "title": "Oushun Jogakuen no Danyuu",
+      "url": "https://www.underhentai.net/oushun-jogakuen-no-danyuu/",
+      "image": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+      "page": 1,
+      "sourceOrder": 15,
+      "mainWallpaper": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+      "poster": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+      "cover": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+      "coverImage": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+      "banner": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+        "https://static.underhentai.net/thumbs/11663/1/2.jpg",
+        "https://static.underhentai.net/thumbs/11663/1/3.jpg",
+        "https://static.underhentai.net/thumbs/11663/1/4.jpg",
+        "https://static.underhentai.net/thumbs/11663/1/5.jpg",
+        "https://static.underhentai.net/thumbs/11663/1/6.jpg",
+        "https://static.underhentai.net/thumbs/11663/2/1.jpg",
+        "https://static.underhentai.net/thumbs/11663/2/2.jpg",
+        "https://static.underhentai.net/thumbs/11663/2/3.jpg",
+        "https://static.underhentai.net/thumbs/11663/2/4.jpg",
+        "https://static.underhentai.net/thumbs/11663/2/5.jpg",
+        "https://static.underhentai.net/thumbs/11663/2/6.jpg"
+      ],
+      "images": {
+        "poster": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+        "cover": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
+        "banner": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/11663/1/1.jpg"
+      },
+      "officialTitle": "桜春女学院の男優",
+      "description": "Oushun Girls’ Academy is a school attended by young women from noble families. The protagonist is hired there as a janitor. However, that is just his cover. His true role is that of an “actor.” All the students are from wealthy, high-society families. Scandals are strictly forbidden. Consequently, the female students’ sexual desires are all the more intense and twisted. His job is to play the role of their “ideal man.” That is the duty assigned to the protagonist. His first client is “Saeki Ichijou.” She is the student council president, excelling in both academics and athletics, and comes from a prestigious family that has even produced a prime minister—a person truly destined to lead others. However, she harbors a secret sexual fetish she cannot reveal to anyone. To satisfy her, the protagonist plays a role: that of her “ideal man”… her “Master.”",
+      "aired": "Sep 25, 2026",
+      "brand": "Torudaya",
+      "genres": [
+        "Big Boobs",
+        "Blowjob",
+        "Maid",
+        "Schoolgirl",
+        "Sex Toys"
+      ],
+      "episodeCount": 2,
+      "releaseCount": 6,
+      "metadataCheckedAt": "2026-12-10T21:18:10.898Z",
+      "safetyExcluded": false,
+      "episodes": [
+        {
+          "episode": 1,
+          "number": 1,
+          "title": "Episode 1",
+          "image": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/11663/1/1.jpg",
+            "https://static.underhentai.net/thumbs/11663/1/2.jpg",
+            "https://static.underhentai.net/thumbs/11663/1/3.jpg",
+            "https://static.underhentai.net/thumbs/11663/1/4.jpg",
+            "https://static.underhentai.net/thumbs/11663/1/5.jpg",
+            "https://static.underhentai.net/thumbs/11663/1/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "251 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/62uxgj2m85qo"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MKV",
+              "size": "252 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/xfihh0xrnjl9"
+              ]
+            },
+            {
+              "releaseIndex": 2,
               "label": "Subbed · Spanish · Japanese",
               "variant": "Subbed",
               "format": "MP4",
-              "size": "205 MB",
+              "size": "219 MB",
               "subtitles": "Spanish",
               "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=2215&ep=1",
+              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=2",
               "embeds": [
-                "https://lplaygo.com/e/ke2bn9gh1vrb"
+                "https://lplaygo.com/e/5e551paw4ht8"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        },
+        {
+          "episode": 2,
+          "number": 2,
+          "title": "Episode 2",
+          "image": "https://static.underhentai.net/thumbs/11663/2/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/11663/2/1.jpg",
+            "https://static.underhentai.net/thumbs/11663/2/2.jpg",
+            "https://static.underhentai.net/thumbs/11663/2/3.jpg",
+            "https://static.underhentai.net/thumbs/11663/2/4.jpg",
+            "https://static.underhentai.net/thumbs/11663/2/5.jpg",
+            "https://static.underhentai.net/thumbs/11663/2/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "254 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=3",
+              "embeds": [
+                "https://lplaygo.com/e/txjb8pboucts"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MKV",
+              "size": "256 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=4",
+              "embeds": [
+                "https://lplaygo.com/e/ce6jjor71o5i"
+              ]
+            },
+            {
+              "releaseIndex": 2,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "217 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=5",
+              "embeds": [
+                "https://lplaygo.com/e/amgadycvemsg"
               ]
             }
           ],
@@ -2744,7 +2842,7 @@
       ],
       "episodeCount": 3,
       "releaseCount": 9,
-      "metadataCheckedAt": "2026-12-10T19:18:17.325Z",
+      "metadataCheckedAt": "2026-12-10T21:18:11.433Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -2956,7 +3054,7 @@
       "episodeCount": 2,
       "releaseCount": 6,
       "safetyExcluded": false,
-      "metadataCheckedAt": "2026-12-10T19:18:17.839Z",
+      "metadataCheckedAt": "2026-12-10T21:18:12.006Z",
       "poster": "https://static.underhentai.net/assets/images/11141-ED543681.jpg",
       "cover": "https://static.underhentai.net/assets/images/11141-ED543681.jpg",
       "thumbnail": "https://static.underhentai.net/assets/images/11141-ED543681.jpg",
@@ -3090,182 +3188,12 @@
       ]
     },
     {
-      "slug": "oushun-jogakuen-no-danyuu",
-      "title": "Oushun Jogakuen no Danyuu",
-      "url": "https://www.underhentai.net/oushun-jogakuen-no-danyuu/",
-      "image": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-      "page": 2,
-      "sourceOrder": 18,
-      "mainWallpaper": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-      "poster": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-      "cover": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-      "coverImage": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-      "banner": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-        "https://static.underhentai.net/thumbs/11663/1/2.jpg",
-        "https://static.underhentai.net/thumbs/11663/1/3.jpg",
-        "https://static.underhentai.net/thumbs/11663/1/4.jpg",
-        "https://static.underhentai.net/thumbs/11663/1/5.jpg",
-        "https://static.underhentai.net/thumbs/11663/1/6.jpg",
-        "https://static.underhentai.net/thumbs/11663/2/1.jpg",
-        "https://static.underhentai.net/thumbs/11663/2/2.jpg",
-        "https://static.underhentai.net/thumbs/11663/2/3.jpg",
-        "https://static.underhentai.net/thumbs/11663/2/4.jpg",
-        "https://static.underhentai.net/thumbs/11663/2/5.jpg",
-        "https://static.underhentai.net/thumbs/11663/2/6.jpg"
-      ],
-      "images": {
-        "poster": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-        "cover": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/images/11663-B928E5CE.jpg",
-        "banner": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/11663/1/1.jpg"
-      },
-      "officialTitle": "桜春女学院の男優",
-      "description": "Oushun Girls’ Academy is a school attended by young women from noble families. The protagonist is hired there as a janitor. However, that is just his cover. His true role is that of an “actor.” All the students are from wealthy, high-society families. Scandals are strictly forbidden. Consequently, the female students’ sexual desires are all the more intense and twisted. His job is to play the role of their “ideal man.” That is the duty assigned to the protagonist. His first client is “Saeki Ichijou.” She is the student council president, excelling in both academics and athletics, and comes from a prestigious family that has even produced a prime minister—a person truly destined to lead others. However, she harbors a secret sexual fetish she cannot reveal to anyone. To satisfy her, the protagonist plays a role: that of her “ideal man”… her “Master.”",
-      "aired": "Sep 25, 2026",
-      "brand": "Torudaya",
-      "genres": [
-        "Big Boobs",
-        "Blowjob",
-        "Maid",
-        "Schoolgirl",
-        "Sex Toys"
-      ],
-      "episodeCount": 2,
-      "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:18.389Z",
-      "safetyExcluded": false,
-      "episodes": [
-        {
-          "episode": 1,
-          "number": 1,
-          "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/11663/1/1.jpg",
-            "https://static.underhentai.net/thumbs/11663/1/2.jpg",
-            "https://static.underhentai.net/thumbs/11663/1/3.jpg",
-            "https://static.underhentai.net/thumbs/11663/1/4.jpg",
-            "https://static.underhentai.net/thumbs/11663/1/5.jpg",
-            "https://static.underhentai.net/thumbs/11663/1/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "251 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=0",
-              "embeds": [
-                "https://lplaygo.com/e/62uxgj2m85qo"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MKV",
-              "size": "252 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=1",
-              "embeds": [
-                "https://lplaygo.com/e/xfihh0xrnjl9"
-              ]
-            },
-            {
-              "releaseIndex": 2,
-              "label": "Subbed · Spanish · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "219 MB",
-              "subtitles": "Spanish",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=2",
-              "embeds": [
-                "https://lplaygo.com/e/5e551paw4ht8"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        },
-        {
-          "episode": 2,
-          "number": 2,
-          "title": "Episode 2",
-          "image": "https://static.underhentai.net/thumbs/11663/2/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/11663/2/1.jpg",
-            "https://static.underhentai.net/thumbs/11663/2/2.jpg",
-            "https://static.underhentai.net/thumbs/11663/2/3.jpg",
-            "https://static.underhentai.net/thumbs/11663/2/4.jpg",
-            "https://static.underhentai.net/thumbs/11663/2/5.jpg",
-            "https://static.underhentai.net/thumbs/11663/2/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "254 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=3",
-              "embeds": [
-                "https://lplaygo.com/e/txjb8pboucts"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MKV",
-              "size": "256 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=4",
-              "embeds": [
-                "https://lplaygo.com/e/ce6jjor71o5i"
-              ]
-            },
-            {
-              "releaseIndex": 2,
-              "label": "Subbed · Spanish · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "217 MB",
-              "subtitles": "Spanish",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=11663&ep=5",
-              "embeds": [
-                "https://lplaygo.com/e/amgadycvemsg"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        }
-      ]
-    },
-    {
       "slug": "kokuhaku",
       "title": "Kokuhaku……",
       "url": "https://www.underhentai.net/kokuhaku/",
       "image": "https://static.underhentai.net/assets/images/9228-CA69985B.jpg",
       "page": 2,
-      "sourceOrder": 19,
+      "sourceOrder": 18,
       "mainWallpaper": "https://static.underhentai.net/assets/images/9228-CA69985B.jpg",
       "banner": "https://static.underhentai.net/thumbs/9228/1/1.jpg",
       "officialTitle": "告白......",
@@ -3312,7 +3240,7 @@
       ],
       "episodeCount": 4,
       "releaseCount": 12,
-      "metadataCheckedAt": "2026-12-10T19:18:18.958Z",
+      "metadataCheckedAt": "2026-12-10T21:18:12.578Z",
       "safetyExcluded": false,
       "poster": "https://static.underhentai.net/assets/images/9228-CA69985B.jpg",
       "cover": "https://static.underhentai.net/assets/images/9228-CA69985B.jpg",
@@ -3577,7 +3505,7 @@
       "episodeCount": 2,
       "releaseCount": 6,
       "safetyExcluded": false,
-      "sourceOrder": 20,
+      "sourceOrder": 19,
       "mainWallpaper": "https://static.underhentai.net/assets/images/11036-E7F134AC.jpg",
       "poster": "https://static.underhentai.net/assets/images/11036-E7F134AC.jpg",
       "cover": "https://static.underhentai.net/assets/images/11036-E7F134AC.jpg",
@@ -3609,7 +3537,7 @@
         "backdrop": "https://static.underhentai.net/thumbs/11036/1/1.jpg"
       },
       "description": "Four suns that bring blessings to the world. One of them vanished, and the people wailed in sorrow. The sky-faring explorer Naia and the automaton Mano set out to investigate the Tower Shrouded in Mist, the place where the sun was said to have fallen. But they were swallowed by a storm, and their airship suffered a breakdown. While repairing it inside the tower, they decided to search for the lost sun. \"Alright then, I'm heading out to scout right away!\" However, the interior of the tower was an abnormal space—an intricate labyrinth crawling with countless monsters. Worse still, ghosts appeared… and Naia ended up captured by the ghost-manipulating woman, Mary. She seems oddly laid-back and easygoing, yet she absolutely never forgives anyone who dares to intrude into her tower… A cheerful, tanned southern girl and a pale-skinned, soft-bodied automaton (mechanical doll). The black-and-white mismatched duo's erotic, horny adventure spectacle now begins!!",
-      "metadataCheckedAt": "2026-12-10T19:18:19.502Z",
+      "metadataCheckedAt": "2026-12-10T21:18:13.098Z",
       "episodes": [
         {
           "episode": 1,
@@ -3733,7 +3661,7 @@
       "url": "https://www.underhentai.net/pure-x-holic-junketsu-otome-to-konin-kankei-the-animation/",
       "image": "https://static.underhentai.net/assets/images/11631-90C634D3.jpg",
       "page": 2,
-      "sourceOrder": 21,
+      "sourceOrder": 20,
       "mainWallpaper": "https://static.underhentai.net/assets/images/11631-90C634D3.jpg",
       "poster": "https://static.underhentai.net/assets/images/11631-90C634D3.jpg",
       "cover": "https://static.underhentai.net/assets/images/11631-90C634D3.jpg",
@@ -3781,7 +3709,7 @@
       ],
       "episodeCount": 2,
       "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:20.037Z",
+      "metadataCheckedAt": "2026-12-10T21:18:13.648Z",
       "safetyExcluded": false,
       "episodes": [
         {
@@ -3906,7 +3834,7 @@
       "url": "https://www.underhentai.net/kanojo-saimin/",
       "image": "https://static.underhentai.net/assets/images/11625-15497638.jpg",
       "page": 2,
-      "sourceOrder": 22,
+      "sourceOrder": 21,
       "mainWallpaper": "https://static.underhentai.net/assets/images/11625-15497638.jpg",
       "banner": "https://static.underhentai.net/thumbs/11625/1/1.jpg",
       "officialTitle": "彼女催眠",
@@ -3943,7 +3871,7 @@
       ],
       "episodeCount": 2,
       "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-10T19:18:20.588Z",
+      "metadataCheckedAt": "2026-12-10T21:18:14.183Z",
       "safetyExcluded": false,
       "poster": "https://static.underhentai.net/assets/images/11625-15497638.jpg",
       "cover": "https://static.underhentai.net/assets/images/11625-15497638.jpg",
@@ -4083,7 +4011,7 @@
       "url": "https://www.underhentai.net/sei-brunehilde-gakuen-shoujo-kishidan-to-junpaku-no-panty-the-animation/",
       "image": "https://static.underhentai.net/assets/images/5193-6C058D7C.jpg",
       "page": 2,
-      "sourceOrder": 23,
+      "sourceOrder": 22,
       "mainWallpaper": "https://static.underhentai.net/assets/images/5193-6C058D7C.jpg",
       "banner": "https://static.underhentai.net/thumbs/5193/1/1.jpg",
       "officialTitle": "聖ブリュンヒルデ学園 少女騎士団と純白のパンティ THE ANIMATION",
@@ -4111,7 +4039,7 @@
       ],
       "episodeCount": 1,
       "releaseCount": 3,
-      "metadataCheckedAt": "2026-12-10T19:18:21.317Z",
+      "metadataCheckedAt": "2026-12-10T21:18:14.722Z",
       "safetyExcluded": false,
       "poster": "https://static.underhentai.net/assets/images/5193-6C058D7C.jpg",
       "cover": "https://static.underhentai.net/assets/images/5193-6C058D7C.jpg",
@@ -4193,8 +4121,8 @@
       "title": "Inaka ni wa Kore Kurai Shika Goraku ga Nai",
       "url": "https://www.underhentai.net/inaka-ni-wa-kore-kurai-shika-goraku-ga-nai/",
       "image": "https://static.underhentai.net/assets/images/11216-FD7F82ED.jpg",
-      "page": 1,
-      "sourceOrder": 13,
+      "page": 2,
+      "sourceOrder": 23,
       "mainWallpaper": "https://static.underhentai.net/assets/images/11216-FD7F82ED.jpg",
       "banner": "https://static.underhentai.net/thumbs/11216/1/1.jpg",
       "officialTitle": "田舎にはこれくらいしか娯楽がない",
@@ -4224,7 +4152,7 @@
       "episodeCount": 2,
       "releaseCount": 6,
       "safetyExcluded": false,
-      "metadataCheckedAt": "2026-12-09T06:18:25.097Z",
+      "metadataCheckedAt": "2026-12-10T21:18:15.328Z",
       "poster": "https://static.underhentai.net/assets/images/11216-FD7F82ED.jpg",
       "cover": "https://static.underhentai.net/assets/images/11216-FD7F82ED.jpg",
       "thumbnail": "https://static.underhentai.net/assets/images/11216-FD7F82ED.jpg",
@@ -20385,119 +20313,6 @@
               "embeds": [
                 "https://gupload.xyz/data/e/c7d02e509515?audio=ja",
                 "https://luluvdo.com/e/1r49fgui7fxr"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        }
-      ]
-    },
-    {
-      "slug": "inshoku-ou-demar",
-      "title": "Inshoku Ou Demar",
-      "url": "https://www.underhentai.net/inshoku-ou-demar/",
-      "image": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-      "page": 1,
-      "officialTitle": "淫触王デマール",
-      "brand": "Pink Pineapple",
-      "aired": "May 30, 2025",
-      "genres": [
-        "Anal",
-        "BDSM",
-        "Big Boobs",
-        "Blowjob",
-        "Bondage",
-        "Fantasy",
-        "Impregnation",
-        "Inflation",
-        "Lactation",
-        "Rаpe",
-        "Tentacle"
-      ],
-      "banner": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-      "episodeCount": 1,
-      "releaseCount": 3,
-      "safetyExcluded": false,
-      "sourceOrder": 13,
-      "mainWallpaper": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-      "poster": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-      "cover": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-      "coverImage": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-        "https://static.underhentai.net/thumbs/10281/1/2.jpg",
-        "https://static.underhentai.net/thumbs/10281/1/3.jpg",
-        "https://static.underhentai.net/thumbs/10281/1/4.jpg",
-        "https://static.underhentai.net/thumbs/10281/1/5.jpg",
-        "https://static.underhentai.net/thumbs/10281/1/6.jpg"
-      ],
-      "images": {
-        "poster": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-        "cover": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/images/10281-F5731C44.jpg",
-        "banner": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/10281/1/1.jpg"
-      },
-      "description": "Rosalia is a beautiful adventurer who once hunted demons alongside heroes. After retiring from the front lines, she ran an orphanage in a remote area, living a quiet life while taking in orphaned children. But one day, she found an insect in the orphanage… It was a split body of Demar, the King of Lust—a powerful enemy she had defeated during her time as an adventurer. \"You can't be… you're still looking for me…\" Rosalia stood alone, trying to ward off the demonic clutches of revenge, but countless tentacles attacked her ripe body…!?",
-      "metadataCheckedAt": "2026-12-02T11:18:47.768Z",
-      "episodes": [
-        {
-          "episode": 1,
-          "number": 1,
-          "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/10281/1/1.jpg",
-            "https://static.underhentai.net/thumbs/10281/1/2.jpg",
-            "https://static.underhentai.net/thumbs/10281/1/3.jpg",
-            "https://static.underhentai.net/thumbs/10281/1/4.jpg",
-            "https://static.underhentai.net/thumbs/10281/1/5.jpg",
-            "https://static.underhentai.net/thumbs/10281/1/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "292 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=10281&ep=0",
-              "embeds": [
-                "https://lplaygo.com/e/9xlsvt4ispp9"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MKV",
-              "size": "1098 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=10281&ep=1",
-              "embeds": [
-                "https://lplaygo.com/e/xkzb72sinkck"
-              ]
-            },
-            {
-              "releaseIndex": 2,
-              "label": "Subbed · Spanish · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "994 MB",
-              "subtitles": "Spanish",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=10281&ep=2",
-              "embeds": [
-                "https://lplaygo.com/e/8tjdyl5wjtbl"
               ]
             }
           ],
@@ -57161,6 +56976,179 @@
       ]
     },
     {
+      "slug": "succubus-stayed-life-the-animation",
+      "title": "Succubus Stayed Life The Animation",
+      "url": "https://www.underhentai.net/succubus-stayed-life-the-animation/",
+      "image": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "page": 1,
+      "sourceOrder": 14,
+      "mainWallpaper": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "banner": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+      "officialTitle": "サキュバステードライフ THE ANIMATION",
+      "description": "A synopsis for \"Succubus Stayed Life The Animation\" has not been added yet.",
+      "aired": "Aug 28, 2020",
+      "brand": "Pink Pineapple",
+      "genres": [
+        "Big Boobs",
+        "Blowjob",
+        "Boob Job",
+        "Handjob",
+        "Harem",
+        "Schoolgirl",
+        "Virgin",
+        "Yuri"
+      ],
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+        "https://static.underhentai.net/thumbs/7961/1/2.jpg",
+        "https://static.underhentai.net/thumbs/7961/1/3.jpg",
+        "https://static.underhentai.net/thumbs/7961/1/4.jpg",
+        "https://static.underhentai.net/thumbs/7961/1/5.jpg",
+        "https://static.underhentai.net/thumbs/7961/1/6.jpg",
+        "https://static.underhentai.net/thumbs/7961/2/1.jpg",
+        "https://static.underhentai.net/thumbs/7961/2/2.jpg",
+        "https://static.underhentai.net/thumbs/7961/2/3.jpg",
+        "https://static.underhentai.net/thumbs/7961/2/4.jpg",
+        "https://static.underhentai.net/thumbs/7961/2/5.jpg",
+        "https://static.underhentai.net/thumbs/7961/2/6.jpg"
+      ],
+      "episodeCount": 2,
+      "releaseCount": 6,
+      "metadataCheckedAt": "2026-12-10T19:18:16.411Z",
+      "safetyExcluded": false,
+      "poster": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "cover": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "coverImage": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+      "images": {
+        "poster": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+        "cover": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/Succubus_Stayed_Life_The_Animation_02.jpg",
+        "banner": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/7961/1/1.jpg"
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "number": 1,
+          "title": "Episode 1",
+          "image": "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/7961/1/1.jpg",
+            "https://static.underhentai.net/thumbs/7961/1/2.jpg",
+            "https://static.underhentai.net/thumbs/7961/1/3.jpg",
+            "https://static.underhentai.net/thumbs/7961/1/4.jpg",
+            "https://static.underhentai.net/thumbs/7961/1/5.jpg",
+            "https://static.underhentai.net/thumbs/7961/1/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "151 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/u7o411fmjb10"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "180 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/ddrqi3s48hun"
+              ]
+            },
+            {
+              "releaseIndex": 2,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "230 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=2",
+              "embeds": [
+                "https://lplaygo.com/e/ilgicmrz39kf"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        },
+        {
+          "episode": 2,
+          "number": 2,
+          "title": "Episode 2",
+          "image": "https://static.underhentai.net/thumbs/7961/2/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/7961/2/1.jpg",
+            "https://static.underhentai.net/thumbs/7961/2/2.jpg",
+            "https://static.underhentai.net/thumbs/7961/2/3.jpg",
+            "https://static.underhentai.net/thumbs/7961/2/4.jpg",
+            "https://static.underhentai.net/thumbs/7961/2/5.jpg",
+            "https://static.underhentai.net/thumbs/7961/2/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "137 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=3",
+              "embeds": [
+                "https://lplaygo.com/e/uwafeowszf3o"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "161 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=4",
+              "embeds": [
+                "https://lplaygo.com/e/f0fenn4f5ek2"
+              ]
+            },
+            {
+              "releaseIndex": 2,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "144 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=7961&ep=5",
+              "embeds": [
+                "https://lplaygo.com/e/06j85eiorrf5"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        }
+      ]
+    },
+    {
       "slug": "oneshota-the-animation",
       "title": "Oneshota The Animation",
       "url": "https://www.underhentai.net/oneshota-the-animation/",
@@ -57655,6 +57643,105 @@
               "watchUrl": "https://www.underhentai.net/watch/?id=7708&ep=11",
               "embeds": [
                 "https://lplaygo.com/e/vwjdzhzlfcjx"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        }
+      ]
+    },
+    {
+      "slug": "taimanin-asagi-toraware-no-niku-ningyou",
+      "title": "Taimanin Asagi: Toraware no Niku Ningyou",
+      "url": "https://www.underhentai.net/taimanin-asagi-toraware-no-niku-ningyou/",
+      "image": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "page": 1,
+      "officialTitle": "対魔忍アサギ~捕らわれの肉人形~",
+      "brand": "ZIZ",
+      "aired": "Oct 30, 2020",
+      "genres": [
+        "Ahegao",
+        "Anal",
+        "Big Boobs",
+        "Blowjob",
+        "Dark Skin",
+        "Gangbang",
+        "Lactation",
+        "Rаpe",
+        "Tentacle",
+        "Watersports"
+      ],
+      "banner": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+      "episodeCount": 1,
+      "releaseCount": 2,
+      "safetyExcluded": false,
+      "sourceOrder": 11,
+      "mainWallpaper": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "poster": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "cover": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "coverImage": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+        "https://static.underhentai.net/thumbs/8046/1/2.jpg",
+        "https://static.underhentai.net/thumbs/8046/1/3.jpg",
+        "https://static.underhentai.net/thumbs/8046/1/4.jpg",
+        "https://static.underhentai.net/thumbs/8046/1/5.jpg",
+        "https://static.underhentai.net/thumbs/8046/1/6.jpg"
+      ],
+      "images": {
+        "poster": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+        "cover": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/Taimanin_Asagi_Toraware_no_Niku_Ningyou_01.jpg",
+        "banner": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/8046/1/1.jpg"
+      },
+      "description": "A synopsis for \"Taimanin Asagi: Toraware no Niku Ningyou\" has not been added yet.",
+      "metadataCheckedAt": "2026-12-10T19:18:14.714Z",
+      "episodes": [
+        {
+          "episode": 1,
+          "number": 1,
+          "title": "Episode 1",
+          "image": "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/8046/1/1.jpg",
+            "https://static.underhentai.net/thumbs/8046/1/2.jpg",
+            "https://static.underhentai.net/thumbs/8046/1/3.jpg",
+            "https://static.underhentai.net/thumbs/8046/1/4.jpg",
+            "https://static.underhentai.net/thumbs/8046/1/5.jpg",
+            "https://static.underhentai.net/thumbs/8046/1/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Raw · None · Japanese",
+              "variant": "Raw",
+              "format": "MP4",
+              "size": "379 MB",
+              "subtitles": "None",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=8046&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/zv7o2sqaw5ss"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "181 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=8046&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/7a3vrjz5gloo"
               ]
             }
           ],
@@ -80122,149 +80209,6 @@
               "watchUrl": "https://www.underhentai.net/watch/?id=6357&ep=3",
               "embeds": [
                 "https://lplaygo.com/e/q9h81otedjt1"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        }
-      ]
-    },
-    {
-      "slug": "menhera-ayuri-no-yamanai-onedari-headphone-wa-hazusenai",
-      "title": "Menhera Ayuri no Yamanai Onedari: Headphone wa Hazusenai",
-      "url": "https://www.underhentai.net/menhera-ayuri-no-yamanai-onedari-headphone-wa-hazusenai/",
-      "image": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-      "page": 1,
-      "officialTitle": "メンヘラ歩理のヤまないおねだり ~ヘッドホンは はずせない~",
-      "brand": "Collaboration Works",
-      "aired": "Jun 30, 2017",
-      "genres": [
-        "Anal",
-        "Blowjob",
-        "Gangbang",
-        "Sex Toys"
-      ],
-      "banner": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-      "episodeCount": 2,
-      "releaseCount": 4,
-      "safetyExcluded": false,
-      "sourceOrder": 12,
-      "mainWallpaper": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-      "poster": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-      "cover": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-      "coverImage": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-        "https://static.underhentai.net/thumbs/6314/1/2.jpg",
-        "https://static.underhentai.net/thumbs/6314/1/3.jpg",
-        "https://static.underhentai.net/thumbs/6314/1/4.jpg",
-        "https://static.underhentai.net/thumbs/6314/1/5.jpg",
-        "https://static.underhentai.net/thumbs/6314/1/6.jpg",
-        "https://static.underhentai.net/thumbs/6314/2/1.jpg",
-        "https://static.underhentai.net/thumbs/6314/2/2.jpg",
-        "https://static.underhentai.net/thumbs/6314/2/3.jpg",
-        "https://static.underhentai.net/thumbs/6314/2/4.jpg",
-        "https://static.underhentai.net/thumbs/6314/2/5.jpg",
-        "https://static.underhentai.net/thumbs/6314/2/6.jpg"
-      ],
-      "images": {
-        "poster": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-        "cover": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/Menhera_Ayuri_no_Yamanai_Onedari_Headphone_wa_Hazusenai_02.jpg",
-        "banner": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/6314/1/1.jpg"
-      },
-      "description": "A synopsis for \"Menhera Ayuri no Yamanai Onedari: Headphone wa Hazusenai\" has not been added yet.",
-      "metadataCheckedAt": "2026-12-08T22:20:00.528Z",
-      "episodes": [
-        {
-          "episode": 1,
-          "number": 1,
-          "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/6314/1/1.jpg",
-            "https://static.underhentai.net/thumbs/6314/1/2.jpg",
-            "https://static.underhentai.net/thumbs/6314/1/3.jpg",
-            "https://static.underhentai.net/thumbs/6314/1/4.jpg",
-            "https://static.underhentai.net/thumbs/6314/1/5.jpg",
-            "https://static.underhentai.net/thumbs/6314/1/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "127 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=0",
-              "embeds": [
-                "https://lplaygo.com/e/4ajaxm90qnw7"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "210 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=1",
-              "embeds": [
-                "https://lplaygo.com/e/0733a4lnuvx1"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        },
-        {
-          "episode": 2,
-          "number": 2,
-          "title": "Episode 2",
-          "image": "https://static.underhentai.net/thumbs/6314/2/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/6314/2/1.jpg",
-            "https://static.underhentai.net/thumbs/6314/2/2.jpg",
-            "https://static.underhentai.net/thumbs/6314/2/3.jpg",
-            "https://static.underhentai.net/thumbs/6314/2/4.jpg",
-            "https://static.underhentai.net/thumbs/6314/2/5.jpg",
-            "https://static.underhentai.net/thumbs/6314/2/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "135 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=2",
-              "embeds": [
-                "https://lplaygo.com/e/6uhr6uvkfzsc"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "151 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=6314&ep=3",
-              "embeds": [
-                "https://lplaygo.com/e/eoc8u38l6v1o"
               ]
             }
           ],
@@ -103781,117 +103725,6 @@
       ]
     },
     {
-      "slug": "shoujo-senki-soul-eater",
-      "title": "Shoujo Senki Soul Eater",
-      "url": "https://www.underhentai.net/shoujo-senki-soul-eater/",
-      "image": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-      "page": 1,
-      "sourceOrder": 12,
-      "mainWallpaper": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-      "banner": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-      "officialTitle": "少女戦機 ソウルイーター",
-      "description": "A synopsis for \"Shoujo Senki Soul Eater\" has not been added yet.",
-      "aired": "Sep 24, 2010",
-      "brand": "Girls Talk",
-      "genres": [
-        "Anal",
-        "Big Boobs",
-        "Blowjob",
-        "Gangbang",
-        "Inflation",
-        "Public Sex",
-        "Rаpe",
-        "Virgin",
-        "Watersports"
-      ],
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-        "https://static.underhentai.net/thumbs/4813/1/2.jpg",
-        "https://static.underhentai.net/thumbs/4813/1/3.jpg",
-        "https://static.underhentai.net/thumbs/4813/1/4.jpg",
-        "https://static.underhentai.net/thumbs/4813/1/5.jpg",
-        "https://static.underhentai.net/thumbs/4813/1/6.jpg"
-      ],
-      "episodeCount": 1,
-      "releaseCount": 3,
-      "metadataCheckedAt": "2026-12-03T22:19:03.951Z",
-      "safetyExcluded": false,
-      "poster": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-      "cover": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-      "coverImage": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-      "images": {
-        "poster": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-        "cover": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/Shoujo_Senki_Soul_Eater_01.jpg",
-        "banner": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/4813/1/1.jpg"
-      },
-      "episodes": [
-        {
-          "episode": 1,
-          "number": 1,
-          "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/4813/1/1.jpg",
-            "https://static.underhentai.net/thumbs/4813/1/2.jpg",
-            "https://static.underhentai.net/thumbs/4813/1/3.jpg",
-            "https://static.underhentai.net/thumbs/4813/1/4.jpg",
-            "https://static.underhentai.net/thumbs/4813/1/5.jpg",
-            "https://static.underhentai.net/thumbs/4813/1/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "165 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=4813&ep=0",
-              "embeds": [
-                "https://lplaygo.com/e/jkdwj5u1rd4y"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "155 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=4813&ep=1",
-              "embeds": [
-                "https://lplaygo.com/e/wsmx5yitldmo"
-              ]
-            },
-            {
-              "releaseIndex": 2,
-              "label": "Subbed · Spanish · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "83 MB",
-              "subtitles": "Spanish",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=4813&ep=2",
-              "embeds": [
-                "https://lplaygo.com/e/zug31e5v1ouf"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        }
-      ]
-    },
-    {
       "slug": "seikoujo-haitoku-no-biden-dorei",
       "title": "Seikoujo: Haitoku no Biden Dorei",
       "url": "https://www.underhentai.net/seikoujo-haitoku-no-biden-dorei/",
@@ -114375,6 +114208,126 @@
       ]
     },
     {
+      "slug": "kagirohi-shaku-kei",
+      "title": "Kagirohi: Shaku Kei",
+      "url": "https://www.underhentai.net/kagirohi-shaku-kei/",
+      "image": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "page": 1,
+      "sourceOrder": 12,
+      "mainWallpaper": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "banner": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+      "officialTitle": "かぎろひ~勺景~",
+      "description": "A synopsis for \"Kagirohi: Shaku Kei\" has not been added yet.",
+      "aired": "Sep 25, 2009",
+      "brand": "PoRO",
+      "genres": [
+        "Anal",
+        "Fantasy",
+        "Romance",
+        "Rаpe",
+        "Schoolgirl",
+        "Tentacle",
+        "Virgin"
+      ],
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+        "https://static.underhentai.net/thumbs/4194/1/2.jpg",
+        "https://static.underhentai.net/thumbs/4194/1/3.jpg",
+        "https://static.underhentai.net/thumbs/4194/1/4.jpg",
+        "https://static.underhentai.net/thumbs/4194/1/5.jpg",
+        "https://static.underhentai.net/thumbs/4194/1/6.jpg",
+        "https://static.underhentai.net/thumbs/4194/2/1.jpg",
+        "https://static.underhentai.net/thumbs/4194/2/2.jpg",
+        "https://static.underhentai.net/thumbs/4194/2/3.jpg",
+        "https://static.underhentai.net/thumbs/4194/2/4.jpg",
+        "https://static.underhentai.net/thumbs/4194/2/5.jpg",
+        "https://static.underhentai.net/thumbs/4194/2/6.jpg"
+      ],
+      "episodeCount": 2,
+      "releaseCount": 2,
+      "metadataCheckedAt": "2026-12-10T19:18:15.087Z",
+      "safetyExcluded": false,
+      "poster": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "cover": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "coverImage": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+      "images": {
+        "poster": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+        "cover": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/Kagirohi_Shaku_Kei.jpg",
+        "banner": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/4194/1/1.jpg"
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "number": 1,
+          "title": "Episode 1",
+          "image": "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/4194/1/1.jpg",
+            "https://static.underhentai.net/thumbs/4194/1/2.jpg",
+            "https://static.underhentai.net/thumbs/4194/1/3.jpg",
+            "https://static.underhentai.net/thumbs/4194/1/4.jpg",
+            "https://static.underhentai.net/thumbs/4194/1/5.jpg",
+            "https://static.underhentai.net/thumbs/4194/1/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "300 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=4194&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/9fbcd16fxgux"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        },
+        {
+          "episode": 2,
+          "number": 2,
+          "title": "Episode 2",
+          "image": "https://static.underhentai.net/thumbs/4194/2/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/4194/2/1.jpg",
+            "https://static.underhentai.net/thumbs/4194/2/2.jpg",
+            "https://static.underhentai.net/thumbs/4194/2/3.jpg",
+            "https://static.underhentai.net/thumbs/4194/2/4.jpg",
+            "https://static.underhentai.net/thumbs/4194/2/5.jpg",
+            "https://static.underhentai.net/thumbs/4194/2/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "300 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=4194&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/0i3s0u1xptqm"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        }
+      ]
+    },
+    {
       "slug": "soreyuke-marin-chan",
       "title": "Soreyuke Marin-chan",
       "url": "https://www.underhentai.net/soreyuke-marin-chan/",
@@ -118202,180 +118155,6 @@
               "watchUrl": "https://www.underhentai.net/watch/?id=1790&ep=5",
               "embeds": [
                 "https://lplaygo.com/e/e8hs9hi8d66c"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        }
-      ]
-    },
-    {
-      "slug": "ojou-sama-yomeiri-kousou",
-      "title": "Ojou-sama Yomeiri Kousou!",
-      "url": "https://www.underhentai.net/ojou-sama-yomeiri-kousou/",
-      "image": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-      "page": 1,
-      "sourceOrder": 13,
-      "mainWallpaper": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-      "banner": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-      "officialTitle": "お嬢様☆嫁入り抗争!",
-      "description": "A synopsis for \"Ojou-sama Yomeiri Kousou!\" has not been added yet.",
-      "aired": "Oct 5, 2012",
-      "brand": "Mary Jane",
-      "genres": [
-        "Big Boobs",
-        "Blowjob",
-        "Boob Job",
-        "Harem",
-        "Molestation",
-        "Romance",
-        "Schoolgirl",
-        "Virgin",
-        "Watersports"
-      ],
-      "screenshots": [
-        "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-        "https://static.underhentai.net/thumbs/3810/1/2.jpg",
-        "https://static.underhentai.net/thumbs/3810/1/3.jpg",
-        "https://static.underhentai.net/thumbs/3810/1/4.jpg",
-        "https://static.underhentai.net/thumbs/3810/1/5.jpg",
-        "https://static.underhentai.net/thumbs/3810/1/6.jpg",
-        "https://static.underhentai.net/thumbs/3810/2/1.jpg",
-        "https://static.underhentai.net/thumbs/3810/2/2.jpg",
-        "https://static.underhentai.net/thumbs/3810/2/3.jpg",
-        "https://static.underhentai.net/thumbs/3810/2/4.jpg",
-        "https://static.underhentai.net/thumbs/3810/2/5.jpg",
-        "https://static.underhentai.net/thumbs/3810/2/6.jpg"
-      ],
-      "episodeCount": 2,
-      "releaseCount": 6,
-      "metadataCheckedAt": "2026-12-07T19:18:22.292Z",
-      "safetyExcluded": false,
-      "poster": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-      "cover": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-      "thumbnail": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-      "coverImage": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-      "backdrop": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-      "highQualityBackground": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-      "adultBackground": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-      "images": {
-        "poster": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-        "cover": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-        "thumbnail": "https://static.underhentai.net/assets/Ojou-sama_Yomeiri_Kousou_02v2.jpg",
-        "banner": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-        "backdrop": "https://static.underhentai.net/thumbs/3810/1/1.jpg"
-      },
-      "episodes": [
-        {
-          "episode": 1,
-          "number": 1,
-          "title": "Episode 1",
-          "image": "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/3810/1/1.jpg",
-            "https://static.underhentai.net/thumbs/3810/1/2.jpg",
-            "https://static.underhentai.net/thumbs/3810/1/3.jpg",
-            "https://static.underhentai.net/thumbs/3810/1/4.jpg",
-            "https://static.underhentai.net/thumbs/3810/1/5.jpg",
-            "https://static.underhentai.net/thumbs/3810/1/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "75 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=0",
-              "embeds": [
-                "https://lplaygo.com/e/kgmamlnprh3p"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MKV",
-              "size": "78 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=1",
-              "embeds": [
-                "https://lplaygo.com/e/h959m7wriqyn"
-              ]
-            },
-            {
-              "releaseIndex": 2,
-              "label": "Subbed · Spanish · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "110 MB",
-              "subtitles": "Spanish",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=2",
-              "embeds": [
-                "https://lplaygo.com/e/j2kw10c2oo46"
-              ]
-            }
-          ],
-          "locked": false,
-          "galleryStatus": "available"
-        },
-        {
-          "episode": 2,
-          "number": 2,
-          "title": "Episode 2",
-          "image": "https://static.underhentai.net/thumbs/3810/2/1.jpg",
-          "screenshots": [
-            "https://static.underhentai.net/thumbs/3810/2/1.jpg",
-            "https://static.underhentai.net/thumbs/3810/2/2.jpg",
-            "https://static.underhentai.net/thumbs/3810/2/3.jpg",
-            "https://static.underhentai.net/thumbs/3810/2/4.jpg",
-            "https://static.underhentai.net/thumbs/3810/2/5.jpg",
-            "https://static.underhentai.net/thumbs/3810/2/6.jpg"
-          ],
-          "sourceOptions": [
-            {
-              "releaseIndex": 0,
-              "label": "Raw · None · Japanese",
-              "variant": "Raw",
-              "format": "MP4",
-              "size": "132 MB",
-              "subtitles": "None",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=3",
-              "embeds": [
-                "https://lplaygo.com/e/641dt27ro5dh"
-              ]
-            },
-            {
-              "releaseIndex": 1,
-              "label": "Subbed · English · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "132 MB",
-              "subtitles": "English",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=4",
-              "embeds": [
-                "https://lplaygo.com/e/jwahmorto456"
-              ]
-            },
-            {
-              "releaseIndex": 2,
-              "label": "Subbed · Spanish · Japanese",
-              "variant": "Subbed",
-              "format": "MP4",
-              "size": "112 MB",
-              "subtitles": "Spanish",
-              "audio": "Japanese",
-              "watchUrl": "https://www.underhentai.net/watch/?id=3810&ep=5",
-              "embeds": [
-                "https://lplaygo.com/e/z1hel7x3z4tq"
               ]
             }
           ],
@@ -143580,6 +143359,105 @@
       ]
     },
     {
+      "slug": "ore-wa-kanojo-o-shinjiteru",
+      "title": "Ore wa Kanojo o Shinjiteru!",
+      "url": "https://www.underhentai.net/ore-wa-kanojo-o-shinjiteru/",
+      "image": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+      "page": 1,
+      "sourceOrder": 13,
+      "mainWallpaper": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+      "banner": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+      "officialTitle": "俺は彼女を信じてる!",
+      "description": "A synopsis for \"Ore wa Kanojo o Shinjiteru!\" has not been added yet.",
+      "aired": "May 27, 2011",
+      "brand": "L.",
+      "genres": [
+        "Anal",
+        "BDSM",
+        "Big Boobs",
+        "Blowjob",
+        "Handjob",
+        "Netorare",
+        "Public Sex",
+        "Romance",
+        "Rаpe",
+        "Schoolgirl"
+      ],
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+        "https://static.underhentai.net/thumbs/1024/1/2.jpg",
+        "https://static.underhentai.net/thumbs/1024/1/3.jpg",
+        "https://static.underhentai.net/thumbs/1024/1/4.jpg",
+        "https://static.underhentai.net/thumbs/1024/1/5.jpg",
+        "https://static.underhentai.net/thumbs/1024/1/6.jpg"
+      ],
+      "episodeCount": 1,
+      "releaseCount": 2,
+      "metadataCheckedAt": "2026-12-10T19:18:15.798Z",
+      "safetyExcluded": false,
+      "poster": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+      "cover": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+      "thumbnail": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+      "coverImage": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+      "backdrop": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+      "images": {
+        "poster": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+        "cover": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+        "thumbnail": "https://static.underhentai.net/assets/1090089868ea5a59fbddc380b3b41f1bd7e8e6c6.jpg",
+        "banner": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/1024/1/1.jpg"
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "number": 1,
+          "title": "Episode 1",
+          "image": "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/1024/1/1.jpg",
+            "https://static.underhentai.net/thumbs/1024/1/2.jpg",
+            "https://static.underhentai.net/thumbs/1024/1/3.jpg",
+            "https://static.underhentai.net/thumbs/1024/1/4.jpg",
+            "https://static.underhentai.net/thumbs/1024/1/5.jpg",
+            "https://static.underhentai.net/thumbs/1024/1/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Subbed · English · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "262 MB",
+              "subtitles": "English",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=1024&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/1wy57mv81b8o"
+              ]
+            },
+            {
+              "releaseIndex": 1,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "220 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=1024&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/bpee772w4mtv"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        }
+      ]
+    },
+    {
       "slug": "oni-chichi",
       "title": "Oni Chichi",
       "url": "https://www.underhentai.net/oni-chichi/",
@@ -148219,6 +148097,128 @@
               "watchUrl": "https://www.underhentai.net/watch/?id=2220&ep=1",
               "embeds": [
                 "https://lplaygo.com/e/iawbe72l2qdn"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        }
+      ]
+    },
+    {
+      "slug": "cartagra-tsukigurui-no-yamai",
+      "title": "Cartagra: Tsukigurui no Yamai",
+      "url": "https://www.underhentai.net/cartagra-tsukigurui-no-yamai/",
+      "image": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "page": 1,
+      "sourceOrder": 15,
+      "mainWallpaper": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "banner": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+      "officialTitle": "カルタグラ ツキ狂イノ病",
+      "description": "A synopsis for \"Cartagra: Tsukigurui no Yamai\" has not been added yet.",
+      "aired": "Apr 25, 2009",
+      "brand": "Milky",
+      "genres": [
+        "BDSM",
+        "Blowjob",
+        "Boob Job",
+        "Handjob",
+        "Romance",
+        "Rаpe",
+        "Schoolgirl",
+        "Teacher",
+        "Virgin"
+      ],
+      "screenshots": [
+        "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+        "https://static.underhentai.net/thumbs/2215/1/2.jpg",
+        "https://static.underhentai.net/thumbs/2215/1/3.jpg",
+        "https://static.underhentai.net/thumbs/2215/1/4.jpg",
+        "https://static.underhentai.net/thumbs/2215/1/5.jpg",
+        "https://static.underhentai.net/thumbs/2215/1/6.jpg",
+        "https://static.underhentai.net/thumbs/2215/2/1.jpg",
+        "https://static.underhentai.net/thumbs/2215/2/2.jpg",
+        "https://static.underhentai.net/thumbs/2215/2/3.jpg",
+        "https://static.underhentai.net/thumbs/2215/2/4.jpg",
+        "https://static.underhentai.net/thumbs/2215/2/5.jpg",
+        "https://static.underhentai.net/thumbs/2215/2/6.jpg"
+      ],
+      "episodeCount": 2,
+      "releaseCount": 2,
+      "metadataCheckedAt": "2026-12-10T19:18:16.906Z",
+      "safetyExcluded": false,
+      "poster": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "cover": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "thumbnail": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "coverImage": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+      "backdrop": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+      "highQualityBackground": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+      "adultBackground": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+      "underHentaiBackdrop": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+      "images": {
+        "poster": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+        "cover": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+        "thumbnail": "https://static.underhentai.net/assets/4d1332d1.jpeg",
+        "banner": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+        "backdrop": "https://static.underhentai.net/thumbs/2215/1/1.jpg"
+      },
+      "episodes": [
+        {
+          "episode": 1,
+          "number": 1,
+          "title": "Episode 1",
+          "image": "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/2215/1/1.jpg",
+            "https://static.underhentai.net/thumbs/2215/1/2.jpg",
+            "https://static.underhentai.net/thumbs/2215/1/3.jpg",
+            "https://static.underhentai.net/thumbs/2215/1/4.jpg",
+            "https://static.underhentai.net/thumbs/2215/1/5.jpg",
+            "https://static.underhentai.net/thumbs/2215/1/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "205 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=2215&ep=0",
+              "embeds": [
+                "https://lplaygo.com/e/ccbx8elbrz5a"
+              ]
+            }
+          ],
+          "locked": false,
+          "galleryStatus": "available"
+        },
+        {
+          "episode": 2,
+          "number": 2,
+          "title": "Episode 2",
+          "image": "https://static.underhentai.net/thumbs/2215/2/1.jpg",
+          "screenshots": [
+            "https://static.underhentai.net/thumbs/2215/2/1.jpg",
+            "https://static.underhentai.net/thumbs/2215/2/2.jpg",
+            "https://static.underhentai.net/thumbs/2215/2/3.jpg",
+            "https://static.underhentai.net/thumbs/2215/2/4.jpg",
+            "https://static.underhentai.net/thumbs/2215/2/5.jpg",
+            "https://static.underhentai.net/thumbs/2215/2/6.jpg"
+          ],
+          "sourceOptions": [
+            {
+              "releaseIndex": 0,
+              "label": "Subbed · Spanish · Japanese",
+              "variant": "Subbed",
+              "format": "MP4",
+              "size": "205 MB",
+              "subtitles": "Spanish",
+              "audio": "Japanese",
+              "watchUrl": "https://www.underhentai.net/watch/?id=2215&ep=1",
+              "embeds": [
+                "https://lplaygo.com/e/ke2bn9gh1vrb"
               ]
             }
           ],
