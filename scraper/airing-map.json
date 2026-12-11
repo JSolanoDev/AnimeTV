@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06T15:33:55.947Z",
+  "generatedAt": "2026-12-11T21:19:11.827Z",
   "count": 6691,
   "entries": {
     "animeav1-one-piece": {
@@ -35,7 +35,7 @@
         }
       ],
       "sourceEpisodeCount": 1180,
-      "lastEpisodeAt": "2026-09-20T16:57:20.355Z",
+      "lastEpisodeAt": "2026-09-27T16:50:09.912Z",
       "broadcastDay": "Sundays",
       "broadcastTime": "23:15",
       "broadcastTimezone": "Asia/Tokyo"
@@ -815,11 +815,11 @@
       "season": "SUMMER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
-      "nextAiringAt": 1796747700000,
-      "nextAiringEpisodeNumber": 23,
+      "nextAiringAt": 1797352500000,
+      "nextAiringEpisodeNumber": 24,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 22,
-      "lastEpisodeAt": "2026-12-01T17:41:33.257Z"
+      "sourceEpisodeCount": 23,
+      "lastEpisodeAt": "2026-12-08T17:51:22.364Z"
     },
     "animeav1-tefuda-ga-oome-no-victoria": {
       "anilistId": 198709,
@@ -1399,8 +1399,8 @@
       "season": "SUMMER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
-      "nextAiringAt": 1797001200000,
-      "nextAiringEpisodeNumber": 23,
+      "nextAiringAt": 1797606000000,
+      "nextAiringEpisodeNumber": 24,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 22,
       "lastEpisodeAt": "2026-12-04T16:43:47.179Z"
@@ -1599,11 +1599,11 @@
       "season": "SUMMER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 26,
-      "nextAiringAt": 1796916360000,
-      "nextAiringEpisodeNumber": 24,
+      "nextAiringAt": 1797521160000,
+      "nextAiringEpisodeNumber": 25,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 23,
-      "lastEpisodeAt": "2026-12-03T16:10:36.439Z"
+      "sourceEpisodeCount": 24,
+      "lastEpisodeAt": "2026-12-10T16:16:43.829Z"
     },
     "animeav1-bang-dream-yumemita": {
       "anilistId": 198376,
@@ -3601,7 +3601,7 @@
     },
     "animeav1-steel-ball-run-jojo-no-kimyou-na-bouken": {
       "anilistId": 190327,
-      "airingStatus": "FINISHED",
+      "airingStatus": "RELEASING",
       "season": "WINTER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 1,
@@ -3720,7 +3720,7 @@
         }
       ],
       "sourceEpisodeCount": 12,
-      "lastEpisodeAt": "2026-11-27T13:25:09.268Z"
+      "lastEpisodeAt": "2026-12-04T12:11:37.216Z"
     },
     "animeav1-beastars-final-season-part-2": {
       "anilistId": 187267,
@@ -8173,7 +8173,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 2
         }
       ],
@@ -8948,8 +8948,8 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
           "startedAt": 1798761600000,
           "order": 2
         }
@@ -11433,7 +11433,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -14016,7 +14016,7 @@
     },
     "animeav1-yamato-yo-towa-ni-rebel-3199": {
       "anilistId": 144779,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "SUMMER",
       "seasonYear": 2024,
       "anilistEpisodeCount": 26,
@@ -22481,7 +22481,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -34945,7 +34945,7 @@
     },
     "anilist-190327": {
       "anilistId": 190327,
-      "airingStatus": "FINISHED",
+      "airingStatus": "RELEASING",
       "season": "WINTER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 1,
@@ -35064,7 +35064,7 @@
         }
       ],
       "sourceEpisodeCount": 12,
-      "lastEpisodeAt": "2026-11-27T13:25:09.268Z"
+      "lastEpisodeAt": "2026-12-04T12:11:37.216Z"
     },
     "anilist-185262": {
       "anilistId": 185262,
@@ -35484,8 +35484,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796738400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797343200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 180082,
@@ -35510,8 +35510,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-12-01T16:49:58.945Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-08T16:40:02.683Z"
     },
     "anilist-175019": {
       "anilistId": 175019,
@@ -39560,8 +39560,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796831100000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797435900000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 163142,
@@ -39586,8 +39586,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T17:25:14.244Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T17:27:24.689Z"
     },
     "anilist-130298": {
       "anilistId": 130298,
@@ -41380,8 +41380,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796830200000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797435000000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 139587,
@@ -41406,8 +41406,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-02T17:12:06.134Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-09T17:18:39.654Z"
     },
     "anilist-139274": {
       "anilistId": 139274,
@@ -47022,8 +47022,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T16:27:05.372Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T17:50:16.991Z"
     },
     "anilist-141391": {
       "anilistId": 141391,
@@ -49762,8 +49762,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796821200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797426000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 152682,
@@ -49788,8 +49788,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T13:15:50.500Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T13:14:52.893Z"
     },
     "anilist-162780": {
       "anilistId": 162780,
@@ -53573,8 +53573,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796920080000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797524880000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 148116,
@@ -53599,8 +53599,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-03T17:06:29.547Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-10T17:06:36.331Z"
     },
     "anilist-107294": {
       "anilistId": 107294,
@@ -59494,7 +59494,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -60169,7 +60169,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -60594,7 +60594,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -61451,7 +61451,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -75764,7 +75764,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -79830,7 +79830,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -80173,7 +80173,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -101877,39 +101877,6 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
-    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -104303,7 +104270,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -111120,6 +111087,16 @@
       "season": "SPRING",
       "seasonYear": 2011,
       "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
+    "animeav1-nana-to-kaoru": {
+      "anilistId": 9741,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2011,
+      "anilistEpisodeCount": 1,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
@@ -143810,7 +143787,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -144686,7 +144663,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -154895,7 +154872,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -154961,7 +154938,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -155819,7 +155796,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -155885,7 +155862,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -166689,8 +166666,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796819400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797424200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -166715,8 +166692,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T13:40:51.380Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T13:41:51.941Z"
     },
     "anilist-120120": {
       "anilistId": 120120,
@@ -171805,8 +171782,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796914560000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797519360000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 186497,
@@ -171831,8 +171808,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-03T15:49:01.101Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-10T16:04:38.096Z"
     },
     "animeav1-fx-senshi-kurumi-chan": {
       "anilistId": 206401,
@@ -171840,11 +171817,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796905800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797510600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-03T12:44:33.694Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-10T12:46:15.394Z"
     },
     "animeav1-shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen": {
       "anilistId": 199068,
@@ -171852,8 +171829,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796828400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797433200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 11371,
@@ -171922,8 +171899,8 @@
           "order": 6
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-02T16:43:21.418Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-09T16:26:13.951Z"
     },
     "animeav1-tensei-shitara-ken-deshita-ii": {
       "anilistId": 159042,
@@ -171931,8 +171908,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796830200000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797435000000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 139587,
@@ -171957,8 +171934,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-02T17:12:06.134Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-09T17:18:39.654Z"
     },
     "animeav1-mononoke-movie-3-hebigami": {
       "anilistId": 179874,
@@ -172045,8 +172022,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796914560000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797519360000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 186497,
@@ -172071,8 +172048,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-03T15:49:01.101Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-10T16:04:38.096Z"
     },
     "animeav1-gensou-suikoden": {
       "anilistId": 187316,
@@ -172080,11 +172057,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 23,
-      "nextAiringAt": 1796740200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797345000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-01T15:30:10.942Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-08T15:25:20.973Z"
     },
     "animeav1-kashita-maryoku-wa-revo-barai-de-kyousei-choushuu": {
       "anilistId": 202250,
@@ -172319,7 +172296,7 @@
         }
       ],
       "sourceEpisodeCount": 1180,
-      "lastEpisodeAt": "2026-09-20T16:57:20.355Z",
+      "lastEpisodeAt": "2026-09-27T16:50:09.912Z",
       "broadcastDay": "Sundays",
       "broadcastTime": "23:15",
       "broadcastTimezone": "Asia/Tokyo"
@@ -182506,7 +182483,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 2
         }
       ],
@@ -182540,7 +182517,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 2
         }
       ]
@@ -182816,8 +182793,8 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
           "startedAt": 1798761600000,
           "order": 2
         }
@@ -182826,8 +182803,8 @@
     "anilist-206874": {
       "anilistId": 206874,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "",
-      "seasonYear": null,
+      "season": "WINTER",
+      "seasonYear": 2027,
       "anilistEpisodeCount": null,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -182849,8 +182826,8 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
           "startedAt": 1798761600000,
           "order": 2
         }
@@ -184116,7 +184093,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -184204,7 +184181,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -184292,7 +184269,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -184380,7 +184357,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -184468,7 +184445,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -184556,7 +184533,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -184567,7 +184544,7 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1799418600000,
+      "nextAiringAt": 1799421300000,
       "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
@@ -184644,7 +184621,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1799366400000,
+          "startedAt": 1799452800000,
           "order": 7
         }
       ]
@@ -185968,8 +185945,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-29T16:14:16.219Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-06T16:18:28.276Z"
     },
     "anilist-217578": {
       "anilistId": 217578,
@@ -187638,8 +187615,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796828400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797433200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 11371,
@@ -187708,8 +187685,8 @@
           "order": 6
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-02T16:43:21.418Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-09T16:26:13.951Z"
     },
     "anilist-162984": {
       "anilistId": 162984,
@@ -208008,7 +207985,7 @@
         },
         {
           "anilistId": 801,
-          "title": "Koukaku Kidoutai: Stand Alone Complex 2nd GIG",
+          "title": "Koukaku Kidoutai S.A.C. 2nd GIG",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 26,
@@ -222190,7 +222167,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -222203,9 +222180,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1796662800000,
-      "nextAiringEpisodeNumber": 10,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1797267600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 21340,
@@ -222223,7 +222200,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -238105,11 +238082,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796574000000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797178800000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T17:18:42.387Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T17:03:52.627Z"
     },
     "animeav1-kanata-kara": {
       "anilistId": 209463,
@@ -238120,8 +238097,8 @@
       "nextAiringAt": 1797174000000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T16:15:44.534Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T16:13:16.587Z"
     },
     "animeav1-hotel-inhumans-2nd-season": {
       "anilistId": 199426,
@@ -238155,8 +238132,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-29T16:27:05.372Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-06T17:50:16.991Z"
     },
     "animeav1-yowaki-max-reijou-nanoni-ratsuwan-konyakusha-sama-no-kake-ni-notte-shimatta": {
       "anilistId": 200455,
@@ -240248,11 +240225,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796652000000,
-      "nextAiringEpisodeNumber": 7,
+      "nextAiringAt": 1797256800000,
+      "nextAiringEpisodeNumber": 8,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 6,
-      "lastEpisodeAt": "2026-11-16T14:41:17.348Z"
+      "sourceEpisodeCount": 7,
+      "lastEpisodeAt": "2026-12-07T14:37:33.842Z"
     },
     "animeav1-doumo-suki-na-hito-ni-horegusuri-wo-irai-sareta-majo-desu": {
       "anilistId": 207191,
@@ -240260,11 +240237,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796646600000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797251400000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-30T14:25:44.190Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-07T13:41:23.572Z"
     },
     "animeav1-tensei-goblin-dakedo-shitsumon-aru": {
       "anilistId": 209219,
@@ -240272,20 +240249,20 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796648400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797253200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-11-30T14:26:43.061Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-07T16:16:46.899Z"
     },
     "animeav1-mahou-shoujo-ikusei-keikaku-restart": {
       "anilistId": 160803,
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1796662800000,
-      "nextAiringEpisodeNumber": 10,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1797267600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 21340,
@@ -240303,7 +240280,7 @@
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791244800000,
@@ -240979,11 +240956,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796738400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797343200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-01T14:45:31.821Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-08T14:39:30.171Z"
     },
     "animeav1-shiotaiou-no-satou-san-ga-ore-ni-dake-amai": {
       "anilistId": 209502,
@@ -240991,11 +240968,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796734800000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797339600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-01T13:43:11.725Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-08T13:56:10.556Z"
     },
     "animeav1-kyouran-reijou-nia-liston-byoujaku-reijou-ni-tensei-shita-kamigoroshi-no-bujin-no-karei-naru-musouroku": {
       "anilistId": 206949,
@@ -241003,11 +240980,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 25,
-      "nextAiringAt": 1796732700000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797337500000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-01T14:38:24.627Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-08T14:34:40.105Z"
     },
     "animeav1-tsuihou-sareta-cheat-fuyo-majutsushi-wa-kimama-na-second-life-wo-ouka-suru-ore-wa-buki-dake-ja-naku-arayuru-mono-ni-kyouka-point-wo-fuyo-dekiru-shi-ore-no-ishi-de-itsudemo-kouka-wo-kaijo-dekiru-kedo-nokotta-hitotachi-daijoubu": {
       "anilistId": 207329,
@@ -241015,11 +240992,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796742000000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797346800000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-01T17:03:34.019Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-08T15:39:41.770Z"
     },
     "anilist-5968": {
       "anilistId": 5968,
@@ -241346,8 +241323,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796821200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797426000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 152682,
@@ -241372,8 +241349,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T13:15:50.500Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T13:14:52.893Z"
     },
     "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season": {
       "anilistId": 172192,
@@ -241381,8 +241358,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796831100000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797435900000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 163142,
@@ -241407,8 +241384,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T17:25:14.244Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T17:27:24.689Z"
     },
     "animeav1-magic-knight-rayearth-2026": {
       "anilistId": 178868,
@@ -241416,11 +241393,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796827500000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1799246700000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T15:45:52.993Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T15:24:22.125Z"
     },
     "animeav1-sekai-saikyou-no-majo-hajimemashita": {
       "anilistId": 211778,
@@ -241428,11 +241405,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796821200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797426000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T13:21:42.048Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T13:15:55.332Z"
     },
     "animeav1-tantei-wa-mou-shindeiru-season-2": {
       "anilistId": 152677,
@@ -241440,8 +241417,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1796819400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797424200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -241466,8 +241443,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T13:40:51.380Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-09T13:41:51.941Z"
     },
     "animeav1-tetsuryou-meet-with-tetsudou-musume": {
       "anilistId": 199594,
@@ -241475,11 +241452,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796914800000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797519600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-03T18:11:11.565Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-10T18:03:12.319Z"
     },
     "animeav1-hyouken-no-majutsushi-ga-sekai-wo-suberu-ii": {
       "anilistId": 212503,
@@ -241487,8 +241464,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796920080000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797524880000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 148116,
@@ -241513,8 +241490,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-03T17:06:29.547Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-10T17:06:36.331Z"
     },
     "animeav1-hotaru-no-yomeiri": {
       "anilistId": 205909,
@@ -241522,8 +241499,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796999400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797604200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 9,
       "lastEpisodeAt": "2026-12-04T16:12:55.222Z"
@@ -241985,8 +241962,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-11-29T16:14:16.219Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-06T16:18:28.276Z"
     },
     "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku": {
       "anilistId": 205896,
@@ -242006,11 +241983,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796748300000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797353100000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-12-01T18:38:47.312Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-08T17:59:17.387Z"
     },
     "animeav1-chitose-kun-wa-ramune-bin-no-naka-part-2": {
       "anilistId": 198727,
@@ -242018,8 +241995,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
-      "nextAiringAt": 1796738400000,
-      "nextAiringEpisodeNumber": 9,
+      "nextAiringAt": 1797343200000,
+      "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [
         {
           "anilistId": 180082,
@@ -242044,8 +242021,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-12-01T16:49:58.945Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-08T16:40:02.683Z"
     },
     "animeav1-cyberpunk-edgerunners-2": {
       "anilistId": 195539,
@@ -253568,6 +253545,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx169227-ez97csCzeejg.jpg",
       "anilistBanner": ""
     },
+    "anilist-86500": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86500-Q7VwkVZonmPZ.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/86500-xggHCuKiq3xj.jpg"
+    },
     "anilist-104580": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx104580-AfhlKn5rmOZS.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/104580-Gmdru0Olmuut.jpg"
@@ -260161,7 +260142,7 @@
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21280-PZ3jfh4jQZY6.jpg"
     },
     "anilist-455": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx455-3w3RYYgHUuDm.png",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx455-90QBLcGEaS5d.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/455-WjU2gqCFaYNA.jpg"
     },
     "anilist-15159": {
@@ -261693,7 +261674,7 @@
       "anilistBanner": ""
     },
     "anilist-214442": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214442-fi1lkNH4WFJz.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214442-pibXCdTs3IH9.jpg",
       "anilistBanner": ""
     },
     "anilist-3327": {
@@ -266176,10 +266157,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -266428,6 +266405,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -266519,18 +266512,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -268404,10 +268385,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30419-lT7p72ItXPNK.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30419-0biFcCTRtzFN.jpg"
     },
-    "anilist-132772": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132772-ZP8OI425WwZ6.jpg",
-      "anilistBanner": ""
-    },
     "anilist-6512": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6512.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/6512-R3BfNFYjxbyd.jpg"
@@ -268439,6 +268416,14 @@
     "anilist-33082": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33082-YrGJ9Tj3UJ3a.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/33082-xkNnFgGczr2K.jpg"
+    },
+    "anilist-9741": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/9741.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/9741-2M4YV2ZSA24Z.jpg"
+    },
+    "anilist-35994": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx35994-3cWtJWc8KhJq.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/35994-NIzUb8MIsscT.jpg"
     },
     "anilist-15959": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/15959.jpg",
@@ -268555,10 +268540,6 @@
     "anilist-1048": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1048-Moj6UpnnUwBr.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1048-wAKQvwZxlczc.jpg"
-    },
-    "anilist-621": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/621.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n621-HfGjrCDLzQZa.jpg"
     },
     "anilist-800": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx800-PGdmzmdcVECB.jpg",
@@ -268679,6 +268660,14 @@
     "anilist-132972": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b132972-XCJ1Lko1TUal.jpg",
       "anilistBanner": ""
+    },
+    "anilist-132772": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx132772-ZP8OI425WwZ6.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-621": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/621.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n621-HfGjrCDLzQZa.jpg"
     },
     "anilist-1163": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx1163-PshZGMZytTxI.jpg",
@@ -268839,14 +268828,6 @@
     "anilist-166035": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx166035-hQZ7BI4mLkxL.jpg",
       "anilistBanner": ""
-    },
-    "anilist-20946": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20946-ejH7JhG6z25y.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20946-r4wJYuCgFO1z.jpg"
-    },
-    "anilist-66933": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx66933-mMQbhh7WTCEs.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/66933-7JrONjV73S6B.jpg"
     },
     "anilist-73661": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx73661-PJX2JcBAUYCx.png",
@@ -269060,6 +269041,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21483-yJfFGWvTGzy1.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21483-Wr7fOg28VHiB.jpg"
     },
+    "anilist-20946": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20946-ejH7JhG6z25y.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20946-r4wJYuCgFO1z.jpg"
+    },
+    "anilist-66933": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx66933-mMQbhh7WTCEs.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/66933-7JrONjV73S6B.jpg"
+    },
     "anilist-195": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195-0qMiRJbg60Tc.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/195-bJP2XyNS08sG.jpg"
@@ -269099,22 +269088,6 @@
     "anilist-30741": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/741.jpg",
       "anilistBanner": ""
-    },
-    "anilist-34175": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx34175-svbzncM70IvF.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-108630": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx108630-pu0vFUXKIuhI.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/108630-mRm5iolLa5z2.jpg"
-    },
-    "anilist-108726": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx108726-8aiz7qemokoO.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/108726-t3bE9gI7qFXr.jpg"
-    },
-    "anilist-176300": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx176300-Gj0QdWs3AaFW.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/176300-9wM7FAMSN9H6.jpg"
     },
     "anilist-2947": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx2947-XbN3W5mNoq5z.jpg",
@@ -269192,6 +269165,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6884.jpg",
       "anilistBanner": ""
     },
+    "anilist-34175": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx34175-svbzncM70IvF.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-108630": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx108630-pu0vFUXKIuhI.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/108630-mRm5iolLa5z2.jpg"
+    },
+    "anilist-108726": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx108726-8aiz7qemokoO.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/108726-t3bE9gI7qFXr.jpg"
+    },
+    "anilist-176300": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx176300-Gj0QdWs3AaFW.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/176300-9wM7FAMSN9H6.jpg"
+    },
     "anilist-105234": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/n105234-JtcI0SF33JYj.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/n105234-Rz7JueqZpicJ.jpg"
@@ -269263,10 +269252,6 @@
     "anilist-135255": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx135255-dDgl35U2UhvV.png",
       "anilistBanner": ""
-    },
-    "anilist-104382": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx104382-uUSwPWXZ8f8n.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/104382-5TpwI416Oe6r.jpg"
     },
     "anilist-102649": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx102649-gfShc1x0QQZv.jpg",
@@ -269384,10 +269369,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx10588-44oPKE7GRXA2.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/10588-uFzRyGezrWji.jpg"
     },
-    "anilist-17875": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/17875.jpg",
-      "anilistBanner": ""
-    },
     "anilist-19315": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx19315-dWHH0pRxVCjq.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/19315.jpg"
@@ -269399,6 +269380,10 @@
     "anilist-102887": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx102887-6GS52qr518pd.jpg",
       "anilistBanner": ""
+    },
+    "anilist-104382": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx104382-uUSwPWXZ8f8n.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/104382-5TpwI416Oe6r.jpg"
     },
     "anilist-20525": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20525.jpg",
@@ -269503,10 +269488,6 @@
     "anilist-30029": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx30029-yQdvHqd3GxKy.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30029-dw1JhLikxqS2.jpg"
-    },
-    "anilist-33002": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33002-6bpHmJCDiWvj.png",
-      "anilistBanner": ""
     },
     "anilist-907": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx907-jSyaYDauPpRT.png",
@@ -269676,6 +269657,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx52634-qmXiHNaSLpff.jpg",
       "anilistBanner": ""
     },
+    "anilist-17875": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/17875.jpg",
+      "anilistBanner": ""
+    },
     "anilist-17901": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/17901.jpg",
       "anilistBanner": ""
@@ -269779,6 +269764,10 @@
     "anilist-437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx437-69NMlXKFeuse.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/437-3yMVTyN7gl2A.jpg"
+    },
+    "anilist-33002": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33002-6bpHmJCDiWvj.png",
+      "anilistBanner": ""
     },
     "anilist-610": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx610-wWsIgl5dWqPs.png",
@@ -269904,14 +269893,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx87377-OsXotXwZAOed.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/57377-wICCce31n1Ru.jpg"
     },
-    "anilist-140502": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx140502-bWPNRDMlClxu.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/140502-171EHDO8QlCA.jpg"
-    },
-    "anilist-170024": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx170024-yeYCOoE3gqGS.jpg",
-      "anilistBanner": ""
-    },
     "anilist-13391": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx13391-uj1wsF4E8mXO.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/13391-I4GeJZD2X1HS.jpg"
@@ -269927,10 +269908,6 @@
     "anilist-54600": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b54600-H69FH7BKSJDm.jpg",
       "anilistBanner": ""
-    },
-    "anilist-37728": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b37728-Dgh8MjYLJYTk.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/37728-ldQrOuAFDqhL.jpg"
     },
     "anilist-59117": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/29117.jpg",
@@ -270084,6 +270061,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx127271-juJIu4WFTM8q.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/127271-PYK1XpL5Ha90.jpg"
     },
+    "anilist-140502": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx140502-bWPNRDMlClxu.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/140502-171EHDO8QlCA.jpg"
+    },
+    "anilist-170024": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx170024-yeYCOoE3gqGS.jpg",
+      "anilistBanner": ""
+    },
     "anilist-30098": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30098-1DhP1TF05Lct.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30098-nY92YErhXid3.jpg"
@@ -270098,10 +270083,6 @@
     },
     "anilist-46942": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx46942-yzktB9pPhc97.png",
-      "anilistBanner": ""
-    },
-    "anilist-30709": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30709-GdpLDs1LyE4p.jpg",
       "anilistBanner": ""
     },
     "anilist-47273": {
@@ -270200,6 +270181,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/45605.jpg",
       "anilistBanner": ""
     },
+    "anilist-37728": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b37728-Dgh8MjYLJYTk.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/37728-ldQrOuAFDqhL.jpg"
+    },
     "anilist-46": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx46-Steq4sQpA6fq.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n46-xV61YAKDm0lT.jpg"
@@ -270250,6 +270235,10 @@
     },
     "anilist-30137": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30137-E0LQEs5jAojV.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-30709": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30709-GdpLDs1LyE4p.jpg",
       "anilistBanner": ""
     },
     "anilist-238": {
@@ -270331,18 +270320,6 @@
     "anilist-102989": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx102989-m8Dy8aSLcHLS.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/102989-C7RkX2Kt79KI.jpg"
-    },
-    "anilist-130050": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx130050-rXTPVJ9UGN8Y.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/130050-XmWACuPeEEtv.jpg"
-    },
-    "anilist-130046": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx130046-oLFoD4kBJpav.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-140118": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx140118-wCfjkij8WUiq.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/140118-mAffWlyZ1zbu.jpg"
     },
     "anilist-130586": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx130586-vzoz4X37RZwc.jpg",
@@ -270520,6 +270497,18 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx143201-UZk4gT07EWb5.jpg",
       "anilistBanner": ""
     },
+    "anilist-130050": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx130050-rXTPVJ9UGN8Y.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/130050-XmWACuPeEEtv.jpg"
+    },
+    "anilist-130046": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx130046-oLFoD4kBJpav.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-140118": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx140118-wCfjkij8WUiq.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/140118-mAffWlyZ1zbu.jpg"
+    },
     "anilist-131150": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx131150-YjdcqAvbHfxw.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/131150-VGKhcrlNg3s2.jpg"
@@ -270535,14 +270524,6 @@
     "anilist-133265": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx133265-7HjAvwt90pQi.jpg",
       "anilistBanner": ""
-    },
-    "anilist-97919": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx97919-6GJGBd21g2kH.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/97919-dg2z429RyWMM.jpg"
-    },
-    "anilist-84761": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx84761-0Ku5EUQ7Yavb.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/84761-uhQE8Ud3sX6X.jpg"
     },
     "anilist-79567": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx79567-bWo5RGcG21RN.png",
@@ -270708,21 +270689,17 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx101104-XgotcUZ15kIF.png",
       "anilistBanner": ""
     },
-    "anilist-21860": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21860-lSIbYJtEbAXu.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21860-oQ0YAYNOtGTU.jpg"
-    },
-    "anilist-87284": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87284-Drq2dMfE67cf.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/87284-bRJfZtQCOcft.jpg"
-    },
-    "anilist-97303": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx97303-7lJmHlKHK4HG.jpg",
-      "anilistBanner": ""
-    },
     "anilist-44978": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx44978-64jpzqGsVVn7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/44978-aVajaC6XIpHm.jpg"
+    },
+    "anilist-97919": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx97919-6GJGBd21g2kH.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/97919-dg2z429RyWMM.jpg"
+    },
+    "anilist-84761": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx84761-0Ku5EUQ7Yavb.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/84761-uhQE8Ud3sX6X.jpg"
     },
     "anilist-97984": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx97984-6xwATnrownC5.jpg",
@@ -271016,10 +270993,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21274-5JNLfvf3qNHS.png",
       "anilistBanner": ""
     },
-    "anilist-21276": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21276-fBmXVTRc4QlE.jpg",
-      "anilistBanner": ""
-    },
     "anilist-106537": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx106537-QC36IgPQKYZr.jpg",
       "anilistBanner": ""
@@ -271062,6 +271035,18 @@
     },
     "anilist-141533": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx141533-uZtZHqoqp5xS.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-21860": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21860-lSIbYJtEbAXu.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21860-oQ0YAYNOtGTU.jpg"
+    },
+    "anilist-87284": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87284-Drq2dMfE67cf.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/87284-bRJfZtQCOcft.jpg"
+    },
+    "anilist-97303": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx97303-7lJmHlKHK4HG.jpg",
       "anilistBanner": ""
     },
     "anilist-97660": {
@@ -271164,6 +271149,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b108972-MbgCJ7HVGoy5.jpg",
       "anilistBanner": ""
     },
+    "anilist-21276": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21276-fBmXVTRc4QlE.jpg",
+      "anilistBanner": ""
+    },
     "anilist-92903": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx92903-i6Z4zwrCF8yy.jpg",
       "anilistBanner": ""
@@ -271258,22 +271247,6 @@
     },
     "anilist-12783": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx12783-xWgKouYg3i2u.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-17345": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/17345.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-63267": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/33267.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-125681": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx125681-1X5YTcAa0kSy.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-72915": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/42915.jpg",
       "anilistBanner": ""
     },
     "anilist-20452": {
@@ -271492,14 +271465,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16718-Y32QUZ9UrsIM.jpg",
       "anilistBanner": ""
     },
-    "anilist-10821": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx10821-0RO2tkriIgoh.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/10821-titJAcMD0NqS.jpg"
-    },
-    "anilist-55710": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx55710-0JXbMiJ6wigN.jpg",
-      "anilistBanner": ""
-    },
     "anilist-33317": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33317-7rc4weg3zj3z.jpg",
       "anilistBanner": ""
@@ -271511,6 +271476,10 @@
     "anilist-42243": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/12243.jpg",
       "anilistBanner": ""
+    },
+    "anilist-10821": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx10821-0RO2tkriIgoh.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/10821-titJAcMD0NqS.jpg"
     },
     "anilist-97610": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/97610-mEQxWRvW1Gul.jpg",
@@ -271632,20 +271601,28 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/17409.jpg",
       "anilistBanner": ""
     },
+    "anilist-17345": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/17345.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-63267": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/33267.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-125681": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx125681-1X5YTcAa0kSy.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-72915": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/42915.jpg",
+      "anilistBanner": ""
+    },
     "anilist-30873": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30873-Ta0oMK1QTdWc.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30873-HUjJVNXDnNVE.jpg"
     },
     "anilist-9355": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/9355.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-42239": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx42239-uWscNbKM36wC.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-42240": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx42240-NfwVSC2T4Ekm.jpg",
       "anilistBanner": ""
     },
     "anilist-7858": {
@@ -271756,6 +271733,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/21908.jpg",
       "anilistBanner": ""
     },
+    "anilist-55710": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx55710-0JXbMiJ6wigN.jpg",
+      "anilistBanner": ""
+    },
     "anilist-15015": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/15015.jpg",
       "anilistBanner": ""
@@ -271844,10 +271825,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/7041.jpg",
       "anilistBanner": ""
     },
-    "anilist-4173": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/4173.jpg",
-      "anilistBanner": ""
-    },
     "anilist-36228": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx36228-F2ci8Abk5fjR.png",
       "anilistBanner": ""
@@ -271920,6 +271897,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx63357-0g9aj2cAArXD.jpg",
       "anilistBanner": ""
     },
+    "anilist-42239": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx42239-uWscNbKM36wC.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-42240": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx42240-NfwVSC2T4Ekm.jpg",
+      "anilistBanner": ""
+    },
     "anilist-6098": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx6098-GfPxtwnEsDAx.jpg",
       "anilistBanner": ""
@@ -271930,18 +271915,6 @@
     },
     "anilist-6885": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6885.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-152": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx152-Dhq9vohv6AaN.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-45381": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/15381.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-3138": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b3138-9gNXOxthWjDR.jpg",
       "anilistBanner": ""
     },
     "anilist-855": {
@@ -272068,6 +272041,18 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/14957.jpg",
       "anilistBanner": ""
     },
+    "anilist-3138": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b3138-9gNXOxthWjDR.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-152": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx152-Dhq9vohv6AaN.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-4173": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/4173.jpg",
+      "anilistBanner": ""
+    },
     "anilist-40078": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/10078.jpg",
       "anilistBanner": ""
@@ -272126,6 +272111,10 @@
     },
     "anilist-6434": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6434.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-45381": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/15381.jpg",
       "anilistBanner": ""
     },
     "anilist-166": {
@@ -272208,18 +272197,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx68717-9RwQ4u3BM490.jpg",
       "anilistBanner": ""
     },
-    "anilist-529": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx529-oJs7fcvpnhyN.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/529-P5QU6FoOsvkv.jpg"
-    },
-    "anilist-30773": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30773-0mWYF83HR3D1.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30773-OYSNO8Y08nUg.jpg"
-    },
-    "anilist-609": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b609-JohCZyhylmHK.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/609-hED8zAtrrh7A.jpg"
-    },
     "anilist-533": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b533-cG0KLVl1Ejrh.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/533-t0Wv5xly1BTI.jpg"
@@ -272239,6 +272216,14 @@
     "anilist-48606": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/18606.jpg",
       "anilistBanner": ""
+    },
+    "anilist-609": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b609-JohCZyhylmHK.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/609-hED8zAtrrh7A.jpg"
+    },
+    "anilist-529": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx529-oJs7fcvpnhyN.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/529-P5QU6FoOsvkv.jpg"
     },
     "anilist-1081": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx1081-FW0DHatfkBma.jpg",
@@ -272315,6 +272300,10 @@
     "anilist-4650": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/4650.jpg",
       "anilistBanner": ""
+    },
+    "anilist-30773": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30773-0mWYF83HR3D1.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30773-OYSNO8Y08nUg.jpg"
     },
     "anilist-561": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx561-ke7B6XcWEI3Y.png",
@@ -272576,14 +272565,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/8250.jpg",
       "anilistBanner": ""
     },
-    "anilist-3989": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx3989-RLn7iZAPOamk.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-88787": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b88787-SaB43bxwxXkY.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/88787-Ifq8C96SvGMJ.jpg"
-    },
     "anilist-1657": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1657.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1657-bYQc4BnwPLap.jpg"
@@ -272644,6 +272625,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx206163-mX4zuFtmeDFE.jpg",
       "anilistBanner": ""
     },
+    "anilist-3989": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx3989-RLn7iZAPOamk.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-88787": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b88787-SaB43bxwxXkY.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/88787-Ifq8C96SvGMJ.jpg"
+    },
     "anilist-127412": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx127412-dpHXV2X9tskV.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/127412-0xcienOq4Tls.jpg"
@@ -272651,18 +272640,6 @@
     "anilist-96754": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx96754-HHNc0SKT38aC.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/96754-W3YgNhikiM8J.jpg"
-    },
-    "anilist-114202": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx114202-IQy0Pfe3ft9q.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/114202-hi1aX1lkxlkw.jpg"
-    },
-    "anilist-119752": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx119752-2dYT99ATkYVG.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-151987": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx151987-5xpwZegehaoM.png",
-      "anilistBanner": ""
     },
     "anilist-129190": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx129190-UnaPbNhTCTOR.jpg",
@@ -272884,6 +272861,18 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx127745-o1QOzulTzEsf.jpg",
       "anilistBanner": ""
     },
+    "anilist-114202": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx114202-IQy0Pfe3ft9q.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/114202-hi1aX1lkxlkw.jpg"
+    },
+    "anilist-119752": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx119752-2dYT99ATkYVG.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-151987": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx151987-5xpwZegehaoM.png",
+      "anilistBanner": ""
+    },
     "anilist-20704": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20704-Dqla6x4peHs4.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20704-FTv3UopebNtt.jpg"
@@ -272910,10 +272899,6 @@
     },
     "anilist-47486": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx47486-xIHZPXwA1s4O.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-21564": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21564-3NVEd5vlIU5a.jpg",
       "anilistBanner": ""
     },
     "anilist-85522": {
@@ -273034,14 +273019,6 @@
     },
     "anilist-78923": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b78923-u7Bh09iLayox.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-12015": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx12015-toJGqk042q5m.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-90011": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/90011-YZfz1uTnATlq.jpg",
       "anilistBanner": ""
     },
     "anilist-14227": {
@@ -273192,6 +273169,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx99678-XzEKfKzm2Gz4.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/99678-l3H0kGFjn9IJ.png"
     },
+    "anilist-21564": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21564-3NVEd5vlIU5a.jpg",
+      "anilistBanner": ""
+    },
     "anilist-3594": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx3594-lJUt5oZUa17a.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/3594-PDQex3nR128z.jpg"
@@ -273222,14 +273203,6 @@
     },
     "anilist-6705": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6705.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-5955": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/5955.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-10249": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10249.jpg",
       "anilistBanner": ""
     },
     "anilist-6211": {
@@ -273324,6 +273297,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx61651-e6xpMtO9U0La.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/61651-jhoIMOfr8bj1.jpg"
     },
+    "anilist-10249": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10249.jpg",
+      "anilistBanner": ""
+    },
     "anilist-9002": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/9002.jpg",
       "anilistBanner": ""
@@ -273334,6 +273311,10 @@
     },
     "anilist-11099": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b11099-tGW4ZmVQwm04.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-12015": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx12015-toJGqk042q5m.jpg",
       "anilistBanner": ""
     },
     "anilist-102628": {
@@ -273354,6 +273335,10 @@
     },
     "anilist-59553": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx59553-xA0VLsOLqr6i.png",
+      "anilistBanner": ""
+    },
+    "anilist-90011": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/90011-YZfz1uTnATlq.jpg",
       "anilistBanner": ""
     },
     "anilist-89838": {
@@ -273468,34 +273453,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b439-A65KabBBQKTY.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n439-ZVD1A4pnjSiV.jpg"
     },
-    "anilist-1002": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx1002-W7vQj8WSzAxf.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1002-hya3XcLe14eS.jpg"
-    },
-    "anilist-949": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx949-LDCFxDufSwTQ.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/949-SeKG5aRhF26j.jpg"
-    },
-    "anilist-1911": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1911-nVl9IQnszHAN.png",
-      "anilistBanner": ""
-    },
-    "anilist-20465": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20465.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-31593": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/1593.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-51161": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx51161-F6X9hufTuu9d.png",
-      "anilistBanner": ""
-    },
-    "anilist-115006": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx115006-6U24g3amoJpv.png",
-      "anilistBanner": ""
-    },
     "anilist-1147": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1147.jpg",
       "anilistBanner": ""
@@ -273515,6 +273472,18 @@
     "anilist-41042": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/11042.jpg",
       "anilistBanner": ""
+    },
+    "anilist-1911": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1911-nVl9IQnszHAN.png",
+      "anilistBanner": ""
+    },
+    "anilist-949": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx949-LDCFxDufSwTQ.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/949-SeKG5aRhF26j.jpg"
+    },
+    "anilist-1002": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx1002-W7vQj8WSzAxf.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1002-hya3XcLe14eS.jpg"
     },
     "anilist-8230": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b8230-RMzNS5X8y7bv.png",
@@ -273582,6 +273551,10 @@
     },
     "anilist-206729": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b206729-Eyos8ItNqeN1.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-5955": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/5955.jpg",
       "anilistBanner": ""
     },
     "anilist-125268": {
@@ -273730,6 +273703,22 @@
     },
     "anilist-174008": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx174008-X3VSZh6cSARF.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-20465": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20465.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-31593": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/1593.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-51161": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx51161-F6X9hufTuu9d.png",
+      "anilistBanner": ""
+    },
+    "anilist-115006": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx115006-6U24g3amoJpv.png",
       "anilistBanner": ""
     },
     "anilist-992": {
@@ -273900,14 +273889,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx118640-FguJsywQQ0Jg.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/118640-xpsgbCQFjNY2.jpg"
     },
-    "anilist-101773": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b101773-hb7ccdHdtEfT.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n101773-xicU2gfBljEc.jpg"
-    },
-    "anilist-86739": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx86739-ib3Dtvp2BJvE.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/86739-LEvpc1dZy5Lk.jpg"
-    },
     "anilist-107956": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx107956-bYR4EjoV6TFu.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/107956-jwAORuhptN3I.jpg"
@@ -273979,10 +273960,6 @@
     "anilist-30326": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30326-6wR4KqJIo4eT.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30326-OPP211TrzIAq.jpg"
-    },
-    "anilist-743": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx743-xbLqrRYuiKUJ.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/743-FenMbaJ4EljX.jpg"
     },
     "anilist-3593": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx3593-lrUl1POvVtKT.png",
@@ -274168,6 +274145,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87450-hd7ysW6TSAZI.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/87450-29IeYuggOU0O.jpg"
     },
+    "anilist-101773": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b101773-hb7ccdHdtEfT.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n101773-xicU2gfBljEc.jpg"
+    },
+    "anilist-86739": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx86739-ib3Dtvp2BJvE.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/86739-LEvpc1dZy5Lk.jpg"
+    },
     "anilist-1112": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1112-DceDNIPho0tS.png",
       "anilistBanner": ""
@@ -274184,17 +274169,9 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/93797-8UKZVU8gZG5W.jpg",
       "anilistBanner": ""
     },
-    "anilist-543": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx543-MAeWIDl4TwuG.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/543-jQdmjf48M0Lf.jpg"
-    },
-    "anilist-732": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx732-dksIxsja9LX7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/732-us0j3KVEjWMe.jpg"
-    },
-    "anilist-31360": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b31360-lmf2r5vu4YSR.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/31360-OKPtrtYZzv7I.jpg"
+    "anilist-743": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx743-xbLqrRYuiKUJ.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/743-FenMbaJ4EljX.jpg"
     },
     "anilist-2470": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/2470-t0BnhV4HTPeU.png",
@@ -274332,6 +274309,18 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b168557-h58evAnoK9Ff.png",
       "anilistBanner": ""
     },
+    "anilist-543": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx543-MAeWIDl4TwuG.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/543-jQdmjf48M0Lf.jpg"
+    },
+    "anilist-732": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx732-dksIxsja9LX7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/732-us0j3KVEjWMe.jpg"
+    },
+    "anilist-31360": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b31360-lmf2r5vu4YSR.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/31360-OKPtrtYZzv7I.jpg"
+    },
     "anilist-1341": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1341.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1341-F1iz0fj3QPFr.jpg"
@@ -274354,14 +274343,6 @@
     },
     "anilist-196668": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx196668-gUFNmR7K7ODb.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-33044": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33044-LMTD1o9jcPSD.png",
-      "anilistBanner": ""
-    },
-    "anilist-10532": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10532.jpg",
       "anilistBanner": ""
     },
     "anilist-13171": {
@@ -274428,6 +274409,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21384-YR0hAau5UHAB.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21384-T3fvQNSQvpy1.jpg"
     },
+    "anilist-33044": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33044-LMTD1o9jcPSD.png",
+      "anilistBanner": ""
+    },
     "anilist-21686": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21686-N3dWHyKnzoKk.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21686-NNyOPStIdbnL.jpg"
@@ -274442,6 +274427,10 @@
     },
     "anilist-55163": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx55163-VVi7EVr1OOTo.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-10532": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10532.jpg",
       "anilistBanner": ""
     },
     "anilist-99578": {
@@ -274520,25 +274509,13 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87423-gPNtu8QbGped.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/n87423-n5n0LZu9Gs5H.jpg"
     },
-    "anilist-109020": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx109020-sRBusiVXbsLH.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/109020-TclHkkKtYgcQ.jpg"
-    },
-    "anilist-31155": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx31155-iFr1mgYvhFpj.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/31155-yjnEY38wbQKo.jpg"
-    },
-    "anilist-117496": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx117496-CP35rVXw69hq.png",
-      "anilistBanner": ""
-    },
     "anilist-112930": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx112930-G15f7gmpXPs3.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/112930-o6ueLjrreBRo.jpg"
     },
     "anilist-112949": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx112949-DZyrLFzH4rbM.jpg",
-      "anilistBanner": ""
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/112949-FWtMRIlxQi5R.jpg"
     },
     "anilist-183639": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx183639-NurKsxMohfof.jpg",
@@ -274571,14 +274548,6 @@
     "anilist-139588": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx139588-ZXAvUYIjUAdA.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/139588-OYgxwBPcOGmq.jpg"
-    },
-    "anilist-102505": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/102505-9c3h5tSEaaBu.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-97172": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx97172-VEUhqTXeSOIJ.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/97172-sev7Bf7ULHy8.jpg"
     },
     "anilist-107875": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx107875-MLHS9ZS2J6F9.jpg",
@@ -274720,8 +274689,16 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b124083-0d6amQqwvoez.png",
       "anilistBanner": ""
     },
-    "anilist-17341": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx17341-bhIn7JZDrtQD.jpg",
+    "anilist-109020": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx109020-sRBusiVXbsLH.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/109020-TclHkkKtYgcQ.jpg"
+    },
+    "anilist-31155": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx31155-iFr1mgYvhFpj.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/31155-yjnEY38wbQKo.jpg"
+    },
+    "anilist-117496": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx117496-CP35rVXw69hq.png",
       "anilistBanner": ""
     },
     "anilist-18753": {
@@ -274738,6 +274715,10 @@
     },
     "anilist-52114": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/22114.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-17341": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx17341-bhIn7JZDrtQD.jpg",
       "anilistBanner": ""
     },
     "anilist-18177": {
@@ -274880,6 +274861,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx62429-pNTxn2s1YP9S.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/n62429-0N1GT6TwlZ02.jpg"
     },
+    "anilist-102505": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/102505-9c3h5tSEaaBu.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-97172": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx97172-VEUhqTXeSOIJ.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/97172-sev7Bf7ULHy8.jpg"
+    },
     "anilist-392": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx392-z90299zIvYmx.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/392-nbB6cBnhHOFb.jpg"
@@ -274996,14 +274985,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx44065-8HPpg3r3WP5Q.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/44065-u5vLmy4VZRGD.jpg"
     },
-    "anilist-86135": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86135-Gg01MJWSm5Fz.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-93620": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx93620-uAHSvN5spSzP.jpg",
-      "anilistBanner": ""
-    },
     "anilist-143749": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx143749-jflD8YHd3lv4.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/143749-MfBXrU5Tv4X0.jpg"
@@ -275055,22 +275036,6 @@
     "anilist-30668": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30668-vAyzUEvRet1u.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30668-pnDE22Uw0poq.jpg"
-    },
-    "anilist-284": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/284.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/284-aWFTdXqk9KLi.jpg"
-    },
-    "anilist-33965": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33965-MQiWavgJWOin.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/33965-QCkdiFx64c0Y.jpg"
-    },
-    "anilist-1488": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1488.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n1488-Bz8ogaW5FPHs.jpg"
-    },
-    "anilist-98129": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/98129-thueGScDFCCf.jpg",
-      "anilistBanner": ""
     },
     "anilist-763": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b763-1T59JdI5ohJd.jpg",
@@ -275200,6 +275165,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/96734-fwin643QsKdu.jpg",
       "anilistBanner": ""
     },
+    "anilist-86135": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86135-Gg01MJWSm5Fz.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-93620": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx93620-uAHSvN5spSzP.jpg",
+      "anilistBanner": ""
+    },
     "anilist-99916": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx99916-1GGvAujPHu6F.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/99916-A1CqNrdSMHM4.jpg"
@@ -275218,6 +275191,22 @@
     },
     "anilist-31564": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx31564-dBkVEbENSH5m.png",
+      "anilistBanner": ""
+    },
+    "anilist-284": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/284.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/284-aWFTdXqk9KLi.jpg"
+    },
+    "anilist-33965": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33965-MQiWavgJWOin.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/33965-QCkdiFx64c0Y.jpg"
+    },
+    "anilist-1488": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1488.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n1488-Bz8ogaW5FPHs.jpg"
+    },
+    "anilist-98129": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/98129-thueGScDFCCf.jpg",
       "anilistBanner": ""
     },
     "anilist-493": {
@@ -275420,26 +275409,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b119774-nOofxsIZMZZr.jpg",
       "anilistBanner": ""
     },
-    "anilist-10949": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10949.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-2449": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx2449-YZaDA9hyf7Ku.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-61935": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx61935-WLJW4gVGf3g6.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-1335": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1335.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-93023": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx93023-lSEadZByjtm3.jpg",
-      "anilistBanner": ""
-    },
     "anilist-12225": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/12225.jpg",
       "anilistBanner": ""
@@ -275516,6 +275485,26 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b163259-uOeb1eNCAdma.jpg",
       "anilistBanner": ""
     },
+    "anilist-10949": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/10949.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-2449": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx2449-YZaDA9hyf7Ku.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-61935": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx61935-WLJW4gVGf3g6.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-1335": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1335.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-93023": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx93023-lSEadZByjtm3.jpg",
+      "anilistBanner": ""
+    },
     "anilist-1084": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1084.jpg",
       "anilistBanner": ""
@@ -275527,18 +275516,6 @@
     "anilist-41425": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx41425-h4goOXcXI7yY.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/41425-eWHATepBk1BD.jpg"
-    },
-    "anilist-3782": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx3782-b8NzFcoYs9vc.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/3782-psXN8gIQVeof.jpg"
-    },
-    "anilist-6624": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx6624-Y7y8z9WD2ze0.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/6624-pLJ3urMO7nDM.jpg"
-    },
-    "anilist-53947": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx53947-kEVIhQi5dMfL.jpg",
-      "anilistBanner": ""
     },
     "anilist-18713": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/18713.jpg",
@@ -275928,13 +275905,25 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx2293-DMZVV3dOk16e.jpg",
       "anilistBanner": ""
     },
-    "anilist-6299": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx6299-6998W7XWjwke.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n6299-FerHSJdVeSra.jpg"
+    "anilist-3782": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx3782-b8NzFcoYs9vc.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/3782-psXN8gIQVeof.jpg"
+    },
+    "anilist-6624": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx6624-Y7y8z9WD2ze0.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/6624-pLJ3urMO7nDM.jpg"
+    },
+    "anilist-53947": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx53947-kEVIhQi5dMfL.jpg",
+      "anilistBanner": ""
     },
     "anilist-1374": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1374-UEWE9nUg9ACi.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1374-N3Blr0oc4Xky.jpg"
+    },
+    "anilist-6299": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx6299-6998W7XWjwke.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n6299-FerHSJdVeSra.jpg"
     },
     "anilist-8424": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx8424-W5WfkJ55rPAx.jpg",
@@ -276084,14 +276073,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx43667-GB6leA3WTeAK.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/43667-EnajDzob7i4l.jpg"
     },
-    "anilist-19845": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/19845.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-19287": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/19287.jpg",
-      "anilistBanner": ""
-    },
     "anilist-20892": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20892.jpg",
       "anilistBanner": ""
@@ -276131,10 +276112,6 @@
     "anilist-1099": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/1099.jpg",
       "anilistBanner": ""
-    },
-    "anilist-3005": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/3005.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n3005-3MhUhBbiqEBy.jpg"
     },
     "anilist-33083": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33083-tlDz3pkPz1Mc.jpg",
@@ -276204,6 +276181,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/14627.jpg",
       "anilistBanner": ""
     },
+    "anilist-19845": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/19845.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-19287": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/19287.jpg",
+      "anilistBanner": ""
+    },
     "anilist-107892": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx107892-hJtfNYSeSkOq.png",
       "anilistBanner": ""
@@ -276220,17 +276205,9 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30027-UBGLYGgWKzTT.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/n30027-fqBQminUkTO6.jpg"
     },
-    "anilist-5458": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/5458.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-123074": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx123074-KaVOArpjZr1B.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-174439": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx174439-yvywOl3pFvYX.png",
-      "anilistBanner": ""
+    "anilist-3005": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/3005.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/n3005-3MhUhBbiqEBy.jpg"
     },
     "anilist-991": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx991-ghi3d4Zq6gd8.png",
@@ -276382,6 +276359,18 @@
     },
     "anilist-21800": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/21800-0vXIUrT4m1hl.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-5458": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/5458.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-123074": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx123074-KaVOArpjZr1B.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-174439": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx174439-yvywOl3pFvYX.png",
       "anilistBanner": ""
     },
     "anilist-31216": {
@@ -276873,15 +276862,7 @@
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/9539-cbmKfF6VCMgm.jpg"
     },
     "anilist-214537": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214537-990UgdCwzNND.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-126304": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx126304-LVxhLCF5gqIi.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-141814": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b141814-iaiogpb8Yzoz.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx214537-iwCVAJaviFw2.png",
       "anilistBanner": ""
     },
     "anilist-10825": {
@@ -277032,6 +277013,14 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b8493-j3JtXHlXIGij.png",
       "anilistBanner": ""
     },
+    "anilist-126304": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx126304-LVxhLCF5gqIi.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-141814": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b141814-iaiogpb8Yzoz.jpg",
+      "anilistBanner": ""
+    },
     "anilist-204011": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx204011-j45RZoqYbdZK.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/204011-hBOwte9MzykA.jpg"
@@ -277050,14 +277039,6 @@
     },
     "anilist-123545": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx123545-ectxmSwkWrLN.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-209219": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx209219-3yhKlRx0LX3p.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-120236": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx120236-8RSopHXGTHWH.jpg",
       "anilistBanner": ""
     },
     "anilist-136110": {
@@ -277154,6 +277135,14 @@
     },
     "anilist-161741": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx161741-zWPEykzuwjO0.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-209219": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx209219-3yhKlRx0LX3p.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-120236": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx120236-8RSopHXGTHWH.jpg",
       "anilistBanner": ""
     },
     "anilist-209502": {
