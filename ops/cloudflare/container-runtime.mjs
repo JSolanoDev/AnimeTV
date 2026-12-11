@@ -57,32 +57,49 @@ export class ContainerBackend {
     if (this.ready && this.container?.running) return Promise.resolve();
     if (this.startup) return this.startup;
     this.ready = false;
-    this.startup = this.startAndProbe().then(() => { this.ready = true; })
+    const trace = { id: crypto.randomUUID(), runningBefore: Boolean(this.container?.running),
+      launch: "already-running", phase: "initializing", probes: 0, status: null };
+    this.trace = trace;
+    this.startup = this.startAndProbe(trace).then(() => { this.ready = true; })
       .finally(() => { this.startup = null; });
     return this.startup;
   }
 
-  async startAndProbe() {
-    if (!this.container) throw new Error("Container unavailable");
+  async startAndProbe(trace) {
+    if (!this.container) { trace.phase = "binding-unavailable"; throw new Error("Container unavailable"); }
+    const startedAt = Date.now();
     const controller = new AbortController();
     const deadline = setTimeout(() => controller.abort(), this.readinessTimeoutMs);
     try {
       if (!this.container.running) {
+        trace.phase = "configuration";
         const options = { enableInternet: true, env: containerEnvironment(this.env) };
-        try { this.container.start(options); }
+        trace.phase = "launch";
+        trace.launch = "attempted";
+        try { this.container.start(options); trace.launch = "accepted"; }
         catch (error) {
           // A lifecycle transition may start the instance after the running check.
-          if (error.name !== "Error" || !this.container.running) throw error;
+          if (error.name !== "Error" || !this.container.running) { trace.launch = "rejected"; throw error; }
+          trace.launch = "concurrent-start";
         }
+        trace.phase = "setting-idle-timeout";
         await waitForCaller(this.container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS), controller.signal);
       }
+      trace.phase = "opening-port";
       const port = this.container.getTcpPort(CONTAINER_PORT);
       while (!controller.signal.aborted) {
+        if (!this.container.running) { trace.phase = "stopped-during-start"; throw new Error("Container stopped during startup"); }
+        trace.phase = "probing";
+        trace.probes++;
         try {
-          const response = await waitForCaller(port.fetch("http://container/api/health", { signal: controller.signal }), controller.signal);
+          const response = await waitForCaller(port.fetch("http://container/api/health", {
+            signal: controller.signal, headers: { "X-Zenkai-Startup-Id": trace.id }
+          }), controller.signal);
+          trace.status = response.status;
+          trace.backendAcknowledged = response.headers.get("x-zenkai-startup-id") === trace.id;
           if (response.ok) {
             const health = await waitForCaller(response.json(), controller.signal);
-            if (health.ok === true && health.app === "ZenkaiTV" && health.api === "ready") return;
+            if (health.ok === true && health.app === "ZenkaiTV" && health.api === "ready") { trace.phase = "ready"; return; }
           } else await response.body?.cancel();
         } catch { /* Probe the local listening port only, never replay a provider request. */ }
         if (!controller.signal.aborted) await new Promise((resolve) => setTimeout(resolve, this.probeDelayMs));
@@ -91,7 +108,12 @@ export class ContainerBackend {
     } catch (error) {
       if (controller.signal.aborted) throw new DOMException("Container startup timed out", "TimeoutError");
       throw error;
-    } finally { clearTimeout(deadline); }
+    } finally {
+      clearTimeout(deadline);
+      trace.elapsedMs = Date.now() - startedAt;
+      trace.runningAfter = Boolean(this.container.running);
+      trace.timedOut = controller.signal.aborted;
+    }
   }
 
   async fetch(request) {
@@ -100,20 +122,46 @@ export class ContainerBackend {
     if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
       return new Response(null, { status: 404 });
     }
-    try { await waitForCaller(this.ensureReady(), request.signal); }
+    const readiness = this.ensureReady();
+    const trace = this.startup ? this.trace : null;
+    const isHealth = url.pathname === "/api/health";
+    const diagnosticHeaders = () => isHealth && trace ? { "X-Zenkai-Startup": JSON.stringify(trace) } : {};
+    try { await waitForCaller(readiness, request.signal); }
     catch (error) {
       if (error.name === "AbortError") throw error;
       // A running instance that used its full readiness window can accept
       // another shared port check. Keep the longer backoff for launch failures.
       const retryAfter = error.name === "TimeoutError" && this.container?.running ? "1" : "10";
       return Response.json({ ok: false, error: "Backend startup temporarily unavailable" },
-        { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": retryAfter, "X-Zenkai-Backend-State": "starting" } });
+        { status: 503, headers: { ...diagnosticHeaders(), "Cache-Control": "no-store", "Retry-After": retryAfter, "X-Zenkai-Backend-State": "starting" } });
     }
     request.signal.throwIfAborted();
     url.protocol = "http:";
     url.host = "container";
     // A failed playback request is never replayed here; the existing player owns fallback selection.
-    try { return await this.container.getTcpPort(CONTAINER_PORT).fetch(new Request(url.href, request)); }
-    catch (error) { this.ready = false; throw error; }
+    try {
+      const upstream = await this.container.getTcpPort(CONTAINER_PORT).fetch(new Request(url.href, request));
+      if (!isHealth) return upstream;
+      if (!upstream.ok) this.ready = false;
+      if (upstream.status === 503) {
+        await upstream.body?.cancel();
+        return this.healthInterrupted("application-unready", upstream.status);
+      }
+      const response = new Response(upstream.body, upstream);
+      for (const [name, value] of Object.entries(diagnosticHeaders())) response.headers.set(name, value);
+      return response;
+    }
+    catch (error) {
+      this.ready = false;
+      if (isHealth && !request.signal.aborted) return this.healthInterrupted("port-unreachable", null);
+      throw error;
+    }
+  }
+
+  healthInterrupted(phase, status) {
+    return Response.json({ ok: false, error: "Backend temporarily unavailable" }, { status: 503, headers: {
+      "Cache-Control": "no-store", "Retry-After": "1", "X-Zenkai-Backend-State": "starting",
+      "X-Zenkai-Startup": JSON.stringify({ phase, status, runningAfter: Boolean(this.container?.running) })
+    } });
   }
 }

@@ -903,6 +903,10 @@ function handleRequest(request, response) {
     }
 
     if (url.pathname === "/api/health") {
+      for (const name of ["x-zenkai-readiness-id", "x-zenkai-startup-id"]) {
+        const value = request.headers[name];
+        if (typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) response.setHeader(name, value);
+      }
       handleHealth(response);
       return;
     }

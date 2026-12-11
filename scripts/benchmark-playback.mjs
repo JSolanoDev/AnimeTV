@@ -117,6 +117,10 @@ try {
       if (path === "/api/health") {
         // Correlate a failed readiness check with the specific Cloudflare request.
         const health = { ...measurement, retryAfter: h["retry-after"] ?? null, ray: h["cf-ray"] ?? null };
+        if (h["x-zenkai-startup"]) {
+          try { health.container = JSON.parse(h["x-zenkai-startup"]); } catch { /* Older deployments omit this trace. */ }
+        }
+        health.backendCorrelation = h["x-zenkai-readiness-id"] || null;
         row.readiness.push(health);
         measurements.set(req, health);
         if (res.ok()) void res.json().then(body => { health.uptimeSeconds = body.uptimeSeconds; }).catch(() => {});
@@ -224,6 +228,7 @@ try {
       row.resources = [];
       row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);
       try {
+        row.browserReadiness = await page.evaluate(() => window.zenkaiLastReadiness || null);
         row.coolingProviders = await page.evaluate(names =>
           typeof playbackProviderIsCoolingDown === "function" ? names.filter(name => playbackProviderIsCoolingDown(name)) : null, providers);
         row.workerResources = [];
