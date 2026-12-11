@@ -182,6 +182,28 @@ test("the gateway preserves startup markers but never marks provider outages or 
   }
 });
 
+test("a warm health failure invalidates readiness and the next check re-probes", async () => {
+  for (const failure of ["application-unready", "port-unreachable"]) {
+    const { container, state } = fakeContainer();
+    const backend = new ContainerBackend(container, {});
+    const request = () => new Request(INTERNAL_ORIGIN + "/api/health");
+    assert.equal((await backend.fetch(request())).status, 200);
+    const port = container.getTcpPort;
+    container.getTcpPort = () => ({ async fetch() {
+      if (failure === "port-unreachable") throw new Error("disconnected");
+      return new Response(null, { status: 503 });
+    } });
+    const response = await backend.fetch(request());
+    assert.equal(response.headers.get("x-zenkai-backend-state"), "starting");
+    assert.equal(JSON.parse(response.headers.get("x-zenkai-startup")).phase, failure);
+    assert.equal(backend.ready, false);
+    container.getTcpPort = port;
+    assert.equal((await backend.fetch(request())).status, 200);
+    assert.equal(state.starts, 1);
+    assert.equal(backend.ready, true);
+  }
+});
+
 test("only explicitly allowed runtime secrets are passed and public config rejects privileged Supabase keys", () => {
   const values = containerEnvironment({ TMDB_READ_ACCESS_TOKEN: "test-token", SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
     SUPABASE_SERVICE_ROLE_KEY: "never-copy", VERCEL_TOKEN: "never-copy", HOME: "never-copy", PORT: "9999" });

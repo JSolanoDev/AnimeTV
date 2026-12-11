@@ -561,7 +561,7 @@ test("the last health probe can only consume the time left in the shared startup
   const arm = h.context.window.setTimeout;
   h.context.window.setTimeout = (fn, ms) => { if (ms) budgets.push(ms); return arm(fn, ms); };
   await h.context.ensureBackendReady();
-  assert.deepEqual(budgets, [24000, 24000, 6000]);
+  assert.deepEqual(budgets.filter(ms => ms >= 6000), [24000, 25000, 6000]);
   assert.equal(h.timers.size, 0);
 });
 
