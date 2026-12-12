@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T21:19:11.827Z",
+  "generatedAt": "2026-12-11T23:21:29.015Z",
   "count": 6691,
   "entries": {
     "animeav1-one-piece": {
@@ -522,7 +522,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799539200000,
           "order": 2
         }
       ],
@@ -1402,8 +1402,8 @@
       "nextAiringAt": 1797606000000,
       "nextAiringEpisodeNumber": 24,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 22,
-      "lastEpisodeAt": "2026-12-04T16:43:47.179Z"
+      "sourceEpisodeCount": 23,
+      "lastEpisodeAt": "2026-12-11T16:48:13.886Z"
     },
     "animeav1-neko-to-ryuu": {
       "anilistId": 186863,
@@ -3601,7 +3601,7 @@
     },
     "animeav1-steel-ball-run-jojo-no-kimyou-na-bouken": {
       "anilistId": 190327,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "WINTER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 1,
@@ -4229,6 +4229,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ],
       "sourceEpisodeCount": 13
@@ -7582,6 +7593,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ],
       "sourceEpisodeCount": 13
@@ -11092,6 +11114,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -14221,6 +14254,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -17648,6 +17692,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -21589,6 +21644,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -34945,7 +35011,7 @@
     },
     "anilist-190327": {
       "anilistId": 190327,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "WINTER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 1,
@@ -37430,8 +37496,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796997600000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797602400000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 161645,
@@ -37478,8 +37544,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-04T15:11:22.445Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-11T15:17:38.503Z"
     },
     "anilist-175409": {
       "anilistId": 175409,
@@ -136839,6 +136905,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -137179,6 +137256,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -137465,6 +137553,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -137957,6 +138056,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -138263,6 +138373,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -138856,6 +138977,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -139104,6 +139236,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -139509,6 +139652,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -140087,6 +140241,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -140448,6 +140613,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -168683,6 +168859,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -168881,6 +169068,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -171633,8 +171831,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796999400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797604200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 177474,
@@ -171659,8 +171857,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-04T16:13:46.726Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-11T16:13:06.332Z"
     },
     "animeav1-kusuriya-no-hitorigoto-3rd-season": {
       "anilistId": 195516,
@@ -171668,8 +171866,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796997600000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797602400000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 161645,
@@ -171716,8 +171914,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-04T15:11:22.445Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-11T15:17:38.503Z"
     },
     "animeav1-tokyo-revengers-santen-sensou-hen": {
       "anilistId": 178083,
@@ -171725,8 +171923,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797006180000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797610980000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 120120,
@@ -171773,8 +171971,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-04T17:15:52.631Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-11T17:21:30.209Z"
     },
     "animeav1-koori-no-jouheki-2nd-season": {
       "anilistId": 213805,
@@ -173209,7 +173407,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799539200000,
           "order": 2
         }
       ],
@@ -173222,8 +173420,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799592300000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 188139,
@@ -173244,7 +173442,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799539200000,
           "order": 2
         }
       ]
@@ -175843,6 +176041,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -176041,6 +176250,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -176239,6 +176459,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -176437,6 +176668,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -176635,6 +176877,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -176833,6 +177086,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -177031,6 +177295,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -177229,6 +177504,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -177427,6 +177713,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -177625,6 +177922,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -177823,6 +178131,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -178021,6 +178340,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -178219,6 +178549,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ],
       "sourceEpisodeCount": 13
@@ -178418,6 +178759,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ],
       "sourceEpisodeCount": 13
@@ -178617,6 +178969,17 @@
           "seasonYear": 2026,
           "startedAt": 1783900800000,
           "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -182226,8 +182589,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1796999400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797604200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 177474,
@@ -182252,8 +182615,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-04T16:13:46.726Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-11T16:13:06.332Z"
     },
     "anilist-8795": {
       "anilistId": 8795,
@@ -192226,8 +192589,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797006180000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797610980000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 120120,
@@ -192274,8 +192637,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-04T17:15:52.631Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-11T17:21:30.209Z"
     },
     "anilist-100745": {
       "anilistId": 100745,
@@ -241502,8 +241865,8 @@
       "nextAiringAt": 1797604200000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-04T16:12:55.222Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-11T16:12:47.129Z"
     },
     "animeav1-toaru-anbu-no-item": {
       "anilistId": 186742,
@@ -242262,11 +242625,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1796990400000,
-      "nextAiringEpisodeNumber": 7,
+      "nextAiringAt": 1797595200000,
+      "nextAiringEpisodeNumber": 8,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 6,
-      "lastEpisodeAt": "2026-12-04T12:21:30.147Z"
+      "sourceEpisodeCount": 7,
+      "lastEpisodeAt": "2026-12-11T14:36:56.824Z"
     },
     "anilist-195515": {
       "anilistId": 195515,
@@ -276611,6 +276974,10 @@
     },
     "anilist-156289": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx156289-IShQd1NSFCPa.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-220875": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx220875-Ip8ELtWlhtkT.jpg",
       "anilistBanner": ""
     },
     "anilist-110802": {
