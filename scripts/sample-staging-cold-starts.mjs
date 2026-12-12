@@ -24,11 +24,17 @@ function proof(n, before, after, row) {
   const nav = row.document?.start;
   const ready = row.readiness.find(h => h.status === 200 && Number.isFinite(h.uptimeSeconds));
   const first = row.readiness[0]?.start;
-  const running = after.find(i => i.state === "running" && before.some(j => j.id === i.id) && Date.parse(i.updated) >= nav - 2000);
+  const trace = ready?.container;
+  const freshLaunch = trace?.launch === "accepted" && trace.runningBefore === false && trace.backendAcknowledged === true;
+  const running = after.find(i => i.state === "running" && before.some(j =>
+    j.id === i.id && Date.parse(i.updated) > Date.parse(j.updated)));
+  const correlated = freshLaunch || (running && Date.parse(running.updated) >= nav - 2000
+    && Date.parse(running.updated) <= ready?.end + 2000);
   const verified = before.length > 0 && before.every(i => i.state === "inactive" || i.state === "stopped")
-    && Boolean(running && ready && ready.uptimeSeconds <= 2 + (ready.end - nav) / 1000);
+    && Boolean(running && correlated && ready && ready.uptimeSeconds <= 2 + (ready.end - nav) / 1000);
   return { n, utc: row.utc, before, after, verified, uptimeSeconds: ready?.uptimeSeconds,
-    observedProvisioningMs: running && first ? Math.round(Date.parse(running.updated) - first) : null,
+    controllerStartupMs: trace?.elapsedMs ?? null,
+    observedProvisioningMs: running && first && Date.parse(running.updated) >= first ? Math.round(Date.parse(running.updated) - first) : null,
     readyMs: ready ? Math.round(ready.end - nav) : null, readiness: row.readiness,
     retries: Math.max(0, row.readiness.length - 1), firstFrameMs: row.firstFrameMs ?? null,
     navigationToFrameMs: row.playback ? Math.round(row.click + row.firstFrameMs - nav) : null,
@@ -36,10 +42,29 @@ function proof(n, before, after, row) {
 }
 
 function finish(n, before, after, row) {
+  assert.equal(row.origin, origin, "Expected an isolated staging observation");
+  assert.equal(row.index, n % 3, "Unexpected episode rotation");
+  const prior = readPrior();
+  assert.equal(n, prior.length, "Record trials once in chronological order");
+  const last = prior.at(-1);
+  if (last) {
+    assert.ok(Date.parse(row.utc) > Date.parse(last.utc), "Repeated or out-of-order browser sample");
+    const previous = last.after.find(i => i.state === "running");
+    assert.ok(before.every(i => Date.parse(i.updated) > Date.parse(previous.updated)), "Missing new idle transition");
+  }
   const p = proof(n, before, after, row);
+  p.advanced = row.observation?.advanced === true;
   fs.appendFileSync(proofFile, JSON.stringify(p) + "\n");
-  assert.ok(p.verified && row.playback && p.seeks.length === 2 && p.seeks.every(Boolean) && !p.errors && !p.failure,
+  assert.ok(p.verified && row.playback && p.advanced && p.seeks.length === 2 && p.seeks.every(Boolean)
+    && !p.errors && !p.failure && p.cooldowns?.length === 0,
     "Inspect the saved trial before continuing");
+}
+
+function readPrior() {
+  const completed = fs.existsSync(proofFile) ? fs.readFileSync(proofFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
+  assert.ok(completed.every((r, i) => r.n === i && r.verified && !r.failure && !r.errors && r.advanced !== false
+    && r.cooldowns?.length === 0 && r.seeks?.length === 2 && r.seeks.every(Boolean)), "Inspect prior incomplete trials");
+  return completed;
 }
 
 // This mode accepts read-only control-plane snapshots obtained by the Cloudflare connector.
@@ -52,8 +77,7 @@ if (process.argv[2] === "--record") {
   finish(n, before, after, row);
 } else {
   assert.ok(token, "Use the Cloudflare connector snapshots or an existing read-only container token");
-  const completed = fs.existsSync(proofFile) ? fs.readFileSync(proofFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
-  assert.ok(completed.every((r, i) => r.n === i && r.verified && !r.failure && !r.errors && r.seeks?.length === 2 && r.seeks.every(Boolean)), "Inspect prior incomplete trials");
+  const completed = readPrior();
   for (let n = completed.length; n < 50; n++) {
     let before = await sampleInstances();
     while (!before.length || before.some(i => !["inactive", "stopped"].includes(i.state))) {
@@ -62,8 +86,12 @@ if (process.argv[2] === "--record") {
     }
     const out = ".cache/v1053-cold-" + n + ".jsonl";
     assert.ok(!fs.existsSync(out), "Prior attempt requires review");
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) {
+      if (/^(CLOUDFLARE_API_TOKEN$|BENCH_)/i.test(key)) delete env[key];
+    }
     const run = spawnSync(process.execPath, ["scripts/benchmark-playback.mjs", out], {
-      stdio: "inherit", env: { ...process.env, BENCH_INDEX: String(n % 3), BENCH_ORIGIN: origin }
+      stdio: "inherit", env: { ...env, BENCH_INDEX: String(n % 3), BENCH_ORIGIN: origin }
     });
     assert.equal(run.status, 0, "Benchmark process failed");
     const row = JSON.parse(fs.readFileSync(out, "utf8").trim());

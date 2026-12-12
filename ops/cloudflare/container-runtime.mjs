@@ -50,6 +50,7 @@ export class ContainerBackend {
     this.readinessTimeoutMs = readinessTimeoutMs;
     this.probeDelayMs = probeDelayMs;
     this.ready = false;
+    this.idleConfigured = false;
     this.startup = null;
   }
 
@@ -72,6 +73,7 @@ export class ContainerBackend {
     const deadline = setTimeout(() => controller.abort(), this.readinessTimeoutMs);
     try {
       if (!this.container.running) {
+        this.idleConfigured = false;
         trace.phase = "configuration";
         const options = { enableInternet: true, env: containerEnvironment(this.env) };
         trace.phase = "launch";
@@ -82,8 +84,13 @@ export class ContainerBackend {
           if (error.name !== "Error" || !this.container.running) { trace.launch = "rejected"; throw error; }
           trace.launch = "concurrent-start";
         }
+      }
+      // Reattached instances share the startup deadline. Retry an interrupted
+      // idle configuration on the next check, even if the process is running.
+      if (!this.idleConfigured) {
         trace.phase = "setting-idle-timeout";
         await waitForCaller(this.container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS), controller.signal);
+        this.idleConfigured = true;
       }
       trace.phase = "opening-port";
       const port = this.container.getTcpPort(CONTAINER_PORT);

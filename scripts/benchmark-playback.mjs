@@ -223,7 +223,18 @@ try {
         if (!landed) break;
       }
       await video.evaluate(v => v.pause());
-    } catch (e) { row.failure = phase + "/" + e.name; }
+    } catch (e) {
+      row.failure = phase + "/" + e.name;
+      const message = String(e.message);
+      if (message.includes("No presented frame")) row.failureDetail = "frame-deadline";
+      else if (message.includes("Invalid frame clock")) row.failureDetail = "invalid-frame-measurement";
+      else if (/detached|context was destroyed/i.test(message)) row.failureDetail = "player-context-replaced";
+      row.playerAtFailure = await page.evaluate(() => ({
+        frames: document.querySelectorAll("#animePlayerFrame").length,
+        canRetry: Boolean(document.querySelector("#videoFrame [data-retry-episode]")),
+        backendState: window.zenkaiLastReadiness?.state || null
+      })).catch(() => null);
+    }
     finally {
       row.resources = [];
       row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);

@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 import { ContainerBackend } from "../ops/cloudflare/container-runtime.mjs";
+import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href : "playwright");
@@ -45,6 +46,11 @@ function readinessFixture(kind) {
   };
   const backend = new ContainerBackend(container, {}, { readinessTimeoutMs: kind === "ready-concurrent" ? 10000 : 100, probeDelayMs: 10 });
   return async (url, headers) => {
+    if (kind === "ready-controller" && callers++ === 0) {
+      return handleGateway(new Request(url, { headers }), { BACKEND_ORIGIN: "https://container-backend.invalid" }, {}, {
+        containerMedia: true, cache: null, fetchImpl: async () => { throw Error("fixture connection failed"); }
+      });
+    }
     if (kind === "ready-concurrent" && ++callers === 2) bothArrived();
     if (kind === "ready-near-deadline" && marked === 4) await delay(8200);
     if (kind === "ready-switch" && marked === 0) {
@@ -128,7 +134,7 @@ try {
   browser = await chromium.launch({ channel: "chrome" });
   for (scenario of ["slow", "slow-cold", "late-primary-abort", "first-fails", "wrong-range", "full-200", "truncated",
     "abort-primary", "switch", "cancel", "all-fail", "adult-detail", "adult-mobile",
-    "ready-four-launch-failures", "ready-crash", "ready-port-delay", "ready-retry-ui", "ready-near-deadline", "ready-switch", "ready-stale", "ready-concurrent"]) {
+    "ready-controller", "ready-four-launch-failures", "ready-crash", "ready-port-delay", "ready-retry-ui", "ready-near-deadline", "ready-switch", "ready-stale", "ready-concurrent"]) {
     if (process.env.RECOVERY_CASE && process.env.RECOVERY_CASE !== scenario) continue;
     fixtureHealth = scenario.startsWith("ready-") ? readinessFixture(scenario) : null;
     restore = false;
@@ -247,7 +253,7 @@ try {
         if (scenario.startsWith("ready-")) {
           const trace = await page.evaluate(() => window.zenkaiLastReadiness);
           assert.equal(trace.state, "ready");
-          const expectedChecks = { "ready-four-launch-failures": 5, "ready-port-delay": 3, "ready-crash": 2, "ready-retry-ui": 1, "ready-near-deadline": 5, "ready-switch": 2, "ready-stale": 2, "ready-concurrent": 1 };
+          const expectedChecks = { "ready-controller": 2, "ready-four-launch-failures": 5, "ready-port-delay": 3, "ready-crash": 2, "ready-retry-ui": 1, "ready-near-deadline": 5, "ready-switch": 2, "ready-stale": 2, "ready-concurrent": 1 };
           assert.equal(trace.attempts.length, expectedChecks[scenario]);
         }
         if (scenario.startsWith("adult-")) assert.equal(await page.evaluate(() => window.fixtureLookups), 1);
