@@ -13,12 +13,15 @@ import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href : "playwright");
 const media = mkdtempSync(join(tmpdir(), "zenkai-neutral-"));
-const dist = resolve("dist");
+const dist = resolve(process.env.RECOVERY_ANDROID === "1" ? "android/app/src/main/assets" : "dist");
 const delay = ms => new Promise(done => setTimeout(done, ms));
 const mime = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
   ".mp4": "video/mp4", ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl" };
 let scenario = "", restore = false;
 const fragments = [];
+const faultCases = ["mp4-start", "mp4-30", "mp4-60", "mp4-90"];
+let faultAt = 0, livePosition = 0, invalidReads = 0;
+const extended = process.env.RECOVERY_EXTENDED === "1" || faultCases.includes(process.env.RECOVERY_CASE);
 // Exercise the live browser, controller and player using only a neutral local video.
 function readinessFixture(kind) {
   let launches = 0, marked = 0, callers = 0;
@@ -89,6 +92,26 @@ const server = http.createServer(async (req, res) => {
       const first = Number(range?.[1] || 0);
       const last = Math.min(Number(range?.[2] || data.length - 1), data.length - 1);
       const fault = !restore && provider === "primary";
+      if (fault && scenario.startsWith("mp4-") && name === "test.mp4") {
+        // Pace actual Chrome continuation requests. Inject after the requested
+        // decoded position, never on a wall-clock timer or a synthetic seek.
+        const open = range && !range[2];
+        if (open && faultAt) {
+          while (!res.destroyed && livePosition < faultAt && first > (livePosition + 4) * data.length / 135) await delay(100);
+          if (res.destroyed) return;
+        }
+        if (livePosition >= faultAt) {
+          invalidReads++;
+          res.writeHead(200, { "Content-Length": 48, "Content-Type": "text/html", "Cache-Control": "no-store" });
+          return res.end("<html>media unavailable</html>".padEnd(48));
+        }
+        if (open) {
+          const end = Math.min(last, first + 131071);
+          res.writeHead(206, { ...headers, "Content-Length": end - first + 1,
+            "Content-Range": "bytes " + first + "-" + end + "/" + data.length });
+          return res.end(data.subarray(first, end + 1));
+        }
+      }
       if (fault && scenario === "late-primary-abort") {
         if (name === "test.m3u8") await delay(989);
         if (name === "s0.ts") { await delay(1450); return res.destroy(); }
@@ -126,22 +149,24 @@ let browser;
 try {
   const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
   const ff = args => execFileSync(ffmpeg, ["-loglevel", "error", ...args], { cwd: media });
-  ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", "-t", "32", "-c:v", "libx264",
+  ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", "-t", extended ? "135" : "32", "-c:v", "libx264",
     "-preset", "ultrafast", "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "test.mp4"]);
   ff(["-i", "test.mp4", "-c", "copy", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename", "s%d.ts", "test.m3u8"]);
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   const origin = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch({ channel: "chrome" });
-  for (scenario of ["slow", "slow-cold", "late-primary-abort", "first-fails", "wrong-range", "full-200", "truncated",
+  for (scenario of extended ? faultCases : ["slow", "slow-cold", "late-primary-abort", "first-fails", "wrong-range", "full-200", "truncated",
     "abort-primary", "switch", "cancel", "all-fail", "adult-detail", "adult-mobile",
     "ready-controller", "ready-four-launch-failures", "ready-crash", "ready-port-delay", "ready-retry-ui", "ready-near-deadline", "ready-switch", "ready-stale", "ready-concurrent"]) {
     if (process.env.RECOVERY_CASE && process.env.RECOVERY_CASE !== scenario) continue;
+    livePosition = invalidReads = 0;
+    faultAt = Number(/^mp4-(\d+)$/.exec(scenario)?.[1]) || 0;
     fixtureHealth = scenario.startsWith("ready-") ? readinessFixture(scenario) : null;
     restore = false;
     fragments.length = 0;
     const runCase = async () => {
       const ctx = await browser.newContext({ serviceWorkers: "block",
-        ...(scenario === "adult-mobile" ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : {}) });
+        ...(scenario === "adult-mobile" || process.env.RECOVERY_MOBILE === "1" ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : {}) });
       const page = await ctx.newPage();
       const errors = [];
       page.on("pageerror", err => errors.push(err.name));
@@ -157,6 +182,8 @@ try {
           state.activeShow = show;
           state.activeEpisode = { season, episode, seasonIndex: 0, episodeIndex: 0 };
           state.playIntent = true;
+          // No persisted watch position may rescue the active handoff in this case.
+          if (kind === "mp4-60") window.saveWatchProgress = () => {};
           state.watchLanguageChoice = "sub";
           // Replace external discovery only. Selection, probes, frame creation,
           // error UI and retry are the release implementation.
@@ -171,7 +198,7 @@ try {
           const slow = kind.startsWith("slow") || kind === "late-primary-abort";
           const startedAt = performance.now();
           window.schedulePlaybackSourceOptions = () => primary ||= waitMs(slow ? 8460 : 10).then(() => {
-            episode.sourceOptions.push(makeSource("primary", "test.m3u8"));
+            episode.sourceOptions.push(makeSource("primary", kind.startsWith("mp4-") ? "test.mp4" : "test.m3u8"));
           });
           window.attachPlaybackFailureFallbacks = (_show, ep, opts) => {
             if (opts?.refreshProviderKeys?.length > 1) backup = null;
@@ -230,6 +257,22 @@ try {
         }
         const video = page.frameLocator("#animePlayerFrame").locator("video").first();
         await video.waitFor({ state: "attached", timeout: scenario.startsWith("ready-") ? 65000 : 35000 });
+        if (scenario.startsWith("mp4-")) {
+          if (faultAt) {
+            assert.equal(await page.locator("#videoFrame").getAttribute("data-playback-source-id"), "primary");
+            await video.evaluate(v => { v.muted = true; return v.play(); });
+            const until = Date.now() + (faultAt + 20) * 1000;
+            while (livePosition < faultAt && Date.now() < until) {
+              livePosition = await video.evaluate(v => v.currentTime);
+              await delay(150);
+            }
+            assert.ok(livePosition >= faultAt, "primary must advance before injection");
+          }
+          await page.waitForFunction(() => document.querySelector("#videoFrame").dataset.playbackSourceId === "backup",
+            null, { timeout: 45000 });
+          assert.ok(invalidReads > 0, "must exercise the HTML fault");
+          await video.waitFor({ state: "attached" });
+        }
         const samples = await video.evaluate(async v => {
           v.muted = true;
           await v.play();
@@ -246,9 +289,13 @@ try {
           for (const target of [12, 2]) { v.currentTime = target; samples.push(await frame(target)); }
           v.pause(); return samples;
         });
+        if (faultAt) {
+          console.log(scenario, "injected", livePosition, "reads", invalidReads, "resumed", samples[0]);
+          assert.ok(samples[0] >= faultAt - 3 && samples[0] < faultAt + 18, "resume position lost");
+        }
         const selected = await page.locator("#videoFrame").getAttribute("data-playback-source-id");
         const expected = ["switch", "ready-switch"].includes(scenario) ? "next" :
-          ["late-primary-abort", "abort-primary", "wrong-range", "truncated", "first-fails", "all-fail"].includes(scenario) ? "backup" : "primary";
+          scenario.startsWith("mp4-") || ["late-primary-abort", "abort-primary", "wrong-range", "truncated", "first-fails", "all-fail"].includes(scenario) ? "backup" : "primary";
         assert.equal(selected, expected);
         if (scenario.startsWith("ready-")) {
           const trace = await page.evaluate(() => window.zenkaiLastReadiness);

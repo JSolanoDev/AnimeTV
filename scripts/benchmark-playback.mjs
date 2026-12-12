@@ -131,8 +131,15 @@ try {
         measurements.set(req, row.providers.at(-1));
         seen.add(signature);
       }
-      if (path === "/api/source" && row.media.length < 24) {
+      if (path === "/api/source" && row.media.length < (observeSeconds > 10 ? 128 : 32)) {
         const item = { ...measurement, id: idFor(req.url()), range: req.headers().range || null, contentRange: h["content-range"] || null,
+          length: /^\d{1,12}$/.test(h["content-length"]) ? Number(h["content-length"]) : null,
+          mediaId: /^[a-f0-9-]{36}$/.test(h["x-zenkai-media-id"]) ? h["x-zenkai-media-id"] : null,
+          relay: ["correlated", "gateway-html", "untraced"].includes(h["x-zenkai-media-relay"]) ? h["x-zenkai-media-relay"] : null,
+          attempts: /^[0-9a-z,:-]{1,100}$/.test(h["x-zenkai-media"]) ? h["x-zenkai-media"] : null,
+          gatewayCache: h["x-zenkai-gateway-cache"] === "BYPASS" ? "bypass" : null,
+          cache: /^(HIT|MISS|DYNAMIC|BYPASS)$/.test(h["cf-cache-status"]) ? h["cf-cache-status"] : null,
+          worker: res.fromServiceWorker(),
           gatewayMs: Number(h["server-timing"]?.match(/(?:^|, ?)[ ]*gateway;dur=([0-9.]+)/)?.[1]) || null,
           upn: url.searchParams.get("refererHost") === "animeav1.uns.bio", type: h["content-type"]?.split(";")[0], redirect: !!req.redirectedFrom() };
         row.media.push(item);
@@ -206,6 +213,7 @@ try {
         ticket = v.requestVideoFrameCallback(next);
       }), observeSeconds);
       row.observation = observation;
+      if (!observation.advanced) throw new Error("Observation did not advance");
       phase = "seek";
       for (const key of ["ArrowRight", "ArrowLeft"]) {
         const landed = await video.evaluate(async (v, key) => {
@@ -222,7 +230,7 @@ try {
           });
         }, key);
         row.seeks.push(landed);
-        if (!landed) break;
+        if (!landed) throw new Error("Seek did not present a frame");
       }
       await video.evaluate(v => v.pause());
     } catch (e) {

@@ -7,6 +7,7 @@ import { EventEmitter } from "node:events";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import embeds from "../lib/underhentai-embeds.cjs";
+import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
@@ -240,6 +241,34 @@ test("UPN second fragment rejects mid-stream failure after 64 KB and Range probe
     });
     vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), mp4Ctx);
     assert.equal(await mp4Ctx.probeMediaBytes("https://cdn.test/video.mp4", "", 1500, "no-store", { rangeStart: 1024 * 1024 }), false);
+  }
+});
+
+test("progressive verification requires complete movie data at both requested offsets", async () => {
+  for (const start of [0, 1048576]) {
+    for (const mode of ["valid", "html", "markup", "ignored", "unknown", "truncated", "wrong"]) {
+      const size = 131072;
+      const body = Buffer.alloc(size - Number(mode === "truncated"), 0x27);
+      if (!start) body.write("\x00\x00\x00\x18ftypisom", "latin1");
+      if (mode === "markup") body.write("<p>expired</p>");
+      const ctx = vm.createContext({
+        Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
+        location: { origin: "https://app.test", href: "https://app.test/" },
+        window: { setTimeout, clearTimeout }, FALLBACK_PROBE_TIMEOUT_MS: 1500,
+        proxiedStreamUrl: u => u, originalStreamUrlFromProxy: u => u,
+        fetchWithTimeout: async () => {
+          if (mode === "html") return new Response("<html>expired</html>".padEnd(48), { headers: { "content-type": "text/html" } });
+          const headers = { "content-type": "video/mp4" };
+          if (mode === "ignored") return new Response(body, { headers });
+          headers["content-range"] = "bytes " + (start + Number(mode === "wrong")) + "-" +
+            (start + size - 1) + "/" + (mode === "unknown" ? "*" : 2000000);
+          return new Response(body, { status: 206, headers });
+        }
+      });
+      vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), ctx);
+      assert.equal(await ctx.probeMediaBytes("https://mp4upload.test/video.mp4", "", 1500, "no-store", { rangeStart: start }),
+        mode === "valid", mode + " at " + start);
+    }
   }
 });
 
@@ -1186,7 +1215,7 @@ function relayHarness(fetchImpl) {
   let now = 100000;
   const calls = [];
   const c = vm.createContext({
-    URL, URLSearchParams, AbortController, Buffer, Readable, pipeline,
+    URL, URLSearchParams, AbortController, Buffer, Readable, ReadableStream, pipeline,
     Response, setTimeout, clearTimeout,
     Date: class extends Date { static now() { return now; } },
     sourceFailureCache: new Map(), SOURCE_FAILURE_CACHE_MAX: 200, SOURCE_FAILURE_TTL_MS: 15000,
@@ -1221,7 +1250,7 @@ test("failed media URLs keep genuine errors but stop repeat upstream transfers a
   let down = true;
   const h = relayHarness(url => {
     if (down && url.includes("failed")) throw new Error("upstream timeout");
-    return new Response("small fixture", { headers: { "content-type": "video/mp4" } });
+    return new Response("\x00\x00\x00\x0cftypisom", { headers: { "content-type": "video/mp4" } });
   });
   const failed = new URL("https://app.test/api/source?url=https://media.test/failed.mp4");
   for (let i = 0; i < 3; i++) {
@@ -1238,7 +1267,7 @@ test("failed media URLs keep genuine errors but stop repeat upstream transfers a
   const fallback = h.response();
   await h.c.handleSourceProxy(h.request(), new URL("https://app.test/api/source?url=https://media.test/fallback.mp4"), fallback);
   assert.equal(fallback.status, 200);
-  assert.equal(fallback.text(), "small fixture");
+  assert.equal(fallback.text(), "\x00\x00\x00\x0cftypisom");
   h.advance(15000);
   down = false;
   const recovered = h.response();
@@ -1314,6 +1343,79 @@ test("media cooldowns isolate referers, honor Retry-After, and remain bounded", 
   assert.equal(h.c.sourceFailureCache.size, 200);
 });
 
+test("progressive relay rejects the 48-byte startup and continuation HTML responses and malformed ranges", async () => {
+  const html = "<html>expired</html>".padEnd(48);
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(36)]);
+  for (const [range, status, type, cr, body] of [
+    ["bytes=0-131071", 200, "text/html", "", html],
+    ["bytes=13008896-", 200, "text/html", "", html],
+    ["bytes=1048576-1048623", 206, "video/mp4", "bytes 1048576-1048623/2000000", html],
+    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", Buffer.alloc(48)],
+    ["bytes=0-47", 206, "video/mp4", "bytes 1-48/100", mp4],
+    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/47", mp4],
+    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", mp4.subarray(0, 42)],
+    ["bytes=0-47", 206, "video/mp4", "garbage", mp4],
+    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", Buffer.from("0000ftypisom".padEnd(48))],
+    ["bytes=1048576-1048623", 206, "video/mp4", "bytes 1048576-1048623/2000000", "<p>Access denied</p>".padEnd(48)],
+    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", Buffer.concat([mp4, mp4])],
+    ["bytes=1-47", 200, "video/mp4", "", mp4]
+  ]) {
+    const h = relayHarness(() => new Response(body, { status, headers: { "content-type": type, ...(cr ? { "content-range": cr } : {}) } }));
+    const req = h.request(), res = h.response();
+    req.headers.range = range;
+    await h.c.handleSourceProxy(req, new URL("https://app.test/api/source?url=https://media.test/movie.mp4"), res);
+    assert.equal(res.status, 502, range);
+    assert.ok(h.calls.length <= 2);
+    assert.match(res.headers["Cache-Control"], /no-store/);
+    assert.doesNotMatch(res.text(), /expired/);
+  }
+  for (const full of [true, false]) {
+    let n = 0;
+    const h = relayHarness(() => ++n === 1 ? new Response(html, { headers: { "content-type": "text/html" } })
+      : new Response(mp4, { status: full ? 200 : 206, headers: {
+        "content-type": "video/mp4", "content-length": "48", ...(full ? {} : { "content-range": "bytes 0-47/48" })
+      } }));
+    const req = h.request(), res = h.response();
+    req.headers.range = full ? "bytes=0-" : "bytes=0-47";
+    await h.c.handleSourceProxy(req, new URL("https://app.test/api/source?url=https://media.test/movie.mp4"), res);
+    assert.equal(res.status, full ? 200 : 206);
+    assert.equal(n, 2);
+    assert.equal(res.text(), mp4.toString());
+    assert.equal(h.c.sourceFailureCache.size, 0);
+    assert.match(res.headers["X-Zenkai-Media"], /200:html/);
+  }
+});
+
+test("a 48-byte provider error is correlated through the relay and gateway without a cache read or write", async () => {
+  for (const offset of [0, 13008896]) {
+    const url = new URL("https://fixture.test/api/source?url=https://media.test/secret.mp4");
+    const h = relayHarness(() => new Response("<html>expired</html>".padEnd(48), {
+      headers: { "content-type": "text/html", "content-length": "48", "cf-cache-status": "HIT" }
+    }));
+    const cache = { match: assert.fail, put: assert.fail };
+    const request = new Request(url, { headers: { Range: "bytes=" + offset + "-", "x-zenkai-media-id": "untrusted" } });
+    const response = await handleGateway(request, { BACKEND_ORIGIN: "https://container-backend.invalid" }, {}, {
+      containerMedia: true, cache,
+      fetchImpl: async (_url, options) => {
+        const req = h.request(), res = h.response();
+        req.headers = Object.fromEntries(options.headers);
+        await h.c.handleSourceProxy(req, url, res);
+        assert.equal(h.calls.length, 2);
+        assert.equal(h.calls[0][1].headers.Range, h.calls[1][1].headers.Range);
+        assert.equal(h.calls[0][1].headers["x-zenkai-media-id"], undefined);
+        return new Response(res.text(), { status: res.status, headers: res.headers });
+      }
+    });
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get("x-zenkai-media-relay"), "correlated");
+    assert.match(response.headers.get("x-zenkai-media-id"), /^[a-f0-9-]{36}$/);
+    assert.equal(response.headers.get("x-zenkai-media"), "200:html:48:hit,200:html:48:hit");
+    assert.equal(response.headers.get("x-zenkai-gateway-cache"), "BYPASS");
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    assert.doesNotMatch(await response.text(), /expired|secret/);
+  }
+});
+
 test("media HEAD probes preserve Cast content length and never consume the movie", async () => {
   let cancelled = false;
   const h = relayHarness((_url, options) => {
@@ -1340,7 +1442,7 @@ test("leaving an episode cancels its transfer without penalizing the source", as
   const h = relayHarness((_url, options) => {
     signal = options.signal;
     return new Response(new ReadableStream({
-      start(controller) { controller.enqueue(new Uint8Array([1, 2, 3])); },
+      start(controller) { controller.enqueue(Buffer.from("\x00\x00\x00\x0cftypisom".padEnd(64))); },
       cancel() { cancelled = true; }
     }), { headers: { "content-type": "video/mp4" } });
   });
@@ -1360,7 +1462,7 @@ test("leaving an episode cancels its transfer without penalizing the source", as
 test("a broken upstream body is contained and briefly suppresses only that media URL", async () => {
   let controller;
   const h = relayHarness(() => new Response(new ReadableStream({
-    start(value) { controller = value; value.enqueue(new Uint8Array([1, 2, 3])); }
+    start(value) { controller = value; value.enqueue(Buffer.from("\x00\x00\x00\x0cftypisom".padEnd(64))); }
   }), { headers: { "content-type": "video/mp4" } }));
   const url = new URL("https://app.test/api/source?url=https://media.test/broken.mp4");
   const req = h.request();

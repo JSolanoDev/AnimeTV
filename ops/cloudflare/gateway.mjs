@@ -183,10 +183,14 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
     request.signal.removeEventListener("abort", abort);
   };
   const started = performance.now();
+  const mediaId = containerMedia && url.pathname === "/api/source" ? crypto.randomUUID() : "";
+  const outbound = forwardHeaders(request, production);
+  outbound.delete("x-zenkai-media-id");
+  if (mediaId) outbound.set("x-zenkai-media-id", mediaId);
   let upstream;
   try {
     upstream = await fetchImpl(backend.href, {
-      method: request.method, headers: forwardHeaders(request, production),
+      method: request.method, headers: outbound,
       body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
       redirect: "manual", signal: controller.signal
     });
@@ -211,6 +215,22 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
     return errorResponse(502, "Media delivery must use the existing media backend");
   }
   const headers = new Headers(upstream.headers);
+  if (mediaId) {
+    const correlated = headers.get("x-zenkai-media-id") === mediaId;
+    headers.set("X-Zenkai-Media-Id", mediaId);
+    headers.set("X-Zenkai-Media-Relay", correlated ? "correlated" : "untraced");
+    if (!correlated) headers.delete("x-zenkai-media");
+    if (request.headers.has("range")) {
+      headers.set("Cache-Control", "private, no-store");
+      if (upstream.ok && /^text\/html\b/i.test(headers.get("content-type") || "")) {
+        cleanup();
+        void upstream.body?.cancel().catch(() => {});
+        return errorResponse(502, "Invalid media response", {
+          "X-Zenkai-Media-Id": mediaId, "X-Zenkai-Media-Relay": "gateway-html", "X-Zenkai-Gateway-Cache": "BYPASS"
+        });
+      }
+    }
+  }
   for (const name of HOP_HEADERS) headers.delete(name);
   for (const name of [CACHE_POLICY_HEADER, CACHE_STORED_HEADER, CACHE_EXPIRY_HEADER]) headers.delete(name);
   const location = headers.get("location");

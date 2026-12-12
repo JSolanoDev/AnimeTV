@@ -2540,6 +2540,104 @@ async function resolveStreamTapeMediaForRelay(targetUrl) {
   return pending;
 }
 
+// Validate before correcting MIME types or exposing a successful range. Buffer
+// small verification reads to EOF. Larger reads stream under exact byte counting.
+async function validateProgressiveResponse(upstream, range, signal, timeoutMs, trace) {
+  const status = upstream.status;
+  const type = upstream.headers.get("content-type") || "";
+  const length = upstream.headers.get("content-length");
+  const cr = upstream.headers.get("content-range");
+  const mark = reason => trace.push(status + ":" + reason + ":" +
+    (/^\d{1,12}$/.test(length) ? length : "-") + ":" +
+    (/^(HIT|MISS|BYPASS|DYNAMIC|EXPIRED)$/i.test(upstream.headers.get("cf-cache-status")) ?
+      upstream.headers.get("cf-cache-status").toLowerCase() : "-"));
+  if (!upstream.ok) { mark("http"); return upstream; }
+  let reader;
+  const reject = reason => {
+    mark(reason);
+    void (reader || upstream.body)?.cancel().catch(() => {});
+    return new Response(null, { status: 502, headers: { "cache-control": "no-store" } });
+  };
+  if (/html/i.test(type)) return reject("html");
+  if (type && !/^(?:(?:video|audio)\/|application\/(?:octet-stream|mp4)\b)/i.test(type)) return reject("mime");
+  if (!upstream.body || !/^(identity)?$/i.test(upstream.headers.get("content-encoding") || "")) return reject("encoding");
+  if (length !== null && (!/^\d+$/.test(length) || !Number.isSafeInteger(+length) || +length < 1)) return reject("length");
+  const request = range && /^bytes=(\d*)-(\d*)$/i.exec(range);
+  if (range && (!request || (!request[1] && !request[2]) ||
+      request.slice(1).some(n => n && !Number.isSafeInteger(+n)))) return reject("request");
+  let start = 0, size = length === null ? null : +length, representationSize = size;
+  if (status === 206) {
+    const m = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(cr || "");
+    if (!request || !m || m.slice(1).some(n => !Number.isSafeInteger(+n))) return reject("range");
+    const end = +m[2], total = +m[3];
+    representationSize = total;
+    start = +m[1];
+    const wanted = request[1] ? +request[1] : Math.max(0, total - Number(request[2]));
+    const last = request[1] && request[2] ? Math.min(+request[2], total - 1) : total - 1;
+    if (start !== wanted || end !== last || end < start || end >= total) return reject("offset");
+    if (size !== null && size !== end - start + 1) return reject("length");
+    size = end - start + 1;
+  } else if (status !== 200 || cr !== null || (request && request[1] !== "0")) {
+    return reject("ignored");
+  }
+  reader = upstream.body.getReader();
+  let bytes = 0, done = false, expired = false;
+  const chunks = [];
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  const timer = setTimeout(() => { expired = true; cancel(); }, timeoutMs);
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    const inspectAll = size !== null && size <= 131072;
+    while (!signal.aborted && !expired && (inspectAll || bytes < 64)) {
+      const part = await reader.read();
+      if (part.done) { done = true; break; }
+      bytes += part.value.byteLength;
+      if (size !== null && bytes > size) return reject("overflow");
+      chunks.push(part.value);
+    }
+    if (signal.aborted) throw signal.reason;
+    if (expired || !bytes || (done && size !== null && bytes !== size)) return reject("short");
+    const head = Buffer.concat(chunks, Math.min(bytes, 128));
+    const prefix = head.toString("latin1");
+    if (/^(?:\xef\xbb\xbf)?\s*(?:<(?:!--|!doctype|\?xml|[a-z][\w-]*(?:\s|\/?>))|#EXTM3U|\{\s*"|\[\s*\{)/i.test(prefix)) return reject("markup");
+    if (!start && (bytes >= 8 || status === 200) &&
+      !/^(ftyp|moov|mdat|free|wide|skip|styp|moof)$/.test(prefix.slice(4, 8))) return reject("signature");
+    if (!start && bytes >= 8) {
+      const boxSize = head.readUInt32BE(0);
+      const limit = representationSize ?? (done ? bytes : null);
+      if ((boxSize > 1 && boxSize < 8) || (limit !== null && (boxSize > limit || (boxSize === 1 && limit < 16)))) {
+        return reject("box");
+      }
+    }
+    if (status === 200 && done && bytes < 12) return reject("short");
+    mark("media");
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return reject("broken");
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
+  if (done) return new Response(Buffer.concat(chunks, bytes), upstream);
+  return new Response(new ReadableStream({
+    start(controller) { for (const chunk of chunks) controller.enqueue(chunk); chunks.length = 0; },
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) {
+        if (size !== null && bytes !== size) return controller.error(new Error("Truncated media range"));
+        return controller.close();
+      }
+      bytes += next.value.byteLength;
+      if (size !== null && bytes > size) {
+        cancel();
+        return controller.error(new Error("Oversized media range"));
+      }
+      controller.enqueue(next.value);
+    },
+    cancel() { return reader.cancel(); }
+  }), upstream);
+}
+
 async function handleSourceProxy(request, url, response) {
   const target = url.searchParams.get("url");
   if (!target || !/^https?:\/\//i.test(target)) {
@@ -2677,10 +2775,22 @@ async function handleSourceProxy(request, url, response) {
     const playlistCacheKey = canCoalescePlaylist
       ? `${target}\n${headers.Referer || ""}\n${headers["User-Agent"] || ""}`
       : "";
+    const progressive = !isHeadRequest && !targetLooksLikePlaylist && !isZillaOtherSegment
+      && !isZillaDisguisedSegment && !isGuploadSegment && !isAnimeAv1VodSegment
+      && !isCloudwindowVodSegment && !isReusableResolverVodSegment
+      && (isProgressiveMedia || (/^bytes=(?:0-131071|1048576-1179647|\d+-)$/i.test(request.headers.range || "")
+        && !/\.(?:ts|m4s|aac|webm|woff2|vtt)$/i.test(targetUrl.pathname)));
+    const trace = [];
     const upstream = canCoalescePlaylist
       ? await fetchCoalescedSourcePlaylist(target, headers, playlistCacheKey)
       : await fetchMediaWithRecovery(relayTarget, relayController.signal,
-        (remainingMs) => fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs));
+        async remainingMs => {
+          const begin = Date.now();
+          const result = await fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs);
+          if (!progressive) return result;
+          return validateProgressiveResponse(result, headers.Range, relayController.signal,
+            Math.max(1, remainingMs - (Date.now() - begin)), trace);
+        });
     if (!upstream.ok) {
       recordSourceFailure(failureKey, upstreamHttpError("Media", upstream));
       log("warn", "Source relay upstream rejected request", {
@@ -2714,6 +2824,11 @@ async function handleSourceProxy(request, url, response) {
       "Content-Type": contentType,
       "Cache-Control": "no-store, max-age=0"
     };
+    if (trace.length) {
+      responseHeaders["X-Zenkai-Media"] = trace.join(",");
+      const id = request.headers["x-zenkai-media-id"];
+      if (/^[a-f0-9-]{36}$/i.test(id || "")) responseHeaders["X-Zenkai-Media-Id"] = id;
+    }
     ["accept-ranges", "content-length", "content-range", "etag", "last-modified", "retry-after"].forEach((name) => {
       const value = upstream.headers.get(name);
       if (value) responseHeaders[name] = value;

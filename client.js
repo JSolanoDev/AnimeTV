@@ -5125,7 +5125,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1053";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1054";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -16947,7 +16947,11 @@ function saveWatchProgress(video, episode, opts = {}) {
   });
 }
 
+const activeRecoveryPositions = new WeakMap();
+
 function getResumePosition(episode) {
+  const recovery = activeRecoveryPositions.get(episode);
+  if (recovery && recovery.show === state.activeShow) return recovery.position;
   const key = getWatchKey(state.activeShow, episode);
   const item = key ? getWatchMap()[key] : null;
   return item?.lastPosition > 8 ? item.lastPosition : 0;
@@ -21045,7 +21049,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
       expectedBytes = end - start + 1;
       valid &&= !encoded && Number.isSafeInteger(start) && Number.isSafeInteger(end)
         && start === rangeStart && end >= start && Number.isSafeInteger(expectedBytes)
-        && (total === null || (Number.isSafeInteger(total) && total > end))
+        && (total === null ? !requiresSustainedProbe : (Number.isSafeInteger(total) && total > end))
         && (cacheCompleteSegment ? total === end + 1 : end === Math.min(rangeEnd, (total ?? Infinity) - 1))
         && (length === null || length === expectedBytes);
     } else {
@@ -21072,7 +21076,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
         streamEnded = done;
         if (done) return receivedBytes > 0 && (expectedBytes === null || receivedBytes === expectedBytes);
         if (!value?.byteLength) continue;
-        if (!rangeStart && prefixLength < prefix.length) {
+        if (prefixLength < prefix.length) {
           const part = value.subarray(0, prefix.length - prefixLength);
           prefix.set(part, prefixLength);
           prefixLength += part.length;
@@ -21092,7 +21096,9 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
       window.clearTimeout(timer);
     }
     const signature = String.fromCharCode(...prefix.subarray(0, prefixLength));
-    if (/^\s*(?:<!doctype|<html|<\?xml|#EXTM3U|\{\s*"|\[\s*\{)/i.test(signature)) return false;
+    if (/^(?:\xef\xbb\xbf)?\s*(?:<(?:!--|!doctype|\?xml|[a-z][\w-]*(?:\s|\/?>))|#EXTM3U|\{\s*"|\[\s*\{)/i.test(signature)) return false;
+    if (requiresSustainedProbe && !rangeStart && !/^(?:ftyp|moov|mdat|free|wide|skip)$/.test(signature.slice(4, 8))
+      && !(prefix[0] === 0x1a && prefix[1] === 0x45 && prefix[2] === 0xdf && prefix[3] === 0xa3)) return false;
     if (response.status === 200 && !cacheCompleteSegment) {
       // An ignored range is useful only as an entire identifiable HLS segment.
       // AES-128 HLS has no cleartext signature and must end on a block boundary.
@@ -22370,6 +22376,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     });
   }
   let recoveringPlayback = false;
+  let lastPlaybackPosition = 0;
   player?.addEventListener("playing", () => {
     if (recoveringPlayback) return;
     if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) return;
@@ -22406,6 +22413,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     );
     if (!isAdultShow) {
       recoveringPlayback = true;
+      const resumePosition = Number(player?.currentTime) || lastPlaybackPosition;
       episode._playbackFallbackPromptActive = true;
       try { saveWatchProgress(player, episode, { force: true }); }
       catch { console.warn("[VideoPlayer] Could not save the recovery resume point"); }
@@ -22461,7 +22469,15 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         // A media error can fire before the original playback promise releases
         // activePlaybackRun. Force a new attempt so automatic recovery cannot
         // silently reuse that completed run and wait for a second user click.
-        await playActiveShow({ allowSourceLookup: false, restart: true });
+        // A disrupted video can lose its clock before the error arrives.
+        // Keep this handoff local to the same episode and backup attempt.
+        const recovery = { show: skipShow, position: resumePosition };
+        if (Number.isFinite(resumePosition) && resumePosition > 0) activeRecoveryPositions.set(episode, recovery);
+        try {
+          await playActiveShow({ allowSourceLookup: false, restart: true });
+        } finally {
+          if (activeRecoveryPositions.get(episode) === recovery) activeRecoveryPositions.delete(episode);
+        }
         return;
       }
 
@@ -22503,6 +22519,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   // pause / exit / completion so the resume point is never lost.
   player?.addEventListener("timeupdate", () => {
     if (recoveringPlayback) return;
+    if (player.currentTime > 0 && Number.isFinite(player.currentTime)) lastPlaybackPosition = player.currentTime;
     saveWatchProgress(player, episode);
     if (!useApkPlayer) captureNativeEpisodeFrame(player, episode);
   });
@@ -24942,7 +24959,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1053");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1054");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

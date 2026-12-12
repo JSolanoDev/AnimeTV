@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 const root = "/accounts/82846f471a6cc2b416851facadcd324b/containers/applications/a03fde7e-811b-4c16-acab-0769c989b045";
 const origin = "https://zenkaitv-container-staging.juankisantiago.workers.dev";
 const token = process.env.CLOUDFLARE_API_TOKEN;
-const proofFile = ".cache/v1053-cold-proof.jsonl";
+const proofFile = ".cache/v1054-cold-proof.jsonl";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function sampleInstances() {
@@ -47,7 +47,7 @@ function cooldownsSupported(n, trial, row) {
   if (!Array.isArray(trial.cooldowns)) return false;
   if (!trial.cooldowns.length) return true;
   const ready = trial.readiness.find(h => h.status === 200 && Number.isFinite(h.end));
-  const source = row ?? JSON.parse(fs.readFileSync(".cache/v1053-cold-" + n + ".jsonl", "utf8").trim());
+  const source = row ?? JSON.parse(fs.readFileSync(".cache/v1054-cold-" + n + ".jsonl", "utf8").trim());
   return Boolean(ready && source.utc === trial.utc && source.origin === origin
     && trial.cooldowns.every(provider => source.providers.some(p =>
       p.path === "/api/" + provider + "/sources" && p.start >= ready.end && p.starting === false
@@ -76,7 +76,7 @@ function finish(n, before, after, row) {
 
 // An investigation can resume sampling without replacing the failed sample.
 // Review never makes a trial successful and cannot waive missing lifecycle proof.
-const reviewFile = ".cache/v1053-cold-reviews.jsonl";
+const reviewFile = ".cache/v1054-cold-reviews.jsonl";
 function passed(r, i) {
   return !r.failure && !r.errors && r.advanced === true && Number.isFinite(r.firstFrameMs)
     && cooldownsSupported(i, r) && r.seeks?.length === 2 && r.seeks.every(Boolean);
@@ -99,7 +99,7 @@ function readPrior() {
 if (process.argv[2] === "--record") {
   const n = Number(process.argv[3]);
   assert.ok(Number.isInteger(n) && n >= 0 && n < 50);
-  const prefix = ".cache/v1053-cold-" + n;
+  const prefix = ".cache/v1054-cold-" + n;
   const { before, after } = JSON.parse(fs.readFileSync(prefix + "-lifecycle.json", "utf8"));
   const row = JSON.parse(fs.readFileSync(prefix + ".jsonl", "utf8").trim());
   finish(n, before, after, row);
@@ -113,7 +113,7 @@ if (process.argv[2] === "--record") {
       await sleep(45000);
       before = await sampleInstances();
     }
-    const out = ".cache/v1053-cold-" + n + ".jsonl";
+    const out = ".cache/v1054-cold-" + n + ".jsonl";
     assert.ok(!fs.existsSync(out), "Prior attempt requires review");
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
