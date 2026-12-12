@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 const root = "/accounts/82846f471a6cc2b416851facadcd324b/containers/applications/a03fde7e-811b-4c16-acab-0769c989b045";
 const origin = "https://zenkaitv-container-staging.juankisantiago.workers.dev";
 const token = process.env.CLOUDFLARE_API_TOKEN;
-const proofFile = ".cache/v1053-cold-proof.jsonl";
+const proofFile = ".cache/v1054-cold-proof.jsonl";
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function sampleInstances() {
@@ -41,6 +41,19 @@ function proof(n, before, after, row) {
     seeks: row.seeks, errors: row.errors, cooldowns: row.coolingProviders, failure: row.failure ?? null };
 }
 
+// Require independent post-readiness evidence for every provider cooldown.
+// A marked controller response must never count against a provider.
+function cooldownsSupported(n, trial, row) {
+  if (!Array.isArray(trial.cooldowns)) return false;
+  if (!trial.cooldowns.length) return true;
+  const ready = trial.readiness.find(h => h.status === 200 && Number.isFinite(h.end));
+  const source = row ?? JSON.parse(fs.readFileSync(".cache/v1054-cold-" + n + ".jsonl", "utf8").trim());
+  return Boolean(ready && source.utc === trial.utc && source.origin === origin
+    && trial.cooldowns.every(provider => source.providers.some(p =>
+      p.path === "/api/" + provider + "/sources" && p.start >= ready.end && p.starting === false
+      && (p.status === 403 || p.status === 429 || (p.status >= 500 && p.status <= 599)))));
+}
+
 function finish(n, before, after, row) {
   assert.equal(row.origin, origin, "Expected an isolated staging observation");
   assert.equal(row.index, n % 3, "Unexpected episode rotation");
@@ -56,14 +69,29 @@ function finish(n, before, after, row) {
   p.advanced = row.observation?.advanced === true;
   fs.appendFileSync(proofFile, JSON.stringify(p) + "\n");
   assert.ok(p.verified && row.playback && p.advanced && p.seeks.length === 2 && p.seeks.every(Boolean)
-    && !p.errors && !p.failure && p.cooldowns?.length === 0,
+    && !p.errors && !p.failure && cooldownsSupported(n, p, row),
     "Inspect the saved trial before continuing");
+  if (n === 49) assert.ok(prior.every(passed), "Qualification failed on a prior trial");
+}
+
+// An investigation can resume sampling without replacing the failed sample.
+// Review never makes a trial successful and cannot waive missing lifecycle proof.
+const reviewFile = ".cache/v1054-cold-reviews.jsonl";
+function passed(r, i) {
+  return !r.failure && !r.errors && r.advanced === true && Number.isFinite(r.firstFrameMs)
+    && cooldownsSupported(i, r) && r.seeks?.length === 2 && r.seeks.every(Boolean);
 }
 
 function readPrior() {
   const completed = fs.existsSync(proofFile) ? fs.readFileSync(proofFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
-  assert.ok(completed.every((r, i) => r.n === i && r.verified && !r.failure && !r.errors && r.advanced !== false
-    && r.cooldowns?.length === 0 && r.seeks?.length === 2 && r.seeks.every(Boolean)), "Inspect prior incomplete trials");
+  const reviews = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
+  for (const [i, r] of completed.entries()) {
+    assert.ok(r.n === i && r.verified, "Missing lifecycle proof");
+    if (passed(r, i)) continue;
+    assert.ok(reviews.some(t => t.n === i && t.utc === r.utc && t.ray && t.ray === r.readiness[0]?.ray
+      && t.failure === r.failure && t.finding?.trim()), "Inspect prior incomplete trials");
+    console.warn("Retaining reviewed failure at index", i);
+  }
   return completed;
 }
 
@@ -71,20 +99,21 @@ function readPrior() {
 if (process.argv[2] === "--record") {
   const n = Number(process.argv[3]);
   assert.ok(Number.isInteger(n) && n >= 0 && n < 50);
-  const prefix = ".cache/v1053-cold-" + n;
+  const prefix = ".cache/v1054-cold-" + n;
   const { before, after } = JSON.parse(fs.readFileSync(prefix + "-lifecycle.json", "utf8"));
   const row = JSON.parse(fs.readFileSync(prefix + ".jsonl", "utf8").trim());
   finish(n, before, after, row);
 } else {
   assert.ok(token, "Use the Cloudflare connector snapshots or an existing read-only container token");
   const completed = readPrior();
+  if (completed.length === 50) assert.ok(completed.every(passed), "Qualification failed on a prior trial");
   for (let n = completed.length; n < 50; n++) {
     let before = await sampleInstances();
     while (!before.length || before.some(i => !["inactive", "stopped"].includes(i.state))) {
       await sleep(45000);
       before = await sampleInstances();
     }
-    const out = ".cache/v1053-cold-" + n + ".jsonl";
+    const out = ".cache/v1054-cold-" + n + ".jsonl";
     assert.ok(!fs.existsSync(out), "Prior attempt requires review");
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
