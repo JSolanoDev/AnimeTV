@@ -41,6 +41,19 @@ function proof(n, before, after, row) {
     seeks: row.seeks, errors: row.errors, cooldowns: row.coolingProviders, failure: row.failure ?? null };
 }
 
+// Require independent post-readiness evidence for every provider cooldown.
+// A marked controller response must never count against a provider.
+function cooldownsSupported(n, trial, row) {
+  if (!Array.isArray(trial.cooldowns)) return false;
+  if (!trial.cooldowns.length) return true;
+  const ready = trial.readiness.find(h => h.status === 200 && Number.isFinite(h.end));
+  const source = row ?? JSON.parse(fs.readFileSync(".cache/v1053-cold-" + n + ".jsonl", "utf8").trim());
+  return Boolean(ready && source.utc === trial.utc && source.origin === origin
+    && trial.cooldowns.every(provider => source.providers.some(p =>
+      p.path === "/api/" + provider + "/sources" && p.start >= ready.end && p.starting === false
+      && (p.status === 403 || p.status === 429 || (p.status >= 500 && p.status <= 599)))));
+}
+
 function finish(n, before, after, row) {
   assert.equal(row.origin, origin, "Expected an isolated staging observation");
   assert.equal(row.index, n % 3, "Unexpected episode rotation");
@@ -56,14 +69,14 @@ function finish(n, before, after, row) {
   p.advanced = row.observation?.advanced === true;
   fs.appendFileSync(proofFile, JSON.stringify(p) + "\n");
   assert.ok(p.verified && row.playback && p.advanced && p.seeks.length === 2 && p.seeks.every(Boolean)
-    && !p.errors && !p.failure && p.cooldowns?.length === 0,
+    && !p.errors && !p.failure && cooldownsSupported(n, p, row),
     "Inspect the saved trial before continuing");
 }
 
 function readPrior() {
   const completed = fs.existsSync(proofFile) ? fs.readFileSync(proofFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
   assert.ok(completed.every((r, i) => r.n === i && r.verified && !r.failure && !r.errors && r.advanced !== false
-    && r.cooldowns?.length === 0 && r.seeks?.length === 2 && r.seeks.every(Boolean)), "Inspect prior incomplete trials");
+    && cooldownsSupported(i, r) && r.seeks?.length === 2 && r.seeks.every(Boolean)), "Inspect prior incomplete trials");
   return completed;
 }
 
