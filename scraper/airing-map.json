@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-11T23:21:29.015Z",
-  "count": 6691,
+  "generatedAt": "2026-12-12T21:55:09.222Z",
+  "count": 6693,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -1433,7 +1433,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 2
         }
       ],
@@ -2487,7 +2487,7 @@
         },
         {
           "anilistId": 195268,
-          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu.  Season 2",
+          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu. Season 2",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 12,
@@ -6603,8 +6603,8 @@
           "anilistId": 204389,
           "title": "Yasei no Last Boss ga Arawareta! 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790380800000,
@@ -18368,9 +18368,9 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
           "order": 2
         }
       ]
@@ -22057,7 +22057,7 @@
         },
         {
           "anilistId": 195268,
-          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu.  Season 2",
+          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu. Season 2",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 12,
@@ -23938,7 +23938,7 @@
         },
         {
           "anilistId": 153344,
-          "title": "MIX: MEISEI STORY 2ND SEASON  - Nidome no Natsu, Sora no Mukou e",
+          "title": "MIX: MEISEI STORY 2ND SEASON - Nidome no Natsu, Sora no Mukou e",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 24,
@@ -31281,8 +31281,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797084000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797688800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 97940,
@@ -31307,8 +31307,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T16:15:47.769Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T15:13:17.653Z"
     },
     "anilist-127720": {
       "anilistId": 127720,
@@ -31875,8 +31875,8 @@
       "season": "WINTER",
       "seasonYear": 1996,
       "anilistEpisodeCount": 1205,
-      "nextAiringAt": 1797066000000,
-      "nextAiringEpisodeNumber": 1223,
+      "nextAiringAt": 1797670800000,
+      "nextAiringEpisodeNumber": 1224,
       "franchiseSeasons": [],
       "broadcastDay": "Saturdays",
       "broadcastTime": "18:00",
@@ -35985,8 +35985,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797090900000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797695700000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 178533,
@@ -36022,8 +36022,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T17:27:54.134Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T17:27:03.115Z"
     },
     "anilist-138565": {
       "anilistId": 138565,
@@ -36138,8 +36138,8 @@
           "anilistId": 204389,
           "title": "Yasei no Last Boss ga Arawareta! 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790380800000,
@@ -36172,16 +36172,16 @@
           "anilistId": 204389,
           "title": "Yasei no Last Boss ga Arawareta! 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790380800000,
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-05T13:43:05.094Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-12T13:41:38.740Z"
     },
     "anilist-139630": {
       "anilistId": 139630,
@@ -43827,7 +43827,7 @@
         },
         {
           "anilistId": 195268,
-          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu.  Season 2",
+          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu. Season 2",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 12,
@@ -43860,7 +43860,7 @@
         },
         {
           "anilistId": 195268,
-          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu.  Season 2",
+          "title": "Higeki no Genkyou to Naru Saikyou Gedou Last Boss Joou wa Tami no Tame ni Tsukushimasu. Season 2",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 12,
@@ -49683,9 +49683,9 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
           "order": 2
         }
       ]
@@ -49693,8 +49693,8 @@
     "anilist-185543": {
       "anilistId": 185543,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "UNDEFINED",
-      "seasonYear": null,
+      "season": "SPRING",
+      "seasonYear": 2027,
       "anilistEpisodeCount": 12,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -49716,9 +49716,9 @@
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
           "order": 2
         }
       ]
@@ -101943,6 +101943,39 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
+    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
+      "anilistId": 97,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2003,
+      "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 97,
+          "title": "Last Exile",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "SPRING",
+          "seasonYear": 2003,
+          "startedAt": 1049673600000,
+          "order": 1
+        },
+        {
+          "anilistId": 10336,
+          "title": "Last Exile: Ginyoku no Fam",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 21,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1318636800000,
+          "order": 2
+        }
+      ]
+    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -103742,7 +103775,7 @@
         },
         {
           "anilistId": 153344,
-          "title": "MIX: MEISEI STORY 2ND SEASON  - Nidome no Natsu, Sora no Mukou e",
+          "title": "MIX: MEISEI STORY 2ND SEASON - Nidome no Natsu, Sora no Mukou e",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 24,
@@ -133900,7 +133933,7 @@
         },
         {
           "anilistId": 153344,
-          "title": "MIX: MEISEI STORY 2ND SEASON  - Nidome no Natsu, Sora no Mukou e",
+          "title": "MIX: MEISEI STORY 2ND SEASON - Nidome no Natsu, Sora no Mukou e",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 24,
@@ -171819,11 +171852,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797035400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797640200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T01:11:55.796Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T01:10:17.038Z"
     },
     "animeav1-tougen-anki-nikko-kegon-no-taki-hen": {
       "anilistId": 204650,
@@ -172169,16 +172202,16 @@
           "anilistId": 204389,
           "title": "Yasei no Last Boss ga Arawareta! 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790380800000,
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-05T13:43:05.094Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-12T13:41:38.740Z"
     },
     "anilist-186497": {
       "anilistId": 186497,
@@ -172267,11 +172300,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797093000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797697800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T18:15:59.534Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T18:12:33.504Z"
     },
     "animeav1-ranma-2024-3rd-season": {
       "anilistId": 209872,
@@ -172279,8 +172312,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797090900000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797695700000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 178533,
@@ -172316,8 +172349,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T17:27:54.134Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T17:27:03.115Z"
     },
     "animeav1-magicalexplorer": {
       "anilistId": 169581,
@@ -172325,23 +172358,23 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797087600000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1797692400000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-05T16:38:34.070Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-12T16:39:31.869Z"
     },
     "animeav1-vertex-force": {
       "anilistId": 209562,
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1797085800000,
-      "nextAiringEpisodeNumber": 11,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1797690600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T16:10:09.714Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T16:08:07.131Z"
     },
     "animeav1-black-clover-2nd-season": {
       "anilistId": 195604,
@@ -172349,8 +172382,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797084000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797688800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 97940,
@@ -172375,8 +172408,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T16:15:47.769Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T15:13:17.653Z"
     },
     "animeav1-marronnier-oukoku-no-shichinin-no-kishi": {
       "anilistId": 212799,
@@ -172384,7 +172417,7 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 20,
-      "nextAiringAt": 1797067500000,
+      "nextAiringAt": 1797672300000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
@@ -172396,11 +172429,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797085800000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797690600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-05T15:27:39.145Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-12T15:14:23.218Z"
     },
     "animeav1-romelia-senki": {
       "anilistId": 180894,
@@ -172408,8 +172441,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797076800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797681600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 180894,
@@ -172434,8 +172467,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T13:24:08.061Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T13:16:45.299Z"
     },
     "animeav1-tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu": {
       "anilistId": 187402,
@@ -172443,11 +172476,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797080400000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1797685200000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-05T13:26:19.953Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-12T13:16:30.100Z"
     },
     "animeav1-seitokai-ni-mo-ana-wa-aru": {
       "anilistId": 191656,
@@ -172455,11 +172488,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797089400000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797694200000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-05T19:05:54.634Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-12T18:58:47.099Z"
     },
     "anilist-21": {
       "anilistId": 21,
@@ -174022,7 +174055,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 2
         }
       ],
@@ -174035,8 +174068,8 @@
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1799496000000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 186863,
@@ -174057,7 +174090,7 @@
           "episodes": null,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1799452800000,
           "order": 2
         }
       ]
@@ -193784,7 +193817,7 @@
         },
         {
           "anilistId": 153344,
-          "title": "MIX: MEISEI STORY 2ND SEASON  - Nidome no Natsu, Sora no Mukou e",
+          "title": "MIX: MEISEI STORY 2ND SEASON - Nidome no Natsu, Sora no Mukou e",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 24,
@@ -193828,7 +193861,7 @@
         },
         {
           "anilistId": 153344,
-          "title": "MIX: MEISEI STORY 2ND SEASON  - Nidome no Natsu, Sora no Mukou e",
+          "title": "MIX: MEISEI STORY 2ND SEASON - Nidome no Natsu, Sora no Mukou e",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 24,
@@ -193872,7 +193905,7 @@
         },
         {
           "anilistId": 153344,
-          "title": "MIX: MEISEI STORY 2ND SEASON  - Nidome no Natsu, Sora no Mukou e",
+          "title": "MIX: MEISEI STORY 2ND SEASON - Nidome no Natsu, Sora no Mukou e",
           "format": "TV",
           "status": "FINISHED",
           "episodes": 24,
@@ -241974,11 +242007,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797064200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797669000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-05T13:23:05.732Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-12T12:54:35.987Z"
     },
     "animeav1-kyoufu-collector": {
       "anilistId": 203473,
@@ -241986,11 +242019,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797086700000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797691500000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-05T18:06:25.981Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-12T17:27:29.535Z"
     },
     "animeav1-diamond-no-ace-act-ii-second-season-part-2": {
       "anilistId": 213658,
@@ -242557,8 +242590,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797076800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797681600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 180894,
@@ -242583,8 +242616,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T13:24:08.061Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-12T13:16:45.299Z"
     },
     "anilist-219243": {
       "anilistId": 219243,
@@ -243311,6 +243344,215 @@
           "seasonYear": 2027,
           "startedAt": 1813881600000,
           "order": 10
+        }
+      ]
+    },
+    "anilist-220875": {
+      "anilistId": 220875,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "WINTER",
+      "seasonYear": 2027,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
         }
       ]
     },
@@ -266520,6 +266762,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -266768,22 +267014,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
-    },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -266875,6 +267105,18 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
+    },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -276974,10 +277216,6 @@
     },
     "anilist-156289": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx156289-IShQd1NSFCPa.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-220875": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx220875-Ip8ELtWlhtkT.jpg",
       "anilistBanner": ""
     },
     "anilist-110802": {
