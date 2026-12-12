@@ -71,12 +71,27 @@ function finish(n, before, after, row) {
   assert.ok(p.verified && row.playback && p.advanced && p.seeks.length === 2 && p.seeks.every(Boolean)
     && !p.errors && !p.failure && cooldownsSupported(n, p, row),
     "Inspect the saved trial before continuing");
+  if (n === 49) assert.ok(prior.every(passed), "Qualification failed on a prior trial");
+}
+
+// An investigation can resume sampling without replacing the failed sample.
+// Review never makes a trial successful and cannot waive missing lifecycle proof.
+const reviewFile = ".cache/v1053-cold-reviews.jsonl";
+function passed(r, i) {
+  return !r.failure && !r.errors && r.advanced === true && Number.isFinite(r.firstFrameMs)
+    && cooldownsSupported(i, r) && r.seeks?.length === 2 && r.seeks.every(Boolean);
 }
 
 function readPrior() {
   const completed = fs.existsSync(proofFile) ? fs.readFileSync(proofFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
-  assert.ok(completed.every((r, i) => r.n === i && r.verified && !r.failure && !r.errors && r.advanced !== false
-    && cooldownsSupported(i, r) && r.seeks?.length === 2 && r.seeks.every(Boolean)), "Inspect prior incomplete trials");
+  const reviews = fs.existsSync(reviewFile) ? fs.readFileSync(reviewFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse) : [];
+  for (const [i, r] of completed.entries()) {
+    assert.ok(r.n === i && r.verified, "Missing lifecycle proof");
+    if (passed(r, i)) continue;
+    assert.ok(reviews.some(t => t.n === i && t.utc === r.utc && t.ray && t.ray === r.readiness[0]?.ray
+      && t.failure === r.failure && t.finding?.trim()), "Inspect prior incomplete trials");
+    console.warn("Retaining reviewed failure at index", i);
+  }
   return completed;
 }
 
@@ -91,6 +106,7 @@ if (process.argv[2] === "--record") {
 } else {
   assert.ok(token, "Use the Cloudflare connector snapshots or an existing read-only container token");
   const completed = readPrior();
+  if (completed.length === 50) assert.ok(completed.every(passed), "Qualification failed on a prior trial");
   for (let n = completed.length; n < 50; n++) {
     let before = await sampleInstances();
     while (!before.length || before.some(i => !["inactive", "stopped"].includes(i.state))) {
