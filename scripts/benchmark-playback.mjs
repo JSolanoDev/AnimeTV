@@ -181,6 +181,7 @@ try {
       if (!Number.isFinite(click) || metrics.frame < click || !metrics.width) throw new Error("Invalid frame clock");
       row.firstFrameMs = Math.round(metrics.frame - click);
       row.playback = metrics.width > 0;
+      phase = "post-frame";
       row.startupWaitsAfterFrame = metrics.stalls;
       row.selected = await page.evaluate(() => {
         const source = getSelectedEpisodeSource(state.activeEpisode.episode);
@@ -188,6 +189,7 @@ try {
         return ["animeav1", "animeyt", "animeneon", "tioanime", "jkanime"].find(name => identity.includes(name)) || "unattributed";
       });
       row.validationMs = await page.evaluate(() => window.validation);
+      phase = "observation";
       const observation = await video.evaluate((v, seconds) => new Promise(resolveObservation => {
         const start = performance.now(), position = v.currentTime, before = window.stalls;
         let ticket;

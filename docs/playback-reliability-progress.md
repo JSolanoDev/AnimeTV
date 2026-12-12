@@ -249,3 +249,33 @@ The initial comparison stopped after 47 pairs for a gateway correction. Staging 
 In addition to the Nia E2 failure above, production Tetsuryou E7 at 05:24:49 UTC had one unmarked health 502 with Retry-After 10 in 94 ms (Ray `a68a4de94827ae22-SLC`). It showed Retry with no player, provider request or cooldown. An independent health check returned ready with uptime 64 seconds. A production Worker publication at 05:23:50 UTC and a container state change around this time are circumstantial evidence. Both public domains still served v1049. The original cause is unconfirmed.
 
 Two local regressions failed on the prior code. A thrown controller call produced an unmarked 502 that ended readiness immediately. A running instance could also skip idle setup after an earlier rejection. The gateway now marks a failed controller transport for GET /api/health only. Actual upstream HTTP errors, unrelated calls and cancellations retain their behavior. The five-minute idle policy is applied during shared startup, including on reattachment, so interrupted configuration can be retried within the existing deadline. The browser fixture recovered from the controller exception, presented a frame and passed both seeks. All 31 controller checks passed. No changes were made to playback timing or production.
+
+### Corrected staging build and new qualification cohort
+
+Development `4749dcbe6caea405f24ca05c48deeda7a1f2bff6` incorporates main through `0a8f94b863a9d1a3ea757b351c852aa207673e0d`. The local test, check, release, Cloudflare, ESLint 8 and build verification tasks passed, including 57 static files in both build outputs. All 22 browser scenarios passed, including two concurrent contexts, neutral adult desktop and mobile cases, and the new controller-interruption case. [Linux CI](https://github.com/JSolanoDev/AnimeTV/actions/runs/48936733933), [container integration](https://github.com/JSolanoDev/AnimeTV/actions/runs/48936733812) and the [isolated deployment](https://github.com/JSolanoDev/AnimeTV/actions/runs/48937061636) passed.
+
+Staging promotion `430c60eaefa260fc7208ae4ad7ea253b14c40fd1` has the identical tree. Cloudflare reported staging Worker `ea74b438-2690-48af-b290-aa9c69b064d4` at 100%, staging application `zenkai-backend-staging` with a one-instance limit and image `sha256:157b44950aae3ef5082df8a6b043cd9231f4cc7b176027208ed53f9ad406476f`. SHA-256 matched local generation 1053 for all four checked assets. The client, utilities, service worker and player prefixes were `8e70f6422b2042cb`, `66e539923dad7f37`, `e420609c423a6030` and `413fd51a3d8c24da`. Both production domains returned 200 and generation 1049, with ready production health.
+
+The first new staging trial followed confirmed inactivity and ended with a running instance. The backend acknowledged startup at uptime zero with no retry, 1.146 s controller startup, 1.440 s navigation to readiness, 3.188 s click to frame and 4.782 s navigation to frame. Both seeks passed. Provisioning alone could not be timed independently.
+
+### Three interleaved warm rounds on the corrected build
+
+From 05:40 to 06:22 UTC on December 12 each pair tested the same episode on the two hosts, alternating order and rotating the starting index per round. The warm criterion required HTTP 200 health with at least five seconds of uptime and no marked startup response on either side. All scheduled pairs met it. The warm-only and all-attempt paired cohorts are identical, with zero supplemental sessions. The separately scheduled verified cold starts and fault-injection tests have distinct denominators.
+
+| Host and round | Frames | Seeks | Median | P95 | Max | Within 2 s |
+| --- | --- | --- | --- | --- | --- | --- |
+| Staging 1 | 70/70 | 140/140 | 1.118 s | 1.613 s | 3.804 s | 68/70 |
+| Staging 2 | 70/70 | 140/140 | 1.122 s | 1.465 s | 3.526 s | 68/70 |
+| Staging 3 | 70/70 | 140/140 | 0.984 s | 1.415 s | 2.898 s | 69/70 |
+| Staging combined | 210/210 | 420/420 | 1.085 s | 1.465 s | 3.804 s | 205/210 (97.6%) |
+| Production combined | 210/210 | 420/420 | 1.120 s | 2.380 s | 4.372 s | 188/210 (89.5%) |
+
+All warm release criteria passed. Every sampled video advanced. Both hosts had zero page errors and zero recorded waits during short observation. Staging had no provider cooldowns. Production had one AnimeYT cooldown and still played. Two repeated 128 KiB staging transfer sizes on the same resource were different byte ranges. No duplicate fragment was confirmed among 2,022 observed large staging transfers (2.23 GB of bodies). This is partial browser coverage. Four of the five slower staging starts included an initial lookup taking 1.71–2.48 seconds. Upstream lookup, transfer and cache conditions varied, so these comparisons cannot isolate a code-only improvement or guarantee every start within two seconds.
+
+### Sustained playback and forced fallback on staging
+
+Normal Nia E2, FX E9 and Tetsuryou E7 sessions rendered in 0.995, 1.207 and 3.886 seconds, advanced for 120 seconds each and passed all six seeks without recorded stalls. Four injected primary 503 responses on FX E9 led to AnimeYT playback in 5.195 seconds, 120 seconds of progress and both seeks. Delaying the Nia E2 primary by at least 8.46 seconds led to an AnimeNeon frame in 11.409 seconds and both seeks during a short test. The Tetsuryou mobile viewport rendered in 1.224 seconds and passed both seeks.
+
+**One sustained playback failure remains.** At 06:28:34 UTC the isolated AnimeNeon FX E9 run had ready backend health in 139 ms, uptime 2,930 seconds and two successful source lookups. The first frame rendered in 5.101 seconds. Seven MP4 requests returned 206. At click +59.609 s, the same resource requested from byte 13,008,896 returned HTTP 200 with 48 bytes of HTML and no Content-Range. The player context was removed during observation. The 120-second observation and both seeks failed qualification. The old harness reported the exception under “first frame” even though it had recorded the frame. Future captures label observation separately. The trace cannot establish who generated the HTML response. No media URL or response body is included here.
+
+Across these seven sessions all seven rendered, six completed their observation, 12/14 seeks passed and zero unhandled page errors were captured. The failure was after readiness and remains a separate release risk. Provider behavior and playback tuning were left unchanged per the readiness-only scope.
