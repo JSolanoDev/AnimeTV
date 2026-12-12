@@ -71,6 +71,7 @@ test("three interrupted idle-timeout setups preserve startup attribution and all
   const { container, state } = fakeContainer();
   const backend = new ContainerBackend(container, {});
   const check = () => backend.fetch(new Request(INTERNAL_ORIGIN + "/api/health"));
+  const configure = container.setInactivityTimeout;
   container.setInactivityTimeout = async ms => {
     assert.equal(ms, INACTIVITY_TIMEOUT_MS);
     container.running = false;
@@ -93,11 +94,36 @@ test("three interrupted idle-timeout setups preserve startup attribution and all
     assert.equal(state.probes + state.calls, 0);
   }
   container.running = true;
+  container.setInactivityTimeout = configure;
   assert.equal((await check()).status, 200);
+  assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
   assert.equal(state.starts, 3);
   assert.equal(backend.ready, true);
   assert.equal((await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"))).status, 200);
   assert.equal(state.calls, 1);
+});
+
+test("only an interrupted container health GET produces a retryable gateway marker", async () => {
+  const disconnected = async () => { throw Error("private transport detail"); };
+  const result = await gateway("/api/health", {}, disconnected);
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("retry-after"), "10");
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  assert.equal(result.headers.get("x-zenkai-backend-state"), "starting");
+  assert.equal(JSON.parse(result.headers.get("x-zenkai-startup")).phase, "controller-unreachable");
+  assert.doesNotMatch(await result.text(), /private transport/);
+  for (const response of [
+    await gateway("/api/health", {}, () => new Response(null, { status: 502 })),
+    await gateway("/api/health", { method: "POST" }, disconnected),
+    await gateway("/api/animeav1/sources", {}, disconnected),
+    await handleGateway(new Request("https://staging.example/api/health"), env, {}, { fetchImpl: disconnected, cache: null })
+  ]) {
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.has("x-zenkai-backend-state"), false);
+  }
+  const aborted = await gateway("/api/health", { signal: AbortSignal.abort() }, disconnected);
+  assert.equal(aborted.status, 504);
+  assert.equal(aborted.headers.has("x-zenkai-backend-state"), false);
 });
 
 test("one cancelled caller does not cancel another caller's startup", async () => {

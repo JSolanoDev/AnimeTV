@@ -192,6 +192,14 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
     });
   } catch {
     cleanup();
+    // Only a failed controller call for the shared health check can enter
+    // startup recovery. Preserve actual upstream responses and cancellations.
+    if (containerMedia && request.method === "GET" && url.pathname === "/api/health" && !controller.signal.aborted) {
+      return errorResponse(503, "Backend temporarily unavailable", {
+        "Retry-After": "10", "X-Zenkai-Backend-State": "starting",
+        "X-Zenkai-Startup": JSON.stringify({ phase: "controller-unreachable" })
+      });
+    }
     return errorResponse(controller.signal.aborted ? 504 : 502, "Backend temporarily unavailable", { "Retry-After": "10" });
   } finally {
     clearTimeout(timer);
