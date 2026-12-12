@@ -67,6 +67,39 @@ test("a failed container launch retains its longer retry interval", async () => 
   assert.equal(state.calls, 0);
 });
 
+test("three interrupted idle-timeout setups preserve startup attribution and allow recovery", async () => {
+  const { container, state } = fakeContainer();
+  const backend = new ContainerBackend(container, {});
+  const check = () => backend.fetch(new Request(INTERNAL_ORIGIN + "/api/health"));
+  container.setInactivityTimeout = async ms => {
+    assert.equal(ms, INACTIVITY_TIMEOUT_MS);
+    container.running = false;
+    throw new Error("private setup error");
+  };
+  for (let i = 1; i <= 3; i++) {
+    const [a, b] = await Promise.all([check(), check()]);
+    assert.equal(state.starts, i);
+    assert.equal(a.status, 503);
+    assert.equal(a.headers.get("retry-after"), "10");
+    assert.equal(a.headers.get("x-zenkai-backend-state"), "starting");
+    const raw = a.headers.get("x-zenkai-startup");
+    assert.equal(raw, b.headers.get("x-zenkai-startup"));
+    assert.doesNotMatch(raw, /private setup error/);
+    const trace = JSON.parse(raw);
+    assert.equal(trace.phase, "setting-idle-timeout");
+    assert.equal(trace.launch, "accepted");
+    assert.equal(trace.runningAfter, false);
+    assert.equal(trace.probes, 0);
+    assert.equal(state.probes + state.calls, 0);
+  }
+  container.running = true;
+  assert.equal((await check()).status, 200);
+  assert.equal(state.starts, 3);
+  assert.equal(backend.ready, true);
+  assert.equal((await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"))).status, 200);
+  assert.equal(state.calls, 1);
+});
+
 test("one cancelled caller does not cancel another caller's startup", async () => {
   const { container, state } = fakeContainer();
   const original = container.getTcpPort;
