@@ -289,3 +289,37 @@ The first twelve control-plane verified trials produced 12 frames and 24 success
 **Release blocked.** At 07:50:19 UTC on December 12 Nia E2 failed to render after verified inactivity. The controller launched and received the backend acknowledgment in 1.735 s after four internal probes. The single browser health request returned 200 with uptime zero, Ray `a68b230b1aff52c1-SLC`, operation `1f93e337-8830-4c87-bb5c-29e014bb3474`, and controller `b802f081-88f6-4513-9c93-6faaa094319b`. Discovery then returned unmarked 503s from AnimeAV1 and TioAnime, 404 from AnimeYT and 200 from AnimeNeon. Both range probes of the same resource (first 128 KiB and 128 KiB at 1 MiB) returned 48 bytes of HTML with HTTP 200 and no Content-Range. The player remained unmounted with Retry visible. No page error or active cooldown was recorded at timeout. This is a post-readiness media failure. Similar HTML was observed during the isolated sustained test, but the emitting service and underlying reason remain unknown.
 
 The failed browser record, both lifecycle snapshots and proof entry are preserved locally. Further trials require an explicit review matching the failed index, UTC, Ray and failure with a finding. A review permits continued measurement while leaving the final qualification gate failed. The 50/50 frame target and 100/100 seek target are unreachable for this build even if all remaining trials pass.
+
+### December 12 final staging decision
+
+**Blocked by demonstrated playback failures. Production remains on v1049.** The corrected build passed the backend readiness and warm performance checks. It missed both cold playback gates and failed one independent sustained provider test. No production rollout is authorized.
+
+[Sanitized cold measurements](v1053-staging-cold-trials.csv) cover 05:39:43 to 23:24:32 UTC across separate windows. Each numbered trial has an inactive snapshot before navigation, a subsequent running transition for the same staging instance and an acknowledged launch with application uptime of zero or one second. Episode indices 0, 1 and 2 correspond to Nia E2, FX E9 and Tetsuryou E7. All 50 controller IDs and initial Ray IDs were distinct. There were no forced stops, scheduled keep-alives or instance increases.
+
+| Corrected staging cohort | Ready | Frames and progress | Seeks passed | Page errors | Click to frame within 2 s |
+| --- | --- | --- | --- | --- | --- |
+| Fully verified cold | 50/50 | 49/50 | 98/100 | 0 | 0/50 |
+| All cold attempts including interrupted capture | 51/51 | 50/51 | 100/102 | 0 | 0/51 |
+| All paired warm attempts | 210/210 | 210/210 | 420/420 | 0 | 205/210 |
+
+A desktop restart interrupted evidence collection after the 10:19:05 UTC session. Its saved inactive snapshot, controller acknowledgment, uptime zero, 3.864 s first frame and two seeks are intact. By the time the runner resumed the instance had returned to inactive. The running snapshot was unavailable, so this attempt is shown separately in the CSV and counted in the all-attempt row. No missed time was treated as uptime. The additional fully evidenced trial retained the failure at verified trial 13. The sampler returned a failing exit status as intended.
+
+| Fully verified cold timing | Median | P95 | Maximum |
+| --- | --- | --- | --- |
+| Controller startup, 50 | 1.449 s | 2.292 s | 2.680 s |
+| Navigation to ready, 50 | 1.923 s | 2.670 s | 3.305 s |
+| Click to first frame, 49 rendered | 3.789 s | 5.540 s | 6.261 s |
+| Navigation to first frame, 49 rendered | 5.504 s | 7.214 s | 7.921 s |
+| Click to first frame, 50 with failed trial ranked last | 3.789 s | 5.811 s | Timeout |
+
+All 50 browser checks returned 200 on attempt one, with zero marked startup 503s, zero recovery retries and zero unexplained readiness failures. There was no observed permanent loading state. Trial 12 had the TioAnime cooldown described above. Trial 43 had an unmarked AnimeYT 502 on a request that began after readiness. Both cooldowns matched policy. These clean readiness results cannot establish recovery frequency in production or rule out recurrence. Recovery after four marked failures is supported by the deterministic tests.
+
+The platform transition timestamp preceded the browser health start on 38 trials. On the remaining 12 the interval from health request to reported running state was 616–1,122 ms (nearest-rank median 638 ms). These clocks do not reliably isolate provisioning from transport. The controller duration includes setup and health probes. Backend startup is a material part of cold latency, and the remaining intervals also include provider lookup, media transfer and decoding. Keep the current one basic instance and five-minute idle policy. Added scheduled cost is zero. Actual staging usage and egress charges depend on the account allowances.
+
+### Release record and rollback check
+
+The initial staging image snapshot above captured the outgoing version 8. Cloudflare rollout history confirmed the version 9 target at 100% with digest `sha256:1dcac1b80e3a9c27b359112cc059632214eb69ef98e7ee9aeb868c3783f3c555`. The application update timestamp was 05:39:34 UTC. At final verification the staging Worker was still `ea74b438-2690-48af-b290-aa9c69b064d4` and the four generation 1053 hashes still matched. No per-request image digest was available.
+
+At approximately 23:25 UTC both production domains returned HTTP 200 and v1049. All four production SHA-256 hashes matched the December 11 snapshot. Production Worker `f806cf89-62cf-4f25-92cc-9c1e2ec1d327` and container version 604, image `sha256:954692117e2471de902abc7e1e70f47b38363e9e16bc6af36aa6ccba121df4ea`, each served 100%. Use the paired rollback procedure above only after fresh verification and approval. Catalog publishing changes the active pair. No live rollback was attempted.
+
+Development merge `909630e9be8fa7afd51f50f9ac387520df16ce18` preserves the catalogs from main `bc234b0550ac5111f2455781b17703e0ebcc7da8` without changing the staged runtime. This newer catalog was not deployed. Before reconsidering release, investigate the short HTML responses on progressive media during startup and continuation, verify correct recovery without accepting invalid byte ranges and repeat qualification on the resulting candidate. Retain v1049 until separately approved.
