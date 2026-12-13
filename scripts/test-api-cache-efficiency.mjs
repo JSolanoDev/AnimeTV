@@ -71,6 +71,32 @@ test("one hundred concurrent AnimeAV1 manifest reads share one upstream request"
   assert.match(await expired.text(), /b\.m4s/);
 });
 
+test("public VOD reuse respects origin age, signed URLs, private policy and incomplete responses", async () => {
+  for (const [policy, suffix, status, secondHit] of [
+    ["public, max-age=300", "", 200, true], ["public, max-age=20", "", 200, false],
+    ["public, max-age=300", "?expires=1", 200, false], ["private", "", 200, false],
+    ["no-store", "", 200, false], ["public, max-age=300", "", 206, false]
+  ]) {
+    let calls = 0;
+    const h = playlistHarness(() => {
+      calls++;
+      return new Response("#EXTM3U\n#EXTINF:5,\nmedia.ts\n#EXT-X-ENDLIST", {
+        status, headers: { "cache-control": policy, age: "5" }
+      });
+    });
+    const get = () => h.context.fetchCoalescedSourcePlaylist("https://media.test/movie.m3u8" + suffix, {}, "same");
+    await get();
+    h.advance(16000);
+    const response = await get();
+    assert.equal(calls, secondHit ? 1 : 2);
+    if (secondHit) assert.equal(response.headers.get("age"), "21");
+    if (status === 206 || /private|no-store/.test(policy)) assert.equal(h.context.sourcePlaylistCache.size, 0);
+    h.advance(60000);
+    await get();
+    assert.equal(calls, secondHit ? 2 : 3);
+  }
+});
+
 test("live manifests are coalesced in flight but never retained", async () => {
   let calls = 0;
   let release;
