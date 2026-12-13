@@ -18567,6 +18567,18 @@ async function attachAnimeYTSources(show, episode, options = {}) {
   }
   try {
     const data = await lookup;
+    // An Archive MP4 can beat the preferred HLS lookup by just one frame
+    // yet leave the decoder waiting for seconds. Only join an already running
+    // lookup for this exact episode. Never start a request or delay a retry.
+    if (data?.ok && !episode._failedSourceIds?.size && !episode.animeAv1SourcesChecked
+      && typeof _animeAv1EpisodeSourceInflight !== "undefined" && _animeAv1EpisodeSourceInflight.size
+      && isScraperEnabled("animeav1") && data.sources?.some(source =>
+        /^https:\/\/(?:[\w.-]+\.)?archive\.org\/[^?#]+\.mp4$/i.test(source.videoUrl || ""))) {
+      const slug = episode.providerAnimeSlug || animeAv1ProviderSlugForShow(show);
+      const lookupKey = slug && `${slug}:${getInventoryProviderEpisodeId(show, episode)}:SUB`;
+      const pending = lookupKey && _animeAv1EpisodeSourceInflight.get(lookupKey);
+      if (pending) await Promise.race([pending.catch(() => null), wait(40)]);
+    }
     // A language/season switch must not merge a late response into its replacement.
     const current = animeYTTarget(show, episode);
     if (!current || `${current.title}:${current.season}:${current.episode}:sub` !== key || !data?.ok) return;
@@ -21007,7 +21019,8 @@ async function fetchPlaybackProbe(target, init, timeoutMs, retry) {
   return fetchWithTimeout(target, init, remaining);
 }
 
-// A verified VOD segment may be handed to this episode's player once.
+// A verified VOD playlist, initialization section and segment may each be
+// handed to this episode's player once.
 // Never persist signed URLs or bytes, or reuse a partial, live or private response.
 const verifiedVodFragments = new Map();
 
@@ -21015,19 +21028,21 @@ function offerVerifiedVodFragment(entry) {
   if (!entry || entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode) return;
   const { key } = entry;
   verifiedVodFragments.delete(key);
-  if (verifiedVodFragments.size >= 2) verifiedVodFragments.delete(verifiedVodFragments.keys().next().value);
+  if (verifiedVodFragments.size >= 6) verifiedVodFragments.delete(verifiedVodFragments.keys().next().value);
   verifiedVodFragments.set(key, entry);
   window.setTimeout(() => {
     if (verifiedVodFragments.get(key) === entry) verifiedVodFragments.delete(key);
   }, 10000);
 }
 
-function takeVerifiedVodFragment(owner, key) {
+function takeVerifiedVodFragment(owner, key, playlist = false) {
   const entry = verifiedVodFragments.get(key);
   if (!entry || !owner || document.getElementById("animePlayerFrame")?.contentWindow !== owner) return null;
+  if (playlist !== Boolean(entry.manifest)) return null;
   verifiedVodFragments.delete(key);
   if (entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode
     || Date.now() >= entry.expires) return null;
+  if (playlist) return entry.manifest;
   const data = new Uint8Array(entry.size);
   let offset = 0;
   for (const chunk of entry.chunks) { data.set(chunk, offset); offset += chunk.byteLength; }
@@ -21232,6 +21247,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       await response.body?.cancel().catch(() => {});
       return false;
     }
+    const receivedAt = Date.now();
     const manifest = await readPlaybackProbeText(response, deadlineAt);
     if (!manifest.includes("#EXTM3U")) return false;
     const childLines = hlsManifestMediaLines(manifest, options.startTime, 2);
@@ -21254,7 +21270,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     const owner = typeof state !== "undefined" && state.activeEpisode?.episode
       && /^#EXT-X-ENDLIST\s*$/m.test(manifest) && !/^#EXT-X-BYTERANGE/m.test(manifest)
       ? { show: state.activeShow, episode: state.activeEpisode.episode } : null;
-    let handoff;
+    let handoff, initPart, validated = false;
     const probes = mediaUrls.map((mediaUrl, index) => probeMediaBytes(
       mediaUrl,
       referer,
@@ -21280,13 +21296,31 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       const init = maps?.length === 1 && /^#EXT-X-MAP:URI="(\/api\/source\?[^"\r\n]+)"\s*$/.exec(maps[0]);
       if (init) {
         void probeMediaBytes(init[1], referer, Math.min(timeoutMs, childTimeout), "default", {
-          cacheCompleteSegment: true, maxBytes: 256 * 1024
+          cacheCompleteSegment: true, maxBytes: 256 * 1024,
+          onVerified: owner ? entry => {
+            initPart = { ...owner, ...entry };
+            if (validated) offerVerifiedVodFragment(initPart);
+          } : null
         }).catch(() => {});
       }
     }
     const results = await Promise.all(probes);
     const valid = results.length > 0 && results.every(Boolean);
-    if (valid && handoff) offerVerifiedVodFragment(handoff);
+    if (valid && handoff) {
+      validated = true;
+      offerVerifiedVodFragment(handoff);
+      if (initPart) offerVerifiedVodFragment(initPart);
+      const policy = response.headers.get("cache-control") || "";
+      const seconds = Number(policy.match(/(?:^|,)\s*max-age=(\d+)\b/i)?.[1]) - Number(response.headers.get("age") || 0);
+      const key = new URL(target, location.origin);
+      if (response.status === 200 && !response.redirected && !response.headers.has("content-range")
+        && key.origin === location.origin && key.pathname === "/api/source"
+        && /\bpublic\b/i.test(policy) && !/private|no-cache|no-store/i.test(policy) && seconds > 0
+        && /^#EXTM3U\s/.test(manifest) && /#EXT-X-ENDLIST\s*$/.test(manifest)
+        && !/^#EXT-X-(?:KEY|SESSION-KEY|STREAM-INF):/mi.test(manifest)) {
+        offerVerifiedVodFragment({ ...owner, key: key.href, manifest, expires: receivedAt + Math.min(seconds, 10) * 1000 });
+      }
+    }
     return valid;
   } catch {
     return false;

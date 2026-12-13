@@ -88,7 +88,7 @@ const server = http.createServer(async (req, res) => {
           file => "/api/source?url=" + encodeURIComponent(new URL(file, upstream).href)));
       }
       const headers = { "Content-Type": mime[extname(name)], "Accept-Ranges": "bytes" };
-      if (name.endsWith(".ts")) headers["Cache-Control"] = "public, max-age=60";
+      if (name.endsWith(".ts") || name.endsWith(".m3u8")) headers["Cache-Control"] = "public, max-age=60";
       const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
       const first = Number(range?.[1] || 0);
       const last = Math.min(Number(range?.[2] || data.length - 1), data.length - 1);
@@ -119,7 +119,7 @@ const server = http.createServer(async (req, res) => {
         if (name === "s0.ts") { await delay(1450); return res.destroy(); }
         if (name === "s1.ts") await delay(1181);
       }
-      if (name.endsWith(".ts")) fragments.push({ provider, name, range: req.headers.range || null });
+      if (name.endsWith(".ts") || name.endsWith(".m3u8")) fragments.push({ provider, name, range: req.headers.range || null });
       if (fault && name === "s0.ts" && ["cancel", "switch", "abort-primary"].includes(scenario)) {
         await delay(400);
         if (scenario === "abort-primary") return res.destroy();
@@ -365,6 +365,8 @@ try {
         if (scenario === "full-200" || scenario === "slow") {
           const first = fragments.filter(f => f.name === "s0.ts" && f.provider === "primary" && !f.range);
           assert.equal(first.length, 1, "verified first segment downloaded twice");
+          assert.equal(fragments.filter(f => f.provider === "primary" && f.name === "test.m3u8").length, 1,
+            "verified VOD playlist downloaded twice");
         }
         assert.deepEqual(errors, []);
         console.log(scenario, selected, "presented frames", samples);

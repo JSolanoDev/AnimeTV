@@ -313,6 +313,7 @@ try {
           const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
           for (const kind of ["seeking", "seeked", "error", "waiting", "playing", "abort"]) {
             v?.addEventListener(kind, () => {
+              if (kind === "seeking") window.lastObservedPosition = v.currentTime;
               void window.__recordMediaEvent(kind, v.currentTime, v.error?.code || 0,
                 v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0);
             }, true);
