@@ -22,6 +22,10 @@ if (!Number.isFinite(observeSeconds) || observeSeconds < 2 || observeSeconds > 3
 const failPrimary = process.env.BENCH_FAIL_PRIMARY === "1";
 const slowPrimary = process.env.BENCH_SLOW_PRIMARY === "1";
 const mobile = process.env.BENCH_MOBILE === "1";
+// Optional diagnostic. Only a slow-primary staging context can inject a
+// rejected continuation. Never convert an interrupted observation into a pass.
+const rejectContinuation = process.env.BENCH_REJECT_CONTINUATION === "1";
+if (rejectContinuation && (!slowPrimary || observeSeconds < 60)) throw new Error("Use sustained slow-primary staging");
 if (failPrimary && slowPrimary) throw new Error("Select only one primary-provider fault");
 if ((failPrimary || slowPrimary) && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
   throw new Error("Controlled provider failure requires isolated staging");
@@ -59,6 +63,15 @@ try {
         await new Promise(resolveDelay => setTimeout(resolveDelay, Math.max(0, 8460 - (performance.now() - started))));
         row.delayedPrimary.push({ status: response.status(), elapsedMs: Math.round(performance.now() - started) });
         try { await route.fulfill({ response }); } finally { await response.dispose(); }
+      });
+    }
+    if (rejectContinuation) {
+      row.injectedRejections = 0;
+      await ctx.route(origin + "/api/source?*", route => {
+        const offset = Number(/^bytes=(\d+)-$/.exec(route.request().headers().range || "")?.[1]);
+        if (!(offset >= 8814592 && offset < 20000000) || row.injectedRejections >= 2) return route.continue();
+        row.injectedRejections++;
+        return route.fulfill({ status: 502, headers: { "cache-control": "no-store" }, body: "" });
       });
     }
     if (process.env.BENCH_DIST) {
@@ -197,6 +210,14 @@ try {
       });
       row.validationMs = await page.evaluate(() => window.validation);
       phase = "observation";
+      if (observeSeconds > 10) {
+        await page.evaluate(() => {
+          const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
+          v?.addEventListener("timeupdate", () => {
+            if (v.currentTime > 0) window.lastObservedPosition = v.currentTime;
+          });
+        });
+      }
       const observation = await video.evaluate((v, seconds) => new Promise(resolveObservation => {
         const start = performance.now(), position = v.currentTime, before = window.stalls;
         let ticket;
@@ -244,6 +265,32 @@ try {
         canRetry: Boolean(document.querySelector("#videoFrame [data-retry-episode]")),
         backendState: window.zenkaiLastReadiness?.state || null
       })).catch(() => null);
+      if (observeSeconds > 10 && ["observation", "seek"].includes(phase) && row.failureDetail === "player-context-replaced") {
+        const began = Date.now();
+        const prior = await page.evaluate(() => window.lastObservedPosition ?? null).catch(() => null);
+        row.recovery = { prior, advanced: false };
+        try {
+          const replacement = page.frameLocator("#animePlayerFrame").locator("video").first();
+          const result = await replacement.evaluate(v => new Promise(resolve => {
+            let first = null;
+            const timer = setTimeout(() => resolve({ first, advanced: false }), 18000);
+            const next = (_, frame) => {
+              first ??= frame.mediaTime;
+              if (frame.mediaTime - first < 5) return v.requestVideoFrameCallback(next);
+              clearTimeout(timer);
+              resolve({ first, last: frame.mediaTime, advanced: true });
+            };
+            v.requestVideoFrameCallback(next);
+          }), undefined, { timeout: 25000 });
+          Object.assign(row.recovery, result);
+          row.recovery.provider = await page.evaluate(names => {
+            const src = getSelectedEpisodeSource(state.activeEpisode.episode);
+            const id = [src?.id, src?.provider, src?.label].join(" ").toLowerCase();
+            return names.find(name => id.includes(name)) || "unattributed";
+          }, providers);
+        } catch { row.recovery.incomplete = true; }
+        row.recovery.elapsedMs = Date.now() - began;
+      }
     }
     finally {
       row.resources = [];
