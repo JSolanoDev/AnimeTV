@@ -2271,7 +2271,7 @@
         || direct.username || direct.password || relay.origin !== location.origin
         || relay.pathname !== "/api/source" || relay.searchParams.get("url") !== direct.href) return;
     } catch { return; }
-    let used = false, returned = false, restore, deadline, seekDeadline;
+    let used = false, returned = false, restore, deadline, seekDeadline, metadataDeadline;
     let frameId, priorPts, lastAdvance = Date.now(), nudged = false, awaitingRelay = false;
     const canObserve = typeof video.requestVideoFrameCallback === "function";
     const resetClock = () => { priorPts = undefined; lastAdvance = Date.now(); };
@@ -2279,6 +2279,7 @@
     const cleanup = () => {
       cancelSeekCheck();
       awaitingRelay = false;
+      clearTimeout(metadataDeadline);
       clearTimeout(deadline);
       if (restore) video.removeEventListener("loadedmetadata", restore);
       video.removeEventListener("playing", cleanup);
@@ -2296,14 +2297,14 @@
       }
       frameId = video.requestVideoFrameCallback(presented);
     };
-    const retry = (event, backToDirect = false) => {
+    const retry = (event, backToDirect = false, pending = null) => {
       if ((backToDirect ? !used || returned || awaitingRelay : used) || art?.video !== video || playbackFailureReported || isCasting()
         || (event && ![2, 3, 4].includes(video.error?.code))) return false;
       used = true;
       returned = backToDirect;
       cancelSeekCheck();
-      const target = video.seeking || video.currentTime > 0 ? video.currentTime : Math.max(0, lastProgressPosition, startAt);
-      const rate = video.playbackRate;
+      const target = pending?.target ?? (video.seeking || video.currentTime > 0 ? video.currentTime : Math.max(0, lastProgressPosition, startAt));
+      const rate = pending?.rate ?? video.playbackRate;
       event?.stopImmediatePropagation();
       cancelScheduledRecovery();
       clearStartupWatchdog();
@@ -2330,7 +2331,20 @@
           playbackFailureReported = true;
           send("error", "direct-relay-timeout");
         }
-      }, 8000);
+      }, pending?.remaining ?? 8000);
+      // A relay can fail before loadedmetadata, leaving a reset clock and no
+      // running status loop. Reserve the remainder of the same 8s deadline
+      // for the already playing direct resource, retaining the original seek.
+      if (canObserve && !backToDirect && playbackHasStarted && target > 0) {
+        const expires = Date.now() + 8000;
+        metadataDeadline = setTimeout(() => {
+          const remaining = expires - Date.now();
+          if (remaining <= 0 || !awaitingRelay || video.readyState !== 0 || video.error
+            || !video.isConnected || art?.video !== video || isCasting() || document.hidden) return;
+          cleanup();
+          retry(null, true, { target, rate, remaining });
+        }, 4000);
+      }
       video.dataset.directRecovery = backToDirect ? "returned" : "relay";
       video.src = backToDirect ? direct.href : relay.href;
       return true;

@@ -428,4 +428,27 @@ test("direct playback needs advancing frames and has a single bounded return fro
   cleanups[0]();
   assert.equal(presented, null);
   assert.equal(ctx.checkDirectFrames, null);
+
+  // Metadata never arrives on the relay. Do not wait for a playing/status
+  // event, lose the intended seek target or extend the absolute deadline.
+  const timers = new Map();
+  ctx.setTimeout = (fn, ms) => { timers.set(ms, fn); return ms; };
+  ctx.clearTimeout = ms => timers.delete(ms);
+  ctx.installDirectMediaRecovery(v);
+  v.currentTime = 120;
+  ctx.retryDirectMedia();
+  assert.equal(v.src, relay);
+  v.currentTime = 0;
+  v.readyState = 0;
+  v.playbackRate = 1;
+  now += 4100;
+  timers.get(4000)();
+  assert.deepEqual([...timers.keys()], [3900]);
+  assert.equal(v.src, video);
+  v.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(v.currentTime, 120);
+  assert.equal(v.playbackRate, 1.25);
+  presented(0, { mediaTime: 120 }); presented(0, { mediaTime: 120.04 });
+  assert.equal(timers.size, 0);
+  cleanups[1]();
 });

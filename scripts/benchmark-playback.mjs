@@ -488,7 +488,10 @@ try {
       await checkDecodedSeeks(video, row.seeks);
       if (forceSeekFault || row.lifecycle?.some(e => e[1] === "direct-relay")) {
         phase = "relay recovery";
-        if (forceSeekFault && !await video.evaluate(v => window.originalVideo === v && v.dataset.directRecovery === "relay")) {
+        const returned = row.lifecycle.filter(e => e[1] === "relay-direct").length;
+        if (returned > 1) throw new Error("Repeated direct return");
+        if (forceSeekFault && !await video.evaluate((v, state) => window.originalVideo === v && v.dataset.directRecovery === state,
+          returned ? "returned" : "relay")) {
           throw new Error("Lost video ownership");
         }
         const transitions = row.lifecycle.filter(e => e[1] === "direct-relay");
