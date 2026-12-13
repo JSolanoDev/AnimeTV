@@ -30,6 +30,10 @@ const mobile = process.env.BENCH_MOBILE === "1";
 // rejected continuation. Never convert an interrupted observation into a pass.
 const rejectContinuation = process.env.BENCH_REJECT_CONTINUATION === "1";
 if (rejectContinuation && (!slowPrimary || observeSeconds < 60)) throw new Error("Use sustained slow-primary staging");
+const isolateContinuation = process.env.BENCH_NEON_CONTINUATION === "1";
+if (isolateContinuation && (!rejectContinuation || provider || observeSeconds < 120)) {
+  throw new Error("Use sustained rejected-continuation staging with normal provider fallback");
+}
 if (failPrimary && slowPrimary) throw new Error("Select only one primary-provider fault");
 if ((failPrimary || slowPrimary) && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
   throw new Error("Controlled provider failure requires isolated staging");
@@ -155,11 +159,19 @@ try {
         try { await route.fulfill({ response }); } finally { await response.dispose(); }
       });
     }
+    if (isolateContinuation) {
+      // Exercise the progressive path while retaining the delayed HLS backup.
+      // This fixture affects only this isolated test context.
+      row.neonContinuation = true;
+      await ctx.route(origin + "/api/animeyt/sources?*", route => route.fulfill({
+        status: 404, contentType: "application/json", body: JSON.stringify({ ok: false, sources: [] })
+      }));
+    }
     if (rejectContinuation) {
       row.injectedRejections = 0;
       await ctx.route(origin + "/api/source?*", route => {
         const offset = Number(/^bytes=(\d+)-$/.exec(route.request().headers().range || "")?.[1]);
-        if (!(offset >= 8814592 && offset < 20000000) || row.injectedRejections >= 2) return route.continue();
+        if (!(offset >= (isolateContinuation ? 8300000 : 8814592) && offset < 20000000) || row.injectedRejections >= 2) return route.continue();
         row.injectedRejections++;
         return route.fulfill({ status: 502, headers: { "cache-control": "no-store" }, body: "" });
       });
