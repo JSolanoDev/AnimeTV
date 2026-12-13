@@ -295,6 +295,68 @@ test("a coalesced lookup cannot replace verified media with a duplicate raw sour
   assert.equal(episode.sourceOptions[0], verified);
 });
 
+test("Archive discovery yields only to the same pending episode and keeps the language guard", async () => {
+  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const from = client.indexOf("const animeYTEpisodeCache =");
+  for (const [pendingKey, retry, expected] of [["series:1:SUB", false, 1], ["series:2:SUB", false, 0], ["series:1:SUB", true, 0]]) {
+    const show = { animeytSlug: "sample-series", animeytSeason: 1 };
+    const episode = { canonicalSeason: 1, canonicalEpisode: 1, providerAnimeSlug: "series",
+      sourceOptions: [], _failedSourceIds: new Set(retry ? ["failed"] : []) };
+    let language = "sub";
+    const waits = [];
+    const context = vm.createContext({ URL, Map, Date, console, location: { origin: "http://localhost:4191" },
+      isScraperEnabled: () => true, preferredWatchLanguageForEpisode: () => language,
+      getDetailSeasons: () => [{ season: 1, episodes: [episode] }], getCanonicalEpisodeNumber: ep => ep.canonicalEpisode,
+      playbackProviderIsCoolingDown: () => false, simpleHash: () => "sample",
+      _animeAv1EpisodeSourceInflight: new Map([[pendingKey, new Promise(() => {})]]),
+      getInventoryProviderEpisodeId: () => 1, wait: async ms => { waits.push(ms); language = "spanish"; },
+      fetchWithTimeout: async () => Response.json({ ok: true, sources: [{ provider: "Omega", videoUrl: video }] }) });
+    vm.runInContext(client.slice(from, client.indexOf("// AnimeNeon is queried first", from)), context);
+    await context.attachAnimeYTSources(show, episode);
+    assert.deepEqual(waits, expected ? [40] : []);
+    assert.equal(episode.sourceOptions.length, 1 - expected);
+  }
+});
+
+test("stuck direct seeks recover once, completed and stale seeks never replace playback", () => {
+  const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
+  const from = player.indexOf("function installDirectMediaRecovery(");
+  const relay = "https://test.invalid/api/source?url=" + encodeURIComponent(video);
+  const v = Object.assign(new EventTarget(), { currentTime: 45, playbackRate: 1.25, isConnected: true,
+    seeking: true, paused: false, dataset: {} });
+  const timers = new Map(), events = [], cleanups = [];
+  const noop = () => {};
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay),
+    art: { video: v }, playbackHasStarted: true, document: { hidden: false }, playbackFailureReported: false,
+    isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
+    clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
+    startPlayback: noop, armSeekRecoveryGrace: noop, send: event => events.push(event),
+    setTimeout: (fn, ms) => { timers.set(ms, fn); return ms; }, clearTimeout: ms => timers.delete(ms) });
+  vm.runInContext(player.slice(from, player.indexOf("function wireArtEvents(", from)), ctx);
+  ctx.installDirectMediaRecovery(v);
+  v.dispatchEvent(new Event("seeking"));
+  v.dispatchEvent(new Event("seeked"));
+  assert.equal(timers.size, 0);
+  v.dispatchEvent(new Event("seeking"));
+  v.currentTime = 35;
+  timers.get(2500)();
+  assert.deepEqual(events, []);
+  v.dispatchEvent(new Event("seeking"));
+  timers.get(2500)();
+  assert.equal(v.src, relay);
+  v.currentTime = 0;
+  v.playbackRate = 1;
+  v.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(v.currentTime, 35);
+  assert.equal(v.playbackRate, 1.25);
+  v.dispatchEvent(new Event("playing"));
+  v.dispatchEvent(new Event("seeking"));
+  assert.equal(timers.size, 0);
+  assert.deepEqual(events, ["recover"]);
+  cleanups[0]();
+  assert.equal(ctx.retryDirectMedia, null);
+});
+
 test("a recovered video clears its old error only when playback actually resumes", () => {
   const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
   const from = player.indexOf('art.on("video:playing", () => {');

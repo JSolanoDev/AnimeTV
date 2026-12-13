@@ -2270,8 +2270,10 @@
         || direct.username || direct.password || relay.origin !== location.origin
         || relay.pathname !== "/api/source" || relay.searchParams.get("url") !== direct.href) return;
     } catch { return; }
-    let used = false, restore, deadline;
+    let used = false, restore, deadline, seekDeadline;
+    const cancelSeekCheck = () => clearTimeout(seekDeadline);
     const cleanup = () => {
+      cancelSeekCheck();
       clearTimeout(deadline);
       if (restore) video.removeEventListener("loadedmetadata", restore);
       video.removeEventListener("playing", cleanup);
@@ -2280,7 +2282,8 @@
       if (used || art?.video !== video || playbackFailureReported || isCasting()
         || (event && ![2, 3, 4].includes(video.error?.code))) return false;
       used = true;
-      const target = video.currentTime || Math.max(0, lastProgressPosition, startAt);
+      cancelSeekCheck();
+      const target = video.seeking || video.currentTime > 0 ? video.currentTime : Math.max(0, lastProgressPosition, startAt);
       const rate = video.playbackRate;
       event?.stopImmediatePropagation();
       cancelScheduledRecovery();
@@ -2309,11 +2312,27 @@
       video.src = relay.href;
       return true;
     };
+    // Chrome may leave a range seek pending after 206 with no decoder
+    // error. Only intervene while that exact foreground seek is still stuck.
+    const checkSeek = () => {
+      cancelSeekCheck();
+      if (used || !playbackHasStarted || video.paused || document.hidden) return;
+      const target = video.currentTime;
+      seekDeadline = setTimeout(() => {
+        if (!video.isConnected || video.paused || video.ended || !video.seeking || document.hidden
+          || Math.abs(video.currentTime - target) > 0.1) return;
+        retry();
+      }, 2500);
+    };
+    video.addEventListener("seeking", checkSeek);
+    video.addEventListener("seeked", cancelSeekCheck);
     video.addEventListener("error", retry, true);
     video.dataset.directRecovery = "armed";
     retryDirectMedia = retry;
     playerCleanups.push(() => {
       cleanup();
+      video.removeEventListener("seeking", checkSeek);
+      video.removeEventListener("seeked", cancelSeekCheck);
       video.removeEventListener("error", retry, true);
       retryDirectMedia = null;
     });
@@ -2528,11 +2547,15 @@
   function verifiedFragmentLoader() {
     const Loader = window.Hls.DefaultConfig?.loader;
     if (!Loader || parent === window) return {};
-    return { fLoader: class extends Loader {
+    class VerifiedLoader extends Loader {
       load(context, config, callbacks) {
-        let data;
-        if (context.responseType === "arraybuffer" && !context.rangeEnd) {
-          try { data = parent.takeVerifiedVodFragment?.(window, context.url); }
+        let data, absolute;
+        const playlist = ["manifest", "level"].includes(context.type) && context.responseType === "text";
+        if ((playlist || context.responseType === "arraybuffer") && !context.rangeEnd && !context.rangeStart) {
+          try {
+            absolute = new URL(context.url, location.href).href;
+            data = parent.takeVerifiedVodFragment?.(window, absolute, playlist);
+          }
           catch { /* A cross-origin player has no handoff. */ }
         }
         if (!data) return super.load(context, config, callbacks);
@@ -2542,12 +2565,13 @@
         queueMicrotask(() => {
           if (!this.context || stats.aborted) return;
           stats.loading.first = stats.loading.end = performance.now();
-          stats.total = stats.loaded = data.byteLength;
+          stats.total = stats.loaded = playlist ? data.length : data.byteLength;
           stats.chunkCount = 1;
-          callbacks.onSuccess({ url: context.url, data, code: 200 }, stats, context, null);
+          callbacks.onSuccess({ url: absolute, data, code: 200 }, stats, context, null);
         });
       }
-    } };
+    }
+    return { fLoader: VerifiedLoader, pLoader: VerifiedLoader };
   }
 
   function loadHls(video, url) {
