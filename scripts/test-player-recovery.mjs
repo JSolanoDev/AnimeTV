@@ -26,7 +26,7 @@ function context(media = video()) {
   let id = 0;
   const sandbox = vm.createContext({
     art: { video: media }, hls: null, recoveryTimer: null, recoveryReloadCleanup: null,
-    playerCleanups: [], playbackHasStarted: true, startupTimer: null, recoveryCount: 0, seekRecoveryUntil: 0,
+    checkDirectFrames: null, playerCleanups: [], playbackHasStarted: true, startupTimer: null, recoveryCount: 0, seekRecoveryUntil: 0,
     document: { hidden: false }, elements: { error: { hidden: true } },
     Date: { now: () => 10000 },
     setTimeout(fn) { timers.set(++id, fn); return id; },

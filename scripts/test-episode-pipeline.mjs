@@ -3191,7 +3191,8 @@ test("11h. playback failure verifies and opens the backup without asking", () =>
     "function renderDirectVideoPlayer(",
     "function renderPlaybackError("
   );
-  assert.match(renderer, /findVerifiedAdFreeFallbackSource\(episode\)/);
+  assert.match(renderer, /findVerifiedAdFreeFallbackSource\(episode, options\.excludedMedia\)/);
+  assert.match(renderer, /!options\.excludedMedia\?\.has\(sourceDirectUrl\(verified\)\)/);
   assert.ok(renderer.indexOf("prepareReliablePlaybackSource(") < renderer.indexOf("await Promise.race([firstCandidateReady"));
   assert.match(renderer, /selectEpisodePlaybackSource\(episode, verifiedFallback\.id\)/);
   assert.match(renderer, /playActiveShow\(\{ allowSourceLookup: false, restart: true \}\)/);

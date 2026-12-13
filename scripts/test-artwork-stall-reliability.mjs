@@ -183,6 +183,7 @@ test("the actual error handler saves resume, cleans up once and leaves usable fa
       _disposeAdjacentWarmup: () => { calls.push("dispose"); if (brokenCleanup) throw new Error("cleanup"); },
       destroy: () => calls.push("destroy") };
     const c = vm.createContext({ player, episode, frame: {}, iframe: {}, selectedSource: source,
+      recoverySettings: null, sourceDirectUrl: () => "fixture.mp4",
       skipShow: show, playbackContext: null, streamType: "file", useApkPlayer: true, recoveringPlayback: false, _activeProgressPlayer: { player, episode },
       state: { activeShow: show, activeEpisode: { episode } },
       console: { error() {}, warn() {} }, getSelectedEpisodeSource: () => source,

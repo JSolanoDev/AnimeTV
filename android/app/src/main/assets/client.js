@@ -5125,7 +5125,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1055";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1056";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -21270,7 +21270,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     const owner = typeof state !== "undefined" && state.activeEpisode?.episode
       && /^#EXT-X-ENDLIST\s*$/m.test(manifest) && !/^#EXT-X-BYTERANGE/m.test(manifest)
       ? { show: state.activeShow, episode: state.activeEpisode.episode } : null;
-    let handoff, initPart, validated = false;
+    let handoff, continuation, initPart, validated = false;
     const probes = mediaUrls.map((mediaUrl, index) => probeMediaBytes(
       mediaUrl,
       referer,
@@ -21282,7 +21282,12 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       // media policy in probeMediaBytes still verifies every full fragment.
       {
         cacheCompleteSegment: index === 0, allowFullSegment: true,
-        onVerified: owner && index === 0 ? entry => { handoff = { ...owner, ...entry }; } : null,
+        // A no-Range continuation (UPN) can be a second complete fragment.
+        // probeMediaBytes excludes partial, private and stale responses.
+        onVerified: owner ? entry => {
+          if (index === 0) handoff = { ...owner, ...entry };
+          else continuation = { ...owner, ...entry };
+        } : null,
         encryptedSegment: /^#EXT-X-KEY:METHOD=AES-128[,\r\n]/m.test(manifest),
         retry: options.retry, priority: options.prefetchSegment ? "high" : "auto"
       }
@@ -21309,6 +21314,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     if (valid && handoff) {
       validated = true;
       offerVerifiedVodFragment(handoff);
+      if (continuation) offerVerifiedVodFragment(continuation);
       if (initPart) offerVerifiedVodFragment(initPart);
       const policy = response.headers.get("cache-control") || "";
       const seconds = Number(policy.match(/(?:^|,)\s*max-age=(\d+)\b/i)?.[1]) - Number(response.headers.get("age") || 0);
@@ -21489,8 +21495,9 @@ function verifyFallbackCandidate(episode, source, options = {}) {
   return verification;
 }
 
-async function findVerifiedAdFreeFallbackSource(episode = {}) {
-  const playbackSources = getEpisodePlaybackSources(episode);
+async function findVerifiedAdFreeFallbackSource(episode = {}, excludedMedia) {
+  const playbackSources = getEpisodePlaybackSources(episode)
+    .filter(source => !excludedMedia?.has(sourceDirectUrl(source)));
   const preferredIds = [
     episode._verifiedFallbackSourceId,
     ...(Array.isArray(episode._verifiedFallbackSourceIds) ? episode._verifiedFallbackSourceIds : []),
@@ -21721,6 +21728,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     }
     const previousSelection = getSelectedEpisodeSource(episode);
     const availableSources = getEpisodePlaybackSources(episode)
+      .filter(source => !options.excludedMedia?.has(sourceDirectUrl(source)))
       .filter((source) => !episode._failedSourceIds?.has(source.id))
       .filter(isAdFreeFallbackCandidate);
     const healthySources = availableSources.filter((source) => !hasRecentlyFailedPlaybackFamily(source));
@@ -21887,6 +21895,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       Math.max(0, deadlineAt - Date.now())
     );
     const hasReadyBackup = () => getEpisodePlaybackSources(episode).some((source) => (
+      !options.excludedMedia?.has(sourceDirectUrl(source)) &&
       !episode._failedSourceIds?.has(source.id)
       && isAdFreeFallbackCandidate(source)
       && isFastPreferredPlaybackSource(source)
@@ -21916,6 +21925,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       source.id, source.videoUrl, source.externalUrl, source.streamResolver?.endpoint, source.referer
     ]);
     const collectCandidates = () => getEpisodePlaybackSources(episode)
+      .filter(source => !options.excludedMedia?.has(sourceDirectUrl(source)))
       .filter((source) => (
         !primaryResult.completed
         || failedPrimaryRefresh
@@ -21978,6 +21988,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       && sources.some((source) => source.languageVersion === "spanish" && !hasRecentlyFailedPlaybackFamily(source));
     const findVerifiedSource = () => {
       const eligible = getEpisodePlaybackSources(episode).filter((source) => (
+        !options.excludedMedia?.has(sourceDirectUrl(source)) &&
         !episode._failedSourceIds?.has(source.id)
         && isAdFreeFallbackCandidate(source)
       ));
@@ -22520,7 +22531,12 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     );
     if (!isAdultShow) {
       recoveringPlayback = true;
-      const recovery = { show: skipShow, position: Number(player.currentTime) || lastPlaybackPosition,
+      // A refresh can reissue the same failed progressive media under a new ID.
+      // Keep exclusions local to this automatic handoff chain, never persist them.
+      const excludedMedia = new Set(recoverySettings?.excludedMedia);
+      const failedUrl = activeSource && sourceDirectUrl(activeSource);
+      if (failedUrl) excludedMedia.add(failedUrl);
+      const recovery = { show: skipShow, excludedMedia, position: Number(player.currentTime) || lastPlaybackPosition,
         volume: player.volume, muted: player.muted, rate: player.playbackRate, subtitles: player.subtitleVisibility };
       episode._playbackFallbackPromptActive = true;
       try { saveWatchProgress(player, episode, { force: true }); }
@@ -22551,6 +22567,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
       );
 
       const verifiedFallback = await findRuntimePlaybackFallback(skipShow, episode, activeSource, {
+        excludedMedia,
         isCurrent: () => (!playbackContext || isPlaybackAttemptCurrent(playbackContext, skipShow, episode))
           && state.activeShow === skipShow
           && (state.activeEpisode?.episode === episode
@@ -22579,7 +22596,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         // silently reuse that completed run and wait for a second user click.
         // A disrupted video can lose its clock before the error arrives.
         // Keep this handoff local to the same episode and backup attempt.
-        if (Number.isFinite(recovery.position) && recovery.position > 0) activeRecoveryPositions.set(episode, recovery);
+        activeRecoveryPositions.set(episode, recovery);
         try {
           await playActiveShow({ allowSourceLookup: false, restart: true });
         } finally {
@@ -22665,20 +22682,21 @@ async function findRuntimePlaybackFallback(show, episode, activeSource, options 
       refreshProviderKeys: playbackRecoveryProviderKeys(episode, activeSource)
     })).catch(() => null);
     const firstCandidateReady = Promise.resolve(episode._playbackFailureFastPromise || fallbackLookup).catch(() => null);
-    let verified = await prepareReliablePlaybackSource(show, episode, { timeoutMs: 2800 });
+    const verification = { timeoutMs: 2800, excludedMedia: options.excludedMedia };
+    let verified = await prepareReliablePlaybackSource(show, episode, verification);
     if (!isCurrent()) return null;
     if (!verified && !episode.playbackFailureFallbacksComplete) {
       await Promise.race([firstCandidateReady, wait(650)]);
       if (!isCurrent()) return null;
-      verified = await prepareReliablePlaybackSource(show, episode, { timeoutMs: 2800 });
+      verified = await prepareReliablePlaybackSource(show, episode, verification);
       if (!isCurrent()) return null;
     }
     if (!verified && !episode.playbackFailureFallbacksComplete) {
       await fallbackLookup;
       if (!isCurrent()) return null;
-      verified = await findVerifiedAdFreeFallbackSource(episode);
+      verified = await findVerifiedAdFreeFallbackSource(episode, options.excludedMedia);
     }
-    return isCurrent() ? verified : null;
+    return isCurrent() && verified && !options.excludedMedia?.has(sourceDirectUrl(verified)) ? verified : null;
   };
   try {
     return await Promise.race([
@@ -25071,7 +25089,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1055");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1056");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
