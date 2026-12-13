@@ -41,6 +41,7 @@
   let stallTimer = null;
   let recoveryTimer = null;
   let recoveryReloadCleanup = null;
+  let retryDirectMedia = null;
   let hlsRecoveryTimer = null;
   let recoveryCount = 0;
   let networkRecoveryCount = 0;
@@ -2256,11 +2257,74 @@
     });
   }
 
+  // Archive MP4s can return a valid 206 and still lose Chrome's demuxer
+  // on a second seek. Use the same validated file through the bounded relay
+  // once, without tearing down the iframe or starting another provider race.
+  function installDirectMediaRecovery(video) {
+    let relay, direct;
+    try {
+      direct = new URL(sourceUrl);
+      relay = new URL(castSourceUrl, location.origin);
+      if (direct.protocol !== "https:" || !/(^|\.)archive\.org$/i.test(direct.hostname)
+        || !/\.mp4$/i.test(direct.pathname) || direct.search || direct.hash || direct.port
+        || direct.username || direct.password || relay.origin !== location.origin
+        || relay.pathname !== "/api/source" || relay.searchParams.get("url") !== direct.href) return;
+    } catch { return; }
+    let used = false, restore, deadline;
+    const cleanup = () => {
+      clearTimeout(deadline);
+      if (restore) video.removeEventListener("loadedmetadata", restore);
+      video.removeEventListener("playing", cleanup);
+    };
+    const retry = event => {
+      if (used || art?.video !== video || playbackFailureReported || isCasting()
+        || (event && ![2, 3, 4].includes(video.error?.code))) return false;
+      used = true;
+      const target = video.currentTime || Math.max(0, lastProgressPosition, startAt);
+      const rate = video.playbackRate;
+      event?.stopImmediatePropagation();
+      cancelScheduledRecovery();
+      clearStartupWatchdog();
+      clearStallWatchdog();
+      showLoading();
+      send("recover", { reason: "direct-relay", ...getStatus() });
+      restore = () => {
+        if (art?.video !== video || video.error) return;
+        video.playbackRate = rate;
+        if (target > 0 && target < playableDuration(video)) {
+          armSeekRecoveryGrace();
+          video.currentTime = target;
+        }
+        startPlayback(video);
+      };
+      video.addEventListener("loadedmetadata", restore, { once: true });
+      video.addEventListener("playing", cleanup, { once: true });
+      deadline = setTimeout(() => {
+        cleanup();
+        if (art?.video === video && !video.error && !playbackFailureReported) {
+          send("error", "direct-relay-timeout");
+        }
+      }, 8000);
+      video.dataset.directRecovery = "relay";
+      video.src = relay.href;
+      return true;
+    };
+    video.addEventListener("error", retry, true);
+    video.dataset.directRecovery = "armed";
+    retryDirectMedia = retry;
+    playerCleanups.push(() => {
+      cleanup();
+      video.removeEventListener("error", retry, true);
+      retryDirectMedia = null;
+    });
+  }
+
   function wireArtEvents() {
     if (!art) return;
     const video = art.video;
     if (video) {
       video.preload = "auto";
+      installDirectMediaRecovery(video);
     }
 
     art.on("ready", () => {
@@ -2373,10 +2437,13 @@
       syncSkipSegments(position);
       send("time", getStatus());
     });
+    art.on("video:ratechange", () => send("time", getStatus()));
     art.on("video:volumechange", () => {
       send("volume", getStatus());
     });
     art.on("error", (error) => {
+      if (art?.video !== video) return;
+      if (retryDirectMedia?.()) return;
       console.error("[ZenkaiPlayer] ArtPlayer error", error);
       clearStartupWatchdog();
       showError("Video failed to load", "This stream could not be played. Try another source or retry this episode.");
@@ -2457,6 +2524,32 @@
     });
   }
 
+  // Use the normal hls.js loader for every miss, including byte ranges.
+  function verifiedFragmentLoader() {
+    const Loader = window.Hls.DefaultConfig?.loader;
+    if (!Loader || parent === window) return {};
+    return { fLoader: class extends Loader {
+      load(context, config, callbacks) {
+        let data;
+        if (context.responseType === "arraybuffer" && !context.rangeEnd) {
+          try { data = parent.takeVerifiedVodFragment?.(window, context.url); }
+          catch { /* A cross-origin player has no handoff. */ }
+        }
+        if (!data) return super.load(context, config, callbacks);
+        this.context = context;
+        const stats = this.stats;
+        stats.loading.start = performance.now();
+        queueMicrotask(() => {
+          if (!this.context || stats.aborted) return;
+          stats.loading.first = stats.loading.end = performance.now();
+          stats.total = stats.loaded = data.byteLength;
+          stats.chunkCount = 1;
+          callbacks.onSuccess({ url: context.url, data, code: 200 }, stats, context, null);
+        });
+      }
+    } };
+  }
+
   function loadHls(video, url) {
     destroyHls();
     if (!window.Hls || !window.Hls.isSupported()) {
@@ -2470,6 +2563,7 @@
     }
     const isAnimeAv1UpnStream = /animeav1\.uns\.bio/i.test(decodeURIComponent(String(url || "")));
     hls = new window.Hls({
+      ...verifiedFragmentLoader(),
       enableWorker: true,
       // These catalog streams are on-demand episodes. Normal buffering is more
       // reliable than low-latency live tuning when a segment arrives slowly.
@@ -2677,7 +2771,8 @@
       paused: video.paused,
       muted: video.muted,
       volume: video.volume,
-      rate: video.playbackRate
+      rate: video.playbackRate,
+      subtitles: art?.option?.subtitle?.url ? art.subtitle?.show : undefined
     };
   }
 
@@ -2829,6 +2924,9 @@
       armSeekRecoveryGrace();
       art.seek = Math.max(0, Number(value) || 0);
     }
+    if (command === "subtitleVisibility" && !forceSubtitles && art?.option?.subtitle?.url && art.subtitle) {
+      art.subtitle.show = Boolean(value);
+    }
     if (command === "speed") video.playbackRate = Number(value) || 1;
     if (command === "volume") video.volume = Math.max(0, Math.min(1, Number(value) || 0));
     if (command === "muted") video.muted = Boolean(value);
@@ -2917,6 +3015,7 @@
         hideLoading();
         return;
       }
+      if (retryDirectMedia?.()) return;
       cancelScheduledRecovery();
       showError("Stream is taking too long", "The server is buffering too slowly. Trying another verified source.");
       send("error", "startup-timeout");

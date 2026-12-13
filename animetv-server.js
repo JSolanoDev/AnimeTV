@@ -2435,17 +2435,37 @@ function sourcePlaylistIsReusable(text) {
   return sourcePlaylistIsVod(text) || sourcePlaylistIsMaster(text);
 }
 
+// Reuse a complete, public VOD playlist only within the origin's remaining
+// lifetime. Short-lived and signed paths keep the original conservative limit.
+function playlistReuseMs(snapshot, target) {
+  const { headers, body } = snapshot;
+  const policy = headers["cache-control"] || "";
+  if (snapshot.status !== 200 || !/^#EXTM3U\s/.test(body.trimStart())
+    || !sourcePlaylistIsReusable(body) || headers["set-cookie"] || headers["content-range"]
+    || /(?:private|no-cache|no-store)/i.test(policy) || /html/i.test(headers["content-type"] || "")) return 0;
+  const lifetime = policy.match(/(?:^|,)\s*max-age=(\d+)\b/i);
+  if (!lifetime) return SOURCE_PLAYLIST_MEMORY_TTL_MS;
+  const remaining = (Number(lifetime[1]) - Number(headers.age || 0)) * 1000;
+  if (!(remaining > 0)) return 0;
+  const reusable = /\bpublic\b/i.test(policy) && /^https:\/\//i.test(target)
+    && !/[?#]/.test(target) && !/\?|^#EXT-X-(?:KEY|SESSION-KEY|STREAM-INF):/mi.test(body)
+    && /#EXT-X-ENDLIST\s*$/i.test(body)
+    && /^#EXTINF:/m.test(body);
+  return Math.min(remaining, reusable ? 60000 : SOURCE_PLAYLIST_MEMORY_TTL_MS);
+}
+
 function sourcePlaylistResponse(snapshot) {
   return new Response(snapshot.body, {
     status: snapshot.status,
     statusText: snapshot.statusText,
-    headers: snapshot.headers
+    headers: { ...snapshot.headers, age: String((Number(snapshot.headers.age) || 0)
+      + Math.max(0, Math.floor((Date.now() - snapshot.ts) / 1000))) }
   });
 }
 
 async function fetchCoalescedSourcePlaylist(target, headers, cacheKey) {
   const cached = sourcePlaylistCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < SOURCE_PLAYLIST_MEMORY_TTL_MS) {
+  if (cached && Date.now() - cached.ts < cached.reuseMs) {
     return sourcePlaylistResponse(cached);
   }
   if (cached) sourcePlaylistCache.delete(cacheKey);
@@ -2454,7 +2474,8 @@ async function fetchCoalescedSourcePlaylist(target, headers, cacheKey) {
   if (!pending) {
     pending = (async () => {
       const snapshot = await fetchSourcePlaylistSnapshot(target, headers);
-      if (snapshot.status >= 200 && snapshot.status < 300 && sourcePlaylistIsReusable(snapshot.body)) {
+      snapshot.reuseMs = playlistReuseMs(snapshot, target);
+      if (snapshot.reuseMs > 0) {
         while (sourcePlaylistCache.size >= SOURCE_PLAYLIST_CACHE_MAX) {
           sourcePlaylistCache.delete(sourcePlaylistCache.keys().next().value);
         }
@@ -2880,6 +2901,12 @@ async function handleSourceProxy(request, url, response) {
         // The player immediately repeats the master request already made by its
         // health check. Reuse it briefly, well inside signed-source lifetimes.
         responseHeaders["Cache-Control"] = "public, max-age=30, s-maxage=300, stale-while-revalidate=600, stale-if-error=1800";
+      }
+      const upstreamPolicy = upstream.headers.get("cache-control") || "";
+      if (/private|no-cache|no-store/i.test(upstreamPolicy) || upstream.headers.has("set-cookie")) {
+        responseHeaders["Cache-Control"] = "private, no-store";
+      } else if (upstream.ok && upstream.headers.has("age")) {
+        responseHeaders.Age = upstream.headers.get("age");
       }
       responseHeaders["Content-Length"] = String(Buffer.byteLength(playlist));
       response.writeHead(upstream.status, responseHeaders);

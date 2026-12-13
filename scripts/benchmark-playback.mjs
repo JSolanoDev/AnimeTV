@@ -34,6 +34,15 @@ if (failPrimary && slowPrimary) throw new Error("Select only one primary-provide
 if ((failPrimary || slowPrimary) && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
   throw new Error("Controlled provider failure requires isolated staging");
 }
+const forceSeekFault = process.env.BENCH_SEEK_FAULT === "1";
+if (forceSeekFault && (provider !== "animeyt" || observeSeconds < 120 ||
+  origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev")) {
+  throw new Error("Seek fault requires sustained isolated AnimeYT on staging");
+}
+const disableCache = process.env.BENCH_DISABLE_CACHE === "1";
+if (disableCache && origin !== "https://zenkaitv-container-staging.juankisantiago.workers.dev") {
+  throw new Error("Cache-disabled trials require isolated staging");
+}
 const file = process.argv[2];
 if (!file) throw new Error("Supply a JSONL results file for this release");
 const completed = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
@@ -45,11 +54,71 @@ try {
     if (index >= Number(process.env.BENCH_LIMIT || cases.length)) break;
     if (completed.some(r => r.index === index && r.slug === slug && r.ep === ep)) continue;
     const ctx = await browser.newContext({
-      ...(failPrimary || (slowPrimary && !cachedDelay) ? { serviceWorkers: "block" } : {}),
+      ...(disableCache || process.env.BENCH_DIST || failPrimary || (slowPrimary && !cachedDelay) ? { serviceWorkers: "block" } : {}),
       ...(mobile ? { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } } : {})
     });
     const page = await ctx.newPage();
     const row = { index, slug, ep, utc: new Date().toISOString(), origin, isolatedProvider: provider || null, readiness: [], providers: [], media: [], errors: 0, seeks: [], playback: false };
+    if (disableCache) {
+      const network = await ctx.newCDPSession(page);
+      await network.send("Network.enable");
+      await network.send("Network.setCacheDisabled", { cacheDisabled: true });
+      row.cacheDisabled = true;
+    }
+    if (observeSeconds > 10) {
+      row.lifecycle = [];
+      await page.exposeFunction("__recordMediaEvent", (kind, time, code, buffered) => {
+        if (/^(?:playing|pause|waiting|stalled|seeking|seeked|error|emptied|abort|ended|replacement|direct-relay|direct-relay-timeout|playback-error|startup-timeout|hls-[a-z-]+|playback-stalled)$/.test(kind)
+          && [time, code, buffered].every(Number.isFinite) && row.lifecycle.length < 100) {
+          row.lifecycle.push([Date.now(), kind, time, code, buffered]);
+        }
+      });
+      const session = await ctx.newCDPSession(page);
+      await session.send("Media.enable");
+      session.on("Media.playerErrorsRaised", ({ errors }) => {
+        for (const e of errors) (row.decoderErrors ??= []).push([Date.now(), Number(e.code)]);
+      });
+      session.on("Media.playerEventsAdded", ({ events }) => {
+        for (const e of events) {
+          const code = e.value.match(/\b(?:PIPELINE_ERROR_[A-Z_]+|DEMUXER_ERROR_[A-Z_]+|MEDIA_ERR_[A-Z_]+|kWebMediaPlayerDestroyed|kPause|kSeek|kPlay)\b/)?.[0];
+          if (code) (row.decoderEvents ??= []).push([Date.now(), code]);
+        }
+      });
+      await ctx.addInitScript(() => {
+        if (window === top) {
+          window.addEventListener("message", ev => {
+            if (ev.source !== document.querySelector("#animePlayerFrame")?.contentWindow) return;
+            try {
+              const m = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+              if (m?.vcmd === "recover" && m.val?.reason === "direct-relay") {
+                void window.__recordMediaEvent("direct-relay", m.val.position, 0, 0);
+                const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
+                v?.requestVideoFrameCallback((_, frame) => { window.relayFirstFrame = frame.mediaTime; });
+              }
+              if (m?.vcmd === "error") void window.__recordMediaEvent(String(m.val).split(":")[0], 0, 0, 0);
+            } catch { /* Unrelated message. */ }
+          });
+          return;
+        }
+        if (!location.pathname.startsWith("/player/")) return;
+        for (const kind of ["playing","pause","waiting","stalled","seeking","seeked","error","emptied","abort","ended"]) {
+          document.addEventListener(kind, e => {
+            const v = e.target;
+            if (!(v instanceof HTMLVideoElement)) return;
+            void window.__recordMediaEvent(kind, v.currentTime, v.error?.code || 0,
+              v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0);
+          }, true);
+        }
+      });
+      page.on("framedetached", f => {
+        if (f.url().startsWith(origin + "/player/")) row.lifecycle.push([Date.now(), "replacement"]);
+      });
+      page.on("response", res => {
+        if (res.request().resourceType() !== "media") return;
+        (row.nativeMedia ??= []).push({ time: Date.now(), status: res.status(),
+          range: res.request().headers().range ?? null, contentRange: res.headers()["content-range"] ?? null });
+      });
+    }
     if (failPrimary) {
       row.injectedPrimaryFailures = 0;
       await ctx.route(origin + "/api/animeav1/sources?*", route => {
@@ -99,7 +168,7 @@ try {
       // Replace the changed client scripts in this context. All upstream calls, response
       // statuses, media bytes, CSP and player scripts come from the live site.
       const cdp = await ctx.newCDPSession(page);
-      const files = new Map(["/client.js", "/js/utils.js"].map(path => [path, fs.readFileSync(resolve(process.env.BENCH_DIST, "." + path)).toString("base64")]));
+      const files = new Map(["/client.js", "/js/utils.js", "/player/player.js"].map(path => [path, fs.readFileSync(resolve(process.env.BENCH_DIST, "." + path)).toString("base64")]));
       row.candidateFiles = [];
       await cdp.send("Fetch.enable", { patterns: [...files.keys()].map(path => ({ urlPattern: origin + path + "*", requestStage: "Response" })) });
       cdp.on("Fetch.requestPaused", async ev => {
@@ -232,8 +301,22 @@ try {
       row.validationMs = await page.evaluate(() => window.validation);
       phase = "observation";
       if (observeSeconds > 10) {
+        row.initialPlayer = await video.evaluate(v => {
+          const params = new URLSearchParams(location.search);
+          const src = new URL(params.get("src"), location.href);
+          const cast = new URL(params.get("castSrc"), location.href);
+          return { directRecovery: v.dataset.directRecovery, archive: /(^|\.)archive\.org$/i.test(src.hostname), same: cast.origin === location.origin,
+            proxy: cast.pathname === "/api/source", match: cast.searchParams.get("url") === src.href,
+            fromMedia: v.currentSrc === src.href, hook: typeof window.__recordMediaEvent };
+        });
         await page.evaluate(() => {
           const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
+          for (const kind of ["seeking", "seeked", "error", "waiting", "playing", "abort"]) {
+            v?.addEventListener(kind, () => {
+              void window.__recordMediaEvent(kind, v.currentTime, v.error?.code || 0,
+                v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0);
+            }, true);
+          }
           v?.addEventListener("timeupdate", () => {
             if (v.currentTime > 0) window.lastObservedPosition = v.currentTime;
           });
@@ -257,22 +340,34 @@ try {
       row.observation = observation;
       if (!observation.advanced) throw new Error("Observation did not advance");
       phase = "seek";
-      for (const key of ["ArrowRight", "ArrowLeft"]) {
-        const landed = await video.evaluate(async (v, key) => {
-          const target = Math.max(0, v.currentTime + (key === "ArrowRight" ? 10 : -10));
-          return new Promise(resolveSeek => {
-            let callback;
-            const timeout = setTimeout(() => { v.cancelVideoFrameCallback(callback); resolveSeek(false); }, 10000);
-            const next = (_, f) => {
-              if (!v.seeking && Math.abs(f.mediaTime - target) < 1.5) { clearTimeout(timeout); resolveSeek(true); }
-              else callback = v.requestVideoFrameCallback(next);
-            };
-            window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-            callback = v.requestVideoFrameCallback(next);
-          });
-        }, key);
-        row.seeks.push(landed);
-        if (!landed) throw new Error("Seek did not present a frame");
+      if (forceSeekFault) {
+        row.seekFault = await video.evaluate(v => {
+          if (v.dataset.directRecovery !== "armed") return "unavailable";
+          window.originalVideo = v;
+          v.addEventListener("seeking", function onForward() {
+            v.addEventListener("seeking", () => {
+              // Synthesize only the native decoder notification at the exact
+              // backward seek. The relay and subsequent frames remain real.
+              Object.defineProperty(v, "error", { configurable: true, value: { code: 3 } });
+              try { v.dispatchEvent(new Event("error")); } finally { delete v.error; }
+            }, { once: true });
+          }, { once: true });
+          return "armed";
+        });
+        if (row.seekFault !== "armed") throw new Error("Unexercised fault");
+      }
+      await checkDecodedSeeks(video, row.seeks);
+      if (forceSeekFault || row.lifecycle?.some(e => e[1] === "direct-relay")) {
+        phase = "relay recovery";
+        if (forceSeekFault && !await video.evaluate(v => window.originalVideo === v && v.dataset.directRecovery === "relay")) {
+          throw new Error("Lost video ownership");
+        }
+        const transitions = row.lifecycle.filter(e => e[1] === "direct-relay");
+        if (transitions.length !== 1) throw new Error("Unexpected retry count");
+        await observeRecovery(transitions[0][2]);
+        if (!row.recovery?.advanced || row.recovery.incomplete || row.recovery.seeks?.filter(Boolean).length !== 2) {
+          throw new Error("Recovery interrupted");
+        }
       }
       await video.evaluate(v => v.pause());
     } catch (e) {
@@ -287,33 +382,64 @@ try {
         backendState: window.zenkaiLastReadiness?.state || null
       })).catch(() => null);
       if (observeSeconds > 10 && ["observation", "seek"].includes(phase) && row.failureDetail === "player-context-replaced") {
-        const began = Date.now();
-        const prior = await page.evaluate(() => window.lastObservedPosition ?? null).catch(() => null);
-        row.recovery = { prior, advanced: false };
-        try {
-          const replacement = page.frameLocator("#animePlayerFrame").locator("video").first();
-          const result = await replacement.evaluate(v => new Promise(resolve => {
-            let first = null;
-            const timer = setTimeout(() => resolve({ first, advanced: false }), 18000);
-            const next = (_, frame) => {
-              first ??= frame.mediaTime;
-              if (frame.mediaTime - first < 5) return v.requestVideoFrameCallback(next);
-              clearTimeout(timer);
-              resolve({ first, last: frame.mediaTime, advanced: true });
-            };
-            v.requestVideoFrameCallback(next);
-          }), undefined, { timeout: 25000 });
-          Object.assign(row.recovery, result);
-          row.recovery.provider = await page.evaluate(names => {
-            const src = getSelectedEpisodeSource(state.activeEpisode.episode);
-            const id = [src?.id, src?.provider, src?.label].join(" ").toLowerCase();
-            return names.find(name => id.includes(name)) || "unattributed";
-          }, providers);
-        } catch { row.recovery.incomplete = true; }
-        row.recovery.elapsedMs = Date.now() - began;
+        await observeRecovery();
       }
     }
     finally {
+      await captureTrial();
+    }
+    async function checkDecodedSeeks(video, seeks) {
+      for (const key of ["ArrowRight", "ArrowLeft"]) {
+        const landed = await video.evaluate(async (v, key) => {
+          const target = Math.max(0, v.currentTime + (key === "ArrowRight" ? 10 : -10));
+          return new Promise(resolveSeek => {
+            let callback;
+            const timeout = setTimeout(() => { v.cancelVideoFrameCallback(callback); resolveSeek(false); }, 10000);
+            const next = (_, f) => {
+              if (!v.seeking && Math.abs(f.mediaTime - target) < 1.5) { clearTimeout(timeout); resolveSeek(true); }
+              else callback = v.requestVideoFrameCallback(next);
+            };
+            window.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+            callback = v.requestVideoFrameCallback(next);
+          });
+        }, key);
+        seeks.push(landed);
+        if (!landed) throw new Error("Seek did not present a frame");
+      }
+    }
+    async function observeRecovery(target) {
+      const began = Date.now();
+      const prior = target ?? await page.evaluate(() => window.lastObservedPosition ?? null).catch(() => null);
+      row.recovery = { prior, advanced: false };
+      try {
+        const replacement = page.frameLocator("#animePlayerFrame").locator("video").first();
+        const result = await replacement.evaluate(v => new Promise(resolve => {
+          let first = null;
+          const beganAt = performance.now();
+          const timer = setTimeout(() => resolve({ first, advanced: false }), 150000);
+          const next = (_, frame) => {
+            first ??= frame.mediaTime;
+            if (frame.mediaTime - first < 120 || performance.now() - beganAt < 120000) return v.requestVideoFrameCallback(next);
+            clearTimeout(timer);
+            resolve({ first, last: frame.mediaTime, advanced: true, ms: Math.round(performance.now() - beganAt) });
+          };
+          v.requestVideoFrameCallback(next);
+        }), undefined, { timeout: 25000 });
+        Object.assign(row.recovery, result);
+        row.recovery.provider = await page.evaluate(names => {
+          const src = getSelectedEpisodeSource(state.activeEpisode.episode);
+          const id = [src?.id, src?.provider, src?.label].join(" ").toLowerCase();
+          return names.find(name => id.includes(name)) || "unattributed";
+        }, providers);
+        if (target !== undefined) row.recovery.resumeFrame = await page.evaluate(() => window.relayFirstFrame);
+        const resume = target === undefined ? result.first : row.recovery.resumeFrame;
+        row.recovery.positionError = Number.isFinite(prior) && Number.isFinite(resume) ? Math.abs(prior - resume) : null;
+        row.recovery.seeks = [];
+        if (result.advanced) await checkDecodedSeeks(replacement, row.recovery.seeks);
+      } catch { row.recovery.incomplete = true; }
+      row.recovery.elapsedMs = Date.now() - began;
+    }
+    async function captureTrial() {
       row.resources = [];
       row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);
       try {

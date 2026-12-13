@@ -5125,7 +5125,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1054";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1055";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -15840,8 +15840,23 @@ function createApkPlayerController(iframe, options = {}) {
     postApkPlayerCommand(iframe, "hasNext", available);
   }
 
+  let disposed = false;
+  // A relay switch emits loadedmetadata again on the same video. Only the
+  // initial handshake owns defaults, never a later seek or recovery.
+  let settingsApplied = false;
+  function restorePlayerSettings() {
+    if (disposed || settingsApplied) return;
+    settingsApplied = true;
+    const settings = options.recovery;
+    controller.volume = settings?.volume ?? Number(state.uiPreferences.defaultVolume ?? 0.1);
+    if (!settings) return;
+    controller.playbackRate = settings.rate;
+    controller.muted = settings.muted;
+    if (typeof settings.subtitles === "boolean") postApkPlayerCommand(iframe, "subtitleVisibility", settings.subtitles);
+  }
+
   function onMessage(event) {
-    if (event.source !== iframe.contentWindow) return;
+    if (disposed || event.source !== iframe.contentWindow) return;
     let data = event.data;
     try {
       if (typeof data === "string") data = JSON.parse(data);
@@ -15879,6 +15894,10 @@ function createApkPlayerController(iframe, options = {}) {
       if (Number.isFinite(value.position)) controller._currentTime = value.position;
       if (Number.isFinite(value.duration)) controller.duration = value.duration;
       if (Number.isFinite(value.buffer)) controller.bufferedEnd = value.buffer;
+      if (Number.isFinite(value.volume)) controller._volume = value.volume;
+      if (Number.isFinite(value.rate)) controller._playbackRate = value.rate;
+      if (typeof value.muted === "boolean") controller._muted = value.muted;
+      if (typeof value.subtitles === "boolean") controller.subtitleVisibility = value.subtitles;
     }
     if (command === "ready" || command === "loadedmetadata") {
       emit("loadedmetadata");
@@ -15887,7 +15906,7 @@ function createApkPlayerController(iframe, options = {}) {
       postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
       postApkPlayerCommand(iframe, "quality", Number(state.uiPreferences.playerQuality || 0));
       postApkPlayerCommand(iframe, "audiolang", getLanguagePreferences().audio || "");
-      controller.volume = Number(state.uiPreferences.defaultVolume ?? 0.1);
+      restorePlayerSettings();
     } else if (command === "play") {
       controller.paused = false;
       emit("play");
@@ -15928,14 +15947,17 @@ function createApkPlayerController(iframe, options = {}) {
   }
 
   window.addEventListener("message", onMessage);
-  controller.destroy = () => window.removeEventListener("message", onMessage);
+  controller.destroy = () => {
+    disposed = true;
+    window.removeEventListener("message", onMessage);
+  };
   iframe.addEventListener("load", () => {
+    if (disposed) return;
     syncNextEpisodeState();
     postApkPlayerCommand(iframe, "segments", options.skipSegments?.() || {});
     postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
     postApkPlayerCommand(iframe, "quality", Number(state.uiPreferences.playerQuality || 0));
     postApkPlayerCommand(iframe, "audiolang", getLanguagePreferences().audio || "");
-    controller.volume = Number(state.uiPreferences.defaultVolume ?? 0.1);
   });
   return controller;
 }
@@ -20985,6 +21007,33 @@ async function fetchPlaybackProbe(target, init, timeoutMs, retry) {
   return fetchWithTimeout(target, init, remaining);
 }
 
+// A verified VOD segment may be handed to this episode's player once.
+// Never persist signed URLs or bytes, or reuse a partial, live or private response.
+const verifiedVodFragments = new Map();
+
+function offerVerifiedVodFragment(entry) {
+  if (!entry || entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode) return;
+  const { key } = entry;
+  verifiedVodFragments.delete(key);
+  if (verifiedVodFragments.size >= 2) verifiedVodFragments.delete(verifiedVodFragments.keys().next().value);
+  verifiedVodFragments.set(key, entry);
+  window.setTimeout(() => {
+    if (verifiedVodFragments.get(key) === entry) verifiedVodFragments.delete(key);
+  }, 10000);
+}
+
+function takeVerifiedVodFragment(owner, key) {
+  const entry = verifiedVodFragments.get(key);
+  if (!entry || !owner || document.getElementById("animePlayerFrame")?.contentWindow !== owner) return null;
+  verifiedVodFragments.delete(key);
+  if (entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode
+    || Date.now() >= entry.expires) return null;
+  const data = new Uint8Array(entry.size);
+  let offset = 0;
+  for (const chunk of entry.chunks) { data.set(chunk, offset); offset += chunk.byteLength; }
+  return data.buffer;
+}
+
 async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROBE_TIMEOUT_MS, cacheMode = "no-store", options = {}) {
   const target = proxiedStreamUrl(url, referer);
   if (!target) return false;
@@ -21070,6 +21119,14 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
     let receivedBytes = 0;
     const prefix = new Uint8Array(64);
     let prefixLength = 0;
+    const policy = response.headers.get("cache-control") || "";
+    const freshSeconds = Number(policy.match(/(?:^|,)\s*max-age=(\d+)/i)?.[1]) - Number(response.headers.get("age") || 0);
+    const collect = options.onVerified && cacheCompleteSegment && cacheMode === "default"
+      && response.status === 200 && !response.redirected && !encoded
+      && /\bpublic\b/i.test(policy) && !/no-store|no-cache|private/i.test(policy) && freshSeconds > 0
+      && new URL(target, location.origin).origin === location.origin
+      && new URL(target, location.origin).pathname === "/api/source";
+    const chunks = [];
     const readBody = async () => {
       while (true) {
         const { done, value } = await reader.read();
@@ -21081,6 +21138,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
           prefix.set(part, prefixLength);
           prefixLength += part.length;
         }
+        if (collect) chunks.push(value);
         receivedBytes += value.byteLength;
         if (receivedBytes > readLimit || (expectedBytes !== null && receivedBytes > expectedBytes)) return false;
       }
@@ -21107,6 +21165,11 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
         || (prefix[0] === 0xff && (prefix[1] & 0xf0) === 0xf0)
         || (prefix[0] === 0x0b && prefix[1] === 0x77);
       if (!isSegment && !(options.encryptedSegment && receivedBytes % 16 === 0)) return false;
+    }
+    if (collect && (options.encryptedSegment ? receivedBytes % 16 === 0 :
+      prefix[0] === 0x47 || /^(?:ftyp|styp|moof|sidx|mdat|emsg|free)$/.test(signature.slice(4, 8)))) {
+      options.onVerified({ chunks, size: receivedBytes, key: new URL(target, location.origin).href,
+        expires: bodyStartedAt + Math.min(10, freshSeconds) * 1000 });
     }
     if (!requiresSustainedProbe) return true;
     // Startup latency is already bounded by timeoutMs. Measure sustained media
@@ -21188,6 +21251,10 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     const mediaUrls = childLines
       .map((line) => manifestChildUrl(line, url))
       .filter((line, index, values) => line && values.indexOf(line) === index);
+    const owner = typeof state !== "undefined" && state.activeEpisode?.episode
+      && /^#EXT-X-ENDLIST\s*$/m.test(manifest) && !/^#EXT-X-BYTERANGE/m.test(manifest)
+      ? { show: state.activeShow, episode: state.activeEpisode.episode } : null;
+    let handoff;
     const probes = mediaUrls.map((mediaUrl, index) => probeMediaBytes(
       mediaUrl,
       referer,
@@ -21199,6 +21266,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       // media policy in probeMediaBytes still verifies every full fragment.
       {
         cacheCompleteSegment: index === 0, allowFullSegment: true,
+        onVerified: owner && index === 0 ? entry => { handoff = { ...owner, ...entry }; } : null,
         encryptedSegment: /^#EXT-X-KEY:METHOD=AES-128[,\r\n]/m.test(manifest),
         retry: options.retry, priority: options.prefetchSegment ? "high" : "auto"
       }
@@ -21217,7 +21285,9 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       }
     }
     const results = await Promise.all(probes);
-    return results.length > 0 && results.every(Boolean);
+    const valid = results.length > 0 && results.every(Boolean);
+    if (valid && handoff) offerVerifiedVodFragment(handoff);
+    return valid;
   } catch {
     return false;
   }
@@ -22298,8 +22368,11 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   const shell = frame.querySelector(".vidstream-player");
   setPlayerCinema(shell, true, { silent: true });
   const iframe = frame.querySelector("#animePlayerFrame");
+  const handoff = activeRecoveryPositions.get(episode);
+  const recoverySettings = handoff?.show === skipShow ? handoff : null;
   const player = useApkPlayer
     ? createApkPlayerController(iframe, {
+        recovery: recoverySettings,
         skipSegments: () => episodeSkipSegmentsPayload(skipShow, episode),
         onBack: exitPlayerToSources,
         hasNext: () => Boolean(getEpisodeNavigationTargets().next),
@@ -22333,7 +22406,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   if (iframe && player?.isApkPlayer) iframe._zenkaiPlayerController = player;
   if (player) player._mountedPlaybackSource = selectedSource;
   // Apply the saved default volume (factory default is 10% so it's not jarring)
-  if (player) {
+  if (player && !useApkPlayer) {
     const savedVol = Number(state.uiPreferences.defaultVolume ?? 0.1);
     player.volume = Math.min(1, Math.max(0, Number.isFinite(savedVol) ? savedVol : 0.1));
   }
@@ -22413,7 +22486,8 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     );
     if (!isAdultShow) {
       recoveringPlayback = true;
-      const resumePosition = Number(player?.currentTime) || lastPlaybackPosition;
+      const recovery = { show: skipShow, position: Number(player.currentTime) || lastPlaybackPosition,
+        volume: player.volume, muted: player.muted, rate: player.playbackRate, subtitles: player.subtitleVisibility };
       episode._playbackFallbackPromptActive = true;
       try { saveWatchProgress(player, episode, { force: true }); }
       catch { console.warn("[VideoPlayer] Could not save the recovery resume point"); }
@@ -22471,8 +22545,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         // silently reuse that completed run and wait for a second user click.
         // A disrupted video can lose its clock before the error arrives.
         // Keep this handoff local to the same episode and backup attempt.
-        const recovery = { show: skipShow, position: resumePosition };
-        if (Number.isFinite(resumePosition) && resumePosition > 0) activeRecoveryPositions.set(episode, recovery);
+        if (Number.isFinite(recovery.position) && recovery.position > 0) activeRecoveryPositions.set(episode, recovery);
         try {
           await playActiveShow({ allowSourceLookup: false, restart: true });
         } finally {
@@ -22512,6 +22585,11 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   // The embedded player receives its resume point in the URL.
   if (player && !useApkPlayer && resumeAt) {
     player.addEventListener("loadedmetadata", () => {
+      if (recoverySettings) {
+        player.volume = recoverySettings.volume;
+        player.muted = recoverySettings.muted;
+        player.playbackRate = recoverySettings.rate;
+      }
       if (resumeAt < (player.duration || resumeAt + 1) - 5) player.currentTime = resumeAt;
     }, { once: true });
   }
@@ -24959,7 +25037,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1054");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1055");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
