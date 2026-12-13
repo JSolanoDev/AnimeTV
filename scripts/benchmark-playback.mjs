@@ -21,6 +21,10 @@ const observeSeconds = Number(process.env.BENCH_OBSERVE_SECONDS || 2);
 if (!Number.isFinite(observeSeconds) || observeSeconds < 2 || observeSeconds > 360) throw new Error("Observation must be between 2 and 360 seconds");
 const failPrimary = process.env.BENCH_FAIL_PRIMARY === "1";
 const slowPrimary = process.env.BENCH_SLOW_PRIMARY === "1";
+const cachedDelay = process.env.BENCH_CACHED_DELAY === "1";
+if (cachedDelay && (!slowPrimary || process.env.BENCH_REJECT_CONTINUATION === "1" || process.env.BENCH_DIST)) {
+  throw new Error("Cache-on diagnostics require slow-primary staging without route interception");
+}
 const mobile = process.env.BENCH_MOBILE === "1";
 // Optional diagnostic. Only a slow-primary staging context can inject a
 // rejected continuation. Never convert an interrupted observation into a pass.
@@ -41,7 +45,7 @@ try {
     if (index >= Number(process.env.BENCH_LIMIT || cases.length)) break;
     if (completed.some(r => r.index === index && r.slug === slug && r.ep === ep)) continue;
     const ctx = await browser.newContext({
-      ...(failPrimary || slowPrimary ? { serviceWorkers: "block" } : {}),
+      ...(failPrimary || (slowPrimary && !cachedDelay) ? { serviceWorkers: "block" } : {}),
       ...(mobile ? { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } } : {})
     });
     const page = await ctx.newPage();
@@ -55,7 +59,24 @@ try {
       });
     }
     if (mobile) row.mobileViewport = true;
-    if (slowPrimary) {
+    if (cachedDelay) {
+      // Route interception disables HTTP caching. Delay delivery of the
+      // primary response in this test page only, leaving all media untouched.
+      row.cacheOnDelay = true;
+      await page.addInitScript(() => {
+        if (window !== top) return;
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = async (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : input, location.href);
+          if (url.origin !== location.origin || url.pathname !== "/api/animeav1/sources") return nativeFetch(input, init);
+          const started = performance.now();
+          const res = await nativeFetch(input, init);
+          await new Promise(done => setTimeout(done, Math.max(0, 8460 - (performance.now() - started))));
+          (init?.signal ?? input?.signal)?.throwIfAborted();
+          return res;
+        };
+      });
+    } else if (slowPrimary) {
       row.delayedPrimary = [];
       await ctx.route(origin + "/api/animeav1/sources?*", async route => {
         const started = performance.now();
@@ -320,7 +341,7 @@ try {
           }
         }
       } catch { row.traceIncomplete = true; }
-      if (slowPrimary) await ctx.unrouteAll({ behavior: "wait" });
+      if (slowPrimary && !cachedDelay) await ctx.unrouteAll({ behavior: "wait" });
       await ctx.close();
     }
     row.click = click;
