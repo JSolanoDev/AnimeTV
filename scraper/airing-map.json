@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-12T21:55:09.222Z",
+  "generatedAt": "2026-12-13T18:20:36.973Z",
   "count": 6693,
   "entries": {
     "animeav1-one-piece": {
@@ -238478,8 +238478,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797178800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797783600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-12-06T17:03:52.627Z"
@@ -238490,8 +238490,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797174000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797778800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-12-06T16:13:16.587Z"
@@ -238502,8 +238502,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797173100000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797777900000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 184034,
@@ -238537,8 +238537,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797172200000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797777000000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-12-06T14:59:25.746Z"
@@ -238561,8 +238561,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797165000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797769800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-12-06T14:16:04.951Z"
@@ -238573,8 +238573,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797170400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1797775200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-12-06T15:00:19.678Z"
@@ -242233,8 +242233,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797171300000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797776100000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [
         {
           "anilistId": 223,
@@ -242367,8 +242367,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797172200000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1797777000000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 9,
       "lastEpisodeAt": "2026-12-06T14:54:27.504Z"

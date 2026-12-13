@@ -2528,8 +2528,8 @@
       "score": 81,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dragon-ball-super-beerus",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-12T21:13:46.977072+00:00",
       "episodes": [
         {
@@ -2843,16 +2843,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "lastEpisodeAt": "2026-12-06T16:09:47.038Z",
-      "latestAiredEp": 9
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "lastEpisodeAt": "2026-12-13T16:20:33.389Z",
+      "latestAiredEp": 10,
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku",
@@ -2877,8 +2879,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-12T21:13:46.978218+00:00",
       "episodes": [
         {
@@ -3192,16 +3194,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "lastEpisodeAt": "2026-12-13T15:20:33.389Z",
+      "latestAiredEp": 10,
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-diamond-no-ace-act-ii-second-season-part-2",
@@ -3224,8 +3228,8 @@
       "score": 80,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/diamond-no-ace-act-ii-second-season-part-2",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-12T21:13:46.979293+00:00",
       "episodes": [
         {
@@ -3539,16 +3543,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "lastEpisodeAt": "2026-12-13T09:20:33.390Z",
+      "latestAiredEp": 10,
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2",
@@ -3571,8 +3577,8 @@
       "score": 75,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/yozakura-san-chi-no-daisakusen-2nd-season-part-2",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-12T21:13:46.980366+00:00",
       "episodes": [
         {
@@ -3886,16 +3892,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "lastEpisodeAt": "2026-12-13T09:20:33.390Z",
+      "latestAiredEp": 10,
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-kyoufu-collector",
@@ -11964,8 +11972,8 @@
       "score": 83,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/ao-no-hako-season-2",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-12T21:13:52.342922+00:00",
       "episodes": [
         {
@@ -12023,16 +12031,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "lastEpisodeAt": "2026-12-13T09:20:33.390Z",
+      "latestAiredEp": 10,
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-ao-ashi-season-2",
@@ -12055,8 +12065,8 @@
       "score": 83,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/ao-ashi-season-2",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:13:52.343992+00:00",
       "episodes": [
         {
@@ -12115,16 +12125,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "lastEpisodeAt": "2026-11-29T09:56:42.567Z",
-      "latestAiredEp": 9
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "lastEpisodeAt": "2026-12-13T09:20:33.390Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-azur-lane-bisoku-zenshin-ni",
@@ -51016,8 +51028,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dark-summoner-to-dekiteiru",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:14:40.876156+00:00",
       "episodes": [],
       "seasons": [],
@@ -51036,16 +51048,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-12-06T17:09:47.038Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T17:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-dogulwang",
@@ -90762,8 +90776,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/hotel-inhumans-2nd-season",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:15:30.096421+00:00",
       "episodes": [
         {
@@ -90822,16 +90836,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-12-06T17:51:47.038Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T15:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-hanaori-san-wa-tensei-shitemo-kenka-ga-shitai",
@@ -114108,8 +114124,8 @@
       "score": 64,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kanata-kara",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:16:00.559247+00:00",
       "episodes": [
         {
@@ -114168,16 +114184,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-12-06T16:09:47.038Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T16:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-kashita-maryoku-wa-revo-barai-de-kyousei-choushuu",
@@ -145390,8 +145408,8 @@
       "score": 66,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/mahou-shoujo-ikusei-keikaku-restart",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 10,
+      "episode": 10,
       "lastScrapedAt": "2026-12-12T21:16:41.981224+00:00",
       "episodes": [
         {
@@ -145449,16 +145467,18 @@
         6,
         7,
         8,
-        9
+        9,
+        10
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 10,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-12-01T14:34:12.872Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 10,
+      "lastEpisodeAt": "2026-12-13T13:20:33.390Z",
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-mouse-cursor-de-genjitsu-wo-sousa-dekiru-you-ni-natta-node-onna-no-ko-wo-ippai-click-shimaasu",
@@ -145529,8 +145549,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:16:41.984387+00:00",
       "episodes": [
         {
@@ -145589,16 +145609,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T14:20:33.390Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-marronnier-oukoku-no-shichinin-no-kishi",
@@ -172284,8 +172306,8 @@
       "score": 66,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/ojisan-wa-kawaii-mono-ga-osuki",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:17:16.031441+00:00",
       "episodes": [
         {
@@ -172344,16 +172366,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T14:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-otome-game-sekai-wa-mob-ni-kibishii-sekai-desu-2",
@@ -220650,8 +220674,8 @@
       "score": 63,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tank-chair",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:18:18.431966+00:00",
       "episodes": [
         {
@@ -220710,16 +220734,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T15:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu",
@@ -221147,8 +221173,8 @@
       "score": 69,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tensei-kizoku-kantei-skill-de-nariagaru-3rd-season",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-12T21:18:18.437614+00:00",
       "episodes": [
         {
@@ -221208,16 +221234,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-06T15:09:47.038Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-13T15:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-tempal-item-no-chikara",
@@ -221240,8 +221268,8 @@
       "score": 72,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tempal-item-no-chikara",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-12T21:18:18.438625+00:00",
       "episodes": [
         {
@@ -221301,16 +221329,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-13T15:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-the-ribbon-hero",
@@ -245785,8 +245815,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/yowaki-max-reijou-nanoni-ratsuwan-konyakusha-sama-no-kake-ni-notte-shimatta",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-12T21:18:51.470143+00:00",
       "episodes": [
         {
@@ -245845,16 +245875,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-12T21:21:08.417Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-29T15:31:35.711Z"
+      "sourceInventoryCheckedAt": "2026-12-13T18:20:33.424Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-13T15:20:33.389Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-yasei-no-last-boss-ga-arawareta-2nd-season",
