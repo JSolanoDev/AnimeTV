@@ -2347,6 +2347,7 @@
       }
       video.dataset.directRecovery = backToDirect ? "returned" : "relay";
       video.src = backToDirect ? direct.href : relay.href;
+      primeProgressivePosition(video, target);
       return true;
     };
     // Chrome may leave a range seek pending after 206 with no decoder
@@ -2419,11 +2420,20 @@
     });
   }
 
+  // Set the default start position before the demuxer presents frame zero.
+  // loadedmetadata still validates the target against the replacement duration.
+  function primeProgressivePosition(video, target) {
+    if (target > 0 && video.readyState === 0) {
+      try { video.currentTime = target; } catch { /* metadata fallback below */ }
+    }
+  }
+
   function wireArtEvents() {
     if (!art) return;
     const video = art.video;
     if (video) {
       video.preload = "auto";
+      if (!sourceIsHls) primeProgressivePosition(video, startAt);
       installDirectMediaRecovery(video);
     }
 
@@ -2440,9 +2450,10 @@
 
     let initialMetadata = true;
     art.on("video:loadedmetadata", () => {
-      if (initialMetadata && !hls && startAt > 0 && startAt < playableDuration(video)) {
+      if (initialMetadata && !hls && startAt > 0) {
+        const target = startAt < playableDuration(video) ? startAt : 0;
         armSeekRecoveryGrace();
-        video.currentTime = startAt;
+        if (!video.seeking || Math.abs(video.currentTime - target) > 0.01) video.currentTime = target;
       }
       initialMetadata = false;
       send("loadedmetadata", getStatus());
