@@ -1984,3 +1984,35 @@ test("a late provider miss cannot overwrite refreshed AnimeAV1 sources at the or
   assert.equal((await request()).data, good);
   assert.equal(pending.length, 2);
 });
+
+test("complete public UPN continuation is consumed once by its owner and never when private", async () => {
+  for (const policy of ["public, max-age=15", "private, max-age=15", "no-store"]) {
+    const owner = {};
+    const context = vm.createContext({
+      Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
+      state: { activeShow: {}, activeEpisode: { episode: {} } },
+      document: { getElementById: () => ({ contentWindow: owner }) },
+      location: { origin: "https://app.test", href: "https://app.test/" },
+      window: { setTimeout: (fn, t) => setTimeout(fn, t).unref(), clearTimeout },
+      FALLBACK_PROBE_TIMEOUT_MS: 1500,
+      proxiedStreamUrl: u => "/api/source?url=" + encodeURIComponent(u),
+      originalStreamUrlFromProxy: u => u,
+      fetchWithTimeout: async (url, init) => {
+        if (url.includes("show.m3u8")) return new Response("#EXTM3U\n#EXTINF:4,\nhttps://cdn.test/seg-1.woff2\n#EXTINF:4,\nhttps://cdn.test/seg-2.woff2\n#EXT-X-ENDLIST");
+        assert.equal(init.headers.Range, undefined);
+        const data = new Uint8Array(81920);
+        data[0] = 0x47;
+        return new Response(data, { headers: { "Content-Type": "video/mp2t", "Cache-Control": policy } });
+      }
+    });
+    vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), context);
+    assert.equal(await context.probeHlsManifest("https://cdn.test/show.m3u8", "https://animeav1.uns.bio", 0,
+      { cacheMode: "default", timeoutMs: 1500 }), true);
+    for (const i of [1,2]) {
+      const url = "https://app.test" + context.proxiedStreamUrl("https://cdn.test/seg-" + i + ".woff2");
+      assert.equal(context.takeVerifiedVodFragment({}, url), null);
+      assert.equal(context.takeVerifiedVodFragment(owner, url)?.byteLength, policy.startsWith("public") ? 81920 : undefined);
+      assert.equal(context.takeVerifiedVodFragment(owner, url), null);
+    }
+  }
+});

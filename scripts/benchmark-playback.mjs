@@ -79,6 +79,119 @@ try {
       });
       const session = await ctx.newCDPSession(page);
       await session.send("Media.enable");
+      // Numeric samples only. Never retain URLs, frame pixels or raw CDP messages.
+      row.frameSamples = [];
+      row.pendingRanges = [];
+      await session.send("Network.enable");
+      const active = new Map();
+      row.mediaTransfers = [];
+      session.on("Network.requestWillBeSent", e => {
+        if (e.type !== "Media") return;
+        const range = e.request.headers.Range || e.request.headers.range;
+        const item = { at: Date.now(), offset: Number(/^bytes=(\d+)-/.exec(range)?.[1] || 0), bytes: 0, samples: [] };
+        active.set(e.requestId, item);
+        row.mediaTransfers.push(item);
+      });
+      session.on("Network.dataReceived", e => {
+        const item = active.get(e.requestId);
+        if (!item) return;
+        item.bytes += e.dataLength;
+        const now = Date.now();
+        if (now - (item.samples.at(-1)?.[0] || 0) > 950) item.samples.push([now, item.bytes]);
+      });
+      for (const kind of ["loadingFinished","loadingFailed"]) session.on("Network." + kind, e => {
+        const item = active.get(e.requestId);
+        if (item) { item.end = Date.now(); item.result = kind; active.delete(e.requestId); }
+      });
+      // Inspect only the existing small verification probe. Never retain MP4 bytes.
+      page.on("response", async response => {
+        if (provider !== "animeyt" || row.syncSamples || response.status() !== 206 ||
+          !/^bytes 0-65535\//.test(response.headers()["content-range"])) return;
+        try {
+          const bytes = await response.body();
+          const box = bytes.indexOf("stss");
+          if (box < 4 || box + 12 > bytes.length) return;
+          const count = bytes.readUInt32BE(box + 8);
+          if (!count || bytes.readUInt32BE(box - 4) !== 16 + 4 * count) return;
+          const n = Math.min(count, Math.floor((bytes.length - box - 12) / 4), 150);
+          row.syncSamples = Array.from({length: n}, (_, i) => bytes.readUInt32BE(box + 12 + 4 * i));
+        } catch { /* Browser may have evicted the probe. */ }
+      });
+      const network = new Map();
+      page.on("request", req => {
+        if (req.resourceType() !== "media") return;
+        const range = req.headers().range;
+        const span = { start: Date.now(), range: /^bytes=\d+-\d*$/.test(range) ? range : null };
+        network.set(req, span);
+        row.pendingRanges.push(span);
+      });
+      for (const event of ["requestfailed", "requestfinished"]) page.on(event, req => {
+        const span = network.get(req);
+        if (!span) return;
+        span.end = Date.now();
+        span.failed = event === "requestfailed";
+        network.delete(req);
+      });
+      session.on("Media.playerPropertiesChanged", ({ properties }) => {
+        for (const { name, value } of properties) {
+          if (/^k(?:VideoDecoderName|AudioDecoderName|IsPlatformVideoDecoder|FrameRate|KeyFrameDistance|VideoPlaybackRoughness|PipelineState)$/.test(name)
+            && /^[\w. -]{1,60}$/.test(value)) (row.decoderState ??= []).push([Date.now(), name, value]);
+        }
+      });
+      row.handoffs = [];
+      await page.exposeFunction("__recordGap", data => {
+        if (Array.isArray(data) && data.length === 4 && data.every(Number.isFinite)) {
+          row.handoffs.push({ at: data[0], interruptionMs: data[1], previous: data[2], resumed: data[3] });
+        }
+      });
+      await page.exposeFunction("__recordFrames", sample => {
+        if (Array.isArray(sample) && sample.length === 15 && sample.every(Number.isFinite)
+          && row.frameSamples.length < 5000) row.frameSamples.push(sample);
+      });
+      await ctx.addInitScript(() => {
+        if (!location.pathname.startsWith("/player/")) return;
+        const owner = performance.timeOrigin;
+        let current, lastFrame = 0, pts = -1, count = 0, lastSample = 0;
+        const record = reason => {
+          const v = current;
+          if (!v) return;
+          const q = v.getVideoPlaybackQuality();
+          let start = -1, end = -1;
+          for (let i = 0; i < v.buffered.length; i++) {
+            if (v.currentTime >= v.buffered.start(i) && v.currentTime <= v.buffered.end(i)) {
+              start = v.buffered.start(i); end = v.buffered.end(i); break;
+            }
+          }
+          lastSample = Date.now();
+          void window.__recordFrames([lastSample, owner, reason, v.currentTime, pts, lastFrame, count, q.totalVideoFrames,
+            q.droppedVideoFrames, start, end, v.readyState, v.networkState, Number(v.seeking), Number(v.isConnected)]);
+        };
+        const watch = e => {
+          const v = e.target;
+          if (!(v instanceof HTMLVideoElement)) return;
+          if (current !== v) {
+            current = v;
+            const next = (now, frame) => {
+              if (current !== v) return;
+              const gap = Date.now() - lastFrame;
+              const prior = parent.__lastPresentation;
+              lastFrame = Date.now(); pts = frame.mediaTime; count++;
+              if (parent.document.querySelector("#animePlayerFrame")?.contentWindow === window && v.isConnected) {
+                if (prior && (prior.owner !== owner || prior.src !== v.dataset.directRecovery)) {
+                  void window.__recordGap([lastFrame, lastFrame - prior.at, prior.pts, pts]);
+                }
+                parent.__lastPresentation = { at: lastFrame, owner, pts, src: v.dataset.directRecovery };
+              }
+              if (gap > 250 || lastFrame - lastSample >= 1000) record(0);
+              v.requestVideoFrameCallback(next);
+            };
+            v.requestVideoFrameCallback(next);
+          }
+          record(["loadstart","seeking","seeked","error","waiting","playing","emptied","stalled"].indexOf(e.type) + 1);
+        };
+        for (const kind of ["loadstart","seeking","seeked","error","waiting","playing","emptied","stalled"]) document.addEventListener(kind, watch, true);
+        setInterval(() => { if (Date.now() - lastSample >= 950) record(9); }, 1000);
+      });
       session.on("Media.playerErrorsRaised", ({ errors }) => {
         for (const e of errors) (row.decoderErrors ??= []).push([Date.now(), Number(e.code)]);
       });
@@ -98,6 +211,9 @@ try {
                 void window.__recordMediaEvent("direct-relay", m.val.position, 0, 0);
                 const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
                 v?.requestVideoFrameCallback((_, frame) => { window.relayFirstFrame = frame.mediaTime; });
+              }
+              if (m?.vcmd === "recover" && ["frame-resync","relay-direct"].includes(m.val?.reason)) {
+                void window.__recordMediaEvent(m.val.reason, m.val.position, 0, 0);
               }
               if (m?.vcmd === "error") void window.__recordMediaEvent(String(m.val).split(":")[0], 0, 0, 0);
             } catch { /* Unrelated message. */ }
@@ -424,6 +540,10 @@ try {
       const began = Date.now();
       const prior = target ?? await page.evaluate(() => window.lastObservedPosition ?? null).catch(() => null);
       row.recovery = { prior, advanced: false };
+      if (target !== undefined) {
+        const first = await page.evaluate(() => window.relayFirstFrame);
+        if (Number.isFinite(first)) Object.assign(row.recovery, { resumeFrame: first, positionError: Math.abs(prior - first) });
+      }
       try {
         const replacement = page.frameLocator("#animePlayerFrame").locator("video").first();
         const result = await replacement.evaluate(v => new Promise(resolve => {

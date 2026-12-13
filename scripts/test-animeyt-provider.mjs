@@ -385,3 +385,47 @@ test("an identical previously verified mirror adopts AnimeYT priority without lo
   assert.equal(episode.sourceOptions[0].verifiedAt, 12345);
   assert.equal(classification.isAnimeYTSource(episode.sourceOptions[0]), true);
 });
+
+test("direct playback needs advancing frames and has a single bounded return from a starved relay", () => {
+  const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
+  const from = player.indexOf("function installDirectMediaRecovery(");
+  const relay = "https://test.invalid/api/source?url=" + encodeURIComponent(video);
+  let now = 1000, presented, deadline;
+  const v = Object.assign(new EventTarget(), { currentTime: 120, playbackRate: 1.25, isConnected: true,
+    seeking: false, paused: false, dataset: {}, readyState: 4,
+    requestVideoFrameCallback(fn) { presented = fn; return 1; }, cancelVideoFrameCallback() { presented = null; } });
+  const events = [], cleanups = [];
+  const noop = () => {};
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay),
+    art: { video: v }, playbackHasStarted: true, document: new EventTarget(), playbackFailureReported: false,
+    isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
+    clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
+    startPlayback: noop, armSeekRecoveryGrace: noop, send: (_, data) => events.push(data.reason),
+    Date: { now: () => now }, bufferedAhead: () => 100, PLAYBACK_STALL_DEADLINE_MS: 5500,
+    reportPlaybackStall: () => events.push("fallback"),
+    setTimeout: (fn, ms) => { if (ms === 8000) deadline = fn; return ms; },
+    clearTimeout: ms => { if (ms === 8000) deadline = null; } });
+  vm.runInContext(player.slice(from, player.indexOf("function wireArtEvents(", from)), ctx);
+  ctx.installDirectMediaRecovery(v);
+  presented(0, { mediaTime: 120 });
+  now += 3100; v.currentTime += 3;
+  ctx.checkDirectFrames(v);
+  assert.equal(v.currentTime, 123.05);
+  now += 5600; ctx.checkDirectFrames(v);
+  assert.equal(v.src, relay);
+  v.dispatchEvent(new Event("loadedmetadata"));
+  v.dispatchEvent(new Event("playing"));
+  presented(0, { mediaTime: 123 }); presented(0, { mediaTime: 123 });
+  assert.ok(deadline);
+  presented(0, { mediaTime: 123.1 });
+  assert.equal(deadline, null);
+  v.readyState = 2;
+  now += 3100; ctx.checkDirectFrames(v);
+  assert.equal(v.src, video);
+  presented(0, { mediaTime: 123.1 }); presented(0, { mediaTime: 123.2 });
+  now += 5600; ctx.checkDirectFrames(v);
+  assert.deepEqual(events, ["frame-resync","direct-relay","relay-direct","fallback"]);
+  cleanups[0]();
+  assert.equal(presented, null);
+  assert.equal(ctx.checkDirectFrames, null);
+});
