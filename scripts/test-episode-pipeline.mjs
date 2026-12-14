@@ -989,7 +989,7 @@ test("audit: an old autoplay rejection cannot mute or resume a replacement playe
   let rejectPlay;
   let calls = 0;
   const oldVideo = { muted: false, play: () => { calls++; return new Promise((_resolve, reject) => { rejectPlay = reject; }); } };
-  const sandbox = vm.createContext({ art: { video: oldVideo } });
+  const sandbox = vm.createContext({ art: { video: oldVideo }, playGeneration: 0 });
   vm.runInContext(section(playerSource, "  function startPlayback(", "  function loadHls("), sandbox);
   sandbox.startPlayback(oldVideo);
   sandbox.art = { video: {} };
@@ -997,6 +997,20 @@ test("audit: an old autoplay rejection cannot mute or resume a replacement playe
   await new Promise(setImmediate);
   assert.equal(calls, 1);
   assert.equal(oldVideo.muted, false);
+});
+
+test("stale play promise on a reused video cannot mute the new resource", async () => {
+  let rejectOld, calls = 0;
+  const video = { muted: false, play: () => ++calls === 1
+    ? new Promise((_, reject) => { rejectOld = reject; }) : Promise.resolve() };
+  const sandbox = vm.createContext({ art: { video }, playGeneration: 0 });
+  vm.runInContext(section(playerSource, "  function startPlayback(", "  function loadHls("), sandbox);
+  sandbox.startPlayback(video);
+  sandbox.startPlayback(video);
+  rejectOld({ name: "NotAllowedError" });
+  await new Promise(setImmediate);
+  assert.equal(calls, 2);
+  assert.equal(video.muted, false);
 });
 
 test("audit: next-episode probes wait for buffer and stop after a navigation", async () => {
@@ -1057,7 +1071,7 @@ test("audit: player retries release observers/listeners and preserve page contro
     removeEventListener(name, fn) { listeners.get(name)?.delete(fn); }
   };
   const sandbox = vm.createContext({
-    playerCleanups: cleanups, art: null, hlsRecoveryTimer: null, sheet: null, hlsLevels: [],
+    playerCleanups: cleanups, playGeneration: 0, art: null, hlsRecoveryTimer: null, sheet: null, hlsLevels: [],
     ResizeObserver: class { constructor() { observers++; } observe() {} disconnect() { disconnected++; } },
     syncPictureInsets() {},
     window: { ...target, screen: { orientation: target }, clearTimeout() {} },
