@@ -204,6 +204,36 @@ try {
       });
       await ctx.addInitScript(() => {
         if (window === top) {
+          // A detached player may lose its last protocol message. Measure the
+          // replacement on the surviving document as well, without URLs.
+          window.presentationGaps = [];
+          const watched = new WeakSet();
+          let sequence = 0, last, pending;
+          const active = () => document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
+          setInterval(() => {
+            const v = active();
+            if (!v?.requestVideoFrameCallback || watched.has(v)) return;
+            watched.add(v);
+            const owner = ++sequence;
+            let generation = 0;
+            v.addEventListener("loadstart", () => generation++);
+            const measure = (_, frame) => {
+              if (!v.isConnected || v !== active()) return;
+              const at = Date.now(), pts = frame.mediaTime;
+              if (last && (last.owner !== owner || last.generation !== generation)) {
+                pending = { owner, generation, at, previous: last.pts, first: pts, gapMs: at - last.at };
+                window.presentationGaps.push(pending);
+              }
+              if (pending && Number(v.ownerDocument.defaultView.getComputedStyle(v).opacity) > 0) {
+                pending.visiblePts = pts;
+                pending.visibleMs = pending.gapMs + at - pending.at;
+                pending = null;
+              }
+              last = { owner, generation, at, pts };
+              v.requestVideoFrameCallback(measure);
+            };
+            v.requestVideoFrameCallback(measure);
+          }, 50);
           window.addEventListener("message", ev => {
             if (ev.source !== document.querySelector("#animePlayerFrame")?.contentWindow) return;
             try {
@@ -580,6 +610,7 @@ try {
       row.resources = [];
       row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);
       try {
+        if (row.handoffs) row.presentationGaps = await page.evaluate(() => window.presentationGaps ?? []);
         row.browserReadiness = await page.evaluate(() => window.zenkaiLastReadiness || null);
         row.coolingProviders = await page.evaluate(names =>
           typeof playbackProviderIsCoolingDown === "function" ? names.filter(name => playbackProviderIsCoolingDown(name)) : null, providers);

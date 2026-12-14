@@ -2971,6 +2971,41 @@ test("11c10. late primary verification preserves the first mounted working sourc
   assert.equal(selections, 0);
 });
 
+test("replacement restores explicit subtitle visibility and playback settings only once for its owner", () => {
+  for (const subtitles of [false, true, undefined]) {
+    const sent = [];
+    let receive;
+    const contentWindow = {};
+    const sandbox = vm.createContext({
+      Event,
+      document: { createDocumentFragment: () => new EventTarget() },
+      state: { uiPreferences: {} },
+      window: { addEventListener: (_, fn) => { receive = fn; }, removeEventListener() {} },
+      getLanguagePreferences: () => ({}), playerFitScaleValue: () => 1,
+      postApkPlayerCommand: (_, key, value) => {
+        if (["volume", "muted", "speed", "subtitleVisibility"].includes(key)) sent.push([key, value]);
+      }
+    });
+    vm.runInContext(section(clientSource, "function createApkPlayerController(", "function postApkPlayerCommand("), sandbox);
+    const recovery = { volume: 0.37, muted: true, rate: 1.25, subtitles };
+    const controller = sandbox.createApkPlayerController({ contentWindow, addEventListener() {} }, { recovery });
+    const post = (vcmd, val, source = contentWindow) => receive({ source, data: { vcmd, val } });
+    post("loadedmetadata", {}, {});
+    assert.deepEqual(sent, []);
+    post("loadedmetadata", {});
+    post("ready", {});
+    post("loadedmetadata", {});
+    const expected = [["volume", 0.37], ["speed", 1.25], ["muted", true]];
+    if (subtitles !== undefined) expected.push(["subtitleVisibility", subtitles]);
+    assert.deepEqual(sent, expected);
+    post("time", { position: 196, subtitles });
+    controller.destroy();
+    post("time", { position: 0, subtitles: !subtitles });
+    assert.equal(controller.currentTime, 196);
+    assert.equal(controller.subtitleVisibility, subtitles);
+  }
+});
+
 test("11c11. iframe media-error state is exposed before recovery and cleared on playback", () => {
   const listeners = new Map();
   const contentWindow = {};
