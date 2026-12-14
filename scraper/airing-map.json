@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T21:11:28.327Z",
+  "generatedAt": "2026-12-14T08:12:48.111Z",
   "count": 6692,
   "entries": {
     "animeav1-one-piece": {
@@ -100846,7 +100846,7 @@
       "lastEpisodeAt": "2026-12-12T12:54:35.987Z"
     },
     "animeav1-kyoufu-collector": {
-      "anilistId": null,
+      "anilistId": 203473,
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
