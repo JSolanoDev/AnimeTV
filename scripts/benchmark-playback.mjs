@@ -92,6 +92,21 @@ try {
         active.set(e.requestId, item);
         row.mediaTransfers.push(item);
       });
+      session.on("Network.responseReceived", e => {
+        const item = active.get(e.requestId);
+        if (!item) return;
+        const res = e.response, location = new URL(res.url);
+        const headers = Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k.toLowerCase(), v]));
+        const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(headers["content-range"] || "");
+        Object.assign(item, {
+          route: location.origin === origin && location.pathname === "/api/source" ? "relay" : "direct",
+          headersMs: Date.now() - item.at, status: res.status,
+          range: range ? range.slice(1).map(Number) : null,
+          reused: res.connectionReused, cache: Boolean(res.fromDiskCache || res.fromServiceWorker),
+          gatewayMs: Number(headers["server-timing"]?.match(/gateway;dur=(\d+)/)?.[1]) || null,
+          strongTag: /^"[^"]+"$/.test(headers.etag || "")
+        });
+      });
       session.on("Network.dataReceived", e => {
         const item = active.get(e.requestId);
         if (!item) return;
