@@ -386,7 +386,7 @@ test("an identical previously verified mirror adopts AnimeYT priority without lo
   assert.equal(classification.isAnimeYTSource(episode.sourceOptions[0]), true);
 });
 
-test("direct playback needs advancing frames and has a single bounded return from a starved relay", () => {
+test("direct playback needs advancing frames and has a single bounded reconnect on a starved relay", () => {
   const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
   const from = player.indexOf("function installDirectMediaRecovery(");
   const relay = "https://test.invalid/api/source?url=" + encodeURIComponent(video);
@@ -421,10 +421,10 @@ test("direct playback needs advancing frames and has a single bounded return fro
   assert.equal(deadline, null);
   v.readyState = 2;
   now += 3100; ctx.checkDirectFrames(v);
-  assert.equal(v.src, video);
+  assert.equal(v.src, relay);
   presented(0, { mediaTime: 123.1 }); presented(0, { mediaTime: 123.2 });
   now += 5600; ctx.checkDirectFrames(v);
-  assert.deepEqual(events, ["frame-resync","direct-relay","relay-direct","fallback"]);
+  assert.deepEqual(events, ["frame-resync","direct-relay","relay-reconnect","fallback"]);
   cleanups[0]();
   assert.equal(presented, null);
   assert.equal(ctx.checkDirectFrames, null);

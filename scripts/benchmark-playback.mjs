@@ -169,6 +169,7 @@ try {
         const watch = e => {
           const v = e.target;
           if (!(v instanceof HTMLVideoElement)) return;
+          if (e.type === "loadstart") v.__loadCount = (v.__loadCount || 0) + 1;
           if (current !== v) {
             current = v;
             const next = (now, frame) => {
@@ -177,10 +178,10 @@ try {
               const prior = parent.__lastPresentation;
               lastFrame = Date.now(); pts = frame.mediaTime; count++;
               if (parent.document.querySelector("#animePlayerFrame")?.contentWindow === window && v.isConnected) {
-                if (prior && (prior.owner !== owner || prior.src !== v.dataset.directRecovery)) {
+                if (prior && (prior.owner !== owner || prior.src !== v.dataset.directRecovery || prior.loads !== v.__loadCount)) {
                   void window.__recordGap([lastFrame, lastFrame - prior.at, prior.pts, pts]);
                 }
-                parent.__lastPresentation = { at: lastFrame, owner, pts, src: v.dataset.directRecovery };
+                parent.__lastPresentation = { at: lastFrame, owner, pts, src: v.dataset.directRecovery, loads: v.__loadCount };
               }
               if (gap > 250 || lastFrame - lastSample >= 1000) record(0);
               v.requestVideoFrameCallback(next);
@@ -212,7 +213,7 @@ try {
                 const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
                 v?.requestVideoFrameCallback((_, frame) => { window.relayFirstFrame = frame.mediaTime; });
               }
-              if (m?.vcmd === "recover" && ["frame-resync","relay-direct"].includes(m.val?.reason)) {
+              if (m?.vcmd === "recover" && ["frame-resync","relay-direct","relay-reconnect"].includes(m.val?.reason)) {
                 void window.__recordMediaEvent(m.val.reason, m.val.position, 0, 0);
               }
               if (m?.vcmd === "error") void window.__recordMediaEvent(String(m.val).split(":")[0], 0, 0, 0);

@@ -22,6 +22,7 @@ const fragments = [];
 const faultCases = ["mp4-start", "mp4-30", "mp4-60", "mp4-90", "mp4-chain"];
 let faultAt = 0, livePosition = 0, invalidReads = 0;
 const full = process.env.RECOVERY_FULL === "1";
+const resumes = process.env.RECOVERY_RESUMES === "1";
 const extended = process.env.RECOVERY_EXTENDED === "1" || faultCases.includes(process.env.RECOVERY_CASE);
 // Exercise the live browser, controller and player using only a neutral local video.
 function readinessFixture(kind) {
@@ -153,13 +154,41 @@ try {
   const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
   const ff = args => execFileSync(ffmpeg, ["-loglevel", "error", ...args], { cwd: media });
   ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", ...(full ? ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-c:a","aac"] : []),
-    "-t", full ? "1820" : extended ? "410" : "32", "-c:v", "libx264",
+    "-t", full ? "1820" : extended || resumes ? "410" : "32", "-c:v", "libx264",
     "-preset", "ultrafast", ...(full ? ["-crf","33"] : []), "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "test.mp4"]);
   ff(["-i", "test.mp4", "-c", "copy", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename", "s%d.ts", "test.m3u8"]);
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   const origin = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch({ channel: "chrome" });
-  for (scenario of full ? ["episode"] : extended ? faultCases : ["slow", "slow-cold", "late-primary-abort", "first-fails", "wrong-range", "full-200", "truncated",
+  if (resumes) {
+    const ctx = await browser.newContext({ serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    const times = [];
+    await page.addInitScript(() => {
+      document.addEventListener("loadstart", e => {
+        if (!(e.target instanceof HTMLVideoElement)) return;
+        const v = e.target;
+        const sample = (_, f) => {
+          const data = [f.mediaTime, v.currentTime, v.seeking, v.readyState, Number(getComputedStyle(v).opacity)];
+          window.firstFrame ??= data;
+          if (data[4] > 0) window.firstVisible = data;
+          else v.requestVideoFrameCallback(sample);
+        };
+        v.requestVideoFrameCallback(sample);
+      }, true);
+    });
+    for (const target of [196,91,30.73,195.99,120.08,91,196,30.75,195.93,90.93]) {
+      const src = "/api/source?url=" + encodeURIComponent("https://media.fixture.invalid/third/test.mp4");
+      await page.goto(origin + "/player/player.html?" + new URLSearchParams({ src, start: target, type: "file" }), {waitUntil:"domcontentloaded"});
+      await page.waitForFunction(() => window.firstVisible, null, { timeout: 12000 });
+      const [result, visible] = await page.evaluate(() => [window.firstFrame, window.firstVisible]);
+      console.log(JSON.stringify({ target, result, visible }));
+      times.push(Math.abs(target - result[0]), Math.abs(target - visible[0]));
+    }
+    await ctx.close();
+    assert.ok(times.every(t => t < 0.5));
+  }
+  for (scenario of resumes ? [] : full ? ["episode"] : extended ? faultCases : ["slow", "slow-cold", "late-primary-abort", "first-fails", "wrong-range", "full-200", "truncated",
     "abort-primary", "switch", "cancel", "all-fail", "adult-detail", "adult-mobile",
     "ready-controller", "ready-four-launch-failures", "ready-crash", "ready-port-delay", "ready-retry-ui", "ready-near-deadline", "ready-switch", "ready-stale", "ready-concurrent"]) {
     if (process.env.RECOVERY_CASE && process.env.RECOVERY_CASE !== scenario) continue;
@@ -324,7 +353,12 @@ try {
             let due = 120, target, last = start, pts = -1, count = 0, maxGap = 0;
             return new Promise((done, reject) => {
               const timer = setInterval(() => {
-                if (performance.now() - last > 8000 || performance.now() - start > 1900000) reject(Error("Decoded frame timeout at " + pts));
+                if (performance.now() - last > 8000 || performance.now() - start > 1900000) {
+                  clearInterval(timer);
+                  reject(Error("Decoded frame timeout " + JSON.stringify({ name, pts, current: v.currentTime,
+                    paused: v.paused, hidden: document.hidden, ready: v.readyState, seeking: v.seeking,
+                    count, target, code: v.error?.code, frames: v.getVideoPlaybackQuality().totalVideoFrames })));
+                }
               }, 500);
               v.addEventListener("ended", () => {
                 clearInterval(timer);
@@ -466,12 +500,16 @@ try {
           selected: document.querySelector("#videoFrame")?.dataset.playbackSourceId,
           failures: [...(state.activeEpisode?.episode?._failedSourceIds || [])]
         })).catch(() => ({}));
-        console.error(scenario, { errors, fragments, diagnostic });
+        console.error(scenario, profile, error.name, error.message.replace(/https?:\S+/g, "[URL]").slice(0, 350),
+          { errors, fragments: fragments.slice(-4), diagnostic });
         throw error;
       } finally { await ctx.close(); }
     };
     if (full) {
-      const attempts = await Promise.allSettled(["AnimeYT","AnimeNeon","AnimeAV1","TioAnime"].map(runCase));
+      const profiles = ["AnimeYT","AnimeNeon","AnimeAV1","TioAnime"];
+      const only = process.env.RECOVERY_PROFILE;
+      if (only) assert.ok(profiles.includes(only));
+      const attempts = await Promise.allSettled((only ? [only] : profiles).map(runCase));
       for (const a of attempts) if (a.status === "rejected") console.error(a.reason);
       assert.ok(attempts.every(a => a.status === "fulfilled"));
     } else if (scenario === "ready-concurrent") await Promise.all([runCase(), runCase()]);

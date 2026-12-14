@@ -2271,7 +2271,7 @@
         || direct.username || direct.password || relay.origin !== location.origin
         || relay.pathname !== "/api/source" || relay.searchParams.get("url") !== direct.href) return;
     } catch { return; }
-    let used = false, returned = false, restore, deadline, seekDeadline, metadataDeadline;
+    let used = false, retried = false, restore, deadline, seekDeadline, metadataDeadline;
     let frameId, priorPts, lastAdvance = Date.now(), nudged = false, awaitingRelay = false;
     const canObserve = typeof video.requestVideoFrameCallback === "function";
     const resetClock = () => { priorPts = undefined; lastAdvance = Date.now(); };
@@ -2297,11 +2297,15 @@
       }
       frameId = video.requestVideoFrameCallback(presented);
     };
-    const retry = (event, backToDirect = false, pending = null) => {
-      if ((backToDirect ? !used || returned || awaitingRelay : used) || art?.video !== video || playbackFailureReported || isCasting()
+    const retry = (event, secondAttempt = false, pending = null) => {
+      if ((secondAttempt ? !used || retried || awaitingRelay : used) || art?.video !== video || playbackFailureReported || isCasting()
         || (event && ![2, 3, 4].includes(video.error?.code))) return false;
       used = true;
-      returned = backToDirect;
+      retried = secondAttempt;
+      // Only try direct again if the relay never supplied metadata. After
+      // successful relay playback reconnect there, since the original range
+      // reader already failed and returning to it can reproduce code 9.
+      const backToDirect = Boolean(pending);
       cancelSeekCheck();
       const target = pending?.target ?? (video.seeking || video.currentTime > 0 ? video.currentTime : Math.max(0, lastProgressPosition, startAt));
       const rate = pending?.rate ?? video.playbackRate;
@@ -2310,7 +2314,7 @@
       clearStartupWatchdog();
       clearStallWatchdog();
       showLoading();
-      send("recover", { reason: backToDirect ? "relay-direct" : "direct-relay", ...getStatus() });
+      send("recover", { reason: backToDirect ? "relay-direct" : retried ? "relay-reconnect" : "direct-relay", ...getStatus() });
       restore = () => {
         if (art?.video !== video || video.error) return;
         video.playbackRate = rate;
@@ -2335,7 +2339,7 @@
       // A relay can fail before loadedmetadata, leaving a reset clock and no
       // running status loop. Reserve the remainder of the same 8s deadline
       // for the already playing direct resource, retaining the original seek.
-      if (canObserve && !backToDirect && playbackHasStarted && target > 0) {
+      if (canObserve && !retried && playbackHasStarted && target > 0) {
         const expires = Date.now() + 8000;
         metadataDeadline = setTimeout(() => {
           const remaining = expires - Date.now();
@@ -2384,8 +2388,8 @@
         if (stalled < 3000) return false;
         // Progressive TimeRanges can be byte-based estimates. HAVE_CURRENT_DATA
         // with no next frame on a slow relay is not proof of decoder failure.
-        // Return to the exact original direct resource once, never ping-pong.
-        if (used && !returned && video.readyState <= 2 && retry(null, true)) return true;
+        // Reconnect once to the validated relay with the original target.
+        if (used && !retried && video.readyState <= 2 && retry(null, true)) return true;
         // Flush a wedged decoder once in place, only in a contiguous buffer.
         // No new player, URL, reload or extra fragment probe.
         if (!nudged && bufferedAhead(video) > 2 && video.readyState >= 3) {
@@ -2428,11 +2432,42 @@
     }
   }
 
+  function protectResumePreview(video) {
+    if (sourceIsHls || startAt <= 0 || !video.requestVideoFrameCallback) return;
+    // Chromium can submit an initial zero-PTS preview while seeking. Keep
+    // the loading surface above it until the actual seek has decoded.
+    const opacity = video.style.opacity;
+    let ticket, active = true;
+    video.style.opacity = "0";
+    const release = () => {
+      if (!active) return;
+      active = false;
+      clearTimeout(timeout);
+      video.cancelVideoFrameCallback(ticket);
+      video.style.opacity = opacity;
+      if (art?.video === video && !video.error && video.readyState >= 2) hideLoading();
+    };
+    const next = (_, frame) => {
+      if (!active || art?.video !== video) return;
+      const target = startAt < playableDuration(video) ? startAt : 0;
+      if (!video.seeking && frame.width && Math.abs(frame.mediaTime - video.currentTime) < 0.5
+        && frame.mediaTime >= target - 0.5) release();
+      else {
+        if (!video.error) showLoading();
+        ticket = video.requestVideoFrameCallback(next);
+      }
+    };
+    const timeout = setTimeout(release, 8000);
+    ticket = video.requestVideoFrameCallback(next);
+    playerCleanups.push(release);
+  }
+
   function wireArtEvents() {
     if (!art) return;
     const video = art.video;
     if (video) {
       video.preload = "auto";
+      protectResumePreview(video);
       if (!sourceIsHls) primeProgressivePosition(video, startAt);
       installDirectMediaRecovery(video);
     }
