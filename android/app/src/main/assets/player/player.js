@@ -2275,7 +2275,12 @@
     let frameId, priorPts, lastAdvance = Date.now(), nudged = false, awaitingRelay = false;
     const canObserve = typeof video.requestVideoFrameCallback === "function";
     const resetClock = () => { priorPts = undefined; lastAdvance = Date.now(); };
+    let relaySeekedAt = null;
     const cancelSeekCheck = () => clearTimeout(seekDeadline);
+    const finishSeek = () => {
+      cancelSeekCheck();
+      if (awaitingRelay) relaySeekedAt = Date.now();
+    };
     const cleanup = () => {
       cancelSeekCheck();
       awaitingRelay = false;
@@ -2327,14 +2332,30 @@
       video.addEventListener("loadedmetadata", restore, { once: true });
       resetClock();
       awaitingRelay = true;
+      relaySeekedAt = null;
       if (!canObserve) video.addEventListener("playing", cleanup, { once: true });
-      deadline = setTimeout(() => {
+      const expire = () => {
+        if (!awaitingRelay) return;
         cleanup();
         if (art?.video === video && !video.error && !playbackFailureReported && !video.ended
           && !document.hidden && !isCasting() && (!video.paused || video.readyState < 1)) {
           playbackFailureReported = true;
           send("error", "direct-relay-timeout");
         }
+      };
+      deadline = setTimeout(() => {
+        // A completed seek can race the deadline by less than one frame.
+        // Keep the network deadline. Only a ready, newly landed relay gets
+        // one short presentation window to prove two advancing frames.
+        const elapsed = relaySeekedAt === null ? Infinity : Date.now() - relaySeekedAt;
+        if (canObserve && !pending && awaitingRelay && elapsed >= 0 && elapsed < 200
+          && art?.video === video && video.isConnected && !video.error && !video.ended
+          && !video.seeking && !video.paused && !document.hidden && !isCasting()
+          && !playbackFailureReported && video.readyState >= 3 && Math.abs(video.currentTime - target) < 0.5) {
+          deadline = setTimeout(expire, 200 - elapsed);
+          return;
+        }
+        expire();
       }, pending?.remaining ?? 8000);
       // A relay can fail before loadedmetadata, leaving a reset clock and no
       // running status loop. Reserve the remainder of the same 8s deadline
@@ -2357,6 +2378,7 @@
     // Chrome may leave a range seek pending after 206 with no decoder
     // error. Only intervene while that exact foreground seek is still stuck.
     const checkSeek = () => {
+      relaySeekedAt = null;
       cancelSeekCheck();
       resetClock();
       if ((used && !canObserve) || !playbackHasStarted || video.paused || document.hidden) return;
@@ -2370,7 +2392,7 @@
       }, used ? 8000 : 2500);
     };
     video.addEventListener("seeking", checkSeek);
-    video.addEventListener("seeked", cancelSeekCheck);
+    video.addEventListener("seeked", finishSeek);
     video.addEventListener("error", retry, true);
     if (canObserve) {
       frameId = video.requestVideoFrameCallback(presented);
@@ -2411,7 +2433,7 @@
     playerCleanups.push(() => {
       cleanup();
       video.removeEventListener("seeking", checkSeek);
-      video.removeEventListener("seeked", cancelSeekCheck);
+      video.removeEventListener("seeked", finishSeek);
       video.removeEventListener("error", retry, true);
       if (canObserve) {
         video.cancelVideoFrameCallback(frameId);

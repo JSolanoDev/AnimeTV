@@ -218,7 +218,7 @@ try {
       if (extended) await ctx.addInitScript(() => {
         if (window !== top) return;
         const watched = new WeakSet();
-        let last;
+        let last, pending;
         window.handoffs = [];
         setInterval(() => {
           const v = document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
@@ -229,8 +229,16 @@ try {
             const now = Date.now();
             if (last && last.v !== v) {
               const gap = { interruptionMs: now - last.at, previous: last.pts,
-                first: f.mediaTime, positionError: Math.abs(f.mediaTime - last.pts) };
+                first: f.mediaTime, positionError: Math.abs(f.mediaTime - last.pts),
+                opacity: Number(getComputedStyle(v).opacity), seeking: v.seeking };
               window.handoffs.push(gap);
+              pending = { gap, at: last.at };
+            }
+            if (pending && Number(getComputedStyle(v).opacity) > 0) {
+              pending.gap.visibleMs = now - pending.at;
+              pending.gap.visiblePts = f.mediaTime;
+              pending.gap.visibleError = Math.abs(f.mediaTime - pending.gap.previous);
+              pending = null;
             }
             last = { v, at: now, pts: f.mediaTime };
             window.presentedAt = now;
@@ -470,6 +478,7 @@ try {
           console.log(JSON.stringify({ scenario, gaps }));
           assert.equal(gaps.length, scenario === "mp4-chain" ? 2 : 1);
           assert.ok(gaps.every(g => g.positionError < 0.5));
+          assert.ok(gaps.every(g => g.visibleError < 0.5));
           const finalFault = scenario === "mp4-chain" ? 195 : faultAt;
           assert.ok(samples[0] >= finalFault - 3 && samples[0] < finalFault + 18, "resume position lost");
         }
