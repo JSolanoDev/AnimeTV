@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+import { deliveryFixture } from "./range-delivery-fixture.mjs";
 import { ContainerBackend } from "../ops/cloudflare/container-runtime.mjs";
 import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 
@@ -22,6 +23,12 @@ const fragments = [];
 const faultCases = ["mp4-start", "mp4-30", "mp4-60", "mp4-90", "mp4-chain"];
 let faultAt = 0, livePosition = 0, invalidReads = 0;
 const full = process.env.RECOVERY_FULL === "1";
+const deliveryMode = process.env.RECOVERY_DELIVERY;
+let delivery;
+if (deliveryMode) {
+  assert.ok(full && process.env.RECOVERY_PROFILE === "AnimeNeon");
+  assert.ok(["normal", "baseline", "drop"].includes(deliveryMode));
+}
 const resumes = process.env.RECOVERY_RESUMES === "1";
 const extended = process.env.RECOVERY_EXTENDED === "1" || faultCases.includes(process.env.RECOVERY_CASE);
 // Exercise the live browser, controller and player using only a neutral local video.
@@ -84,6 +91,10 @@ const server = http.createServer(async (req, res) => {
       const upstream = new URL(url.searchParams.get("url"));
       const [, provider, name] = upstream.pathname.split("/");
       if (!/^(?:test\.m3u8|test\.mp4|s\d+\.ts)$/.test(name)) throw Error("Unknown fixture");
+      if (delivery && name === "test.mp4") {
+        try { await delivery.serve(req, res); } catch { res.destroy(); }
+        return;
+      }
       let data = readFileSync(join(media, name));
       if (name.endsWith(".m3u8")) {
         data = Buffer.from(data.toString().replace(/^s\d+\.ts$/gm,
@@ -153,10 +164,18 @@ let browser;
 try {
   const ffmpeg = process.env.FFMPEG_PATH || "ffmpeg";
   const ff = args => execFileSync(ffmpeg, ["-loglevel", "error", ...args], { cwd: media });
+  if (deliveryMode) {
+    const file = join(media, "control.mp4");
+    ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+      "-c:a", "aac", "-t", "1820", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "1160k", "-minrate", "1160k",
+      "-maxrate", "1160k", "-bufsize", "2320k", "-x264-params", "nal-hrd=cbr", "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "control.mp4"]);
+    delivery = deliveryFixture(file, deliveryMode, r => console.log(JSON.stringify({ deliveryMode, ...r })));
+  } else {
   ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", ...(full ? ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-c:a","aac"] : []),
     "-t", full ? "1820" : extended || resumes ? "410" : "32", "-c:v", "libx264",
     "-preset", "ultrafast", ...(full ? ["-crf","33"] : []), "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "test.mp4"]);
   ff(["-i", "test.mp4", "-c", "copy", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename", "s%d.ts", "test.m3u8"]);
+  }
   await new Promise(done => server.listen(0, "127.0.0.1", done));
   const origin = "http://127.0.0.1:" + server.address().port;
   browser = await chromium.launch({ channel: "chrome" });
@@ -391,6 +410,7 @@ try {
           }, profile);
           console.log(JSON.stringify({ profile, ...result, errors }));
           assert.ok(result.ms >= 1800000 && result.pts >= 1819 && result.count >= 18000);
+          if (delivery) assert.equal(delivery.injected(), deliveryMode !== "normal");
           assert.equal(result.seeks.length, 30);
           assert.deepEqual(errors, []);
           assert.equal(await page.locator("#videoFrame").getAttribute("data-playback-source-id"), "primary");

@@ -2659,6 +2659,103 @@ async function validateProgressiveResponse(upstream, range, signal, timeoutMs, t
   }), upstream);
 }
 
+// Recover only an unfinished suffix of the same public representation.
+// A 4 MiB range at 42 kB/s cannot finish inside the gateway's 60 s budget.
+// Count time spent awaiting upstream reads, never time blocked on the client.
+function watchArchiveRange(response, target, headers, signal, retryAfter = mediaRetryAfter) {
+  if (response.status !== 206 || !response.body) return response;
+  const url = new URL(target);
+  const tag = response.headers.get("etag");
+  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("content-range") || "");
+  if (url.protocol !== "https:" || url.port || url.username || url.password || url.search || url.hash
+    || !/(^|\.)archive\.org$/i.test(url.hostname) || !/\.mp4$/i.test(url.pathname)
+    || !/^"[\x21\x23-\x7e]{1,128}"$/.test(tag || "") || !match) return response;
+  const start = Number(match[1]), end = Number(match[2]), size = end - start + 1;
+  if (!start || size <= 131072 || size > SOURCE_PROGRESSIVE_CHUNK_BYTES) return response;
+  const local = new AbortController();
+  const started = Date.now();
+  let reader = response.body.getReader(), sent = 0, windowBytes = 0, waiting = 0;
+  let stopped = false, switched = false, slow = false;
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    signal.removeEventListener("abort", stop);
+    local.abort();
+    void reader.cancel().catch(() => {});
+  }
+  signal.addEventListener("abort", stop, { once: true });
+  if (signal.aborted) stop();
+  async function resume() {
+    const now = Date.now();
+    if (stopped || switched || !sent || sent >= size || (retryAfter.get(url.hostname) || 0) > now) {
+      throw new Error("Archive range stalled");
+    }
+    switched = true;
+    retryAfter.delete(url.hostname);
+    if (retryAfter.size >= 200) retryAfter.delete(retryAfter.keys().next().value);
+    retryAfter.set(url.hostname, now + 10000);
+    void reader.cancel().catch(() => {});
+    const range = "bytes=" + (start + sent) + "-" + end;
+    const raw = await fetchWithTimeout(target, { signal: local.signal,
+      headers: { ...headers, Range: range, "If-Match": tag } }, 4000);
+    if (stopped || raw.status !== 206 || raw.headers.get("etag") !== tag ||
+        raw.headers.get("content-range") !== "bytes " + (start + sent) + "-" + end + "/" + match[3]) {
+      void raw.body?.cancel().catch(() => {});
+      throw new Error("Archive continuation mismatch");
+    }
+    const next = await validateProgressiveResponse(raw, range, local.signal, Math.max(1, 4000 - (Date.now() - now)), []);
+    if (stopped || next.status !== 206) {
+      void next.body?.cancel().catch(() => {});
+      throw new Error("Invalid archive continuation");
+    }
+    reader = next.body.getReader();
+  }
+  return new Response(new ReadableStream({
+    async pull(controller) {
+      try {
+        if (slow) { slow = false; await resume(); }
+        while (!stopped) {
+          const began = Date.now();
+          let timer, part;
+          try {
+            part = await Promise.race([reader.read(), new Promise(resolve => {
+              timer = setTimeout(() => resolve(null), 4000);
+            })]);
+          } catch (error) {
+            if (error.message !== "Truncated media range" && error.cause?.code !== "UND_ERR_SOCKET") throw error;
+            part = null;
+          } finally { clearTimeout(timer); }
+          if (stopped) break;
+          if (!part) { await resume(); continue; }
+          if (part.done) {
+            if (sent !== size) throw new Error("Incomplete archive range");
+            signal.removeEventListener("abort", stop);
+            controller.close();
+            return;
+          }
+          sent += part.value.byteLength;
+          if (sent > size) throw new Error("Excess archive bytes");
+          waiting += Math.max(0, Date.now() - began);
+          windowBytes += part.value.byteLength;
+          if (waiting >= 3000) {
+            const remaining = Math.max(0, 60000 - (Date.now() - started));
+            if (switched && windowBytes * remaining < (size - sent) * waiting && windowBytes * 1000 < 64 * 1024 * waiting) {
+              throw new Error("Archive continuation below delivery budget");
+            }
+            slow = !switched && windowBytes * 1000 < 96 * 1024 * waiting && size - sent >= 131072 &&
+              (retryAfter.get(url.hostname) || 0) <= Date.now();
+            waiting = windowBytes = 0;
+          }
+          controller.enqueue(part.value);
+          return;
+        }
+        throw new Error("Archive delivery stopped");
+      } catch (error) { stop(); controller.error(error); }
+    },
+    cancel: stop
+  }), response);
+}
+
 async function handleSourceProxy(request, url, response) {
   const target = url.searchParams.get("url");
   if (!target || !/^https?:\/\//i.test(target)) {
@@ -2809,8 +2906,11 @@ async function handleSourceProxy(request, url, response) {
           const begin = Date.now();
           const result = await fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs);
           if (!progressive) return result;
-          return validateProgressiveResponse(result, headers.Range, relayController.signal,
+          const validated = await validateProgressiveResponse(result, headers.Range, relayController.signal,
             Math.max(1, remainingMs - (Date.now() - begin)), trace);
+          return /^bytes=\d+-$/i.test(request.headers.range || "")
+            ? watchArchiveRange(validated, relayTarget, headers, relayController.signal)
+            : validated;
         });
     if (!upstream.ok) {
       recordSourceFailure(failureKey, upstreamHttpError("Media", upstream));
