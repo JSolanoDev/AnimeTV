@@ -2660,7 +2660,8 @@ async function validateProgressiveResponse(upstream, range, signal, timeoutMs, t
 }
 
 // Recover only an unfinished suffix of the same public representation.
-// A 4 MiB range at 42 kB/s cannot finish inside the gateway's 60 s budget.
+// A 4 MiB range at 42 kB/s takes ~100 s. Limit a second slow read by
+// projected delivery time. The gateway timer covers headers only.
 // Count time spent awaiting upstream reads, never time blocked on the client.
 function watchArchiveRange(response, target, headers, signal, retryAfter = mediaRetryAfter) {
   if (response.status !== 206 || !response.body) return response;

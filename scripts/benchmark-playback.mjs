@@ -72,7 +72,7 @@ try {
     if (observeSeconds > 10) {
       row.lifecycle = [];
       await page.exposeFunction("__recordMediaEvent", (kind, time, code, buffered) => {
-        if (/^(?:playing|pause|waiting|stalled|seeking|seeked|error|emptied|abort|ended|replacement|direct-relay|direct-relay-timeout|playback-error|startup-timeout|hls-[a-z-]+|playback-stalled)$/.test(kind)
+        if (/^(?:playing|pause|waiting|stalled|seeking|seeked|error|emptied|abort|ended|replacement|direct-relay|relay-direct|relay-reconnect|frame-resync|direct-relay-timeout|playback-error|startup-timeout|hls-[a-z-]+|playback-stalled)$/.test(kind)
           && [time, code, buffered].every(Number.isFinite) && row.lifecycle.length < 100) {
           row.lifecycle.push([Date.now(), kind, time, code, buffered]);
         }
@@ -222,6 +222,7 @@ try {
           // A detached player may lose its last protocol message. Measure the
           // replacement on the surviving document as well, without URLs.
           window.presentationGaps = [];
+          window.regionFrames = [];
           const watched = new WeakSet();
           let sequence = 0, last, pending;
           const active = () => document.querySelector("#animePlayerFrame")?.contentDocument?.querySelector("video");
@@ -235,6 +236,9 @@ try {
             const measure = (_, frame) => {
               if (!v.isConnected || v !== active()) return;
               const at = Date.now(), pts = frame.mediaTime;
+              if (!v.seeking && frame.width && pts >= 180 && pts <= 190 && window.regionFrames.length < 1200) {
+                window.regionFrames.push([at, pts, owner, generation]);
+              }
               if (last && (last.owner !== owner || last.generation !== generation)) {
                 pending = { owner, generation, at, previous: last.pts, first: pts, gapMs: at - last.at };
                 window.presentationGaps.push(pending);
@@ -551,6 +555,7 @@ try {
     } catch (e) {
       row.failure = phase + "/" + e.name;
       const message = String(e.message);
+      if (["Lost video ownership", "Unexpected retry count", "Repeated direct return", "Recovery interrupted", "Unexercised fault"].includes(message)) row.failureDetail = message;
       if (message.includes("No presented frame")) row.failureDetail = "frame-deadline";
       else if (message.includes("Invalid frame clock")) row.failureDetail = "invalid-frame-measurement";
       else if (/detached|context was destroyed/i.test(message)) row.failureDetail = "player-context-replaced";
@@ -625,7 +630,10 @@ try {
       row.resources = [];
       row.playerPaths = page.frames().filter(f => f !== page.mainFrame() && f.url().startsWith(origin + "/")).map(f => new URL(f.url()).pathname);
       try {
-        if (row.handoffs) row.presentationGaps = await page.evaluate(() => window.presentationGaps ?? []);
+        if (row.handoffs) {
+          row.presentationGaps = await page.evaluate(() => window.presentationGaps ?? []);
+          row.regionFrames = await page.evaluate(() => window.regionFrames ?? []);
+        }
         row.browserReadiness = await page.evaluate(() => window.zenkaiLastReadiness || null);
         row.coolingProviders = await page.evaluate(names =>
           typeof playbackProviderIsCoolingDown === "function" ? names.filter(name => playbackProviderIsCoolingDown(name)) : null, providers);
