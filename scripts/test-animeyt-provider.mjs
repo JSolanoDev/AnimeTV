@@ -451,4 +451,46 @@ test("direct playback needs advancing frames and has a single bounded reconnect 
   presented(0, { mediaTime: 120 }); presented(0, { mediaTime: 120.04 });
   assert.equal(timers.size, 0);
   cleanups[1]();
+
+  // FX E9 on staging completed its seek just 27 ms before the deadline.
+  // Only an on-target ready relay may finish presenting its first two frames.
+  for (const kind of ["advances", "frozen", "starved", "off-target", "stale"]) {
+    timers.clear();
+    ctx.playbackFailureReported = false;
+    ctx.art.video = v;
+    v.currentTime = 120;
+    v.readyState = 4;
+    ctx.installDirectMediaRecovery(v);
+    ctx.retryDirectMedia();
+    v.dispatchEvent(new Event("loadedmetadata"));
+    now += 7973;
+    v.readyState = kind === "starved" ? 2 : 4;
+    if (kind === "off-target") v.currentTime = 0;
+    v.dispatchEvent(new Event("seeked"));
+    now += 27;
+    const expire = timers.get(8000);
+    timers.delete(8000);
+    expire();
+    if (kind === "starved" || kind === "off-target") {
+      assert.equal(ctx.playbackFailureReported, true);
+      assert.equal(timers.has(173), false);
+    } else {
+      assert.equal(ctx.playbackFailureReported, false);
+      assert.ok(timers.has(173));
+      presented(0, { mediaTime: 120 });
+      presented(0, { mediaTime: 120 });
+      assert.ok(timers.has(173));
+      if (kind === "advances") {
+        presented(0, { mediaTime: 120.042 });
+        assert.equal(timers.size, 0);
+      } else {
+        if (kind === "stale") ctx.art.video = {};
+        now += 173;
+        timers.get(173)();
+        assert.equal(ctx.playbackFailureReported, kind === "frozen");
+        assert.equal(timers.size, 0);
+      }
+    }
+    cleanups.at(-1)();
+  }
 });
