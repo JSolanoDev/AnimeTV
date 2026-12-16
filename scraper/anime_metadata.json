@@ -6363,8 +6363,8 @@
       "score": 69,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kikansha-no-mahou-wa-tokubetsu-desu-2nd-season",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-16T16:28:25.559505+00:00",
       "episodes": [
         {
@@ -6711,16 +6711,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-16T16:36:19.261Z",
-      "lastEpisodeAt": "2026-11-25T17:07:47.761Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-16T21:54:07.979Z",
+      "lastEpisodeAt": "2026-12-16T17:54:07.924Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-juuou-mujin-dandivine",
@@ -6743,8 +6745,8 @@
       "score": 53,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/juuou-mujin-dandivine",
-      "totalEpisodes": 9,
-      "episode": 9,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-16T16:28:25.560287+00:00",
       "episodes": [
         {
@@ -7058,16 +7060,18 @@
         6,
         7,
         8,
-        9
+        9,
+        11
       ],
-      "sourceEpisodeCount": 9,
-      "sourcePlayableEpisodeCount": 9,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 10,
       "sourceDeclaredEpisodeCount": 9,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-16T16:36:19.261Z",
-      "lastEpisodeAt": "2026-11-25T17:07:47.762Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-16T21:54:07.979Z",
+      "lastEpisodeAt": "2026-12-16T16:54:07.925Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 9
     },
     {
       "id": "animeav1-magic-knight-rayearth-2026",
@@ -221306,8 +221310,8 @@
       "score": 75,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tensei-shitara-ken-deshita-ii",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-16T16:33:16.544505+00:00",
       "episodes": [
         {
@@ -221367,16 +221371,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-16T16:36:19.261Z",
+      "sourceInventoryCheckedAt": "2026-12-16T21:54:07.979Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-11-25T17:07:47.762Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-16T16:54:07.925Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-tensei-kizoku-kantei-skill-de-nariagaru-3rd-season",
