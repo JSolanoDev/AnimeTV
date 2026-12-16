@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T02:25:34.979Z",
+  "generatedAt": "2026-12-16T17:11:41.790Z",
   "count": 6692,
   "entries": {
     "animeav1-one-piece": {
@@ -39626,8 +39626,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797435900000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798040700000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 163142,
@@ -49828,8 +49828,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797426000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798030800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 152682,
@@ -49854,8 +49854,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T13:14:52.893Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T13:46:25.177Z"
     },
     "anilist-162780": {
       "anilistId": 162780,
@@ -166842,8 +166842,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797424200000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798029000000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -166868,8 +166868,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T13:41:51.941Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T13:46:57.638Z"
     },
     "anilist-120120": {
       "anilistId": 120120,
@@ -172097,8 +172097,8 @@
           "order": 6
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-09T16:26:13.951Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-16T16:22:03.970Z"
     },
     "animeav1-tensei-shitara-ken-deshita-ii": {
       "anilistId": 159042,
@@ -188048,8 +188048,8 @@
           "order": 6
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-09T16:26:13.951Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-16T16:22:03.970Z"
     },
     "anilist-162984": {
       "anilistId": 162984,
@@ -241686,8 +241686,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797426000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798030800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 152682,
@@ -241712,8 +241712,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T13:14:52.893Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T13:46:25.177Z"
     },
     "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season": {
       "anilistId": 172192,
@@ -241721,8 +241721,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797435900000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798040700000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 163142,
@@ -241768,11 +241768,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797426000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798030800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T13:15:55.332Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T13:45:47.623Z"
     },
     "animeav1-tantei-wa-mou-shindeiru-season-2": {
       "anilistId": 152677,
@@ -241780,8 +241780,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797424200000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798029000000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -241806,8 +241806,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T13:41:51.941Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T13:46:57.638Z"
     },
     "animeav1-tetsuryou-meet-with-tetsudou-musume": {
       "anilistId": 199594,
@@ -247514,7 +247514,7 @@
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154392-Bxh3SvquRjkZ.jpg"
     },
     "anilist-30660": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30660-hBFkOt2Ab2Ti.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30660-Icv6F3I6ZwyA.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30660-r3fUMgg07E6S.jpg"
     },
     "anilist-338": {
