@@ -5603,8 +5603,8 @@
       "score": 64,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/hyouken-no-majutsushi-ga-sekai-wo-suberu-ii",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-17T12:02:56.855715+00:00",
       "episodes": [
         {
@@ -5951,16 +5951,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-17T12:10:22.558Z",
-      "lastEpisodeAt": "2026-11-26T17:47:23.709Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-17T21:27:56.041Z",
+      "lastEpisodeAt": "2026-12-17T17:27:56.000Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-tetsuryou-meet-with-tetsudou-musume",
@@ -5983,8 +5985,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tetsuryou-meet-with-tetsudou-musume",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-17T12:02:56.856320+00:00",
       "episodes": [
         {
@@ -6331,16 +6333,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-17T12:10:22.558Z",
-      "lastEpisodeAt": "2026-11-26T18:47:23.708Z",
-      "latestAiredEp": 8
+      "sourceInventoryCheckedAt": "2026-12-17T21:27:56.041Z",
+      "lastEpisodeAt": "2026-12-17T17:27:55.999Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season",
