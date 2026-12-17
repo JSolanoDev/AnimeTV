@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T21:54:08.973Z",
+  "generatedAt": "2026-12-17T12:44:50.726Z",
   "count": 6692,
   "entries": {
     "animeav1-one-piece": {
@@ -13358,7 +13358,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -18563,9 +18563,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 2
         }
       ]
@@ -26377,7 +26377,7 @@
           "anilistId": 159042,
           "title": "Tensei Shitara Ken Deshita 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -27852,7 +27852,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -39652,8 +39652,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T17:27:24.689Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T17:23:44.510Z"
     },
     "anilist-130298": {
       "anilistId": 130298,
@@ -41431,7 +41431,7 @@
           "anilistId": 159042,
           "title": "Tensei Shitara Ken Deshita 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -41442,7 +41442,7 @@
     },
     "anilist-159042": {
       "anilistId": 159042,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -41464,7 +41464,7 @@
           "anilistId": 159042,
           "title": "Tensei Shitara Ken Deshita 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -49749,9 +49749,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 2
         }
       ]
@@ -49759,8 +49759,8 @@
     "anilist-179981": {
       "anilistId": 179981,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "UNDEFINED",
-      "seasonYear": null,
+      "season": "SUMMER",
+      "seasonYear": 2027,
       "anilistEpisodeCount": 12,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -49782,9 +49782,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 2
         }
       ]
@@ -110093,7 +110093,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -110900,7 +110900,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -172026,9 +172026,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1797433200000,
-      "nextAiringEpisodeNumber": 12,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": 1798038000000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 11371,
@@ -172090,7 +172090,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -172102,7 +172102,7 @@
     },
     "animeav1-tensei-shitara-ken-deshita-ii": {
       "anilistId": 159042,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -172124,7 +172124,7 @@
           "anilistId": 159042,
           "title": "Tensei Shitara Ken Deshita 2nd Season",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -187656,7 +187656,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -187733,7 +187733,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -187810,7 +187810,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -187887,7 +187887,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -187964,7 +187964,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -187977,9 +187977,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1797433200000,
-      "nextAiringEpisodeNumber": 12,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": 1798038000000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 11371,
@@ -188041,7 +188041,7 @@
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790812800000,
@@ -241747,8 +241747,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-09T17:27:24.689Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T17:23:44.510Z"
     },
     "animeav1-magic-knight-rayearth-2026": {
       "anilistId": 178868,
@@ -243536,16 +243536,16 @@
       "lastEpisodeAt": "2026-12-15T14:48:14.193Z"
     },
     "animeav1-juuou-mujin-dandivine": {
-      "anilistId": 213068,
+      "anilistId": null,
       "airingStatus": "RELEASING",
       "season": "",
       "seasonYear": null,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798039800000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-02T17:15:47.099Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T17:13:03.220Z"
     },
     "animeav1-kimi-no-koto-ga-daidaidaidaidaisuki-na-100-nin-no-kanojo-3rd-season": {
       "anilistId": "mal-62811",
