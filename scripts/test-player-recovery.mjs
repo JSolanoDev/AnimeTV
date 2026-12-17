@@ -25,7 +25,7 @@ function context(media = video()) {
   const timers = new Map();
   let id = 0;
   const sandbox = vm.createContext({
-    art: { video: media }, hls: null, recoveryTimer: null, recoveryReloadCleanup: null,
+    art: { video: media }, hls: null, recoveryTimer: null, recoveryReloadCleanup: null, mseSession: null,
     checkDirectFrames: null, playerCleanups: [], playbackHasStarted: true, startupTimer: null, recoveryCount: 0, seekRecoveryUntil: 0,
     document: { hidden: false }, elements: { error: { hidden: true } },
     Date: { now: () => 10000 },
@@ -129,7 +129,7 @@ function progressContext() {
   const handlers = {};
   const sandbox = vm.createContext({
     art: { video: media, on(name, callback) { handlers[name] = callback; } },
-    video: media, lastProgressPosition: 120, seekRecoveryUntil: 0, recoveryReloadCleanup: null,
+    video: media, lastProgressPosition: 120, seekRecoveryUntil: 0, recoveryReloadCleanup: null, mseSession: null,
     recoveryCount: 2, networkRecoveryCount: 1, mediaRecoveryCount: 1,
     Date: { now: () => 10000 }, clearStallWatchdog() {}, finishRebufferObservation() {},
     captureArtworkFrame() {}, syncSkipSegments() {}, send() {}, getStatus: () => ({})

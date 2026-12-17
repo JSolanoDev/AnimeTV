@@ -2561,9 +2561,28 @@ async function resolveStreamTapeMediaForRelay(targetUrl) {
   return pending;
 }
 
+// Only inspect top-level boxes whose headers are already in the validation
+// prefix. Never walk mdat or guess a tail location from the file size.
+function frontMoovEnd(head, total) {
+  for (let at = 0; at + 8 <= head.length;) {
+    const kind = head.toString("latin1", at + 4, at + 8);
+    let length = head.readUInt32BE(at);
+    if (length === 1) {
+      if (at + 16 > head.length || head.readUInt32BE(at + 8) !== 0) return 0;
+      length = head.readUInt32BE(at + 12);
+      if (length < 16) return 0;
+    }
+    if (length < 8 || at + length > total) return 0;
+    at += length;
+    if (kind === "moov") return at;
+    if (!["ftyp", "free", "wide", "skip"].includes(kind)) return 0;
+  }
+  return 0;
+}
+
 // Validate before correcting MIME types or exposing a successful range. Buffer
 // small verification reads to EOF. Larger reads stream under exact byte counting.
-async function validateProgressiveResponse(upstream, range, signal, timeoutMs, trace) {
+async function validateProgressiveResponse(upstream, range, signal, timeoutMs, trace, layout) {
   const status = upstream.status;
   const type = upstream.headers.get("content-type") || "";
   const length = upstream.headers.get("content-length");
@@ -2631,6 +2650,7 @@ async function validateProgressiveResponse(upstream, range, signal, timeoutMs, t
       }
     }
     if (status === 200 && done && bytes < 12) return reject("short");
+    if (layout && status === 206 && !start) layout.moovEnd = frontMoovEnd(head, representationSize);
     mark("media");
   } catch (error) {
     if (signal.aborted) throw error;
@@ -2660,9 +2680,10 @@ async function validateProgressiveResponse(upstream, range, signal, timeoutMs, t
 }
 
 // Recover only an unfinished suffix of the same public representation.
-// A 4 MiB range at 42 kB/s cannot finish inside the gateway's 60 s budget.
+// A 4 MiB range at 42 kB/s takes ~100 s. Limit a second slow read by
+// projected delivery time. The gateway timer covers headers only.
 // Count time spent awaiting upstream reads, never time blocked on the client.
-function watchArchiveRange(response, target, headers, signal, retryAfter = mediaRetryAfter) {
+function watchArchiveRange(response, target, headers, signal, retryAfter = mediaRetryAfter, layout) {
   if (response.status !== 206 || !response.body) return response;
   const url = new URL(target);
   const tag = response.headers.get("etag");
@@ -2670,8 +2691,22 @@ function watchArchiveRange(response, target, headers, signal, retryAfter = media
   if (url.protocol !== "https:" || url.port || url.username || url.password || url.search || url.hash
     || !/(^|\.)archive\.org$/i.test(url.hostname) || !/\.mp4$/i.test(url.pathname)
     || !/^"[\x21\x23-\x7e]{1,128}"$/.test(tag || "") || !match) return response;
-  const start = Number(match[1]), end = Number(match[2]), size = end - start + 1;
-  if (!start || size <= 131072 || size > SOURCE_PROGRESSIVE_CHUNK_BYTES) return response;
+  const start = Number(match[1]), firstEnd = Number(match[2]);
+  const initial = start === 0 && firstEnd + 1 === SOURCE_PROGRESSIVE_INITIAL_CHUNK_BYTES;
+  if (!start && !initial) return response;
+  // One extra read at most, limited to the missing metadata. A broken
+  // initial connection spends the same allowance on the combined suffix.
+  const extend = initial && layout?.moovEnd > firstEnd + 1
+    && layout.moovEnd <= 2 * SOURCE_PROGRESSIVE_INITIAL_CHUNK_BYTES
+    && layout.moovEnd <= Number(match[3]);
+  const end = extend ? layout.moovEnd - 1 : firstEnd;
+  const size = end - start + 1;
+  if (size <= 131072 || size > SOURCE_PROGRESSIVE_CHUNK_BYTES) return response;
+  const output = { status: 206, headers: new Headers(response.headers) };
+  if (extend) {
+    output.headers.set("content-range", "bytes 0-" + end + "/" + match[3]);
+    output.headers.set("content-length", String(size));
+  }
   const local = new AbortController();
   const started = Date.now();
   let reader = response.body.getReader(), sent = 0, windowBytes = 0, waiting = 0;
@@ -2685,15 +2720,17 @@ function watchArchiveRange(response, target, headers, signal, retryAfter = media
   }
   signal.addEventListener("abort", stop, { once: true });
   if (signal.aborted) stop();
-  async function resume() {
+  async function resume(planned = false) {
     const now = Date.now();
-    if (stopped || switched || !sent || sent >= size || (retryAfter.get(url.hostname) || 0) > now) {
+    if (stopped || switched || !sent || sent >= size || (!planned && (retryAfter.get(url.hostname) || 0) > now)) {
       throw new Error("Archive range stalled");
     }
     switched = true;
-    retryAfter.delete(url.hostname);
-    if (retryAfter.size >= 200) retryAfter.delete(retryAfter.keys().next().value);
-    retryAfter.set(url.hostname, now + 10000);
+    if (!planned) {
+      retryAfter.delete(url.hostname);
+      if (retryAfter.size >= 200) retryAfter.delete(retryAfter.keys().next().value);
+      retryAfter.set(url.hostname, now + 10000);
+    }
     void reader.cancel().catch(() => {});
     const range = "bytes=" + (start + sent) + "-" + end;
     const raw = await fetchWithTimeout(target, { signal: local.signal,
@@ -2728,6 +2765,10 @@ function watchArchiveRange(response, target, headers, signal, retryAfter = media
           if (stopped) break;
           if (!part) { await resume(); continue; }
           if (part.done) {
+            if (extend && !switched && sent === firstEnd + 1) {
+              await resume(true);
+              continue;
+            }
             if (sent !== size) throw new Error("Incomplete archive range");
             signal.removeEventListener("abort", stop);
             controller.close();
@@ -2753,7 +2794,7 @@ function watchArchiveRange(response, target, headers, signal, retryAfter = media
       } catch (error) { stop(); controller.error(error); }
     },
     cancel: stop
-  }), response);
+  }), output);
 }
 
 async function handleSourceProxy(request, url, response) {
@@ -2906,10 +2947,11 @@ async function handleSourceProxy(request, url, response) {
           const begin = Date.now();
           const result = await fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs);
           if (!progressive) return result;
+          const layout = {};
           const validated = await validateProgressiveResponse(result, headers.Range, relayController.signal,
-            Math.max(1, remainingMs - (Date.now() - begin)), trace);
+            Math.max(1, remainingMs - (Date.now() - begin)), trace, layout);
           return /^bytes=\d+-$/i.test(request.headers.range || "")
-            ? watchArchiveRange(validated, relayTarget, headers, relayController.signal)
+            ? watchArchiveRange(validated, relayTarget, headers, relayController.signal, mediaRetryAfter, layout)
             : validated;
         });
     if (!upstream.ok) {

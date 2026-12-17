@@ -8,9 +8,9 @@ import { setTimeout as wait } from "node:timers/promises";
 import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 import assert from "node:assert/strict";
 
-export function relayCode(fetchWithTimeout, overrides = {}) {
-  const source = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
-  const ctx = vm.createContext({ Buffer, URL, Response, ReadableStream, AbortController, setTimeout, clearTimeout,
+export function relayCode(fetchWithTimeout, overrides = {}, original) {
+  const source = original ?? readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
+  const ctx = vm.createContext({ Buffer, URL, Headers, Response, ReadableStream, AbortController, setTimeout, clearTimeout,
     mediaRetryAfter: new Map(), fetchWithTimeout, ...overrides });
   const begin = source.indexOf("const SOURCE_PROGRESSIVE_INITIAL_CHUNK_BYTES");
   const end = source.indexOf("async function handleSourceProxy(", begin);
@@ -65,8 +65,9 @@ export function deliveryFixture(path, mode, record, rate = 38000) {
   async function backend(range, signal) {
     const headers = { Range: code.boundedProgressiveRange(range, true) };
     const raw = await upstream(target, { headers, signal });
-    const valid = await code.validateProgressiveResponse(raw, headers.Range, signal, 12000, []);
-    return mode === "baseline" || !range.endsWith("-") ? valid : code.watchArchiveRange(valid, target, headers, signal);
+    const layout = {};
+    const valid = await code.validateProgressiveResponse(raw, headers.Range, signal, 12000, [], layout);
+    return mode === "baseline" || !range.endsWith("-") ? valid : code.watchArchiveRange(valid, target, headers, signal, undefined, layout);
   }
   async function request(range, signal, layer = "gateway") {
     if (layer === "direct") return upstream(target, { headers: { Range: code.boundedProgressiveRange(range, true) }, signal });

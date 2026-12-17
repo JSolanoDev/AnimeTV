@@ -326,8 +326,8 @@ test("stuck direct seeks recover once, completed and stale seeks never replace p
     seeking: true, paused: false, dataset: {} });
   const timers = new Map(), events = [], cleanups = [];
   const noop = () => {};
-  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay),
-    art: { video: v }, playbackHasStarted: true, document: { hidden: false }, playbackFailureReported: false,
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay), MSE_PROGRESSIVE: false, mseSession: null,
+    art: { video: v }, playGeneration: 0, pendingPreview: null, playbackHasStarted: true, document: { hidden: false }, playbackFailureReported: false,
     isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
     clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
     startPlayback: noop, armSeekRecoveryGrace: noop, send: event => events.push(event),
@@ -396,8 +396,8 @@ test("direct playback needs advancing frames and has a single bounded reconnect 
     requestVideoFrameCallback(fn) { presented = fn; return 1; }, cancelVideoFrameCallback() { presented = null; } });
   const events = [], cleanups = [];
   const noop = () => {};
-  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay),
-    art: { video: v }, playbackHasStarted: true, document: new EventTarget(), playbackFailureReported: false,
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay), MSE_PROGRESSIVE: false, mseSession: null,
+    art: { video: v }, playGeneration: 0, pendingPreview: null, playbackHasStarted: true, document: new EventTarget(), playbackFailureReported: false,
     isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
     clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
     startPlayback: noop, armSeekRecoveryGrace: noop, send: (_, data) => events.push(data.reason),
@@ -445,7 +445,9 @@ test("direct playback needs advancing frames and has a single bounded reconnect 
   timers.get(4000)();
   assert.deepEqual([...timers.keys()], [3900]);
   assert.equal(v.src, video);
+  v.readyState = 1;
   v.dispatchEvent(new Event("loadedmetadata"));
+  v.readyState = 4;
   assert.equal(v.currentTime, 120);
   assert.equal(v.playbackRate, 1.25);
   presented(0, { mediaTime: 120 }); presented(0, { mediaTime: 120.04 });
@@ -493,4 +495,125 @@ test("direct playback needs advancing frames and has a single bounded reconnect 
     }
     cleanups.at(-1)();
   }
+});
+
+function recoveryHarness() {
+  const player = readFileSync(new URL("../player/player.js",import.meta.url),"utf8");
+  const from = player.indexOf("function installDirectMediaRecovery(");
+  const relay = "https://test.invalid/api/source?url="+encodeURIComponent(video);
+  const timers = new Map(), cleanups = [], events = [];
+  let now = 0, present, serial = 0;
+  const noop = () => {};
+  const v = Object.assign(new EventTarget(), { currentTime: 120, playbackRate: 1.25, readyState: 4,
+    seeking: false, paused: false, isConnected: true, dataset: {},
+    requestVideoFrameCallback(fn) { present = fn; return 1; }, cancelVideoFrameCallback:noop });
+  const ctx = vm.createContext({URL,sourceUrl:video,castSourceUrl:relay,location:new URL(relay),art:{video:v},MSE_PROGRESSIVE:false,mseSession:null,
+    document:new EventTarget(),playbackHasStarted:true,playbackFailureReported:false,playerCleanups:cleanups,
+    pendingPreview:null,playGeneration:0,cancelScheduledRecovery:noop,clearStartupWatchdog:noop,clearStallWatchdog:noop,
+    showLoading:noop,getStatus:()=>({}),isCasting:()=>false,playableDuration:()=>215,startPlayback:noop,armSeekRecoveryGrace:noop,
+    send:(event,payload)=>events.push(payload.reason || payload), Date:{now:()=>now},bufferedAhead:()=>0,
+    PLAYBACK_STALL_DEADLINE_MS:5500,reportPlaybackStall:reason=>{if (!ctx.playbackFailureReported) events.push(reason);ctx.playbackFailureReported=true;},
+    setTimeout:(fn,ms)=>{timers.set(++serial,{fn,at:now+ms});return serial;},clearTimeout:id=>timers.delete(id)});
+  vm.runInContext(player.slice(from,player.indexOf("function wireArtEvents(",from)),ctx);
+  ctx.installDirectMediaRecovery(v);
+  function tick(to) {
+    while (true) {
+      const item = [...timers.entries()].filter(([,t])=>t.at<=to).sort((a,b)=>a[1].at-b[1].at)[0];
+      if (!item) break;
+      const [key,t]=item;
+      timers.delete(key); now=t.at; t.fn();
+    }
+    now=to;
+  }
+  const fire = type=>v.dispatchEvent(new Event(type));
+  const frames = t=>{ v.currentTime=t; present(0,{mediaTime:t}); present(0,{mediaTime:t+0.04}); };
+  return {v,ctx,timers,events,tick,fire,frames,relay,dispose:cleanups[0]};
+}
+
+test("moving metadata retains the same operation, target and absolute deadline",()=>{
+  const {ctx,events,fire,v,tick,timers,frames,relay}=recoveryHarness();
+  ctx.retryDirectMedia();
+  v.readyState=0;
+  const stale=[...timers.values()].map(t=>t.fn);
+  for(const t of [3200,4100,5100]) {tick(t); fire("progress");}
+  assert.equal(v.src,relay);
+  assert.deepEqual(events,["direct-relay"]);
+  for(const target of [90,110,80]) assert.ok(ctx.retargetRecovery(target));
+  v.readyState=1;
+  fire("loadedmetadata");
+  assert.equal(v.currentTime,80);
+  v.readyState=4;
+  fire("seeked");
+  frames(80);
+  assert.equal(timers.size,0);
+  for(const fn of stale) fn();
+  tick(15000);
+  assert.deepEqual(events,["direct-relay"]);
+  assert.equal(v.src,relay);
+});
+
+test("metadata progress never buys more than the original eight seconds",()=>{
+  const {ctx,events,fire,v,tick}=recoveryHarness();
+  ctx.retryDirectMedia();
+  v.readyState=0;
+  for (let i=1;i<8;i++) {tick(i*1000);fire("progress");}
+  tick(7999);
+  assert.deepEqual(events,["direct-relay"]);
+  tick(8000);
+  assert.deepEqual(events,["direct-relay","direct-relay-timeout"]);
+});
+
+test("a failed direct reader cannot be selected by the metadata timer or library retries",()=>{
+  const {v,events,fire,tick,relay}=recoveryHarness();
+  v.error={code:2};
+  fire("error");
+  v.error=null;v.readyState=0;
+  tick(4500);
+  assert.equal(v.src,relay);
+  v.error={code:4};
+  fire("error");
+  fire("error");
+  tick(16000);
+  assert.deepEqual(events,["direct-relay","relay-media"]);
+});
+
+test("a superseded seek and disposed callbacks cannot touch a new owner",()=>{
+  const {ctx,v,fire,events,timers,dispose,tick}=recoveryHarness();
+  v.seeking=true;
+  fire("seeking");
+  const old=[...timers.values()][0].fn;
+  v.currentTime=90;
+  fire("seeking");
+  v.currentTime=120;
+  fire("seeking");
+  old();
+  assert.deepEqual(events,[]);
+  v.seeking=false;
+  fire("seeked");
+  tick(3000);
+  assert.deepEqual(events,[]);
+  ctx.retryDirectMedia();
+  const pending=[...timers.values()];
+  dispose();
+  ctx.art.video={};
+  pending.forEach(t=>t.fn());
+  assert.deepEqual(events,["direct-relay"]);
+  assert.equal(timers.size,0);
+});
+
+test("rapid forward and backward seeks never reset the reconnect budget",()=>{
+  const {ctx,v,events,fire,tick,frames}=recoveryHarness();
+  ctx.retryDirectMedia();
+  fire("loadedmetadata");
+  frames(120);
+  v.readyState=2;
+  tick(3100); ctx.checkDirectFrames(v);
+  for(const at of [130,110,140,100]) {
+    v.currentTime=at; v.seeking=true; fire("seeking");
+  }
+  v.seeking=false; fire("seeked");
+  frames(100);
+  tick(6400);ctx.checkDirectFrames(v);
+  tick(8900);ctx.checkDirectFrames(v);
+  assert.deepEqual(events,["direct-relay","relay-reconnect","frame-watchdog"]);
 });

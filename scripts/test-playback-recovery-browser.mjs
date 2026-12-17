@@ -30,6 +30,7 @@ if (deliveryMode) {
   assert.ok(["normal", "baseline", "drop"].includes(deliveryMode));
 }
 const resumes = process.env.RECOVERY_RESUMES === "1";
+const resumeAudio = resumes && process.env.RECOVERY_RESUME_AUDIO === "1";
 const extended = process.env.RECOVERY_EXTENDED === "1" || faultCases.includes(process.env.RECOVERY_CASE);
 // Exercise the live browser, controller and player using only a neutral local video.
 function readinessFixture(kind) {
@@ -111,7 +112,9 @@ const server = http.createServer(async (req, res) => {
         // decoded position, never on a wall-clock timer or a synthetic seek.
         const threshold = provider === "backup" ? 195 : faultAt;
         const open = range && !range[2];
-        if (open && faultAt) {
+        // Pace every ranged read the same way, open-ended (native) or closed
+        // (MSE), so neither delivery can buffer past the provider failure point.
+        if (range && faultAt) {
           while (!res.destroyed && livePosition < threshold && first > (livePosition + 4) * data.length / 410) await delay(100);
           if (res.destroyed) return;
         }
@@ -171,7 +174,7 @@ try {
       "-maxrate", "1160k", "-bufsize", "2320k", "-x264-params", "nal-hrd=cbr", "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "control.mp4"]);
     delivery = deliveryFixture(file, deliveryMode, r => console.log(JSON.stringify({ deliveryMode, ...r })));
   } else {
-  ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", ...(full ? ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-c:a","aac"] : []),
+  ff(["-f", "lavfi", "-i", "testsrc2=size=160x90:rate=15", ...(full || resumeAudio ? ["-f","lavfi","-i","anullsrc=channel_layout=stereo:sample_rate=48000","-c:a","aac"] : []),
     "-t", full ? "1820" : extended || resumes ? "410" : "32", "-c:v", "libx264",
     "-preset", "ultrafast", ...(full ? ["-crf","33"] : []), "-g", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "test.mp4"]);
   ff(["-i", "test.mp4", "-c", "copy", "-hls_time", "2", "-hls_list_size", "0", "-hls_segment_filename", "s%d.ts", "test.m3u8"]);
@@ -184,11 +187,20 @@ try {
     const page = await ctx.newPage();
     const times = [];
     await page.addInitScript(() => {
+      window.timeline = [];
+      for (const event of ["loadstart","loadedmetadata","play","playing","seeking","seeked","loadeddata","canplay"]) {
+        document.addEventListener(event, ({target:v}) => {
+          if (v instanceof HTMLVideoElement) window.timeline.push([event, Math.round(performance.now()), v.currentTime, v.readyState, v.seeking, v.paused, v.autoplay,
+            v.webkitDecodedFrameCount, v.getVideoPlaybackQuality().droppedVideoFrames]);
+        }, true);
+      }
       document.addEventListener("loadstart", e => {
         if (!(e.target instanceof HTMLVideoElement)) return;
         const v = e.target;
         const sample = (_, f) => {
           const data = [f.mediaTime, v.currentTime, v.seeking, v.readyState, Number(getComputedStyle(v).opacity)];
+          window.timeline.push(["submitted", Math.round(performance.now()), f.presentationTime, f.expectedDisplayTime, ...data,
+            v.webkitDecodedFrameCount, v.getVideoPlaybackQuality().droppedVideoFrames, f.presentedFrames]);
           window.firstFrame ??= data;
           if (data[4] > 0) window.firstVisible = data;
           else v.requestVideoFrameCallback(sample);
@@ -200,8 +212,8 @@ try {
       const src = "/api/source?url=" + encodeURIComponent("https://media.fixture.invalid/third/test.mp4");
       await page.goto(origin + "/player/player.html?" + new URLSearchParams({ src, start: target, type: "file" }), {waitUntil:"domcontentloaded"});
       await page.waitForFunction(() => window.firstVisible, null, { timeout: 12000 });
-      const [result, visible] = await page.evaluate(() => [window.firstFrame, window.firstVisible]);
-      console.log(JSON.stringify({ target, result, visible }));
+      const [result, visible, timeline] = await page.evaluate(() => [window.firstFrame, window.firstVisible, window.timeline]);
+      console.log(JSON.stringify({ target, result, visible, timeline }));
       times.push(Math.abs(target - result[0]), Math.abs(target - visible[0]));
     }
     await ctx.close();

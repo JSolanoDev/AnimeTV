@@ -2,6 +2,26 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1059 MSE recovery candidate (December 17, local only, uncommitted)
+
+Same worktree and branch, base `765877f0`. Asset version 1059, all 30 Android mirrors in sync. Nothing committed, pushed or deployed; production stays v1049. Recommendation: **HOLD**, meaning local GO but staging verification is outstanding. Full report: `docs/v1059-mse-recovery.md`.
+
+- New `player/mp4-remux.js` and `player/mse-session.js`. A resumed (start > 0) same-origin progressive MP4 and the relay retry play through MSE with keyframe-aligned fMP4 fragments only, so no PTS-0 sample exists to present. Native fallback applies for unsupported layouts or codecs and any failure before the first append. `?mse=0` disables MSE.
+- Local Chrome: failed backward seek 10/10 (v1058: 4/10), raw first frame exactly 120. Repeated provider failure (mp4-chain) 10/10 web and 10/10 Android assets over two series (v1058: 0/10). Cold resume first frame p50 643 ms vs 465 ms native (+178 ms, head-read wait).
+- Test harness: `test-playback-recovery-browser.mjs` now paces closed ranges like open ones, so the injected fault applies to MSE reads. No assertion changed. VM sandboxes declare the new globals.
+- Next: staging only, then rerun backward-seek, mp4-chain and the start matrix against hosted archive.org; test real Android WebView/TV; run lint (ESLint not installed locally).
+
+## v1059 decoded-frame study (December 17, investigation only)
+
+Worktree `AnimeTV-v1036-playback-validation`, branch `codex/v1036-playback-validation`, HEAD `765877f0` (v1058, NO-GO). Production v1049 untouched. No runtime code changed, nothing committed, pushed or deployed.
+
+- Reproduced the v1058 raw-frame failure locally: failed backward seek 4/10 and 1/4 complete passes, with raw first frame at PTS 0 and the visible frame at 120.067 s.
+- Cause: after the relay `src` swap, Chrome starts its pipeline at 0. The demuxer has already read the first post-`moov` sample, and Chrome presents it during start preroll while its default-position seek is pending. Often the frame is already decoded before `loadedmetadata` reaches JS. The player's ordering (prime `currentTime` at readyState 0) is already correct.
+- Ruled out in the real player: deferring play to `seeked` (1/10), `preload="metadata"` (4/10), plus poster (4/10), against a 4/10 control. Also ruled out: media layout, relay latency and element reuse. The isolated probe passed 15/15 on the same file.
+- December 14 MSE study analysed: keyframe-aligned MSE ("mse-near") passed 57/57 raw, visible and pixel checks with roughly 10x fewer bytes. The 24 rejected MSE trials were codec-string errors in the probe.
+- Open decision: build an MSE recovery path with client-side progressive-to-fMP4 remux (recommended to evaluate), server-side remux, or accept the limitation. Details, tables and reproduction: `docs/v1059-decoded-frame-study.md`. Diagnostic harnesses: `scripts/v1059-study/diag-*.mjs`, `gen-layout.mjs` (untracked). Local FFmpeg: `.cache/v1052-media-tools/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe`.
+- `docs/playback-reliability-progress.md` carries a pre-existing uncommitted edit that splices one paragraph into another and looks accidental. Left untouched for review.
+
 ## Catalog backend startup v1035
 
 Production v1034 (c048a7151ff92f2500c9d93ff414b9e7ca1923d4, Worker 2bb77773-7a43-43f6-a070-5d1cf6d5ce83) served the reviewed assets. During rollout both dedicated catalog requests returned 503 and an empty first visit failed to recover. A warm visit showed 24 placeholders followed by 24 matching releases. The v1033 rollback pair is Git 2b4a1e52c2e5cfd72497c153042a1a2abc951ecd and Worker 13149ba1-2282-4246-966a-4a1948f7ad2e.
