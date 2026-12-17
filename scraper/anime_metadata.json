@@ -69131,8 +69131,8 @@
       "score": 70,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/fx-senshi-kurumi-chan",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-17T12:04:12.899864+00:00",
       "episodes": [
         {
@@ -69192,16 +69192,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-17T12:10:22.558Z",
+      "sourceInventoryCheckedAt": "2026-12-17T16:52:58.215Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-12-03T12:48:36.981Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-17T12:52:58.181Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-futsutsuka-na-akujo-dewa-gozaimasu-ga-suuguu-chouso-torikae-den",
@@ -114786,8 +114788,8 @@
       "score": 84,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/koori-no-jouheki-2nd-season",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-17T12:05:12.020078+00:00",
       "episodes": [
         {
@@ -114847,16 +114849,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-17T12:10:22.558Z",
+      "sourceInventoryCheckedAt": "2026-12-17T16:52:58.215Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-12-03T15:48:36.981Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-17T15:52:58.181Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-kaijuu-8-gou-narumi-no-heijitsu",
@@ -222392,8 +222396,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tsuihou-sareta-tensei-juukishi-wa-game-chishiki-de-musou-suru",
-      "totalEpisodes": 24,
-      "episode": 24,
+      "totalEpisodes": 25,
+      "episode": 25,
       "lastScrapedAt": "2026-12-17T12:07:30.776291+00:00",
       "episodes": [],
       "seasons": [],
@@ -222426,16 +222430,18 @@
         21,
         22,
         23,
-        24
+        24,
+        25
       ],
-      "sourceEpisodeCount": 24,
-      "sourcePlayableEpisodeCount": 24,
+      "sourceEpisodeCount": 25,
+      "sourcePlayableEpisodeCount": 25,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-17T12:10:22.558Z",
+      "sourceInventoryCheckedAt": "2026-12-17T16:52:58.215Z",
       "sourceDeclaredEpisodeCount": 24,
       "sourceInventoryPartial": false,
-      "latestAiredEp": 23,
-      "lastEpisodeAt": "2026-12-03T16:11:36.981Z"
+      "latestAiredEp": 25,
+      "lastEpisodeAt": "2026-12-17T16:16:58.181Z",
+      "sourceInventoryRetainedEpisodeCount": 24
     },
     {
       "id": "animeav1-tsue-to-tsurugi-no-wistoria-season-2",
