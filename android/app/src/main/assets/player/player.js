@@ -46,6 +46,11 @@
   let playGeneration = 0;
   let retargetRecovery = null;
   let checkDirectFrames = null;
+  // Progressive MP4 that must start past zero plays through MSE with only
+  // keyframe-aligned fragments, so Chrome never presents a time-zero frame
+  // (docs/v1059-decoded-frame-study.md). ?mse=0 restores native loading.
+  const MSE_PROGRESSIVE = params.get("mse") !== "0";
+  let mseSession = null;
   let hlsRecoveryTimer = null;
   let recoveryCount = 0;
   let networkRecoveryCount = 0;
@@ -306,7 +311,8 @@
     rebufferHistory = [];
     armStartupWatchdog();
 
-    const type = streamType(sourceUrl, params.get("type"));
+    const mseResume = startAt > 0 && progressiveMseEligible(sourceUrl);
+    const type = mseResume ? "zenkai-mse" : streamType(sourceUrl, params.get("type"));
     const subtitleConfig = buildSubtitleConfig();
     const playerOptions = {
       container: elements.player,
@@ -348,6 +354,13 @@
       customType: {
         m3u8(video, url) {
           loadHls(video, url);
+        },
+        "zenkai-mse"(video, url) {
+          if (art && art.video !== video) return;
+          if (!startProgressiveMse(video, url, startAt)) {
+            video.src = url;
+            primeProgressivePosition(video, startAt);
+          }
         }
       }
     };
@@ -2402,8 +2415,11 @@
       }
       video.dataset.directRecovery = backToDirect ? "returned" : "relay";
       if (canObserve && video.style) protectResumePreview(video, target, false);
-      video.src = backToDirect ? direct.href : relay.href;
-      primeProgressivePosition(video, target);
+      stopProgressiveMse(video);
+      if (backToDirect || !startProgressiveMse(video, relay.href, target, () => { if (owner === op) op.progressAt = Date.now(); })) {
+        video.src = backToDirect ? direct.href : relay.href;
+        primeProgressivePosition(video, target);
+      }
       return true;
     };
     // Chrome may leave a range seek pending after 206 with no decoder
@@ -2504,6 +2520,54 @@
     if (target > 0 && video.readyState === 0) {
       try { video.currentTime = target; } catch { /* metadata fallback below */ }
     }
+  }
+
+  function progressiveMseEligible(url) {
+    if (!MSE_PROGRESSIVE || sourceIsHls || !window.ZenkaiMseSession?.supported()) return false;
+    try {
+      const resolved = new URL(url, location.origin);
+      if (resolved.origin !== location.origin) return false;
+      // The relay names its upstream; anything other than MP4 stays native.
+      const inner = resolved.pathname === "/api/source" ? new URL(resolved.searchParams.get("url") || "") : resolved;
+      return !/\.(?:m3u8|webm|mkv|ts)$/i.test(inner.pathname) && !/m3u8|mpegurl|hls/i.test(params.get("type") || "");
+    } catch { return false; }
+  }
+
+  function stopProgressiveMse(video) {
+    if (mseSession && mseSession.video === video) mseSession.destroy();
+    if (mseSession && !mseSession.active) mseSession = null;
+  }
+
+  // Returns false when MSE cannot be used, so the caller loads natively.
+  function startProgressiveMse(video, url, target, onProgress) {
+    if (!(target > 0) || !progressiveMseEligible(url)) return false;
+    stopProgressiveMse(video);
+    const owns = () => mseSession === session && art?.video === video && !playbackFailureReported;
+    const session = window.ZenkaiMseSession.start({
+      video,
+      url: new URL(url, location.origin).href,
+      target,
+      onProgress,
+      onUnsupported(reason) {
+        if (!owns()) return;
+        mseSession = null;
+        video.dataset.mse = "native";
+        send("recover", { reason: "mse-native:" + String(reason).slice(0, 60), ...getStatus() });
+        video.src = url;
+        primeProgressivePosition(video, target);
+      },
+      onFatal(reason) {
+        if (!owns()) return;
+        mseSession = null;
+        reportPlaybackStall("mse-" + reason, 0);
+      }
+    });
+    if (!session) return false;
+    mseSession = session;
+    video.dataset.mse = "active";
+    primeProgressivePosition(video, target);
+    playerCleanups.push(() => stopProgressiveMse(video));
+    return true;
   }
 
   function protectResumePreview(video, target = startAt, deferredPlay = true) {
@@ -3360,6 +3424,10 @@
   }
 
   function reloadVideoAtPosition(video) {
+    if (mseSession?.video === video && mseSession.active) {
+      mseSession.restart();
+      return;
+    }
     recoveryReloadCleanup?.();
     const position = Math.max(0, Number(video.currentTime) || 0);
     const cleanup = () => {

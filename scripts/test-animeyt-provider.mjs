@@ -326,7 +326,7 @@ test("stuck direct seeks recover once, completed and stale seeks never replace p
     seeking: true, paused: false, dataset: {} });
   const timers = new Map(), events = [], cleanups = [];
   const noop = () => {};
-  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay),
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay), MSE_PROGRESSIVE: false, mseSession: null,
     art: { video: v }, playGeneration: 0, pendingPreview: null, playbackHasStarted: true, document: { hidden: false }, playbackFailureReported: false,
     isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
     clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
@@ -396,7 +396,7 @@ test("direct playback needs advancing frames and has a single bounded reconnect 
     requestVideoFrameCallback(fn) { presented = fn; return 1; }, cancelVideoFrameCallback() { presented = null; } });
   const events = [], cleanups = [];
   const noop = () => {};
-  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay),
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay), MSE_PROGRESSIVE: false, mseSession: null,
     art: { video: v }, playGeneration: 0, pendingPreview: null, playbackHasStarted: true, document: new EventTarget(), playbackFailureReported: false,
     isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
     clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
@@ -507,7 +507,7 @@ function recoveryHarness() {
   const v = Object.assign(new EventTarget(), { currentTime: 120, playbackRate: 1.25, readyState: 4,
     seeking: false, paused: false, isConnected: true, dataset: {},
     requestVideoFrameCallback(fn) { present = fn; return 1; }, cancelVideoFrameCallback:noop });
-  const ctx = vm.createContext({URL,sourceUrl:video,castSourceUrl:relay,location:new URL(relay),art:{video:v},
+  const ctx = vm.createContext({URL,sourceUrl:video,castSourceUrl:relay,location:new URL(relay),art:{video:v},MSE_PROGRESSIVE:false,mseSession:null,
     document:new EventTarget(),playbackHasStarted:true,playbackFailureReported:false,playerCleanups:cleanups,
     pendingPreview:null,playGeneration:0,cancelScheduledRecovery:noop,clearStartupWatchdog:noop,clearStallWatchdog:noop,
     showLoading:noop,getStatus:()=>({}),isCasting:()=>false,playableDuration:()=>215,startPlayback:noop,armSeekRecoveryGrace:noop,

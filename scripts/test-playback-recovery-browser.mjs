@@ -112,7 +112,9 @@ const server = http.createServer(async (req, res) => {
         // decoded position, never on a wall-clock timer or a synthetic seek.
         const threshold = provider === "backup" ? 195 : faultAt;
         const open = range && !range[2];
-        if (open && faultAt) {
+        // Pace every ranged read the same way, open-ended (native) or closed
+        // (MSE), so neither delivery can buffer past the provider failure point.
+        if (range && faultAt) {
           while (!res.destroyed && livePosition < threshold && first > (livePosition + 4) * data.length / 410) await delay(100);
           if (res.destroyed) return;
         }

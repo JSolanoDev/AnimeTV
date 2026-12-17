@@ -28,10 +28,10 @@ async function attempt(original,layout,mode,mobile) {
         const response = await relay(abort.signal,req.headers.range);
         res.writeHead(response.status,Object.fromEntries(response.headers));
         await pipeline(Readable.fromWeb(response.body),res,{signal:abort.signal});
-      } else if (/^\/player\/player\.(js|css|html)$/.test(path)) {
+      } else if (/^\/player\/(?:player\.(?:js|css|html)|mp4-remux\.js|mse-session\.js)$/.test(path)) {
         const mime = {"js":"text/javascript",css:"text/css",html:"text/html"};
         res.writeHead(200,{"content-type":mime[path.split(".").pop()]});
-        res.end(original && path.endsWith(".js") ? player :
+        res.end(original && path.endsWith("/player.js") ? player :
           readFileSync((mobile ? "android/app/src/main/assets" : "dist")+path));
       } else { res.writeHead(404); res.end(); }
     } catch { res.destroy(); }
