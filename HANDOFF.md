@@ -2,7 +2,18 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1059 MSE recovery candidate (December 17, local only, uncommitted)
+## v1060 MSE recovery gate fixes (December 18)
+
+Branch `codex/v1036-playback-validation`. The v1059 MSE commit `83460427` is pushed. This follow-up (asset version 1060) holds the fixes the local gates found. All 39 local gate steps pass on the final code in one sequential run: unit suites, check, lint, build-verify, mirror, layouts, backward seek 10/10, mp4-chain 10/10, extended and standard fault cases on web and Android assets, resumes, and three 30-minute runs. Commands and logs: `.cache/v1060-gates/run.sh` and `summary.txt` (local only). Report: `docs/v1059-mse-recovery.md`.
+
+- `player/mse-session.js` changes: span and fragment caches, distance-ordered eviction, paused read-ahead cap, a retry that requests only the missing suffix, and an open-ended relay head read that reads 1 MiB and cancels when the relay returns the whole file.
+- New `scripts/test-mse-player-browser.mjs` (11 Chrome checks on the built player; `--android` for the asset copy).
+- Staging: an early promotion commit `4548de34` of `83460427` sits on `cloudflare-staging/container-staging-2026-10-09`. Its run was cancelled before deploy, so staging still serves v1057. The next promotion must be a commit whose parents are `4548de34` and the gated candidate, with an identical tree, pushed normally (no force-push).
+- Next: when Linux CI and the container check pass on the gated commit, promote it to isolated staging and repeat the failed hosted scenarios (backward seek, mp4-chain) with `scripts/benchmark-playback.mjs` and `BENCH_ORIGIN`. Start the 470-start matrix only after those pass. Production v1049 stays untouched.
+- Left uncommitted on purpose: `docs/playback-reliability-progress.md` (pre-existing edit) and `scripts/v1059-study/`.
+- A detached v1058 baseline worktree is in the session scratchpad (`v1058-base`); remove it with `git worktree remove` when done.
+
+## v1059 MSE recovery candidate (December 17)
 
 Same worktree and branch, base `765877f0`. Asset version 1059, all 30 Android mirrors in sync. Nothing committed, pushed or deployed; production stays v1049. Recommendation: **HOLD**, meaning local GO but staging verification is outstanding. Full report: `docs/v1059-mse-recovery.md`.
 

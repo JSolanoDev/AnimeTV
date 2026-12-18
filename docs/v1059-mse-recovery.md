@@ -1,18 +1,16 @@
 # v1059 MSE recovery: engineering report
 
-December 17, 2026. Worktree `AnimeTV-v1036-playback-validation`, branch `codex/v1036-playback-validation`, base HEAD `765877f0` (v1058, NO-GO). Uncommitted. Production v1049 untouched. Nothing pushed or deployed.
+December 18, 2026. Branch `codex/v1036-playback-validation`. First commit `83460427` (pushed). The local-gate fixes below are in a follow-up commit (asset version 1060), FOLLOWUP_SHA. Production v1049 untouched.
+
+The follow-up uses a new asset generation, 1060, because the 1059 assets were already pushed to the staging branch and modified assets must not reuse a generation.
 
 The investigation that led here is in `docs/v1059-decoded-frame-study.md`.
 
-## Recommendation: HOLD (local GO, hosted verification outstanding)
+## Status
 
-Both v1058 mandatory failures pass locally on this candidate, with the 0.5 s threshold unchanged and no assertion changed. It is not a release candidate yet, for three reasons:
+All mandatory local gates pass on the final code (table below). Staging was not deployed. An early staging promotion of `83460427` was pushed by mistake before the gate list arrived. Its workflow run (50185581509) was cancelled during asset preparation. Its deploy and readiness steps were skipped, so staging still serves v1057. The staging branch ref points at that promotion commit. It was not rewound, because that needs a force-push.
 
-1. It is verified only against local fixtures in local Chrome. Staging (real archive.org through the deployed relay, real episodes, the start matrix) has not been run.
-2. MSE changes how every resumed same-origin progressive start loads, not only recovery. That is a broader change than the failure it fixes, and it carries a measured cold-resume cost (below).
-3. Hosted Android WebView and a real TV device were not exercised. "Android" below means the Android asset copy in desktop Chrome with mobile emulation.
-
-Next step: deploy to staging only, then rerun the targeted series and the start matrix there.
+Recommendation: **GO for isolated staging only**, using the exact gated commit. Then repeat the previously failed hosted scenarios. Start the 470-start matrix only after those pass. This is not a production recommendation.
 
 ## Root cause (short)
 
@@ -20,86 +18,103 @@ After a `src` swap with a non-zero start, Chrome begins its pipeline at 0. It pr
 
 ## Fix
 
-Resumed progressive MP4 on the same origin now plays through Media Source Extensions. Only keyframe-aligned fragments at or after the target are appended, so the element never holds a sample at time 0 that it could present.
+A resumed progressive MP4 on the same origin, and the relay recovery retry, play through Media Source Extensions. Only keyframe-aligned fragments at or after the target are appended, so the element never holds a time-zero sample it could present.
 
-- `player/mp4-remux.js` (new, 398 lines): parses the progressive `moov` sample tables (`stts`, `ctts`, `stss`, `stsz`, `stsc`, `stco`/`co64`, `elst`). It builds an fMP4 init segment and per-piece `moof`+`mdat` fragments from byte ranges, and plans pieces at keyframes or every 2 s. Accepts H.264 (avc1/avc3) plus AAC only. It rejects fragmented, truncated or non-MP4 input with `RemuxError`.
-- `player/mse-session.js` (new, 331 lines): the MediaSource session.
-  - **Reads:** strict closed-range reads. Each read must be a 206 with the exact length and content range, a non-HTML MIME type, identity encoding, and a consistent size and ETag.
-  - **Buffering:** 30 s buffered ahead and 60 s kept behind, with eviction and `QuotaExceededError` recovery.
-  - **Seeks:** a seek aborts the read in flight and re-plans from that seek's keyframe.
-  - **Read sizes:** the first read after a seek always reaches the piece holding the target. Reads stay at or under 1 MiB until 4 s are buffered, then 4 MiB, matching the relay.
-  - **Before any media is appended:** any failure (layout, codec, head read) falls back to the unchanged native load.
-  - **After media is appended:** a provider failure becomes fatal. It trims buffered media past the playhead and reports a stall, so the existing failover resumes at the failure point.
-- `player/player.js`: `progressiveMseEligible()` decides when MSE applies:
+- **`player/mp4-remux.js`:** parses the progressive `moov` sample tables (`stts`, `ctts`, `stss`, `stsz`, `stsc`, `stco`/`co64`, `elst`). It builds an fMP4 init segment and per-piece `moof`+`mdat` fragments, with pieces at keyframes or every 2 s. It accepts H.264 (avc1/avc3) plus AAC only, and rejects fragmented, truncated or non-MP4 input.
+- **`player/mse-session.js`**, the MediaSource session:
+  - **Reads:** media reads are closed ranges. Each must be a 206 with the exact range and length, a non-HTML MIME type, identity encoding, and a consistent size and ETag. A transient failure gets one retry, which requests only the bytes still missing.
+  - **Head read through the relay:** an open-ended `bytes=0-`, the same request native Chrome sends, so the relay can apply its verified archive continuation. A response of 2 MiB or less is read whole. For a longer one, MSE reads the first 1 MiB and cancels the rest, as native Chrome does. Direct (non-relay) URLs keep a closed 1 MiB head read.
+  - **Read sizes:** the first read after a seek always reaches the piece holding the target. Reads stay at or under 1 MiB until 10 s are buffered, then 4 MiB, the relay's chunk size.
+  - **Read-ahead:** 30 s while playing, 10 s while paused (native Chrome stops reading when paused).
+  - **Memory:** at most 120 s buffered in total; ranges farthest from the playhead are evicted first, and the playing range keeps 60 s behind. `QuotaExceededError` frees played media and retries.
+  - **Reuse instead of re-reading** (gate 6): received and validated bytes, including the prefix of a read a seek cancelled, are kept in a 16 MB span cache. Built fragments are kept in an 8 MB LRU cache. A piece already in memory is appended at once, and network reads start at the first piece that isn't. Native Chrome gets the same effect from its media cache.
+  - **Seeks:** a seek cancels the read in flight. Whole pieces it already received are salvaged into the cache. Reads never transfer in parallel.
+  - **Before the first append:** any failure (layout, codec, head read) falls back to the unchanged native load.
+  - **After media is appended:** a provider failure is fatal. Media buffered past the playhead is trimmed and a stall is reported, so the existing failover resumes at the playback position.
+- **`player/player.js`:** MSE applies only when all of these hold (gate 7):
   - start > 0;
   - same origin;
   - not HLS;
-  - the relay's upstream must not be `.m3u8`, `.webm`, `.mkv` or `.ts`;
-  - `?mse=0` disables it.
+  - the relay's upstream is not `.m3u8`, `.webm`, `.mkv` or `.ts`;
+  - MSE is supported.
 
-  If it applies, both the initial resume (`zenkai-mse` customType) and the relay retry in `installDirectMediaRecovery` use MSE; otherwise they load natively exactly as before. `reloadVideoAtPosition` re-plans the session instead of calling `load()`.
-- Versioning: asset version 1059 everywhere plus `CACHE_NAME`. The two new scripts are precached and loaded before `player.js`. 30 Android mirror files are byte-identical.
+  Ordinary starts at 0, cross-origin sources, HLS and other containers stay native, as before. `?mse=0` disables MSE (gate 8). `reloadVideoAtPosition` re-plans the session instead of calling `load()`.
+- **Versioning:** asset version 1060 (first commit: 1059) plus `CACHE_NAME`. Both new scripts are precached, and the 30 Android mirror files are byte-identical.
 
-Not covered (stays native, with the existing behaviour): cross-origin direct starts (archive.org direct), HLS, non-MP4 containers, non-H.264/AAC codecs, already-fragmented MP4, and starts at 0.
+## Gate results (local Chrome, generated neutral fixtures)
 
-## Results (local Chrome, generated neutral fixtures)
+All 39 steps of one sequential queue ran on the final code, with no code change during or after the run (`.cache/v1060-gates/summary.txt`, every step exit 0).
 
-| Gate | v1058 | v1059 candidate |
+| # | Gate | Result |
 | --- | --- | --- |
-| Failed backward seek, `measure-backward-recovery.mjs 10` | 4/10 (V0 control); raw first frame PTS 0 | **10/10**, raw first frame exactly 120.000 every trial (twice, before and after the final change) |
-| Backward recovery time (visible), median / max | 5110 ms | 5085 / 5108 ms |
-| Relay bytes per backward trial, median | 7.91 MB | 2.84 MB |
-| Repeated provider failure, `RECOVERY_CASE=mp4-chain`, web | 0/10 (v1058 report) | **5/5** on the final code; 10/10 across two series |
-| Same, Android assets + mobile emulation | 0/10 (v1058 report) | **5/5** on the final code; 10/10 across two series |
-| Chain resume error, first handoff | — | 0.000001 s (all 20 runs) |
-| Chain resume error, second handoff | — | at most 0.076 s (20 runs) |
+| 1 | Linux CI (check, tests, release tests, lint, build+verify) and Docker container validation | `83460427`: CI and container check passed. FOLLOWUP_SHA: FOLLOWUP_CI. Locally on the final code: the CI lint command, `npm run check`, `npm test`, `build:verify`, the Android mirror comparison and the 8 related unit suites pass |
+| 2 | 30-minute normal and degraded playback (`RECOVERY_FULL`) | All profiles (AnimeNeon, AnimeYT, TioAnime, AnimeAV1), AnimeNeon normal delivery, and AnimeNeon with dropped connections: every run reached 1819.9 s with 30/30 seeks, largest seek error 0.067 s, no errors, and longest frame gap 0.43–0.81 s |
+| 3 | Remaining recovery regressions | 22 standard cases: web and Android assets pass. Fault cases mp4-start/30/60/90/chain: web and Android assets pass, largest recovery position error 0.267 s (web) and 0.200 s (Android). Resume series (10 targets, plus an audio variant): pass. Backward seek over 9 file layouts and fault modes (including the interrupted head read): 9/9 |
+| 3a | Failed backward seek, 10 trials (v1058: 4/10, raw PTS 0) | **10/10**. Raw first frame exactly 120.000; recovery median 5131 ms, max 5178; 2.84 MB relay per trial (v1058 control 7.91 MB) |
+| 3b | Repeated provider failure, mp4-chain (v1058: 0/10) | **10/10** on the final code (5 web, 5 Android assets); largest position error 0.267 s |
+| 4 | Subtitles, AniSkip, audio, quality, Cast | See below |
+| 5 | Cleanup, cancellation, bounded memory | Over a 240 s run at 8×: at most 122 s buffered and 99.5 s behind. Leaving the player closes every read. A provider switch closes the old session's reads within 1.5 s and issues none afterwards |
+| 6 | Repeated seeks and provider switches | 10 waited seeks plus a 5-seek burst: every first frame within 0.5 s of its target, and no parallel transfers. Re-fetched bytes 0 (native 1.51–1.64 MB); total 18.27 MB (native 19.99–20.25 MB). Web and Android assets |
+| 7 | MSE scope | Start at 0: native. Resumed same-origin MP4: MSE. Cross-origin: native. Non-MP4 upstream: native |
+| 8 | `?mse=0` | Resumes natively |
+| 9 | Unrelated document changes | `docs/playback-reliability-progress.md` (pre-existing edit) and `scripts/v1059-study/` left uncommitted |
 
-Cold resumed start, paired and alternating, 10 pairs, `measure-mse-resume.mjs` (600 s fixture at 2.5 Mbit/s; 50 Mbit/s with 40 ms first byte):
+### Gate 4 in detail
 
-| | first visible frame p50 / p95 | raw frame within 0.5 s | bytes p50 at close | reads p50 |
-| --- | --- | --- | --- | --- |
-| native (`?mse=0`) | 465 / 605 ms | 10/10 | 1.70 MB | 2 |
-| MSE, first build | 1220 / 1260 ms | 10/10 | 5.60 MB | 4 |
-| MSE, final | **643 / 903 ms** | 10/10 | 2.36 MB | 3 |
+- **Subtitles:** a VTT cue renders through ArtPlayer on an MSE resume (tested).
+- **AniSkip:** the skip button appears inside the intro under MSE. Clicking it seeks past the intro, and the first frame after the skip is at the segment end (tested).
+- **Quality switching:** exists only for HLS levels (`hlsLevels`). MSE never handles HLS, so this path is unchanged (by code inspection and the scope tests).
+- **Audio switching:** the player has no audio-track switching for progressive MP4; the parent's `audiolang` command is not handled by the player. HLS audio is unchanged. For multi-track MP4, the remuxer plays the first enabled audio track, which is Chrome's native default. That selection is covered by the remux unit tests' 2-audio-track fixture.
+- **Chromecast:** Cast loads the `castSrc` parameter (`castMediaUrl()`), never `video.src`, and no player code reads `video.src` or `currentSrc`. So the `blob:` URL never reaches a receiver. This is verified by inspection only: no Cast receiver was available.
 
-The first MSE build waited behind a full 4 MiB read because its first 1 MiB group stopped before the target piece. A read trace showed this, and it is fixed. The remaining +178 ms median comes mostly from waiting for the whole 1 MiB head read before parsing `moov`, which native Chrome parses as it streams. Native did not show the time-zero race on cold starts in this benchmark. On cold resume, the benefit is the guarantee; the cost is latency.
+### Cold resume cost
 
-## Tests
+Paired, alternating, 10 pairs; local throttle of 50 Mbit/s with 40 ms to first byte.
 
-- `scripts/test-mp4-remux.mjs` (new, node:test, FFmpeg): covers plain, B-frame, long-GOP with 2 audio tracks, tail-`moov` and 10 s GOP layouts at 4 targets each. Remuxed packets (dts, pts, size, md5) must equal the source from the chosen keyframe, and must decode with `-xerror`. It also checks that fragmented, truncated and HTML input are rejected. Three injected mutations (drop `ctts`, shift `tfdt`, choose an earlier keyframe) each made it fail. It skips without FFmpeg.
-- `scripts/test-mse-session-browser.mjs` (new, Chrome, 6 cases, all pass):
-  - resume plus 4 seeks presents only target frames;
-  - playback reaches `ended`;
-  - reads are bounded and start at the target keyframe;
-  - a mid-stream HTML response is fatal;
-  - a failing first read falls back to native;
-  - a fragmented source falls back to native.
-- Unit suites: animeyt-provider, mp4-remux and player-recovery 48/48; range-delivery, episode-pipeline, player-url, static-build and cast-ladder 206/206. `npm test`, `npm run check`, `check-asset-versions` and `check-mirror-sync` all pass. `npm run build` succeeds, and `dist/player` contains both new scripts.
-- Lint was not run: ESLint is not installed locally, and installing it needs a download.
+| | first visible frame p50 / p95 | raw frame within 0.5 s | bytes p50 at close |
+| --- | --- | --- | --- |
+| native (`?mse=0`) | 486 / 585 ms | 10/10 | 1.84 MB |
+| MSE (final) | 625 / 861 ms | 10/10 | 2.36 MB |
 
-### Test-harness changes (no assertion changed)
+MSE adds about 140 ms at the median, and about 280 ms at p95, to a cold resume. Most of it is waiting for the whole 1 MiB head read before the `moov` can be parsed; native Chrome parses as it streams. Native did not show the time-zero race on cold starts here. MSE buys the guarantee at that latency cost.
 
-- `test-animeyt-provider.mjs`, `test-player-recovery.mjs`: VM sandboxes declare the new globals `MSE_PROGRESSIVE`/`mseSession`, so `player.js` loads in them.
-- `measure-backward-recovery.mjs`: serves the two new player scripts, and swaps only `player.js` for the baseline variant.
-- `test-playback-recovery-browser.mjs`: the fault model paced only open-ended range reads to `livePosition`. MSE issues closed ranges, so without pacing it could prefetch past the injected failure point and fail over far later than the provider failure it simulates. The first chain run timed out at that point. Pacing now applies to every ranged read. The fault, its position and all assertions are unchanged.
+## Fixes made while running the gates
+
+Each was found by a failing gate, and the gate was rerun afterwards:
+
+- **Eviction (gate 6):** a forward seek dropped everything more than 60 s behind the playhead, including ranges the user returns to. Replaced with the 120 s distance-ordered budget.
+- **Re-reading (gate 6):** keyframe restarts and seek-cancelled reads re-fetched bytes already received; fixed with the span and fragment caches. Paused read-ahead was capped at 10 s, because MSE kept reading 30 s ahead while paused and transferred more than native.
+- **First frame behind a suffix (gate 3b):** once the head bytes were cached, the first media read started after them. The pump waited for the whole read before appending, so the target frame waited on read-ahead. Pieces already in memory are now appended first. Without this, mp4-chain failed deterministically.
+- **Interrupted head read (gate 3, backward layouts):** two layouts showed a raw first frame at 0. MSE's closed 1 MiB head read got no relay continuation when the archive read was cut off, so MSE fell back to native, which then hit the time-zero defect. A traced run showed Chrome failing such a fetch at the headers (`ERR_CONTENT_LENGTH_MISMATCH`) with zero bytes delivered, so retrying only the missing suffix was not enough on its own. The relay head read is now open-ended, like native, and gets the relay's verified continuation.
+- **Unbounded head response (gates 3 and 3b):** the open-ended head read first rejected responses over 2 MiB. A relay returns the whole file for `bytes=0-` when the upstream isn't a direct `.mp4`, and so does the test harness. MSE fell back to native, and the extended, resume and chain cases failed. MSE now reads the first 1 MiB of such a response and cancels the rest. The full queue was then rerun from the start.
+
+### 30-minute comparison with v1058
+
+On the same machine, the v1058 baseline failed the all-profile 30-minute run: TioAnime and AnimeAV1 stopped decoding at about 52.6 s while `currentTime` kept advancing, and AnimeYT and AnimeNeon completed only 2 seeks with about 4 s frame gaps. That is pre-existing behaviour on native playback, not caused by MSE. v1060 passes all four profiles with 30 seeks each.
+
+## Test-harness changes (no existing assertion changed)
+
+- `test-playback-recovery-browser.mjs`: the fault model paced only open-ended reads to the playback position. MSE issues closed media ranges, so pacing now applies to every ranged read. Fault position and assertions are unchanged.
+- `test-animeyt-provider.mjs` and `test-player-recovery.mjs`: VM sandboxes declare the new globals. `measure-backward-recovery.mjs` serves the new player scripts.
+- **New tests:**
+  - `test-mp4-remux.mjs` (node:test with FFmpeg);
+  - `test-mse-session-browser.mjs` (6 cases);
+  - `test-mse-player-browser.mjs` (11 cases on the built player; `--android` for the asset copy).
+
+  The new player test's transfer rule was tightened while being written. Re-fetched bytes are bounded by one 64 KiB in-flight server write per cancelled read, because a cancel can drop bytes already sent. Total transfer must not exceed native.
 
 ## Risks and limits
 
-- **Scope:** every same-origin resumed progressive start changes path, not only recovery. If that is too broad, the narrower option is MSE for relay recovery only (the `installDirectMediaRecovery` swap). Initial resume would then stay native and keep the race.
-- **Fatal path:** a mid-stream provider fault fails over immediately, even with up to 30 s buffered. Native behaves similarly once its buffer drains. Nothing here measures user-visible difference on real hosts.
-- **Memory:** about 30 s ahead and 60 s behind of SourceBuffer data, with eviction. It has not been measured on low-memory TV devices.
-- **Interactions:** with MSE, `video.src` is a `blob:` URL. No player code reads `video.src` or `currentSrc`, and Cast uses the `castSrc` parameter, so neither is affected by inspection. Subtitles, AniSkip segments and quality or audio-language switching under MSE were not exercised.
-- **Codecs:** H.264 plus AAC only. Other codecs fall back to native before playback starts, with a `recover` message reason `mse-native:…`.
-- **CI:** the remux tests skip in CI without FFmpeg.
-- **Pre-existing:** the uncommitted edit in `docs/playback-reliability-progress.md` pre-dates this work and was left untouched.
+- **Scope:** every resumed same-origin progressive MP4 start changes path, not only recovery, with the cold-resume cost above.
+- **Outage behaviour:** with 10–30 s buffered, MSE keeps playing buffered media after a provider starts failing. In mp4-chain it fails over about 3.4 s later than native did, at the right position. Real outages may see a longer delay before failover.
+- **JS memory:** up to 24 MB of caches per session, on top of at most 120 s of SourceBuffer media. Not measured on TV hardware.
+- **Codecs:** H.264 plus AAC only; everything else falls back to native before playback.
+- **CI:** the remux and browser tests need FFmpeg and Chrome. They are not in CI, which skips the remux tests.
 
 ## Not done
 
-- Staging or production deployment, hosted archive.org, real episodes, and the 470-start matrix.
-- The 30-minute `RECOVERY_FULL` runs and the remaining `RECOVERY_CASE` matrix (mp4-start/30/60/90, resumes). Only backward-seek and mp4-chain ran.
-- Real Android WebView, TV hardware, Safari/iOS (MSE availability there differs; `supported()` falls back to native).
-- Lint.
-- No commit, push or deploy.
+- Hosted staging (pending this gate pass), real archive.org, real episodes, and the 470-start matrix.
+- Real Android WebView, TV hardware, Safari/iOS (where `supported()` falls back to native), and a real Cast receiver.
 
 ## Reproduction
 
@@ -107,9 +122,13 @@ The first MSE build waited behind a full 4 MiB read because its first 1 MiB grou
 FFMPEG_PATH=<ffmpeg> PLAYWRIGHT_MODULE=<playwright/index.mjs>
 npm run build
 node scripts/measure-backward-recovery.mjs 10
-RECOVERY_CASE=mp4-chain node scripts/test-playback-recovery-browser.mjs
-RECOVERY_CASE=mp4-chain RECOVERY_ANDROID=1 RECOVERY_MOBILE=1 node scripts/test-playback-recovery-browser.mjs
-node scripts/measure-mse-resume.mjs 10          # MSE_TRACE=1 adds read timing
+RECOVERY_EXTENDED=1 node scripts/test-playback-recovery-browser.mjs        # + RECOVERY_ANDROID=1 RECOVERY_MOBILE=1
+node scripts/test-playback-recovery-browser.mjs                              # 22 standard cases
+RECOVERY_RESUMES=1 node scripts/test-playback-recovery-browser.mjs
+RECOVERY_FULL=1 node scripts/test-playback-recovery-browser.mjs              # 30-minute, all profiles
+RECOVERY_FULL=1 RECOVERY_PROFILE=AnimeNeon RECOVERY_DELIVERY=drop node scripts/test-playback-recovery-browser.mjs
+node scripts/test-mse-player-browser.mjs                                     # --android for the asset copy
 node scripts/test-mse-session-browser.mjs
+node scripts/measure-mse-resume.mjs 10
 node --test scripts/test-mp4-remux.mjs
 ```

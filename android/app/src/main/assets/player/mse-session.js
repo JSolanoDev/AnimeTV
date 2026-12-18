@@ -13,8 +13,11 @@
   const FIRST_GROUP_BYTES = 1024 * 1024;    // small first read after a seek
   const AHEAD_SECONDS = 30;
   const BEHIND_SECONDS = 60;
+  const KEEP_SECONDS = 120;                  // total buffered media kept across all ranges
+  const CACHE_BYTES = 8 * 1024 * 1024;      // built fragments kept for seeks back
+  const SPAN_BYTES = 16 * 1024 * 1024;      // validated received bytes, partial reads included (like the native media cache)
   const MAX_PIECES_PER_GROUP = 16;
-  const START_SECONDS = 4;                  // keep reads small until this much is buffered
+  const START_SECONDS = 10;                 // keep reads small until this much is buffered
 
   class SessionError extends Error {
     constructor(reason, fatal = true) { super(reason); this.name = "SessionError"; this.reason = reason; this.fatal = fatal; }
@@ -28,8 +31,9 @@
   // Strict range reader, mirroring the relay's own validation on the client.
   function reader(url, onBytes) {
     let total = null, etag = null;
-    async function read(start, end, signal) {
-      const response = await fetch(url, { headers: { Range: `bytes=${start}-${end}` }, signal, cache: "no-store", credentials: "same-origin" });
+    async function read(start, end, signal, sink) {
+      const open = end == null;
+      const response = await fetch(url, { headers: { Range: `bytes=${start}-${open ? "" : end}` }, signal, cache: "no-store", credentials: "same-origin" });
       const type = response.headers.get("content-type") || "";
       const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("content-range") || "");
       const length = response.headers.get("content-length");
@@ -38,42 +42,70 @@
       if (response.status !== 206) throw bad("status-" + response.status);
       if (/html/i.test(type) || (type && !/^(?:(?:video|audio)\/|application\/(?:octet-stream|mp4)\b)/i.test(type))) throw bad("mime");
       if (!/^(identity)?$/i.test(response.headers.get("content-encoding") || "")) throw bad("encoding");
-      // A server may clamp the end to EOF, never anything else.
-      const last = range ? Math.min(end, +range[3] - 1) : -1;
-      if (!range || +range[1] !== start || +range[2] !== last || last < start) throw bad("range");
+      // A server may clamp the end to EOF, never anything else. An open-ended
+      // read takes the relay's own bound when it is at most two head reads;
+      // from anything longer only the head is read and the rest cancelled, as
+      // native Chrome does.
+      const last = !range ? -1 : open ? +range[2] : Math.min(end, +range[3] - 1);
+      if (!range || +range[1] !== start || +range[2] !== last || last < start || last >= +range[3]) throw bad("range");
       if (total !== null && +range[3] !== total) throw bad("changed");
       if (etag && tag && tag !== etag) throw bad("changed");
       if (length !== null && +length !== last - start + 1) throw bad("length");
       total = +range[3];
       etag ||= tag;
-      const out = new Uint8Array(last - start + 1);
+      const size = last - start + 1;
+      const out = new Uint8Array(open && size > 2 * HEAD_BYTES ? HEAD_BYTES : size);
       const body = response.body.getReader();
       let at = 0;
+      if (sink) { sink.s = start; sink.out = out; sink.at = 0; }
       for (;;) {
         const { done, value } = await body.read();
         if (done) break;
-        if (at + value.length > out.length) { void body.cancel().catch(() => {}); throw new SessionError("overflow", false); }
-        out.set(value, at);
-        at += value.length;
+        const room = out.length - at;
+        if (value.length > room && out.length === size) { void body.cancel().catch(() => {}); throw new SessionError("overflow", false); }
+        const take = Math.min(room, value.length);
+        out.set(value.subarray(0, take), at);
+        at += take;
+        if (sink) sink.at = at;
         onBytes(value.length);
+        if (at === out.length && out.length < size) { void body.cancel().catch(() => {}); break; }
       }
       if (at !== out.length) throw new SessionError("short", false);
       return out;
     }
     // One retry for transient failures; content changes and aborts are final.
-    async function readRetry(start, end, signal) {
-      try { return await read(start, end, signal); } catch (error) {
+    // A cut-off body resumes after the bytes already received, as the relay
+    // does for open-ended reads: the suffix is checked against the same
+    // total and ETag, and received bytes are never fetched twice.
+    async function readRetry(start, end, signal, sink) {
+      const part = sink || {};
+      try { return await read(start, end, signal, part); } catch (error) {
         if (signal.aborted || error?.fatal) throw error;
         await new Promise(done => setTimeout(done, 400));
         if (signal.aborted) throw error;
-        return read(start, end, signal);
+        const have = error?.reason !== "overflow" && part.out && part.s === start ? part.at : 0;
+        if (!have) return read(start, end, signal, sink);
+        const prefix = part.out.subarray(0, have), rest = {};
+        try {
+          const tail = await read(start + have, end ?? start + part.out.length - 1, signal, rest);
+          const out = new Uint8Array(have + tail.length);
+          out.set(prefix); out.set(tail, have);
+          return out;
+        } catch (failure) {
+          if (rest.out && rest.at > 0) {
+            const merged = new Uint8Array(have + rest.out.length);
+            merged.set(prefix); merged.set(rest.out.subarray(0, rest.at), have);
+            part.s = start; part.out = merged; part.at = have + rest.at;
+          }
+          throw failure;
+        }
       }
     }
     return { read: readRetry, get total() { return total; } };
   }
 
   async function loadMovie(io, signal) {
-    const head = await io.read(0, HEAD_BYTES - 1, signal);
+    const head = await io.head(signal);
     const total = io.total;
     let where = R.locateMoov(head, total);
     for (let hops = 0; where && where.next !== undefined; hops++) {
@@ -99,14 +131,82 @@
     const controller = new AbortController();
     const media = new root.MediaSource();
     const objectUrl = root.URL.createObjectURL(media);
-    const stats = { requests: 0, bytes: 0, appended: 0, evicted: 0, firstPiece: null };
+    const stats = { requests: 0, bytes: 0, appended: 0, evicted: 0, cached: 0, firstPiece: null };
     let destroyed = false, buffer = null, movie = null, pieces = null, cursor = 0, sequence = 1;
     let generation = 0, firstAfterSeek = true, wanted = 0, inflight = null, wake = null, initialised = false;
     const listeners = [];
+    // LRU of built fragments by piece index, so a keyframe restart inside a
+    // range fetched earlier does not read those bytes again.
+    const cache = new Map();
+    let cacheSize = 0;
+    const remember = (k, bytes) => {
+      if (cache.has(k)) return;
+      cache.set(k, bytes); cacheSize += bytes.byteLength;
+      while (cacheSize > CACHE_BYTES) { const [key, v] = cache.entries().next().value; cache.delete(key); cacheSize -= v.byteLength; }
+    };
+    const recall = k => { const v = cache.get(k); if (v) { cache.delete(k); cache.set(k, v); } return v; };
+    // A piece already built, or whose bytes all sit in received spans, is
+    // appended at once instead of waiting behind a network read.
+    const readSpans = (offset, size) => {
+      for (const x of spans) if (offset >= x.s && offset + size <= x.e) return x.bytes.subarray(offset - x.s, offset - x.s + size);
+      throw new SessionError("plan");
+    };
+    const fromMemory = k => {
+      const kept = recall(k);
+      if (kept) return kept;
+      try { const built = R.buildFragment(movie, pieces[k], sequence++, readSpans); remember(k, built); return built; } catch { return null; }
+    };
     const on = (target, name, fn) => { target.addEventListener(name, fn); listeners.push(() => target.removeEventListener(name, fn)); };
     const io = reader(url, n => { stats.bytes += n; options.onProgress?.(n); });
+    // The relay bounds an open-ended first read and continues it once, on the
+    // server, if the upstream connection breaks: the same request native sends.
+    const relay = (() => { try { return new root.URL(url, root.location.href).pathname === "/api/source"; } catch { return false; } })();
     const originalRead = io.read;
-    io.read = (a, b, signal) => { stats.requests++; return originalRead(a, b, signal); };
+    // Bytes already received and validated (including the prefix of a read a
+    // seek cancelled) are served from memory; only the missing suffix is read.
+    const spans = [];
+    let spanSize = 0;
+    const keep = (at, bytes) => {
+      if (!bytes.length) return;
+      spans.push({ s: at, e: at + bytes.length, bytes });
+      spanSize += bytes.length;
+      while (spanSize > SPAN_BYTES) spanSize -= spans.shift().bytes.length;
+    };
+    io.read = async (a, b, signal, sink) => {
+      const out = new Uint8Array(b - a + 1);
+      let at = a;
+      for (let x; at <= b && (x = spans.find(y => y.s <= at && at < y.e));) {
+        const n = Math.min(x.e, b + 1) - at;
+        out.set(x.bytes.subarray(at - x.s, at - x.s + n), at - a);
+        at += n;
+      }
+      const report = n => { if (sink) { sink.s = a; sink.out = out; sink.at = n; } };
+      report(at - a);
+      if (at > b) return out;
+      stats.requests++;
+      const inner = {};
+      try {
+        const got = await originalRead(at, b, signal, inner);
+        // The reader clamps only at EOF; a short tail means the file ends here.
+        out.set(got, at - a);
+        keep(at, got);
+        report(at - a + got.length);
+        return got.length === b - at + 1 ? out : out.subarray(0, at - a + got.length);
+      } catch (error) {
+        if (inner.out && inner.at > 0) { out.set(inner.out.subarray(0, inner.at), at - a); keep(at, inner.out.slice(0, inner.at)); report(at - a + inner.at); }
+        throw error;
+      }
+    };
+
+    io.head = async signal => {
+      if (!relay) return io.read(0, HEAD_BYTES - 1, signal);
+      stats.requests++;
+      const inner = {};
+      try { const got = await originalRead(0, null, signal, inner); keep(0, got); return got; } catch (error) {
+        if (inner.out && inner.at > 0) keep(0, inner.out.slice(0, inner.at));
+        throw error;
+      }
+    };
 
     const session = {
       video, url, stats,
@@ -209,9 +309,47 @@
       });
     }
 
+    // Keep at most KEEP_SECONDS buffered in total. Ranges farthest from the
+    // playhead go first, so a seek back to a recently watched range finds it
+    // still buffered; the playing range only loses what is BEHIND_SECONDS back.
+    async function evict() {
+      const now = video.currentTime, b = video.buffered;
+      let total = 0;
+      const ranges = [];
+      for (let i = 0; i < b.length; i++) {
+        const s = b.start(i), e = b.end(i);
+        total += e - s;
+        ranges.push({ s, e, d: now < s ? s - now : now > e ? now - e : 0 });
+      }
+      if (total <= KEEP_SECONDS) return;
+      ranges.sort((x, y) => y.d - x.d);
+      for (const r of ranges) {
+        if (total <= KEEP_SECONDS || destroyed) break;
+        const to = r.d === 0 ? Math.min(r.e, now - BEHIND_SECONDS) : r.e;
+        if (to <= r.s) continue;
+        await remove(r.s, to);
+        total -= to - r.s;
+      }
+    }
+
     function aheadOf(time) {
       const range = rangeAt(time);
       return range ? range.end - time : 0;
+    }
+
+    // Keep the whole pieces a cancelled read already received, as the native
+    // media cache would, so seeking back does not fetch them again.
+    function salvage(from, to, data, sink) {
+      const spans = data.slice();
+      if (sink.out && sink.at > 0) spans.push({ s: sink.s, e: sink.s + sink.at, bytes: sink.out.subarray(0, sink.at) });
+      const read = (offset, size) => {
+        const span = spans.find(x => offset >= x.s && offset + size <= x.e);
+        if (!span) throw new SessionError("plan");
+        return span.bytes.subarray(offset - span.s, offset - span.s + size);
+      };
+      for (let k = from; k < to; k++) {
+        try { remember(k, R.buildFragment(movie, pieces[k], sequence++, read)); } catch { break; }
+      }
     }
 
     async function pump() {
@@ -221,7 +359,20 @@
           await sleep(1000);
           continue;
         }
-        if (!video.seeking && aheadOf(video.currentTime) > AHEAD_SECONDS) { await sleep(1000); continue; }
+        // While paused read only a short way ahead, as the native element does.
+        const ahead = video.paused && !video.seeking ? START_SECONDS : AHEAD_SECONDS;
+        if (!video.seeking && aheadOf(video.currentTime) > ahead) { await sleep(1000); continue; }
+        const kept = fromMemory(cursor);
+        if (kept) {
+          const mine = generation, k = cursor;
+          await evict();
+          if (destroyed || mine !== generation) continue;
+          await append(kept);
+          stats.appended++; stats.cached++;
+          if (stats.firstPiece === null) stats.firstPiece = pieces[k].pts;
+          if (mine === generation) cursor = k + 1;
+          continue;
+        }
         // Group pieces into one read, bounded by bytes so request counts match
         // the native relay chunking. The first read after a seek stays small.
         // Until a few seconds are buffered reads stay small, and the first read
@@ -231,6 +382,7 @@
         let to = cursor + 1, ranges = R.spans(movie, pieces, cursor, to);
         while (to < pieces.length && to - cursor < MAX_PIECES_PER_GROUP) {
           const wider = R.spans(movie, pieces, cursor, to + 1);
+          if (cache.has(to) || fromMemory(to)) break; // appended from memory next
           const required = firstAfterSeek && pieces[to].pts <= wanted + 0.001;
           if (!required && wider.reduce((n, [s, e]) => n + e - s, 0) > limit) break;
           ranges = wider; to++;
@@ -240,15 +392,14 @@
         const stop = () => group.abort();
         controller.signal.addEventListener("abort", stop, { once: true });
         inflight = { from, generation: mine, abort: group };
-        let data;
+        const data = [], sink = {};
         try {
-          data = [];
-          for (const [s, e] of ranges) data.push({ s, e, bytes: await io.read(s, e - 1, group.signal) });
+          for (const [s, e] of ranges) data.push({ s, e, bytes: await io.read(s, e - 1, group.signal, sink) });
         } catch (error) {
           inflight = null;
           controller.signal.removeEventListener("abort", stop);
           if (destroyed) return;
-          if (mine !== generation) continue; // a seek cancelled this read
+          if (mine !== generation) { salvage(from, to, data, sink); continue; } // a seek cancelled this read
           throw error instanceof SessionError ? error : new SessionError("network");
         }
         inflight = null;
@@ -263,10 +414,10 @@
         };
         for (let k = from; k < to; k++) {
           if (destroyed || mine !== generation) break;
-          if (video.buffered.length && video.buffered.start(0) < video.currentTime - BEHIND_SECONDS - 30) {
-            await remove(0, video.currentTime - BEHIND_SECONDS);
-          }
-          await append(R.buildFragment(movie, pieces[k], sequence++, read));
+          await evict();
+          const fragment = R.buildFragment(movie, pieces[k], sequence++, read);
+          remember(k, fragment);
+          await append(fragment);
           stats.appended++;
           if (mine === generation) cursor = k + 1;
         }
@@ -309,6 +460,7 @@
       on(video, "seeking", () => retarget(video.currentTime));
       on(video, "timeupdate", nudge);
       on(video, "playing", nudge);
+    on(video, "play", nudge);
       try { await pump(); } catch (error) {
         if (!destroyed) fatal(error?.reason || "append");
       }
