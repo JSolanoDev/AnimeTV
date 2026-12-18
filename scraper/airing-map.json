@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T00:57:16.489Z",
+  "generatedAt": "2026-12-18T12:26:40.565Z",
   "count": 6692,
   "entries": {
     "animeav1-one-piece": {
@@ -1602,8 +1602,8 @@
       "nextAiringAt": 1798125960000,
       "nextAiringEpisodeNumber": 26,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 24,
-      "lastEpisodeAt": "2026-12-10T16:16:43.829Z"
+      "sourceEpisodeCount": 25,
+      "lastEpisodeAt": "2026-12-17T16:15:39.842Z"
     },
     "animeav1-bang-dream-yumemita": {
       "anilistId": 198376,
@@ -25177,7 +25177,7 @@
           "title": "Hyouken no Majutsushi ga Sekai wo Suberu II",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791504000000,
@@ -53625,7 +53625,7 @@
           "title": "Hyouken no Majutsushi ga Sekai wo Suberu II",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791504000000,
@@ -53638,9 +53638,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": 1797524880000,
-      "nextAiringEpisodeNumber": 11,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1798133280000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 148116,
@@ -53658,15 +53658,15 @@
           "title": "Hyouken no Majutsushi ga Sekai wo Suberu II",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791504000000,
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-10T17:06:36.331Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-17T17:08:24.548Z"
     },
     "anilist-107294": {
       "anilistId": 107294,
@@ -171980,8 +171980,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797519360000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798124160000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 186497,
@@ -172006,12 +172006,12 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-10T16:04:38.096Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-17T15:59:35.733Z"
     },
     "animeav1-fx-senshi-kurumi-chan": {
       "anilistId": 206401,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -172220,8 +172220,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797519360000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798124160000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 186497,
@@ -172246,8 +172246,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-10T16:04:38.096Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-17T15:59:35.733Z"
     },
     "animeav1-gensou-suikoden": {
       "anilistId": 187316,
@@ -241818,15 +241818,15 @@
       "nextAiringAt": 1798124400000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-10T18:03:12.319Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-17T17:54:25.111Z"
     },
     "animeav1-hyouken-no-majutsushi-ga-sekai-wo-suberu-ii": {
       "anilistId": 212503,
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1798133280000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
@@ -241846,15 +241846,15 @@
           "title": "Hyouken no Majutsushi ga Sekai wo Suberu II",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791504000000,
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-10T17:06:36.331Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-17T17:08:24.548Z"
     },
     "animeav1-hotaru-no-yomeiri": {
       "anilistId": 205909,
@@ -242625,8 +242625,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797595200000,
-      "nextAiringEpisodeNumber": 8,
+      "nextAiringAt": 1798200000000,
+      "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 7,
       "lastEpisodeAt": "2026-12-11T14:36:56.824Z"
@@ -243536,13 +243536,13 @@
       "lastEpisodeAt": "2026-12-15T14:48:14.193Z"
     },
     "animeav1-juuou-mujin-dandivine": {
-      "anilistId": 213068,
+      "anilistId": null,
       "airingStatus": "RELEASING",
       "season": "",
       "seasonYear": null,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798039800000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 11,
       "lastEpisodeAt": "2026-12-16T17:13:03.220Z"
