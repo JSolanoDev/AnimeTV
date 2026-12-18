@@ -1690,8 +1690,8 @@
       "score": 62,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/demons-crest",
-      "totalEpisodes": 7,
-      "episode": 7,
+      "totalEpisodes": 8,
+      "episode": 8,
       "lastScrapedAt": "2026-12-18T11:45:11.375028+00:00",
       "episodes": [],
       "seasons": [],
@@ -1707,16 +1707,18 @@
         4,
         5,
         6,
-        7
+        7,
+        8
       ],
-      "sourceEpisodeCount": 7,
-      "sourcePlayableEpisodeCount": 7,
+      "sourceEpisodeCount": 8,
+      "sourcePlayableEpisodeCount": 8,
       "sourceDeclaredEpisodeCount": 7,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-18T11:52:30.352Z",
-      "lastEpisodeAt": "2026-12-11T14:19:11.085Z",
-      "latestAiredEp": 7
+      "sourceInventoryCheckedAt": "2026-12-18T14:19:47.180Z",
+      "lastEpisodeAt": "2026-12-18T12:19:47.152Z",
+      "latestAiredEp": 8,
+      "sourceInventoryRetainedEpisodeCount": 7
     },
     {
       "id": "animeav1-watashi-no-shiawase-na-kekkon-special",
