@@ -2,14 +2,22 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1061 relay reconnect (December 18)
+
+Same branch. Fixes the AnimeNeon hosted stall: a relay progressive source had no in-place retry, so one relay 502 ended playback, the page excluded the media, and ArtPlayer's own retry reloaded from time 0. `installRelayReconnect` in `player/player.js` (Android mirror identical) now reconnects the same relay once at the playback position (MSE where eligible), at most once per 30 s, with a 12 s deadline. A persistent failure is still reported to the page. Three new checks in `scripts/test-mse-player-browser.mjs` (one 502, persistent 502, 502 during an MSE resume) pass on web and Android copies. All 39 local gate steps pass on this code (`.cache/v1061-gates/`). Asset version 1061. Report section: "Relay reconnect (v1061)".
+
+- Next: CI on the commit, promote it to staging (parents `038a3c92` and the candidate, identical tree, normal push), and rerun the hosted targeted scenarios. Start the 470-start matrix only after they pass cleanly.
+
 ## v1060 MSE recovery gate fixes (December 18)
 
 Branch `codex/v1036-playback-validation`. The v1059 MSE commit `83460427` is pushed. This follow-up (asset version 1060) holds the fixes the local gates found. All 39 local gate steps pass on the final code in one sequential run: unit suites, check, lint, build-verify, mirror, layouts, backward seek 10/10, mp4-chain 10/10, extended and standard fault cases on web and Android assets, resumes, and three 30-minute runs. Commands and logs: `.cache/v1060-gates/run.sh` and `summary.txt` (local only). Report: `docs/v1059-mse-recovery.md`.
 
 - `player/mse-session.js` changes: span and fragment caches, distance-ordered eviction, paused read-ahead cap, a retry that requests only the missing suffix, and an open-ended relay head read that reads 1 MiB and cancels when the relay returns the whole file.
 - New `scripts/test-mse-player-browser.mjs` (11 Chrome checks on the built player; `--android` for the asset copy).
-- Staging: an early promotion commit `4548de34` of `83460427` sits on `cloudflare-staging/container-staging-2026-10-09`. Its run was cancelled before deploy, so staging still serves v1057. The next promotion must be a commit whose parents are `4548de34` and the gated candidate, with an identical tree, pushed normally (no force-push).
-- Next: when Linux CI and the container check pass on the gated commit, promote it to isolated staging and repeat the failed hosted scenarios (backward seek, mp4-chain) with `scripts/benchmark-playback.mjs` and `BENCH_ORIGIN`. Start the 470-start matrix only after those pass. Production v1049 stays untouched.
+- Staging: an early promotion commit `4548de34` of `83460427` sits on `cloudflare-staging/container-staging-2026-10-09`. Its run was cancelled before deploy. The branch head is now `038a3c92` (v1060). Each later promotion is a commit whose parents are the current staging head and the gated candidate, with an identical tree, pushed normally (no force-push).
+- Done: `ce9767e1` passed CI and the container check, and is deployed to isolated staging as `038a3c92` (run 50286277131; assets match; `?v=1060`).
+- Hosted retests of the v1057 failures (case 1): 5 of 7 attempts pass. The forced-seek fault failed once because `/api/animeyt/sources` never answered, then passed. AnimeNeon only failed once: a relay 502 mid-stream during native playback from 0, and the replacement made no media request for 25 s. It then passed. Details: report section "Hosted staging (v1060)"; raw rows in `.cache/v1060-hosted/`.
+- Next: find out why the AnimeNeon replacement stalls after a relay 502 (pre-existing; v1057 failed the same way). Get the hosted targeted scenarios to pass cleanly before the 470-start matrix. Production v1049 stays untouched.
 - Left uncommitted on purpose: `docs/playback-reliability-progress.md` (pre-existing edit) and `scripts/v1059-study/`.
 - A detached v1058 baseline worktree is in the session scratchpad (`v1058-base`); remove it with `git worktree remove` when done.
 
