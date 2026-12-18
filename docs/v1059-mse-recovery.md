@@ -1,6 +1,6 @@
 # v1059 MSE recovery: engineering report
 
-December 18, 2026. Branch `codex/v1036-playback-validation`. First commit `83460427` (pushed). The local-gate fixes below are in a follow-up commit (asset version 1060), FOLLOWUP_SHA. Production v1049 untouched.
+December 18, 2026. Branch `codex/v1036-playback-validation`. First commit `83460427` (pushed). The local-gate fixes below are in a follow-up commit (asset version 1060), `ce9767e1`. Production v1049 untouched.
 
 The follow-up uses a new asset generation, 1060, because the 1059 assets were already pushed to the staging branch and modified assets must not reuse a generation.
 
@@ -47,7 +47,7 @@ All 39 steps of one sequential queue ran on the final code, with no code change 
 
 | # | Gate | Result |
 | --- | --- | --- |
-| 1 | Linux CI (check, tests, release tests, lint, build+verify) and Docker container validation | `83460427`: CI and container check passed. FOLLOWUP_SHA: FOLLOWUP_CI. Locally on the final code: the CI lint command, `npm run check`, `npm test`, `build:verify`, the Android mirror comparison and the 8 related unit suites pass |
+| 1 | Linux CI (check, tests, release tests, lint, build+verify) and Docker container validation | `83460427`: CI and container check passed. `ce9767e1`: CI (run 50285771755) and container check (run 50285771740) passed. Locally on the final code: the CI lint command, `npm run check`, `npm test`, `build:verify`, the Android mirror comparison and the 8 related unit suites pass |
 | 2 | 30-minute normal and degraded playback (`RECOVERY_FULL`) | All profiles (AnimeNeon, AnimeYT, TioAnime, AnimeAV1), AnimeNeon normal delivery, and AnimeNeon with dropped connections: every run reached 1819.9 s with 30/30 seeks, largest seek error 0.067 s, no errors, and longest frame gap 0.43–0.81 s |
 | 3 | Remaining recovery regressions | 22 standard cases: web and Android assets pass. Fault cases mp4-start/30/60/90/chain: web and Android assets pass, largest recovery position error 0.267 s (web) and 0.200 s (Android). Resume series (10 targets, plus an audio variant): pass. Backward seek over 9 file layouts and fault modes (including the interrupted head read): 9/9 |
 | 3a | Failed backward seek, 10 trials (v1058: 4/10, raw PTS 0) | **10/10**. Raw first frame exactly 120.000; recovery median 5131 ms, max 5178; 2.84 MB relay per trial (v1058 control 7.91 MB) |
@@ -111,9 +111,45 @@ On the same machine, the v1058 baseline failed the all-profile 30-minute run: Ti
 - **Codecs:** H.264 plus AAC only; everything else falls back to native before playback.
 - **CI:** the remux and browser tests need FFmpeg and Chrome. They are not in CI, which skips the remux tests.
 
+## Hosted staging (v1060)
+
+`ce9767e1` was promoted with an identical tree as staging commit `038a3c92` (parents `4548de34` and `ce9767e1`, normal push). Deploy run 50286277131 passed every step, including hosted readiness. The served page references only `?v=1060`. Eight assets (index, client, utils, service worker, player HTML and JS, `mse-session.js`, `mp4-remux.js`) matched the local build. Production v1049 was not touched.
+
+Case 1 (index 1, episode 9), Chrome, sequential. Every attempt is kept in `.cache/v1060-hosted/` (local only).
+
+| Scenario | v1057 | v1060 attempt 1 | v1060 attempt 2 |
+| --- | --- | --- | --- |
+| AnimeYT, forced backward-seek fault, 120 s | Fail (relay check) | **Fail.** `/api/animeyt/sources` never answered; no media requested; no first frame within 12 s | Pass. Fault armed; recovery 0.027 s from position; gap 2555 ms; played to 240 s |
+| AnimeYT, unforced, 120 s | Fail (lost player) | Pass. 0.020 s; gap 2965 ms | not rerun |
+| AnimeNeon only, 120 s | Fail (59.6 s) | **Fail.** Native start at 0. A relay 502 at byte 8814592 made the media fail at 34.4 s; the replacement made no media request within 25 s | Pass. Both seeks, no gaps |
+| AnimeYT, region to 195 s, unforced | Fail (lost player) | Pass. 0.036 s; gap 3066 ms; played to 315 s | not rerun |
+| AnimeYT, region to 195 s, forced fault | Fail | Pass. 0.039 s; gap 2340 ms; played to 315 s | not rerun |
+
+Neither failure reached the MSE path: one never got a source, and the other failed during native playback from 0. The AnimeNeon replacement making no request for 25 s is an unexplained recovery stall and is not counted as passed. The hosted targeted gate is therefore **not cleanly passed** (5 of 7 attempts), and the 470-start matrix was not started.
+
+## Relay reconnect (v1061)
+
+The AnimeNeon stall from hosted attempt 1 was reproduced locally and fixed.
+
+**Root cause.** A relay progressive source (served through `/api/source`, not HLS and not the archive.org direct-to-relay path) had no in-place retry. One 502 on a single range made the element fail with a network error (code 2). The player reported `playback-error` to the page at once. The page excluded the media URL and, with one provider isolated, had no fallback. ArtPlayer's own retry then reloaded the same URL from time 0, which presented a frame at PTS 0. That matches the hosted trace: media error at 34.4 s and no useful replacement request within 25 s.
+
+**Reproduction.** A new case in `scripts/test-mse-player-browser.mjs` makes the local relay return one 502 from byte 6 MiB. On the v1060 code it failed with "first frame after reconnect 0 vs failure at 7.106726". The trace showed error code 2 at 7.0 s, a page `error` (`playback-error`), then frames from 0.
+
+**Fix (`player/player.js`, `installRelayReconnect`).** On a code-2 error for a same-origin `/api/source` source after playback has started, a capture-phase listener stops the event before the library's retry. It reconnects the same relay once at the playback position, through MSE where eligible (native `src` plus position priming otherwise). There is a 12 s deadline and at most one reconnect per 30 s of playback. A failure that persists is still reported to the page, so provider failover for dead sources is not delayed. HLS and the archive.org path keep their own recovery. Casting and paused previews are excluded.
+
+New Chrome checks (web and Android asset copies, both pass):
+
+| Case | Result |
+| --- | --- |
+| One 502 mid-stream | Failure at 7.118 s; first frame after it 7.083 s; gap 635 ms; one reconnect; no page error; played 15 s past the failure |
+| 502 that persists | Page receives `playback-stalled:mse-status-502:0` after exactly one reconnect |
+| One 502 during an MSE resume at 61.3 s | Absorbed by the session's suffix retry; no reconnect, no page error, reached 110 s |
+
+The full 39-step local gate queue was rerun on the v1061 code in one sequential pass (`.cache/v1061-gates/`, local only). Every step exited 0 and the mirror diff was empty. Highlights: backward seek 10/10 (raw frame 120.000), extended fault cases within 0.067 s of position, chain runs 10/10, and the three 30-minute runs reached 1819.9 s with 30/30 seeks and no errors (AnimeNeon drop: longest gap 674 ms).
+
 ## Not done
 
-- Hosted staging (pending this gate pass), real archive.org, real episodes, and the 470-start matrix.
+- Hosted retest of the v1061 relay reconnect, a clean pass of the hosted targeted scenarios, and the 470-start matrix.
 - Real Android WebView, TV hardware, Safari/iOS (where `supported()` falls back to native), and a real Cast receiver.
 
 ## Reproduction

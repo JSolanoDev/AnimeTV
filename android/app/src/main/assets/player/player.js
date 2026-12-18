@@ -2514,6 +2514,67 @@
     });
   }
 
+  // A relay progressive source has no direct reader to fall back to. One
+  // transient upstream failure (a 502 on one range) ends the element with a
+  // network error, the page then excludes the media, and the library's own
+  // retry reloads from time zero. Reconnect the same relay once at the playback
+  // position (through MSE where eligible), at most once per 30 s of playback.
+  // A failure that persists is reported to the page as before.
+  function installRelayReconnect(video) {
+    if (sourceIsHls || retryDirectMedia) return;
+    let relay;
+    try { relay = new URL(sourceUrl, location.origin); } catch { return; }
+    if (relay.origin !== location.origin || relay.pathname !== "/api/source") return;
+    let disposed = false, pending = null, lastAt = -Infinity, deadline = 0;
+    const settle = () => { clearTimeout(deadline); deadline = 0; pending = null; };
+    // Capture first so the library cannot start its independent retry loop.
+    const onMediaError = event => {
+      if (disposed || pending || art?.video !== video || video.error?.code !== 2 || !playbackHasStarted
+        || playbackFailureReported || isCasting()) return;
+      const target = Math.max(0, Number(video.currentTime) || 0, lastProgressPosition);
+      if (target < lastAt + 30) return;
+      event.stopImmediatePropagation();
+      lastAt = target;
+      const rate = video.playbackRate;
+      const op = pending = { target };
+      cancelScheduledRecovery();
+      clearStartupWatchdog();
+      clearStallWatchdog();
+      showLoading();
+      send("recover", { reason: "relay-reconnect", ...getStatus() });
+      video.addEventListener("loadedmetadata", () => {
+        if (pending !== op || art?.video !== video) return;
+        video.playbackRate = rate;
+        armSeekRecoveryGrace();
+        // A resume preview starts playback once a frame at the target is shown.
+        if (!pendingPreview) startPlayback(video);
+      }, { once: true });
+      deadline = setTimeout(() => {
+        if (pending !== op || disposed) return;
+        const resumed = !video.error && video.currentTime > op.target + 0.2;
+        settle();
+        if (!resumed && art?.video === video && !document.hidden && !isCasting()) reportPlaybackStall("relay-reconnect", 12000);
+      }, 12000);
+      if (video.style) protectResumePreview(video, target);
+      stopProgressiveMse(video);
+      if (!startProgressiveMse(video, relay.href, target)) {
+        video.src = relay.href;
+        primeProgressivePosition(video, target);
+      }
+    };
+    const progressed = () => {
+      if (pending && !video.error && video.currentTime > pending.target + 0.2) settle();
+    };
+    video.addEventListener("error", onMediaError, true);
+    video.addEventListener("timeupdate", progressed);
+    playerCleanups.push(() => {
+      disposed = true;
+      settle();
+      video.removeEventListener("error", onMediaError, true);
+      video.removeEventListener("timeupdate", progressed);
+    });
+  }
+
   // Set the default start position before the demuxer presents frame zero.
   // loadedmetadata still validates the target against the replacement duration.
   function primeProgressivePosition(video, target) {
@@ -2626,6 +2687,7 @@
       protectResumePreview(video);
       if (!sourceIsHls) primeProgressivePosition(video, startAt);
       installDirectMediaRecovery(video);
+      installRelayReconnect(video);
     }
 
     art.on("ready", () => {

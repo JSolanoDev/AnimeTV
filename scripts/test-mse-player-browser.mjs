@@ -27,6 +27,9 @@ const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 
 let ledger = [];
 let open = 0, maxOpen = 0;
+// Relay fault: reads starting at or past `from` get a 502 while `left` > 0,
+// like a relay whose upstream briefly fails mid-stream.
+let fault = null;
 const sockets = new Set();
 function serveRange(req, res, name) {
   const m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "bytes=0-");
@@ -56,11 +59,18 @@ const server = createServer((req, res) => {
   try {
     if (url.pathname === "/api/source") {
       const inner = new URL(url.searchParams.get("url"));
+      const from = +(/^bytes=(\d+)-/.exec(req.headers.range || "")?.[1] || 0);
+      if (fault && fault.left > 0 && from >= fault.from) {
+        fault.left--; fault.hits.push({ from, at: Date.now() });
+        res.writeHead(502, { "content-type": "application/json", "cache-control": "no-store" });
+        return res.end('{"error":"upstream unavailable"}');
+      }
       return serveRange(req, res, inner.pathname.slice(1));
     }
     if (url.pathname.startsWith("/media/")) return serveRange(req, res, "cross" + url.pathname);
     if (url.pathname === "/subs.vtt") { res.writeHead(200, { "content-type": "text/vtt" }); return res.end(vtt); }
-    if (url.pathname === "/host.html") { res.writeHead(200, { "content-type": "text/html" }); return res.end("<!doctype html><iframe id=f allow=autoplay style='width:640px;height:360px'></iframe>"); }
+    if (url.pathname === "/host.html") { res.writeHead(200, { "content-type": "text/html" }); return res.end("<!doctype html><iframe id=f allow=autoplay style='width:640px;height:360px'></iframe>"
+      + "<script>window.msgs=[];addEventListener('message',e=>{try{msgs.push(JSON.parse(e.data))}catch{}})</script>"); }
     if (url.pathname.startsWith("/api/")) { res.writeHead(200, { "content-type": "application/json" }); return res.end("{}"); }
     const path = resolve(root, "." + url.pathname);
     if (!path.startsWith(root + sep)) throw Error("path");
@@ -79,7 +89,8 @@ const playerUrl = (src, start, extra = {}) => origin + "/player/player.html?" + 
 const browser = await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
 const results = [];
 async function check(name, fn) {
-  ledger = []; maxOpen = 0;
+  if (process.env.MSE_ONLY && !name.includes(process.env.MSE_ONLY)) return;
+  ledger = []; maxOpen = 0; fault = null;
   const ctx = await browser.newContext({ serviceWorkers: "block", ...(android ? { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript(() => {
     window.firstRaw = null;
@@ -247,6 +258,65 @@ await check("provider switch: old session cancelled, no stale reads", async page
   assert.equal(old.filter(r => r.at > switchedAt + 50).length, 0, "reads for the old source after the switch");
   assert.ok(old.every(r => r.closed && r.closedAt - switchedAt < 1500), "old reads still open after the switch");
   assert.ok(maxOpen <= 2, "concurrent reads " + maxOpen);
+});
+// Relay failure mid-stream on the only source. Start at 0 (native), play fast,
+// and fail reads past 6 MiB. Records presented frames and the media error
+// (window capture runs before any listener on the video).
+async function relayFault(page, left, start = 0, from = 6 * 1024 * 1024) {
+  await page.goto(origin + "/host.html");
+  const frameEl = page.locator("#f");
+  await frameEl.evaluate((f, src) => { f.src = src; }, playerUrl(relay("a.mp4"), start));
+  const frame = await (await frameEl.elementHandle()).contentFrame();
+  await ready(frame, start);
+  fault = { from, left, hits: [] };
+  await frame.evaluate(() => {
+    const v = document.querySelector("video");
+    window.log = { frames: [], errors: [] };
+    addEventListener("error", e => { if (e.target === v) log.errors.push([performance.now(), v.currentTime, v.error?.code]); }, true);
+    const tick = (_, f) => { log.frames.push([performance.now(), f.mediaTime]); v.requestVideoFrameCallback(tick); };
+    let armed = 0;
+    const arm = () => { const id = ++armed; v.requestVideoFrameCallback((n, f) => { if (id === armed) tick(n, f); }); };
+    v.addEventListener("loadstart", arm); arm();
+    v.muted = true; v.playbackRate = 4; v.play().catch(() => {});
+  });
+  return frame;
+}
+const parentMessages = page => page.evaluate(() => window.msgs.map(m => [m.vcmd, typeof m.val === "string" ? m.val : m.val?.reason]));
+await check("relay failure mid-stream: one reconnect at the position, no error to the page", async page => {
+  const frame = await relayFault(page, 1);
+  await frame.waitForFunction(() => window.log.errors.length > 0, null, { timeout: 30000 });
+  const [errAt, errPos] = await frame.evaluate(() => window.log.errors[0]);
+  // Playback must continue at least 15 s past the failure point.
+  await frame.waitForFunction(p => (document.querySelector("video")?.currentTime || 0) > p + 15, errPos, { timeout: 30000 });
+  const frames = await frame.evaluate(() => window.log.frames);
+  const after = frames.filter(([t]) => t > errAt);
+  if (process.env.MSE_TRACE) console.log("trace", JSON.stringify({ errors: await frame.evaluate(() => window.log.errors),
+    after: after.slice(0, 8), msgs: await parentMessages(page), hits: fault.hits, reads: ledger.map(r => [r.from, r.sent, r.at]) }));
+  assert.ok(after.length > 0, "no frame after the failure");
+  assert.ok(Math.abs(after[0][1] - errPos) < 0.5, `first frame after reconnect ${after[0][1]} vs failure at ${errPos}`);
+  const msgs = await parentMessages(page);
+  assert.deepEqual(msgs.filter(([c]) => c === "error"), [], "error reported to the page");
+  assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 1, "reconnects " + JSON.stringify(msgs.filter(([c]) => c === "recover")));
+  assert.equal(fault.hits.length, 1);
+  console.log("reconnect", JSON.stringify({ failedAt: +errPos.toFixed(3), firstAfter: after[0][1], gapMs: Math.round(after[0][0] - errAt) }));
+});
+await check("relay failure that persists: reported to the page after one reconnect", async page => {
+  const frame = await relayFault(page, Infinity);
+  await page.waitForFunction(() => window.msgs.some(m => m.vcmd === "error"), null, { timeout: 40000 });
+  const msgs = await parentMessages(page);
+  assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 1, "reconnects");
+  assert.equal((await frame.evaluate(() => window.log.errors.length)) >= 1, true);
+  console.log("persistent", JSON.stringify({ hits: fault.hits.length, error: msgs.find(([c]) => c === "error") }));
+});
+await check("relay failure during an MSE resume: absorbed by the session's retry", async page => {
+  const frame = await relayFault(page, 1, 61.3, 24 * 1024 * 1024);
+  assert.equal((await state(frame)).mse, "active");
+  await frame.waitForFunction(() => (document.querySelector("video")?.currentTime || 0) > 110, null, { timeout: 40000 });
+  const msgs = await parentMessages(page);
+  assert.equal(fault.hits.length, 1, "fault not exercised");
+  assert.deepEqual(msgs.filter(([c]) => c === "error"), [], "error reported to the page");
+  assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 0);
+  assert.deepEqual(await frame.evaluate(() => window.log.errors), []);
 });
 await check("buffering stays bounded over a long run and the session closes", async page => {
   await page.goto(playerUrl(relay("a.mp4"), 2));
