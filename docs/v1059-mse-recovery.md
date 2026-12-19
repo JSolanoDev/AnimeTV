@@ -147,9 +147,79 @@ New Chrome checks (web and Android asset copies, both pass):
 
 The full 39-step local gate queue was rerun on the v1061 code in one sequential pass (`.cache/v1061-gates/`, local only). Every step exited 0 and the mirror diff was empty. Highlights: backward seek 10/10 (raw frame 120.000), extended fault cases within 0.067 s of position, chain runs 10/10, and the three 30-minute runs reached 1819.9 s with 30/30 seeks and no errors (AnimeNeon drop: longest gap 674 ms).
 
+## Hosted staging (v1061)
+
+`8dbc16d9` passed CI (50329510547) and the container check (50329510509). It was promoted with an identical tree as staging commit `b82ec991` (parents `038a3c92` and `8dbc16d9`, normal push). Deploy run 50330148442 passed every step. Health is ready, the page references only `?v=1061`, and the same eight assets match the local build. Production v1049 was not touched.
+
+Case 1, Chrome, sequential, nine runs. The harness exits 0 even when a run fails, so each row was judged from its JSON, not its exit code (`.cache/v1061-hosted/`, local only).
+
+| Run | Result |
+| --- | --- |
+| AnimeYT, forced seek fault, 120 s (3 runs) | Pass ×3. Recovery 0.008, 0.023 and 0.005 s from position |
+| AnimeYT, unforced, 120 s | Pass |
+| AnimeYT, region to 195 s, unforced | Pass. 0.006 s |
+| AnimeYT, region to 195 s, forced fault | Pass. 0.039 s |
+| AnimeNeon only, 120 s (3 runs) | Pass, **Fail**, Pass |
+
+**The AnimeNeon failure.** At 105.5 s the upstream rejected range 21397504 (relay 502 after its own quick internal retry). The new reconnect fired once, as designed. Its requests got immediate 502s (116 ms) because the relay then holds a **15 s failure cooldown** for that media target (`SOURCE_FAILURE_TTL_MS`, with `Retry-After`). MSE's head read and the native fallback both failed inside that window, so the player reported the failure. With one provider isolated and the failed URL excluded, the page correctly found no backup. The harness saw no replacement frame within 25 s.
+
+So v1061 fixes the instant failure on a one-off range error, but it cannot survive an upstream failure that trips the relay cooldown. Riding one out in place means waiting about 14 s for the cooldown. That would still fail this harness, whose observation needs 120 s of media within 124 s. Shortening the cooldown would loosen a load protection. Neither was done without a decision. The 470-start matrix was not started.
+
+## Waiting out the relay cooldown (v1062)
+
+Decision (product owner): wait out the relay's failure cooldown in the player rather than shorten the cooldown.
+
+Before reattaching, the reconnect now sends a one-byte probe (`Range: bytes=0-0`) to the same relay URL:
+
+- **Probe answers 206 or 200:** reattach at the position as in v1061.
+- **Probe answers 502/503/504 with `Retry-After` (or `retryAfterMs` in the JSON body):** wait that long plus 250 ms, then probe again.
+- **Network error:** wait 1 s, then probe again.
+- **Limits:** at most 4 probes, all within a 20 s budget (`RELAY_COOLDOWN_BUDGET_MS`). The relay's 15 s cooldown fits. A 403/429 cooldown (60 s) does not, so the failure is reported to the page immediately and failover is not delayed for it.
+- **When it ends:** the 12 s progress deadline now starts at the reattach. The op is cancelled on player cleanup.
+
+No media read is spent inside the cooldown, so the relay's protection is unchanged. The cost is up to about 15 s of loading before playback continues at the same position. A viewer with other providers now waits up to that long before failover instead of getting an immediate handoff.
+
+The local relay fixture can now simulate the cooldown: after a fault, every request gets a 502 with `Retry-After` until it ends. Two new checks, run three times each:
+
+| Case | Result |
+| --- | --- |
+| 4 s cooldown after a failure | One probe met the cooldown; no media read inside it; resumed 4.7 s later within 0.035 s of the failure point; no page error |
+| 60 s cooldown | One probe; reported to the page 2–3 ms after the media error (`playback-stalled:relay-reconnect`) |
+
+The two reconnect checks now measure the first frame after the reconnect's reload (`loadstart`), not after the error event. Chrome can present a frame already in flight as the error fires, which made one run report a 3 ms gap. This makes the checks stricter. The cooldown check also requires the resume to come at least 2.5 s after the error, so a raced reattach fails.
+
+Limit: the hosted benchmark's observation needs 120 s of media within 124 s of wall clock. A run where the upstream fails long enough to trip the cooldown will still fail that phase, even though playback now continues at the position.
+
+## Seeks during the cooldown wait (v1063)
+
+The v1062 cooldown suite found that a seek made while the reconnect waited out the cooldown was lost. This happened on web and Android, for single and rapid seeks from the parent and the keyboard: the player resumed at the failure point. Cause: only the direct-media recovery installed `retargetRecovery`, so on relay sources the seek reached the errored element and `reattach` used the stale target.
+
+Fix: while a reconnect is pending, it owns `retargetRecovery`. It keeps only the latest target and primes it if the reattach has already begun. `currentPlaybackTime()` reports the pending target, so +/-10 s keyboard steps accumulate. The cooldown, the 20 s budget, the 4-probe limit and the once-per-30 s limit are unchanged. Stale callbacks are still guarded by op identity, and both hooks are released on dispose.
+
+`scripts/test-mse-player-browser.mjs` now has 34 checks (web and Android, 34/34 each). No existing assertion was removed. The new checks cover:
+
+- a 15 s cooldown (the relay's own TTL) resumed at the position within the 20 s budget;
+- 10 Retry-After variants: malformed, negative, HTTP-date, body-only, excessive, overflowing and missing. They either resume or are reported, with bounded probes and no rapid retry;
+- rapid and single parent and keyboard seeks during the wait, which resume at the new position;
+- episode change, provider switch and player close during the wait, which cancel the reconnect with no stale requests;
+- settings (rate, volume, muted) preserved.
+
+### v1063 local qualification (47/47 steps passed, `.cache/v1063-gates/`)
+
+- Units, npm test, check, lint, build verify and the Android mirror.
+- Layout, backward recovery (10) and the resume bench.
+- The MSE session and player suites (web and Android).
+- Standard and extended recovery (web and Android), resumes and resumes-audio.
+- 10 consecutive mp4-chain runs on web and 5 on Android.
+- 30-minute runs: all four profiles in one Chrome, AnimeNeon normal and drop, and AnimeAV1, TioAnime and AnimeYT each alone. Every run completed with no errors and every seek decoded at its target. Max decoded-frame gaps: 0.18 to 0.47 s in the four-profile run, and up to 0.73 s in the single-profile runs (AnimeNeon normal 0.73, drop 0.71, TioAnime 0.72, AnimeYT 0.43, AnimeAV1 0.23).
+
+### HLS full-all failures on v1062 and v1061
+
+The four-profile 30-minute run failed on v1062 (twice) and on v1061 (once). In each case, both HLS players' decoders froze at the same moment in a single headless Chrome. All segments had been delivered (200 in under 15 ms), about 90 s was buffered, and the MP4 players in the same Chrome were unaffected. Each HLS profile passes alone and in pairs in separate processes on both builds. Classified as pre-existing browser resource contention in the test configuration, not a product regression. Every failed attempt is preserved in `.cache/v1062-hls/` (see `CLASSIFICATION.md`). On v1063, the four-profile run passed.
+
 ## Not done
 
-- Hosted retest of the v1061 relay reconnect, a clean pass of the hosted targeted scenarios, and the 470-start matrix.
+- Hosted retest of v1063, a clean pass of the hosted targeted scenarios, and the 470-start matrix.
 - Real Android WebView, TV hardware, Safari/iOS (where `supported()` falls back to native), and a real Cast receiver.
 
 ## Reproduction

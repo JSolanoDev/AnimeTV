@@ -45,6 +45,9 @@
   let pendingPreview = null;
   let playGeneration = 0;
   let retargetRecovery = null;
+  // While a relay reconnect owns the position, the element still reports the
+  // time it failed at; relative seeks are measured from the reconnect target.
+  let pendingRelayTarget = null;
   let checkDirectFrames = null;
   // Progressive MP4 that must start past zero plays through MSE with only
   // keyframe-aligned fragments, so Chrome never presents a time-zero frame
@@ -2519,14 +2522,93 @@
   // network error, the page then excludes the media, and the library's own
   // retry reloads from time zero. Reconnect the same relay once at the playback
   // position (through MSE where eligible), at most once per 30 s of playback.
-  // A failure that persists is reported to the page as before.
+  // After an upstream failure the relay holds a short per-media cooldown and
+  // answers 502 with Retry-After. A one-byte probe waits that out (within
+  // RELAY_COOLDOWN_BUDGET_MS) before reattaching, so the reconnect is not spent
+  // inside the cooldown. A longer cooldown (403/429) or a failure that persists
+  // is reported to the page as before, so failover is not delayed for it.
+  const RELAY_COOLDOWN_BUDGET_MS = 20000;
+  const RELAY_PROBES = 4;
   function installRelayReconnect(video) {
     if (sourceIsHls || retryDirectMedia) return;
     let relay;
     try { relay = new URL(sourceUrl, location.origin); } catch { return; }
     if (relay.origin !== location.origin || relay.pathname !== "/api/source") return;
     let disposed = false, pending = null, lastAt = -Infinity, deadline = 0;
-    const settle = () => { clearTimeout(deadline); deadline = 0; pending = null; };
+    const settle = () => {
+      clearTimeout(deadline);
+      deadline = 0;
+      pending?.controller.abort();
+      pending = null;
+    };
+    const live = op => pending === op && !disposed && art?.video === video;
+    // A seek while the reconnect is pending belongs to it: the element is in an
+    // error state, so a seek applied there would be lost when the relay is
+    // reattached. Keep only the latest target; the cooldown, the probe budget
+    // and the once-per-30 s limit are not reset by it.
+    const retarget = target => {
+      const op = pending;
+      if (!op || !live(op) || !Number.isFinite(target)) return false;
+      op.target = Math.max(0, target);
+      if (pendingPreview) pendingPreview.target = op.target;
+      if (!op.attached) return true;
+      if (video.readyState > 0) return false;
+      primeProgressivePosition(video, op.target);
+      return true;
+    };
+    const giveUp = (op, elapsed) => {
+      settle();
+      if (art?.video === video && !document.hidden && !isCasting()) reportPlaybackStall("relay-reconnect", elapsed);
+    };
+    // Resolves true once the relay serves the media again, false when the
+    // cooldown exceeds the budget, the relay keeps failing, or the op ended.
+    const relayReady = async op => {
+      const began = Date.now();
+      for (let probe = 1; probe <= RELAY_PROBES; probe++) {
+        let wait = 1000;
+        try {
+          const response = await fetch(relay.href, { headers: { Range: "bytes=0-0" }, cache: "no-store",
+            credentials: "same-origin", signal: op.controller.signal });
+          if (response.status === 206 || response.status === 200) {
+            response.body?.cancel().catch(() => {});
+            return live(op);
+          }
+          const header = Number(response.headers.get("retry-after"));
+          let body = null;
+          try { body = await response.json(); } catch { /* no JSON body */ }
+          const hinted = Number.isFinite(header) && header > 0 ? header * 1000 : Number(body?.retryAfterMs) || 0;
+          if (![502, 503, 504].includes(response.status)) return false;
+          if (hinted > 0) wait = hinted + 250;
+        } catch {
+          if (op.controller.signal.aborted) return false;
+        }
+        if (!live(op) || probe === RELAY_PROBES || Date.now() - began + wait > RELAY_COOLDOWN_BUDGET_MS) return false;
+        await new Promise(resolve => { op.timer = setTimeout(resolve, wait); });
+        if (!live(op)) return false;
+      }
+      return false;
+    };
+    const reattach = op => {
+      op.attached = true;
+      video.addEventListener("loadedmetadata", () => {
+        if (pending !== op || art?.video !== video) return;
+        video.playbackRate = op.rate;
+        armSeekRecoveryGrace();
+        // A resume preview starts playback once a frame at the target is shown.
+        if (!pendingPreview) startPlayback(video);
+      }, { once: true });
+      deadline = setTimeout(() => {
+        if (pending !== op || disposed) return;
+        if (!video.error && video.currentTime > op.target + 0.2) settle();
+        else giveUp(op, 12000);
+      }, 12000);
+      if (video.style) protectResumePreview(video, op.target);
+      stopProgressiveMse(video);
+      if (!startProgressiveMse(video, relay.href, op.target)) {
+        video.src = relay.href;
+        primeProgressivePosition(video, op.target);
+      }
+    };
     // Capture first so the library cannot start its independent retry loop.
     const onMediaError = event => {
       if (disposed || pending || art?.video !== video || video.error?.code !== 2 || !playbackHasStarted
@@ -2535,41 +2617,33 @@
       if (target < lastAt + 30) return;
       event.stopImmediatePropagation();
       lastAt = target;
-      const rate = video.playbackRate;
-      const op = pending = { target };
+      const op = pending = { target, rate: video.playbackRate, controller: new AbortController(), timer: 0 };
+      op.controller.signal.addEventListener("abort", () => clearTimeout(op.timer));
+      const began = Date.now();
       cancelScheduledRecovery();
       clearStartupWatchdog();
       clearStallWatchdog();
       showLoading();
       send("recover", { reason: "relay-reconnect", ...getStatus() });
-      video.addEventListener("loadedmetadata", () => {
-        if (pending !== op || art?.video !== video) return;
-        video.playbackRate = rate;
-        armSeekRecoveryGrace();
-        // A resume preview starts playback once a frame at the target is shown.
-        if (!pendingPreview) startPlayback(video);
-      }, { once: true });
-      deadline = setTimeout(() => {
-        if (pending !== op || disposed) return;
-        const resumed = !video.error && video.currentTime > op.target + 0.2;
-        settle();
-        if (!resumed && art?.video === video && !document.hidden && !isCasting()) reportPlaybackStall("relay-reconnect", 12000);
-      }, 12000);
-      if (video.style) protectResumePreview(video, target);
-      stopProgressiveMse(video);
-      if (!startProgressiveMse(video, relay.href, target)) {
-        video.src = relay.href;
-        primeProgressivePosition(video, target);
-      }
+      relayReady(op).then(ready => {
+        if (!live(op)) return;
+        if (ready) reattach(op);
+        else giveUp(op, Date.now() - began);
+      });
     };
     const progressed = () => {
       if (pending && !video.error && video.currentTime > pending.target + 0.2) settle();
     };
     video.addEventListener("error", onMediaError, true);
     video.addEventListener("timeupdate", progressed);
+    const ownedTarget = () => (pending && live(pending) ? pending.target : null);
+    retargetRecovery = retarget;
+    pendingRelayTarget = ownedTarget;
     playerCleanups.push(() => {
       disposed = true;
       settle();
+      if (retargetRecovery === retarget) retargetRecovery = null;
+      if (pendingRelayTarget === ownedTarget) pendingRelayTarget = null;
       video.removeEventListener("error", onMediaError, true);
       video.removeEventListener("timeupdate", progressed);
     });
@@ -3784,6 +3858,8 @@
       const remote = Number(media.getEstimatedTime());
       if (Number.isFinite(remote)) return remote;
     }
+    const owned = pendingRelayTarget?.();
+    if (Number.isFinite(owned)) return owned;
     return Number(art?.video?.currentTime || 0);
   }
 
