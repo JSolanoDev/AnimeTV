@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T02:33:58.958Z",
-  "count": 6692,
+  "generatedAt": "2026-12-19T11:55:54.828Z",
+  "count": 6693,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -1395,14 +1395,14 @@
     },
     "animeav1-uchi-no-otouto-domo-ga-sumimasen": {
       "anilistId": 203490,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "SUMMER",
       "seasonYear": 2026,
       "anilistEpisodeCount": 24,
       "nextAiringAt": 1797606000000,
       "nextAiringEpisodeNumber": 24,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 23,
+      "sourceEpisodeCount": 24,
       "lastEpisodeAt": "2026-12-11T16:48:13.886Z"
     },
     "animeav1-neko-to-ryuu": {
@@ -4729,9 +4729,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ],
@@ -7632,12 +7632,23 @@
           "anilistId": 204650,
           "title": "Tougen Anki: Nikko・Kegon no Taki-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790899200000,
           "order": 2
+        },
+        {
+          "anilistId": 221292,
+          "title": "Tougen Anki: Nikko・Kegon no Taki-hen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 24
@@ -10415,7 +10426,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -10430,7 +10441,7 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ]
@@ -19303,7 +19314,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -19318,7 +19329,7 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ]
@@ -22191,9 +22202,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -29809,9 +29820,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -31875,8 +31886,8 @@
       "season": "WINTER",
       "seasonYear": 1996,
       "anilistEpisodeCount": 1205,
-      "nextAiringAt": 1797670800000,
-      "nextAiringEpisodeNumber": 1224,
+      "nextAiringAt": 1798275600000,
+      "nextAiringEpisodeNumber": 1225,
       "franchiseSeasons": [],
       "broadcastDay": "Saturdays",
       "broadcastTime": "18:00",
@@ -33310,9 +33321,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -37415,7 +37426,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -37430,7 +37441,7 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ]
@@ -37470,7 +37481,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -37485,14 +37496,14 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ]
     },
     "anilist-195516": {
       "anilistId": 195516,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -37525,7 +37536,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -37540,7 +37551,7 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ],
@@ -42185,9 +42196,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -47362,8 +47373,8 @@
       "season": "SPRING",
       "seasonYear": 2027,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1806674400000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 161645,
@@ -47391,7 +47402,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -47406,7 +47417,7 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ]
@@ -55118,7 +55129,7 @@
           "title": "Aoashi 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": 24,
+          "episodes": null,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -89094,9 +89105,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -89344,9 +89355,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -101942,6 +101953,39 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
+    },
+    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
+      "anilistId": 97,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2003,
+      "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 97,
+          "title": "Last Exile",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "SPRING",
+          "seasonYear": 2003,
+          "startedAt": 1049673600000,
+          "order": 1
+        },
+        {
+          "anilistId": 10336,
+          "title": "Last Exile: Ginyoku no Fam",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 21,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1318636800000,
+          "order": 2
+        }
+      ]
     },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
@@ -151187,7 +151231,7 @@
           "title": "Aoashi 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": 24,
+          "episodes": null,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -151220,7 +151264,7 @@
           "title": "Aoashi 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": 24,
+          "episodes": null,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -171819,15 +171863,15 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798245000000,
+      "nextAiringAt": 1799454600000,
       "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-12T01:10:17.038Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-19T02:01:24.925Z"
     },
     "animeav1-tougen-anki-nikko-kegon-no-taki-hen": {
       "anilistId": 204650,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -171849,12 +171893,23 @@
           "anilistId": 204650,
           "title": "Tougen Anki: Nikko・Kegon no Taki-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790899200000,
           "order": 2
+        },
+        {
+          "anilistId": 221292,
+          "title": "Tougen Anki: Nikko・Kegon no Taki-hen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -171862,7 +171917,7 @@
     },
     "animeav1-kusuriya-no-hitorigoto-3rd-season": {
       "anilistId": 195516,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -171895,7 +171950,7 @@
           "anilistId": 195516,
           "title": "Kusuriya no Hitorigoto 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -171910,7 +171965,7 @@
           "episodes": 12,
           "season": "SPRING",
           "seasonYear": 2027,
-          "startedAt": 1806537600000,
+          "startedAt": 1806624000000,
           "order": 4
         }
       ],
@@ -171923,8 +171978,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797610980000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798215780000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 120120,
@@ -171971,8 +172026,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-11T17:21:30.209Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-18T17:25:58.128Z"
     },
     "animeav1-koori-no-jouheki-2nd-season": {
       "anilistId": 213805,
@@ -172384,8 +172439,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 20,
-      "nextAiringAt": 1797672300000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798277100000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 10,
       "lastEpisodeAt": "2026-12-05T15:30:22.845Z"
@@ -179176,9 +179231,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ],
@@ -182573,19 +182628,30 @@
           "anilistId": 204650,
           "title": "Tougen Anki: Nikko・Kegon no Taki-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790899200000,
           "order": 2
+        },
+        {
+          "anilistId": 221292,
+          "title": "Tougen Anki: Nikko・Kegon no Taki-hen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 24
     },
     "anilist-204650": {
       "anilistId": 204650,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -182607,12 +182673,23 @@
           "anilistId": 204650,
           "title": "Tougen Anki: Nikko・Kegon no Taki-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790899200000,
           "order": 2
+        },
+        {
+          "anilistId": 221292,
+          "title": "Tougen Anki: Nikko・Kegon no Taki-hen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -192589,8 +192666,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1797610980000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798215780000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 120120,
@@ -192637,8 +192714,8 @@
           "order": 4
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-11T17:21:30.209Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-18T17:25:58.128Z"
     },
     "anilist-100745": {
       "anilistId": 100745,
@@ -238394,7 +238471,7 @@
           "title": "Aoashi 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": 24,
+          "episodes": null,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
@@ -238539,7 +238616,7 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1797775200000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
@@ -241865,8 +241942,8 @@
       "nextAiringAt": 1798209000000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-11T16:12:47.129Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-18T16:13:55.571Z"
     },
     "animeav1-toaru-anbu-no-item": {
       "anilistId": 186742,
@@ -241877,8 +241954,8 @@
       "nextAiringAt": 1798205400000,
       "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 9,
-      "lastEpisodeAt": "2026-12-04T15:40:21.769Z"
+      "sourceEpisodeCount": 10,
+      "lastEpisodeAt": "2026-12-18T15:39:44.571Z"
     },
     "anilist-130253": {
       "anilistId": 130253,
@@ -241974,11 +242051,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797669000000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798273800000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-12T12:54:35.987Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-19T11:44:35.375Z"
     },
     "animeav1-kyoufu-collector": {
       "anilistId": 203473,
@@ -242628,8 +242705,8 @@
       "nextAiringAt": 1798200000000,
       "nextAiringEpisodeNumber": 9,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 7,
-      "lastEpisodeAt": "2026-12-11T14:36:56.824Z"
+      "sourceEpisodeCount": 8,
+      "lastEpisodeAt": "2026-12-18T12:39:59.209Z"
     },
     "anilist-195515": {
       "anilistId": 195515,
@@ -242844,8 +242921,8 @@
     "anilist-209895": {
       "anilistId": 209895,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "",
-      "seasonYear": null,
+      "season": "FALL",
+      "seasonYear": 2027,
       "anilistEpisodeCount": null,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -242900,9 +242977,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 0,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -243536,13 +243613,13 @@
       "lastEpisodeAt": "2026-12-15T14:48:14.193Z"
     },
     "animeav1-juuou-mujin-dandivine": {
-      "anilistId": 213068,
+      "anilistId": null,
       "airingStatus": "RELEASING",
       "season": "",
       "seasonYear": null,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798039800000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 11,
       "lastEpisodeAt": "2026-12-16T17:13:03.220Z"
@@ -246319,6 +246396,10 @@
     },
     "anilist-116799": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx116799-rXEyyKtt46oQ.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-221311": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221311-vY4rvkd7FxSO.jpg",
       "anilistBanner": ""
     },
     "anilist-183291": {
@@ -266729,6 +266810,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -266977,22 +267062,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
-    },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -267084,6 +267153,18 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
+    },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -277131,6 +277212,10 @@
     },
     "anilist-202228": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx202228-vLg6EzdyYeW5.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-221292": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221292-wWLi2MUTD980.jpg",
       "anilistBanner": ""
     },
     "anilist-206401": {
