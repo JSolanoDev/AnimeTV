@@ -2,11 +2,24 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1063 seek ownership during the relay cooldown wait (December 18)
+
+The v1062 scratch cooldown suite found a release-blocking defect on web and Android. A seek during the cooldown wait (from the parent or the keyboard, single or rapid) was lost: `retargetRecovery` was installed only by the direct-media recovery, so on relay sources the seek reached the errored element and `reattach` resumed at the stale target. Fix in `installRelayReconnect`: while a reconnect is pending it owns `retargetRecovery`, keeping only the latest target and leaving the cooldown, probe budget and 30 s limit unchanged. `currentPlaybackTime()` reports the pending target (`pendingRelayTarget`), so +/-10 keyboard seeks accumulate. Both are released on dispose. The scratch cases are folded into `scripts/test-mse-player-browser.mjs` (34 checks: 15 s cooldown, 10 Retry-After variants, 4 seek cases, episode change, provider switch, close). No existing assertion was removed. Web and Android pass 34/34. Asset version 1063. Gates: `.cache/v1063-gates/`.
+
+HLS full-all failure (v1062 and v1061): classified as pre-existing browser resource contention when four players run in one headless Chrome. It is not a regression and not delivery. Single-profile and two-process 30-minute HLS runs pass on both builds. Evidence: `.cache/v1062-hls/CLASSIFICATION.md`.
+
+## v1062 relay cooldown wait (December 18)
+
+Product decision: when a relay reconnect meets the relay's per-media failure cooldown (`SOURCE_FAILURE_TTL_MS`, 15 s, 502 with `Retry-After`), the player waits it out instead of reporting. `installRelayReconnect` probes `bytes=0-0`, honours `Retry-After` within a 20 s budget (at most 4 probes), then reattaches at the position. A 403/429 cooldown (60 s) is still reported at once. Two new cooldown checks in `scripts/test-mse-player-browser.mjs`. The reconnect checks now measure frames from the reload, which is stricter. Asset version 1062. Report section: "Waiting out the relay cooldown (v1062)".
+
+- Next: full local gates (`.cache/v1062-gates/`), commit, CI, promote to staging over `b82ec991`, and rerun the hosted scenarios. A hosted run whose upstream trips the cooldown still fails the bench's 124 s observation window by design.
+
 ## v1061 relay reconnect (December 18)
 
 Same branch. Fixes the AnimeNeon hosted stall: a relay progressive source had no in-place retry, so one relay 502 ended playback, the page excluded the media, and ArtPlayer's own retry reloaded from time 0. `installRelayReconnect` in `player/player.js` (Android mirror identical) now reconnects the same relay once at the playback position (MSE where eligible), at most once per 30 s, with a 12 s deadline. A persistent failure is still reported to the page. Three new checks in `scripts/test-mse-player-browser.mjs` (one 502, persistent 502, 502 during an MSE resume) pass on web and Android copies. All 39 local gate steps pass on this code (`.cache/v1061-gates/`). Asset version 1061. Report section: "Relay reconnect (v1061)".
 
-- Next: CI on the commit, promote it to staging (parents `038a3c92` and the candidate, identical tree, normal push), and rerun the hosted targeted scenarios. Start the 470-start matrix only after they pass cleanly.
+- Done: `8dbc16d9` passed CI and the container check, and is on isolated staging as `b82ec991` (run 50330148442; assets match; `?v=1061`). Hosted case 1: 8 of 9 runs pass. AnimeNeon failed once: an upstream range failure at 105.5 s tripped the relay's 15 s per-target failure cooldown (`SOURCE_FAILURE_TTL_MS`), so the one reconnect got immediate 502s. The harness exits 0 on failures; judge rows from the JSON.
+- Next: decide how to handle an upstream failure that trips the relay cooldown (see report "Hosted staging (v1061)"). The 470-start matrix is not started.
 
 ## v1060 MSE recovery gate fixes (December 18)
 

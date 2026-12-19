@@ -28,7 +28,11 @@ const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 let ledger = [];
 let open = 0, maxOpen = 0;
 // Relay fault: reads starting at or past `from` get a 502 while `left` > 0,
-// like a relay whose upstream briefly fails mid-stream.
+// like a relay whose upstream briefly fails mid-stream. With `cooldownMs`, a
+// hit also starts a cooldown like the relay's per-media failure cache: every
+// request for that media then gets a 502 with Retry-After until it ends
+// (counted in `cooled`). `retryAfter` (string, or null to omit) and `bodyHint`
+// (any value, or undefined to omit) override the hints the relay would send.
 let fault = null;
 const sockets = new Set();
 function serveRange(req, res, name) {
@@ -60,8 +64,23 @@ const server = createServer((req, res) => {
     if (url.pathname === "/api/source") {
       const inner = new URL(url.searchParams.get("url"));
       const from = +(/^bytes=(\d+)-/.exec(req.headers.range || "")?.[1] || 0);
-      if (fault && fault.left > 0 && from >= fault.from) {
+      const name = inner.pathname.slice(1);
+      const faulted = fault && (!fault.only || fault.only === name);
+      const coolMs = faulted && fault.coolUntil ? fault.coolUntil - Date.now() : 0;
+      if (coolMs > 0) {
+        fault.cooled.push({ name, from, range: req.headers.range || "", at: Date.now() });
+        const headers = { "content-type": "application/json", "cache-control": "no-store" };
+        const retryAfter = "retryAfter" in fault ? fault.retryAfter : String(Math.ceil(coolMs / 1000));
+        if (retryAfter !== null) headers["retry-after"] = retryAfter;
+        const body = { ok: false, unavailable: true };
+        const hint = "bodyHint" in fault ? fault.bodyHint : coolMs;
+        if (hint !== undefined) body.retryAfterMs = hint;
+        res.writeHead(502, headers);
+        return res.end(JSON.stringify(body));
+      }
+      if (faulted && fault.left > 0 && from >= fault.from) {
         fault.left--; fault.hits.push({ from, at: Date.now() });
+        if (fault.cooldownMs) fault.coolUntil = Date.now() + fault.cooldownMs;
         res.writeHead(502, { "content-type": "application/json", "cache-control": "no-store" });
         return res.end('{"error":"upstream unavailable"}');
       }
@@ -262,22 +281,22 @@ await check("provider switch: old session cancelled, no stale reads", async page
 // Relay failure mid-stream on the only source. Start at 0 (native), play fast,
 // and fail reads past 6 MiB. Records presented frames and the media error
 // (window capture runs before any listener on the video).
-async function relayFault(page, left, start = 0, from = 6 * 1024 * 1024) {
+async function relayFault(page, left, start = 0, from = 6 * 1024 * 1024, cooldownMs = 0, hints = {}) {
   await page.goto(origin + "/host.html");
   const frameEl = page.locator("#f");
   await frameEl.evaluate((f, src) => { f.src = src; }, playerUrl(relay("a.mp4"), start));
   const frame = await (await frameEl.elementHandle()).contentFrame();
   await ready(frame, start);
-  fault = { from, left, hits: [] };
+  fault = { from, left, hits: [], cooldownMs, coolUntil: 0, cooled: [], only: "a.mp4", ...hints };
   await frame.evaluate(() => {
     const v = document.querySelector("video");
-    window.log = { frames: [], errors: [] };
+    window.log = { frames: [], errors: [], loads: [] };
     addEventListener("error", e => { if (e.target === v) log.errors.push([performance.now(), v.currentTime, v.error?.code]); }, true);
     const tick = (_, f) => { log.frames.push([performance.now(), f.mediaTime]); v.requestVideoFrameCallback(tick); };
     let armed = 0;
     const arm = () => { const id = ++armed; v.requestVideoFrameCallback((n, f) => { if (id === armed) tick(n, f); }); };
-    v.addEventListener("loadstart", arm); arm();
-    v.muted = true; v.playbackRate = 4; v.play().catch(() => {});
+    v.addEventListener("loadstart", () => { log.loads.push(performance.now()); arm(); }); arm();
+    v.muted = true; v.volume = 0.37; v.playbackRate = 4; v.play().catch(() => {});
   });
   return frame;
 }
@@ -288,8 +307,11 @@ await check("relay failure mid-stream: one reconnect at the position, no error t
   const [errAt, errPos] = await frame.evaluate(() => window.log.errors[0]);
   // Playback must continue at least 15 s past the failure point.
   await frame.waitForFunction(p => (document.querySelector("video")?.currentTime || 0) > p + 15, errPos, { timeout: 30000 });
-  const frames = await frame.evaluate(() => window.log.frames);
-  const after = frames.filter(([t]) => t > errAt);
+  // Frames from the reconnect's reload, not ones Chrome presents as the error fires.
+  const { frames, loads } = await frame.evaluate(() => window.log);
+  const reload = loads.find(t => t > errAt);
+  assert.ok(reload, "no reload after the failure");
+  const after = frames.filter(([t]) => t > reload);
   if (process.env.MSE_TRACE) console.log("trace", JSON.stringify({ errors: await frame.evaluate(() => window.log.errors),
     after: after.slice(0, 8), msgs: await parentMessages(page), hits: fault.hits, reads: ledger.map(r => [r.from, r.sent, r.at]) }));
   assert.ok(after.length > 0, "no frame after the failure");
@@ -308,6 +330,173 @@ await check("relay failure that persists: reported to the page after one reconne
   assert.equal((await frame.evaluate(() => window.log.errors.length)) >= 1, true);
   console.log("persistent", JSON.stringify({ hits: fault.hits.length, error: msgs.find(([c]) => c === "error") }));
 });
+await check("relay cooldown after a failure: waited out, then resumed at the position", async page => {
+  const frame = await relayFault(page, 1, 0, 6 * 1024 * 1024, 4000);
+  await frame.waitForFunction(() => window.log.errors.length > 0, null, { timeout: 30000 });
+  const [errAt, errPos] = await frame.evaluate(() => window.log.errors[0]);
+  await frame.waitForFunction(p => (document.querySelector("video")?.currentTime || 0) > p + 15, errPos, { timeout: 40000 });
+  // Frames from the reconnect's reload, not ones Chrome presents as the error fires.
+  const { frames, loads } = await frame.evaluate(() => window.log);
+  const reload = loads.find(t => t > errAt);
+  assert.ok(reload, "no reload after the failure");
+  const after = frames.filter(([t]) => t > reload);
+  const msgs = await parentMessages(page);
+  if (process.env.MSE_TRACE) console.log("trace", JSON.stringify({ errors: await frame.evaluate(() => window.log.errors),
+    after: after.slice(0, 8), msgs, hits: fault.hits, cooled: fault.cooled, reads: ledger.map(r => [r.from, r.sent, r.at]) }));
+  assert.equal(fault.hits.length, 1, "fault not exercised");
+  assert.ok(fault.cooled.length >= 1, "reconnect never met the cooldown");
+  // Only the one-byte probe may meet the cooldown: no media read is spent in it.
+  assert.ok(fault.cooled.every(r => r.range === "bytes=0-0"), "media read inside the cooldown " + JSON.stringify(fault.cooled));
+  assert.ok(fault.cooled.length <= 2, "probes " + fault.cooled.length);
+  assert.ok(after.length > 0, "no frame after the failure");
+  assert.ok(Math.abs(after[0][1] - errPos) < 0.5, `first frame after reconnect ${after[0][1]} vs failure at ${errPos}`);
+  assert.deepEqual(msgs.filter(([c]) => c === "error"), [], "error reported to the page");
+  assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 1, "reconnects");
+  assert.deepEqual((await frame.evaluate(() => window.log.errors)).length, 1, "further media errors");
+  // The cooldown (4 s from the failed read) must have been waited out, not raced.
+  assert.ok(after[0][0] - errAt > 2500, "resumed after " + Math.round(after[0][0] - errAt) + " ms");
+  console.log("cooldown", JSON.stringify({ failedAt: +errPos.toFixed(3), firstAfter: after[0][1], gapMs: Math.round(after[0][0] - errAt), probes: fault.cooled.length }));
+});
+await check("relay cooldown longer than the budget: reported to the page without waiting", async page => {
+  const frame = await relayFault(page, 1, 0, 6 * 1024 * 1024, 60000);
+  await frame.waitForFunction(() => window.log.errors.length > 0, null, { timeout: 30000 });
+  const errAt = Date.now();
+  await page.waitForFunction(() => window.msgs.some(m => m.vcmd === "error"), null, { timeout: 10000 });
+  const reportedMs = Date.now() - errAt;
+  const msgs = await parentMessages(page);
+  assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 1, "reconnects");
+  assert.equal(fault.cooled.length, 1, "probes " + fault.cooled.length);
+  assert.ok(reportedMs < 3000, "reported after " + reportedMs + " ms");
+  console.log("long cooldown", JSON.stringify({ reportedMs, error: msgs.find(([c]) => c === "error") }));
+});
+// Waits for the relay failure, then for playback at least 15 s past `resumeAt`
+// (the failure point unless a seek moved it). Measures the first frame from the
+// reconnect's reload and checks the cooldown was not spent on media reads.
+async function cooldownRecovery(page, frame, { budgetMs = 20000, during, resumeAt } = {}) {
+  await frame.waitForFunction(() => window.log.errors.length > 0, null, { timeout: 30000 });
+  const [errAt, errPos] = await frame.evaluate(() => window.log.errors[0]);
+  const hitAt = fault.hits[0]?.at;
+  const target = during ? await during(errPos) : errPos;
+  await frame.waitForFunction(p => (document.querySelector("video")?.currentTime || 0) > p + 15, target, { timeout: 60000 });
+  const { frames, loads } = await frame.evaluate(() => window.log);
+  const reload = loads.find(t => t > errAt);
+  assert.ok(reload, "no reload after the failure");
+  const after = frames.filter(([t]) => t > reload);
+  const msgs = await parentMessages(page);
+  const settings = await frame.evaluate(() => { const v = document.querySelector("video"); return { rate: v.playbackRate, volume: v.volume, muted: v.muted }; });
+  if (process.env.MSE_TRACE) console.log("trace", JSON.stringify({ errPos, target, after: after.slice(0, 4), msgs: msgs.filter(([c]) => !["time", "progress"].includes(c)),
+    hits: fault.hits, cooled: fault.cooled, reads: ledger.map(r => [r.name, r.from, r.sent, r.at]) }));
+  assert.equal(fault.hits.length, 1, "fault not exercised");
+  assert.ok(fault.cooled.every(r => r.range === "bytes=0-0"), "media read inside the cooldown " + JSON.stringify(fault.cooled));
+  assert.ok(fault.cooled.length <= 4, "probes " + fault.cooled.length);
+  assert.ok(after.length > 0, "no frame after the reload");
+  assert.ok(Math.abs(after[0][1] - target) < 0.5, `first frame after reconnect ${after[0][1]} vs target ${target}`);
+  const recoveredMs = Math.round(after[0][0] - errAt);
+  assert.ok(recoveredMs < budgetMs, "recovered after " + recoveredMs + " ms");
+  assert.deepEqual(msgs.filter(([c]) => c === "error"), [], "error reported to the page");
+  assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 1, "reconnects");
+  assert.equal((await frame.evaluate(() => window.log.errors)).length, 1, "further media errors");
+  assert.deepEqual(settings, { rate: 4, volume: 0.37, muted: true }, "playback settings");
+  return { errPos: +errPos.toFixed(3), target: +target.toFixed(3), first: after[0][1], recoveredMs,
+    sinceFailedReadMs: hitAt ? Math.round(Date.now() - hitAt) : null, probes: fault.cooled.length };
+}
+await check("relay cooldown of 15 s (the relay's own TTL): resumed at the position within the 20 s budget", async page => {
+  const frame = await relayFault(page, 1, 0, 6 * 1024 * 1024, 15000);
+  const r = await cooldownRecovery(page, frame);
+  assert.ok(r.recoveredMs > 13000, "cooldown not waited out: " + r.recoveredMs + " ms");
+  console.log("cooldown 15s", JSON.stringify(r));
+});
+// Retry-After hints the player cannot use fall back to 1 s probing, bounded by
+// the probe count; hints beyond the budget are reported without waiting.
+for (const [label, hints, cooldownMs, expect] of [
+  ["malformed header", { retryAfter: "soon", bodyHint: undefined }, 2500, "resume"],
+  ["negative header", { retryAfter: "-3", bodyHint: undefined }, 2500, "resume"],
+  ["HTTP-date header", { retryAfter: "Wed, 21 Oct 2015 07:28:00 GMT", bodyHint: undefined }, 2500, "resume"],
+  ["missing header and body hint", { retryAfter: null, bodyHint: undefined }, 2500, "resume"],
+  ["body hint only", { retryAfter: null }, 2500, "resume"],
+  ["malformed header and body hint", { retryAfter: "x", bodyHint: "later" }, 2500, "resume"],
+  ["excessive header", { retryAfter: "99999", bodyHint: undefined }, 60000, "report"],
+  ["excessive body hint", { retryAfter: null, bodyHint: 1e12 }, 60000, "report"],
+  ["overflowing header", { retryAfter: "1e400", bodyHint: undefined }, 60000, "report"],
+  ["missing hints on a long cooldown", { retryAfter: null, bodyHint: undefined }, 60000, "report"],
+]) {
+  await check(`relay cooldown with ${label}: ${expect === "resume" ? "resumed, bounded probes" : "reported, bounded probes"}`, async page => {
+    const frame = await relayFault(page, 1, 0, 6 * 1024 * 1024, cooldownMs, hints);
+    if (expect === "resume") {
+      console.log("hint", label, JSON.stringify(await cooldownRecovery(page, frame)));
+      return;
+    }
+    await frame.waitForFunction(() => window.log.errors.length > 0, null, { timeout: 30000 });
+    const errAt = Date.now();
+    await page.waitForFunction(() => window.msgs.some(m => m.vcmd === "error"), null, { timeout: 25000 });
+    const reportedMs = Date.now() - errAt;
+    const msgs = await parentMessages(page);
+    assert.equal(msgs.filter(([c, r]) => c === "recover" && r === "relay-reconnect").length, 1, "reconnects");
+    assert.ok(fault.cooled.length >= 1 && fault.cooled.length <= 4, "probes " + fault.cooled.length);
+    assert.ok(fault.cooled.every(r => r.range === "bytes=0-0"), "media read inside the cooldown");
+    assert.ok(reportedMs < 20000, "reported after " + reportedMs + " ms");
+    await wait(2500);
+    const probes = fault.cooled.length;
+    await wait(3000);
+    assert.equal(fault.cooled.length, probes, "probing continued after the report");
+    console.log("hint", label, JSON.stringify({ reportedMs, probes, error: msgs.find(([c]) => c === "error") }));
+  });
+}
+// A seek during the cooldown wait moves the reconnect target to the latest
+// requested position without restarting the cooldown wait or adding probes.
+const parentSeek = (page, t) => page.evaluate(t => document.getElementById("f").contentWindow.postMessage(JSON.stringify({ vcmd: "seek", val: t }), "*"), t);
+const keySeek = frame => frame.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
+for (const [label, act] of [
+  ["rapid parent seek commands", async (page, frame, errPos) => {
+    for (const d of [20, 5, 60, 30]) { await parentSeek(page, errPos + d); await wait(60); }
+    return errPos + 30;
+  }],
+  ["rapid keyboard seeks", async (page, frame, errPos) => {
+    for (let i = 0; i < 3; i++) { await keySeek(frame); await wait(60); }
+    return errPos + 30;
+  }],
+  ["parent seek command", (page, frame, errPos) => page.evaluate(t => document.getElementById("f").contentWindow.postMessage(JSON.stringify({ vcmd: "seek", val: t }), "*"), errPos + 40).then(() => errPos + 40)],
+  ["keyboard seek", (page, frame, errPos) => frame.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }))).then(() => errPos + 10)],
+]) {
+  await check(`relay cooldown, ${label} during the wait: resumed at the new position`, async page => {
+    const frame = await relayFault(page, 1, 0, 6 * 1024 * 1024, 6000);
+    const r = await cooldownRecovery(page, frame, { during: async errPos => {
+      for (let i = 0; i < 100 && !fault.cooled.length; i++) await wait(50);
+      assert.ok(fault.cooled.length, "no probe during the cooldown");
+      return act(page, frame, errPos);
+    } });
+    assert.ok(r.probes <= 2, "cooldown wait restarted: probes " + r.probes);
+    assert.ok(r.recoveredMs < 6000 + 4000, "cooldown wait restarted: recovered after " + r.recoveredMs + " ms");
+    console.log("seek in wait", label, JSON.stringify(r));
+  });
+}
+// Leaving the source during the cooldown wait ends the reconnect: no probe or
+// read for the old media afterwards, and nothing reported for it.
+for (const [label, act] of [
+  ["episode change", async (page, frameEl) => { await frameEl.evaluate((f, src) => { f.src = src; }, playerUrl(relay("b.mp4"), 0)); return "b"; }],
+  ["manual provider switch", async (page, frameEl) => { await frameEl.evaluate((f, src) => { f.src = src; }, playerUrl(origin + "/media/c.mp4", 0)); return "c"; }],
+  ["player closed", async (page, frameEl) => { await frameEl.evaluate(f => f.remove()); return null; }],
+]) {
+  await check(`relay cooldown, ${label} during the wait: reconnect cancelled, no stale requests`, async page => {
+    const frame = await relayFault(page, 1, 0, 6 * 1024 * 1024, 15000);
+    await frame.waitForFunction(() => window.log.errors.length > 0, null, { timeout: 30000 });
+    for (let i = 0; i < 100 && !fault.cooled.length; i++) await wait(50);
+    assert.ok(fault.cooled.length, "no probe during the cooldown");
+    const frameEl = page.locator("#f");
+    const leftAt = Date.now();
+    const next = await act(page, frameEl);
+    if (next) {
+      const replacement = await (await page.locator("#f").elementHandle()).contentFrame();
+      await ready(replacement, 0);
+    }
+    await wait(Math.max(0, fault.coolUntil - Date.now()) + 6000);
+    const stale = [...fault.cooled.filter(r => r.at > leftAt + 100), ...ledger.filter(r => r.name === "a.mp4" && r.at > leftAt + 100)];
+    assert.deepEqual(stale, [], "requests for the old media after leaving it");
+    const errors = (await parentMessages(page)).filter(([c]) => c === "error");
+    assert.deepEqual(errors, [], "error reported for the old media");
+    console.log("cancel", label, JSON.stringify({ probesBefore: fault.cooled.length, next }));
+  });
+}
 await check("relay failure during an MSE resume: absorbed by the session's retry", async page => {
   const frame = await relayFault(page, 1, 61.3, 24 * 1024 * 1024);
   assert.equal((await state(frame)).mse, "active");
