@@ -114768,8 +114768,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/keroro-gunsou",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-18T11:47:24.337393+00:00",
       "episodes": [
         {
@@ -114829,16 +114829,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-18T11:52:30.352Z",
+      "sourceInventoryCheckedAt": "2026-12-19T02:33:58.160Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-12T01:26:57.647Z"
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-19T02:02:58.130Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-koori-no-jouheki-2nd-season",
