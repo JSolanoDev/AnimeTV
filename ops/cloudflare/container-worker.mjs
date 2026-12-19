@@ -1,14 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import { handleGateway } from "./gateway.mjs";
-import { ContainerBackend, INTERNAL_ORIGIN, INACTIVITY_TIMEOUT_MS } from "./container-runtime.mjs";
+import { ContainerBackend, INTERNAL_ORIGIN } from "./container-runtime.mjs";
 
 export class ZenkaiBackend extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.backend = new ContainerBackend(ctx.container, env);
-    if (ctx.container?.running) {
-      void ctx.blockConcurrencyWhile(() => ctx.container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS));
-    }
   }
 
   fetch(request) {

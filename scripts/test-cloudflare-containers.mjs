@@ -38,20 +38,92 @@ function gateway(path, options, fetchImpl) {
     { containerMedia: true, fetchImpl, cache: null });
 }
 
-test("concurrent cold requests share one start and local readiness probe; warm requests do not probe", async () => {
+for (const users of [10, 25, 50, 100]) {
+  test(`${users} concurrent cold callers share one startup and one readiness probe`, async () => {
+    const { container, state } = fakeContainer();
+    const backend = new ContainerBackend(container, {});
+    const responses = await Promise.all(Array.from({ length: users }, (_, n) =>
+      backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test?n=" + n))));
+    assert.ok(responses.every(response => response.ok));
+    assert.equal(state.starts, 1);
+    assert.equal(state.probes, 1);
+    assert.equal(state.calls, users);
+    assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
+    await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+    assert.equal(state.probes, 1);
+    container.running = false;
+    await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
+    assert.equal(state.starts, 2);
+    assert.equal(state.probes, 2);
+  });
+}
+
+test("a failed container launch retains its longer retry interval", async () => {
+  const { container, state } = fakeContainer();
+  container.start = () => { throw new Error("Placement unavailable"); };
+  const result = await new ContainerBackend(container, {}).fetch(new Request(INTERNAL_ORIGIN + "/api/health"));
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("retry-after"), "10");
+  assert.equal(state.calls, 0);
+});
+
+test("three interrupted idle-timeout setups preserve startup attribution and allow recovery", async () => {
   const { container, state } = fakeContainer();
   const backend = new ContainerBackend(container, {});
-  await Promise.all(Array.from({ length: 10 }, (_, n) => backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test?n=" + n))));
-  assert.equal(state.starts, 1);
-  assert.equal(state.probes, 1);
-  assert.equal(state.calls, 10);
+  const check = () => backend.fetch(new Request(INTERNAL_ORIGIN + "/api/health"));
+  const configure = container.setInactivityTimeout;
+  container.setInactivityTimeout = async ms => {
+    assert.equal(ms, INACTIVITY_TIMEOUT_MS);
+    container.running = false;
+    throw new Error("private setup error");
+  };
+  for (let i = 1; i <= 3; i++) {
+    const [a, b] = await Promise.all([check(), check()]);
+    assert.equal(state.starts, i);
+    assert.equal(a.status, 503);
+    assert.equal(a.headers.get("retry-after"), "10");
+    assert.equal(a.headers.get("x-zenkai-backend-state"), "starting");
+    const raw = a.headers.get("x-zenkai-startup");
+    assert.equal(raw, b.headers.get("x-zenkai-startup"));
+    assert.doesNotMatch(raw, /private setup error/);
+    const trace = JSON.parse(raw);
+    assert.equal(trace.phase, "setting-idle-timeout");
+    assert.equal(trace.launch, "accepted");
+    assert.equal(trace.runningAfter, false);
+    assert.equal(trace.probes, 0);
+    assert.equal(state.probes + state.calls, 0);
+  }
+  container.running = true;
+  container.setInactivityTimeout = configure;
+  assert.equal((await check()).status, 200);
   assert.deepEqual(state.idle, [INACTIVITY_TIMEOUT_MS]);
-  await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
-  assert.equal(state.probes, 1);
-  container.running = false;
-  await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
-  assert.equal(state.starts, 2);
-  assert.equal(state.probes, 2);
+  assert.equal(state.starts, 3);
+  assert.equal(backend.ready, true);
+  assert.equal((await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"))).status, 200);
+  assert.equal(state.calls, 1);
+});
+
+test("only an interrupted container health GET produces a retryable gateway marker", async () => {
+  const disconnected = async () => { throw Error("private transport detail"); };
+  const result = await gateway("/api/health", {}, disconnected);
+  assert.equal(result.status, 503);
+  assert.equal(result.headers.get("retry-after"), "10");
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  assert.equal(result.headers.get("x-zenkai-backend-state"), "starting");
+  assert.equal(JSON.parse(result.headers.get("x-zenkai-startup")).phase, "controller-unreachable");
+  assert.doesNotMatch(await result.text(), /private transport/);
+  for (const response of [
+    await gateway("/api/health", {}, () => new Response(null, { status: 502 })),
+    await gateway("/api/health", { method: "POST" }, disconnected),
+    await gateway("/api/animeav1/sources", {}, disconnected),
+    await handleGateway(new Request("https://staging.example/api/health"), env, {}, { fetchImpl: disconnected, cache: null })
+  ]) {
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.has("x-zenkai-backend-state"), false);
+  }
+  const aborted = await gateway("/api/health", { signal: AbortSignal.abort() }, disconnected);
+  assert.equal(aborted.status, 504);
+  assert.equal(aborted.headers.has("x-zenkai-backend-state"), false);
 });
 
 test("one cancelled caller does not cancel another caller's startup", async () => {
@@ -116,6 +188,7 @@ test("the startup deadline includes idle configuration and exposes only a local 
   const result = await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/test"));
   assert.equal(result.status, 503);
   assert.equal(result.headers.get("x-zenkai-backend-state"), "starting");
+  assert.equal(result.headers.get("retry-after"), "1");
   assert.equal(result.headers.get("cache-control"), "no-store");
   assert.equal(state.calls, 0);
 });
@@ -165,6 +238,28 @@ test("the gateway preserves startup markers but never marks provider outages or 
     assert.equal(forwards, 1);
     assert.equal(state.calls, startup ? 0 : 1);
     assert.equal((await response.json()).ok, false);
+  }
+});
+
+test("a warm health failure invalidates readiness and the next check re-probes", async () => {
+  for (const failure of ["application-unready", "port-unreachable"]) {
+    const { container, state } = fakeContainer();
+    const backend = new ContainerBackend(container, {});
+    const request = () => new Request(INTERNAL_ORIGIN + "/api/health");
+    assert.equal((await backend.fetch(request())).status, 200);
+    const port = container.getTcpPort;
+    container.getTcpPort = () => ({ async fetch() {
+      if (failure === "port-unreachable") throw new Error("disconnected");
+      return new Response(null, { status: 503 });
+    } });
+    const response = await backend.fetch(request());
+    assert.equal(response.headers.get("x-zenkai-backend-state"), "starting");
+    assert.equal(JSON.parse(response.headers.get("x-zenkai-startup")).phase, failure);
+    assert.equal(backend.ready, false);
+    container.getTcpPort = port;
+    assert.equal((await backend.fetch(request())).status, 200);
+    assert.equal(state.starts, 1);
+    assert.equal(backend.ready, true);
   }
 });
 

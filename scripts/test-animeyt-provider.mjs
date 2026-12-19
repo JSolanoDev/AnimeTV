@@ -295,6 +295,68 @@ test("a coalesced lookup cannot replace verified media with a duplicate raw sour
   assert.equal(episode.sourceOptions[0], verified);
 });
 
+test("Archive discovery yields only to the same pending episode and keeps the language guard", async () => {
+  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const from = client.indexOf("const animeYTEpisodeCache =");
+  for (const [pendingKey, retry, expected] of [["series:1:SUB", false, 1], ["series:2:SUB", false, 0], ["series:1:SUB", true, 0]]) {
+    const show = { animeytSlug: "sample-series", animeytSeason: 1 };
+    const episode = { canonicalSeason: 1, canonicalEpisode: 1, providerAnimeSlug: "series",
+      sourceOptions: [], _failedSourceIds: new Set(retry ? ["failed"] : []) };
+    let language = "sub";
+    const waits = [];
+    const context = vm.createContext({ URL, Map, Date, console, location: { origin: "http://localhost:4191" },
+      isScraperEnabled: () => true, preferredWatchLanguageForEpisode: () => language,
+      getDetailSeasons: () => [{ season: 1, episodes: [episode] }], getCanonicalEpisodeNumber: ep => ep.canonicalEpisode,
+      playbackProviderIsCoolingDown: () => false, simpleHash: () => "sample",
+      _animeAv1EpisodeSourceInflight: new Map([[pendingKey, new Promise(() => {})]]),
+      getInventoryProviderEpisodeId: () => 1, wait: async ms => { waits.push(ms); language = "spanish"; },
+      fetchWithTimeout: async () => Response.json({ ok: true, sources: [{ provider: "Omega", videoUrl: video }] }) });
+    vm.runInContext(client.slice(from, client.indexOf("// AnimeNeon is queried first", from)), context);
+    await context.attachAnimeYTSources(show, episode);
+    assert.deepEqual(waits, expected ? [40] : []);
+    assert.equal(episode.sourceOptions.length, 1 - expected);
+  }
+});
+
+test("stuck direct seeks recover once, completed and stale seeks never replace playback", () => {
+  const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
+  const from = player.indexOf("function installDirectMediaRecovery(");
+  const relay = "https://test.invalid/api/source?url=" + encodeURIComponent(video);
+  const v = Object.assign(new EventTarget(), { currentTime: 45, playbackRate: 1.25, isConnected: true,
+    seeking: true, paused: false, dataset: {} });
+  const timers = new Map(), events = [], cleanups = [];
+  const noop = () => {};
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay), MSE_PROGRESSIVE: false, mseSession: null,
+    art: { video: v }, playGeneration: 0, pendingPreview: null, playbackHasStarted: true, document: { hidden: false }, playbackFailureReported: false,
+    isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
+    clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
+    startPlayback: noop, armSeekRecoveryGrace: noop, send: event => events.push(event),
+    setTimeout: (fn, ms) => { timers.set(ms, fn); return ms; }, clearTimeout: ms => timers.delete(ms) });
+  vm.runInContext(player.slice(from, player.indexOf("function wireArtEvents(", from)), ctx);
+  ctx.installDirectMediaRecovery(v);
+  v.dispatchEvent(new Event("seeking"));
+  v.dispatchEvent(new Event("seeked"));
+  assert.equal(timers.size, 0);
+  v.dispatchEvent(new Event("seeking"));
+  v.currentTime = 35;
+  timers.get(2500)();
+  assert.deepEqual(events, []);
+  v.dispatchEvent(new Event("seeking"));
+  timers.get(2500)();
+  assert.equal(v.src, relay);
+  v.currentTime = 0;
+  v.playbackRate = 1;
+  v.dispatchEvent(new Event("loadedmetadata"));
+  assert.equal(v.currentTime, 35);
+  assert.equal(v.playbackRate, 1.25);
+  v.dispatchEvent(new Event("playing"));
+  v.dispatchEvent(new Event("seeking"));
+  assert.equal(timers.size, 0);
+  assert.deepEqual(events, ["recover"]);
+  cleanups[0]();
+  assert.equal(ctx.retryDirectMedia, null);
+});
+
 test("a recovered video clears its old error only when playback actually resumes", () => {
   const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
   const from = player.indexOf('art.on("video:playing", () => {');
@@ -322,4 +384,236 @@ test("an identical previously verified mirror adopts AnimeYT priority without lo
   assert.equal(episode.sourceOptions[0].id, "existing-mirror");
   assert.equal(episode.sourceOptions[0].verifiedAt, 12345);
   assert.equal(classification.isAnimeYTSource(episode.sourceOptions[0]), true);
+});
+
+test("direct playback needs advancing frames and has a single bounded reconnect on a starved relay", () => {
+  const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
+  const from = player.indexOf("function installDirectMediaRecovery(");
+  const relay = "https://test.invalid/api/source?url=" + encodeURIComponent(video);
+  let now = 1000, presented, deadline;
+  const v = Object.assign(new EventTarget(), { currentTime: 120, playbackRate: 1.25, isConnected: true,
+    seeking: false, paused: false, dataset: {}, readyState: 4,
+    requestVideoFrameCallback(fn) { presented = fn; return 1; }, cancelVideoFrameCallback() { presented = null; } });
+  const events = [], cleanups = [];
+  const noop = () => {};
+  const ctx = vm.createContext({ URL, sourceUrl: video, castSourceUrl: relay, location: new URL(relay), MSE_PROGRESSIVE: false, mseSession: null,
+    art: { video: v }, playGeneration: 0, pendingPreview: null, playbackHasStarted: true, document: new EventTarget(), playbackFailureReported: false,
+    isCasting: () => false, playerCleanups: cleanups, cancelScheduledRecovery: noop, clearStartupWatchdog: noop,
+    clearStallWatchdog: noop, showLoading: noop, getStatus: () => ({}), playableDuration: () => 500,
+    startPlayback: noop, armSeekRecoveryGrace: noop, send: (_, data) => events.push(data.reason),
+    Date: { now: () => now }, bufferedAhead: () => 100, PLAYBACK_STALL_DEADLINE_MS: 5500,
+    reportPlaybackStall: () => events.push("fallback"),
+    setTimeout: (fn, ms) => { if (ms === 8000) deadline = fn; return ms; },
+    clearTimeout: ms => { if (ms === 8000) deadline = null; } });
+  vm.runInContext(player.slice(from, player.indexOf("function wireArtEvents(", from)), ctx);
+  ctx.installDirectMediaRecovery(v);
+  presented(0, { mediaTime: 120 });
+  now += 3100; v.currentTime += 3;
+  ctx.checkDirectFrames(v);
+  assert.equal(v.currentTime, 123.05);
+  now += 5600; ctx.checkDirectFrames(v);
+  assert.equal(v.src, relay);
+  v.dispatchEvent(new Event("loadedmetadata"));
+  v.dispatchEvent(new Event("playing"));
+  presented(0, { mediaTime: 123 }); presented(0, { mediaTime: 123 });
+  assert.ok(deadline);
+  presented(0, { mediaTime: 123.1 });
+  assert.equal(deadline, null);
+  v.readyState = 2;
+  now += 3100; ctx.checkDirectFrames(v);
+  assert.equal(v.src, relay);
+  presented(0, { mediaTime: 123.1 }); presented(0, { mediaTime: 123.2 });
+  now += 5600; ctx.checkDirectFrames(v);
+  assert.deepEqual(events, ["frame-resync","direct-relay","relay-reconnect","fallback"]);
+  cleanups[0]();
+  assert.equal(presented, null);
+  assert.equal(ctx.checkDirectFrames, null);
+
+  // Metadata never arrives on the relay. Do not wait for a playing/status
+  // event, lose the intended seek target or extend the absolute deadline.
+  const timers = new Map();
+  ctx.setTimeout = (fn, ms) => { timers.set(ms, fn); return ms; };
+  ctx.clearTimeout = ms => timers.delete(ms);
+  ctx.installDirectMediaRecovery(v);
+  v.currentTime = 120;
+  ctx.retryDirectMedia();
+  assert.equal(v.src, relay);
+  v.currentTime = 0;
+  v.readyState = 0;
+  v.playbackRate = 1;
+  now += 4100;
+  timers.get(4000)();
+  assert.deepEqual([...timers.keys()], [3900]);
+  assert.equal(v.src, video);
+  v.readyState = 1;
+  v.dispatchEvent(new Event("loadedmetadata"));
+  v.readyState = 4;
+  assert.equal(v.currentTime, 120);
+  assert.equal(v.playbackRate, 1.25);
+  presented(0, { mediaTime: 120 }); presented(0, { mediaTime: 120.04 });
+  assert.equal(timers.size, 0);
+  cleanups[1]();
+
+  // FX E9 on staging completed its seek just 27 ms before the deadline.
+  // Only an on-target ready relay may finish presenting its first two frames.
+  for (const kind of ["advances", "frozen", "starved", "off-target", "stale"]) {
+    timers.clear();
+    ctx.playbackFailureReported = false;
+    ctx.art.video = v;
+    v.currentTime = 120;
+    v.readyState = 4;
+    ctx.installDirectMediaRecovery(v);
+    ctx.retryDirectMedia();
+    v.dispatchEvent(new Event("loadedmetadata"));
+    now += 7973;
+    v.readyState = kind === "starved" ? 2 : 4;
+    if (kind === "off-target") v.currentTime = 0;
+    v.dispatchEvent(new Event("seeked"));
+    now += 27;
+    const expire = timers.get(8000);
+    timers.delete(8000);
+    expire();
+    if (kind === "starved" || kind === "off-target") {
+      assert.equal(ctx.playbackFailureReported, true);
+      assert.equal(timers.has(173), false);
+    } else {
+      assert.equal(ctx.playbackFailureReported, false);
+      assert.ok(timers.has(173));
+      presented(0, { mediaTime: 120 });
+      presented(0, { mediaTime: 120 });
+      assert.ok(timers.has(173));
+      if (kind === "advances") {
+        presented(0, { mediaTime: 120.042 });
+        assert.equal(timers.size, 0);
+      } else {
+        if (kind === "stale") ctx.art.video = {};
+        now += 173;
+        timers.get(173)();
+        assert.equal(ctx.playbackFailureReported, kind === "frozen");
+        assert.equal(timers.size, 0);
+      }
+    }
+    cleanups.at(-1)();
+  }
+});
+
+function recoveryHarness() {
+  const player = readFileSync(new URL("../player/player.js",import.meta.url),"utf8");
+  const from = player.indexOf("function installDirectMediaRecovery(");
+  const relay = "https://test.invalid/api/source?url="+encodeURIComponent(video);
+  const timers = new Map(), cleanups = [], events = [];
+  let now = 0, present, serial = 0;
+  const noop = () => {};
+  const v = Object.assign(new EventTarget(), { currentTime: 120, playbackRate: 1.25, readyState: 4,
+    seeking: false, paused: false, isConnected: true, dataset: {},
+    requestVideoFrameCallback(fn) { present = fn; return 1; }, cancelVideoFrameCallback:noop });
+  const ctx = vm.createContext({URL,sourceUrl:video,castSourceUrl:relay,location:new URL(relay),art:{video:v},MSE_PROGRESSIVE:false,mseSession:null,
+    document:new EventTarget(),playbackHasStarted:true,playbackFailureReported:false,playerCleanups:cleanups,
+    pendingPreview:null,playGeneration:0,cancelScheduledRecovery:noop,clearStartupWatchdog:noop,clearStallWatchdog:noop,
+    showLoading:noop,getStatus:()=>({}),isCasting:()=>false,playableDuration:()=>215,startPlayback:noop,armSeekRecoveryGrace:noop,
+    send:(event,payload)=>events.push(payload.reason || payload), Date:{now:()=>now},bufferedAhead:()=>0,
+    PLAYBACK_STALL_DEADLINE_MS:5500,reportPlaybackStall:reason=>{if (!ctx.playbackFailureReported) events.push(reason);ctx.playbackFailureReported=true;},
+    setTimeout:(fn,ms)=>{timers.set(++serial,{fn,at:now+ms});return serial;},clearTimeout:id=>timers.delete(id)});
+  vm.runInContext(player.slice(from,player.indexOf("function wireArtEvents(",from)),ctx);
+  ctx.installDirectMediaRecovery(v);
+  function tick(to) {
+    while (true) {
+      const item = [...timers.entries()].filter(([,t])=>t.at<=to).sort((a,b)=>a[1].at-b[1].at)[0];
+      if (!item) break;
+      const [key,t]=item;
+      timers.delete(key); now=t.at; t.fn();
+    }
+    now=to;
+  }
+  const fire = type=>v.dispatchEvent(new Event(type));
+  const frames = t=>{ v.currentTime=t; present(0,{mediaTime:t}); present(0,{mediaTime:t+0.04}); };
+  return {v,ctx,timers,events,tick,fire,frames,relay,dispose:cleanups[0]};
+}
+
+test("moving metadata retains the same operation, target and absolute deadline",()=>{
+  const {ctx,events,fire,v,tick,timers,frames,relay}=recoveryHarness();
+  ctx.retryDirectMedia();
+  v.readyState=0;
+  const stale=[...timers.values()].map(t=>t.fn);
+  for(const t of [3200,4100,5100]) {tick(t); fire("progress");}
+  assert.equal(v.src,relay);
+  assert.deepEqual(events,["direct-relay"]);
+  for(const target of [90,110,80]) assert.ok(ctx.retargetRecovery(target));
+  v.readyState=1;
+  fire("loadedmetadata");
+  assert.equal(v.currentTime,80);
+  v.readyState=4;
+  fire("seeked");
+  frames(80);
+  assert.equal(timers.size,0);
+  for(const fn of stale) fn();
+  tick(15000);
+  assert.deepEqual(events,["direct-relay"]);
+  assert.equal(v.src,relay);
+});
+
+test("metadata progress never buys more than the original eight seconds",()=>{
+  const {ctx,events,fire,v,tick}=recoveryHarness();
+  ctx.retryDirectMedia();
+  v.readyState=0;
+  for (let i=1;i<8;i++) {tick(i*1000);fire("progress");}
+  tick(7999);
+  assert.deepEqual(events,["direct-relay"]);
+  tick(8000);
+  assert.deepEqual(events,["direct-relay","direct-relay-timeout"]);
+});
+
+test("a failed direct reader cannot be selected by the metadata timer or library retries",()=>{
+  const {v,events,fire,tick,relay}=recoveryHarness();
+  v.error={code:2};
+  fire("error");
+  v.error=null;v.readyState=0;
+  tick(4500);
+  assert.equal(v.src,relay);
+  v.error={code:4};
+  fire("error");
+  fire("error");
+  tick(16000);
+  assert.deepEqual(events,["direct-relay","relay-media"]);
+});
+
+test("a superseded seek and disposed callbacks cannot touch a new owner",()=>{
+  const {ctx,v,fire,events,timers,dispose,tick}=recoveryHarness();
+  v.seeking=true;
+  fire("seeking");
+  const old=[...timers.values()][0].fn;
+  v.currentTime=90;
+  fire("seeking");
+  v.currentTime=120;
+  fire("seeking");
+  old();
+  assert.deepEqual(events,[]);
+  v.seeking=false;
+  fire("seeked");
+  tick(3000);
+  assert.deepEqual(events,[]);
+  ctx.retryDirectMedia();
+  const pending=[...timers.values()];
+  dispose();
+  ctx.art.video={};
+  pending.forEach(t=>t.fn());
+  assert.deepEqual(events,["direct-relay"]);
+  assert.equal(timers.size,0);
+});
+
+test("rapid forward and backward seeks never reset the reconnect budget",()=>{
+  const {ctx,v,events,fire,tick,frames}=recoveryHarness();
+  ctx.retryDirectMedia();
+  fire("loadedmetadata");
+  frames(120);
+  v.readyState=2;
+  tick(3100); ctx.checkDirectFrames(v);
+  for(const at of [130,110,140,100]) {
+    v.currentTime=at; v.seeking=true; fire("seeking");
+  }
+  v.seeking=false; fire("seeked");
+  frames(100);
+  tick(6400);ctx.checkDirectFrames(v);
+  tick(8900);ctx.checkDirectFrames(v);
+  assert.deepEqual(events,["direct-relay","relay-reconnect","frame-watchdog"]);
 });

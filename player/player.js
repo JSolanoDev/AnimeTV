@@ -41,6 +41,19 @@
   let stallTimer = null;
   let recoveryTimer = null;
   let recoveryReloadCleanup = null;
+  let retryDirectMedia = null;
+  let pendingPreview = null;
+  let playGeneration = 0;
+  let retargetRecovery = null;
+  // While a relay reconnect owns the position, the element still reports the
+  // time it failed at; relative seeks are measured from the reconnect target.
+  let pendingRelayTarget = null;
+  let checkDirectFrames = null;
+  // Progressive MP4 that must start past zero plays through MSE with only
+  // keyframe-aligned fragments, so Chrome never presents a time-zero frame
+  // (docs/v1059-decoded-frame-study.md). ?mse=0 restores native loading.
+  const MSE_PROGRESSIVE = params.get("mse") !== "0";
+  let mseSession = null;
   let hlsRecoveryTimer = null;
   let recoveryCount = 0;
   let networkRecoveryCount = 0;
@@ -301,7 +314,8 @@
     rebufferHistory = [];
     armStartupWatchdog();
 
-    const type = streamType(sourceUrl, params.get("type"));
+    const mseResume = startAt > 0 && progressiveMseEligible(sourceUrl);
+    const type = mseResume ? "zenkai-mse" : streamType(sourceUrl, params.get("type"));
     const subtitleConfig = buildSubtitleConfig();
     const playerOptions = {
       container: elements.player,
@@ -311,7 +325,7 @@
       poster,
       theme: "#8b5cf6",
       volume: 0.8,
-      autoplay: true,
+      autoplay: sourceIsHls || !startAt || !HTMLVideoElement.prototype.requestVideoFrameCallback,
       preload: "auto",
       muted: false,
       pip: true,
@@ -343,6 +357,13 @@
       customType: {
         m3u8(video, url) {
           loadHls(video, url);
+        },
+        "zenkai-mse"(video, url) {
+          if (art && art.video !== video) return;
+          if (!startProgressiveMse(video, url, startAt)) {
+            video.src = url;
+            primeProgressivePosition(video, startAt);
+          }
         }
       }
     };
@@ -2256,11 +2277,491 @@
     });
   }
 
+  // Archive MP4s can return a valid 206 and still lose Chrome's demuxer
+  // on a second seek. Use the same validated file through the bounded relay
+  // once, without tearing down the iframe or starting another provider race.
+  function installDirectMediaRecovery(video) {
+    let relay, direct;
+    try {
+      direct = new URL(sourceUrl);
+      relay = new URL(castSourceUrl, location.origin);
+      if (direct.protocol !== "https:" || !/(^|\.)archive\.org$/i.test(direct.hostname)
+        || !/\.mp4$/i.test(direct.pathname) || direct.search || direct.hash || direct.port
+        || direct.username || direct.password || relay.origin !== location.origin
+        || relay.pathname !== "/api/source" || relay.searchParams.get("url") !== direct.href) return;
+    } catch { return; }
+    let used = false, retried = false, restore, deadline, seekDeadline, metadataDeadline;
+    let frameId, priorPts, lastAdvance = Date.now(), nudged = false, awaitingRelay = false;
+    const canObserve = typeof video.requestVideoFrameCallback === "function";
+    const resetClock = () => { priorPts = undefined; lastAdvance = Date.now(); };
+    let relaySeekedAt = null, owner = null, disposed = false, seekGeneration = 0;
+    const cancelSeekCheck = () => { ++seekGeneration; clearTimeout(seekDeadline); };
+    const progress = () => {
+      if (owner && video.readyState === 0 && !video.error) owner.progressAt = Date.now();
+    };
+    video.addEventListener("progress", progress);
+    retargetRecovery = target => {
+      if (!owner || disposed || art?.video !== video || !Number.isFinite(target)) return false;
+      owner.target = Math.max(0, target);
+      if (pendingPreview) pendingPreview.target = owner.target;
+      resetClock();
+      cancelSeekCheck();
+      if (video.readyState > 0) return false;
+      primeProgressivePosition(video, owner.target);
+      return true;
+    };
+    const finishSeek = () => {
+      cancelSeekCheck();
+      if (awaitingRelay) relaySeekedAt = Date.now();
+    };
+    const cleanup = () => {
+      cancelSeekCheck();
+      awaitingRelay = false;
+      owner = null;
+      clearTimeout(metadataDeadline);
+      clearTimeout(deadline);
+      if (restore) video.removeEventListener("loadedmetadata", restore);
+      video.removeEventListener("playing", cleanup);
+    };
+    // A playing event can precede a usable frame. Require increasing PTS on
+    // this video after each seek, including the relay's metadata restore.
+    const presented = (_, frame) => {
+      if (disposed || art?.video !== video || playbackFailureReported) return;
+      if (!video.seeking && !video.paused && Number.isFinite(frame.mediaTime)
+        && (!owner || (video.readyState >= 2 && Math.abs(frame.mediaTime - video.currentTime) < 0.5
+          && (priorPts !== undefined || Math.abs(frame.mediaTime - owner.target) < 0.5)))) {
+        if (frame.mediaTime > priorPts) {
+          lastAdvance = Date.now();
+          if (awaitingRelay) cleanup();
+        }
+        priorPts = frame.mediaTime;
+      }
+      frameId = video.requestVideoFrameCallback(presented);
+    };
+    const retry = (event, secondAttempt = false, pending = null) => {
+      if (disposed || (secondAttempt ? !used || retried || awaitingRelay : used) || art?.video !== video || playbackFailureReported || isCasting()
+        || (event && ![2, 3, 4].includes(video.error?.code))) return false;
+      used = true;
+      retried = secondAttempt;
+      // Only try direct again if the relay never supplied metadata. After
+      // successful relay playback reconnect there, since the original range
+      // reader already failed and returning to it can reproduce code 9.
+      const backToDirect = Boolean(pending);
+      cancelSeekCheck();
+      const target = pending?.target ?? (video.seeking || video.currentTime > 0 ? video.currentTime : Math.max(0, lastProgressPosition, startAt));
+      const rate = pending?.rate ?? video.playbackRate;
+      const op = owner = { target, progressAt: -Infinity, failedDirect: Boolean(event || video.error) };
+      const owns = () => owner === op && !disposed && art?.video === video && !playbackFailureReported;
+      ++playGeneration;
+      event?.stopImmediatePropagation();
+      cancelScheduledRecovery();
+      clearStartupWatchdog();
+      clearStallWatchdog();
+      showLoading();
+      send("recover", { reason: backToDirect ? "relay-direct" : retried ? "relay-reconnect" : "direct-relay", ...getStatus() });
+      restore = () => {
+        if (!owns() || video.error) return;
+        video.playbackRate = rate;
+        if (op.target > 0 && op.target < playableDuration(video)) {
+          armSeekRecoveryGrace();
+          if (!video.seeking || Math.abs(video.currentTime - op.target) > 0.01) video.currentTime = op.target;
+        }
+        startPlayback(video);
+      };
+      video.addEventListener("loadedmetadata", restore, { once: true });
+      resetClock();
+      awaitingRelay = true;
+      relaySeekedAt = null;
+      if (!canObserve) video.addEventListener("playing", cleanup, { once: true });
+      const expire = () => {
+        if (owner !== op) return;
+        cleanup();
+        if (art?.video === video && !video.error && !playbackFailureReported && !video.ended
+          && !document.hidden && !isCasting() && (!video.paused || video.readyState < 1 || pendingPreview)) {
+          playbackFailureReported = true;
+          send("error", "direct-relay-timeout");
+        }
+      };
+      deadline = setTimeout(() => {
+        // A completed seek can race the deadline by less than one frame.
+        // Keep the network deadline. Only a ready, newly landed relay gets
+        // one short presentation window to prove two advancing frames.
+        if (owner !== op) return;
+        const elapsed = relaySeekedAt === null ? Infinity : Date.now() - relaySeekedAt;
+        if (canObserve && !pending && awaitingRelay && elapsed >= 0 && elapsed < 200
+          && art?.video === video && video.isConnected && !video.error && !video.ended
+          && !video.seeking && !video.paused && !document.hidden && !isCasting()
+          && !playbackFailureReported && video.readyState >= 3 && Math.abs(video.currentTime - op.target) < 0.5) {
+          deadline = setTimeout(expire, 200 - elapsed);
+          return;
+        }
+        expire();
+      }, pending?.remaining ?? 8000);
+      // A relay can fail before loadedmetadata, leaving a reset clock and no
+      // running status loop. Reserve the remainder of the same 8s deadline
+      // for the already playing direct resource, retaining the original seek.
+      if (canObserve && !retried && playbackHasStarted && target > 0) {
+        const expires = Date.now() + 8000;
+        const checkMetadata = () => {
+          const now = Date.now(), remaining = expires - now;
+          if (remaining <= 0 || !owns() || video.readyState !== 0 || video.error
+            || !video.isConnected || isCasting() || document.hidden || op.failedDirect) return;
+          // Progress is a liveness hint only. Never reset the absolute deadline.
+          if (now - op.progressAt < 1500) {
+            if (remaining > 1500) metadataDeadline = setTimeout(checkMetadata, 1000);
+            return;
+          }
+          cleanup();
+          retry(null, true, { target: op.target, rate, remaining });
+        };
+        metadataDeadline = setTimeout(checkMetadata, 4000);
+      }
+      video.dataset.directRecovery = backToDirect ? "returned" : "relay";
+      if (canObserve && video.style) protectResumePreview(video, target, false);
+      stopProgressiveMse(video);
+      if (backToDirect || !startProgressiveMse(video, relay.href, target, () => { if (owner === op) op.progressAt = Date.now(); })) {
+        video.src = backToDirect ? direct.href : relay.href;
+        primeProgressivePosition(video, target);
+      }
+      return true;
+    };
+    // Chrome may leave a range seek pending after 206 with no decoder
+    // error. Only intervene while that exact foreground seek is still stuck.
+    const checkSeek = () => {
+      relaySeekedAt = null;
+      cancelSeekCheck();
+      resetClock();
+      if (owner) {
+        // A native seek aborts obsolete range I/O. Adopt the newest target
+        // without restarting the transfer budget or arming another watchdog.
+        if (video.readyState >= 1 && video.seeking) owner.target = video.currentTime;
+        return;
+      }
+      if ((used && !canObserve) || !playbackHasStarted || video.paused || document.hidden) return;
+      const target = video.currentTime;
+      const generation = seekGeneration;
+      seekDeadline = setTimeout(() => {
+        if (disposed || generation !== seekGeneration || !video.isConnected || video.paused || video.ended || !video.seeking || document.hidden
+          || Math.abs(video.currentTime - target) > 0.1) return;
+        if (art?.video !== video || isCasting()) return;
+        if (!used) retry();
+        else if (!awaitingRelay) reportPlaybackStall("relay-seek", 8000);
+      }, used ? 8000 : 2500);
+    };
+    video.addEventListener("seeking", checkSeek);
+    video.addEventListener("seeked", finishSeek);
+    // Capture first so the library cannot start its independent retry loop.
+    const onMediaError = event => {
+      if (disposed || art?.video !== video || ![2, 3, 4].includes(video.error?.code) || isCasting()) return;
+      if (retry(event)) return;
+      event.stopImmediatePropagation();
+      cleanup();
+      clearStartupWatchdog();
+      reportPlaybackStall("relay-media", 0);
+    };
+    video.addEventListener("error", onMediaError, true);
+    if (canObserve) {
+      frameId = video.requestVideoFrameCallback(presented);
+      video.addEventListener("pause", resetClock);
+      video.addEventListener("play", resetClock);
+      document.addEventListener("visibilitychange", resetClock);
+      checkDirectFrames = current => {
+        if (disposed || art?.video !== video) return false;
+        if (owner && current === video) return true;
+        if (current !== video || !video.isConnected || video.paused || video.ended || video.error
+          || document.hidden || video.seeking || isCasting() || playbackFailureReported) {
+          resetClock();
+          return false;
+        }
+        if (awaitingRelay) return true;
+        const stalled = Date.now() - lastAdvance;
+        if (stalled < 3000) return false;
+        // Progressive TimeRanges can be byte-based estimates. HAVE_CURRENT_DATA
+        // with no next frame on a slow relay is not proof of decoder failure.
+        // Reconnect once to the validated relay with the original target.
+        if (used && !retried && video.readyState <= 2 && retry(null, true)) return true;
+        // Flush a wedged decoder once in place, only in a contiguous buffer.
+        // No new player, URL, reload or extra fragment probe.
+        if (!nudged && bufferedAhead(video) > 2 && video.readyState >= 3) {
+          nudged = true;
+          resetClock();
+          cancelScheduledRecovery();
+          clearStallWatchdog();
+          send("recover", { reason: "frame-resync", ...getStatus() });
+          video.currentTime += 0.05;
+          return true;
+        }
+        if (stalled < PLAYBACK_STALL_DEADLINE_MS) return false;
+        if (!retry()) reportPlaybackStall("frame-watchdog", stalled);
+        return true;
+      };
+    }
+    video.dataset.directRecovery = "armed";
+    retryDirectMedia = retry;
+    playerCleanups.push(() => {
+      disposed = true;
+      cleanup();
+      video.removeEventListener("progress", progress);
+      video.removeEventListener("seeking", checkSeek);
+      video.removeEventListener("seeked", finishSeek);
+      video.removeEventListener("error", onMediaError, true);
+      if (canObserve) {
+        video.cancelVideoFrameCallback(frameId);
+        video.removeEventListener("pause", resetClock);
+        video.removeEventListener("play", resetClock);
+        document.removeEventListener("visibilitychange", resetClock);
+        checkDirectFrames = null;
+      }
+      retryDirectMedia = null;
+      retargetRecovery = null;
+    });
+  }
+
+  // A relay progressive source has no direct reader to fall back to. One
+  // transient upstream failure (a 502 on one range) ends the element with a
+  // network error, the page then excludes the media, and the library's own
+  // retry reloads from time zero. Reconnect the same relay once at the playback
+  // position (through MSE where eligible), at most once per 30 s of playback.
+  // After an upstream failure the relay holds a short per-media cooldown and
+  // answers 502 with Retry-After. A one-byte probe waits that out (within
+  // RELAY_COOLDOWN_BUDGET_MS) before reattaching, so the reconnect is not spent
+  // inside the cooldown. A longer cooldown (403/429) or a failure that persists
+  // is reported to the page as before, so failover is not delayed for it.
+  const RELAY_COOLDOWN_BUDGET_MS = 20000;
+  const RELAY_PROBES = 4;
+  function installRelayReconnect(video) {
+    if (sourceIsHls || retryDirectMedia) return;
+    let relay;
+    try { relay = new URL(sourceUrl, location.origin); } catch { return; }
+    if (relay.origin !== location.origin || relay.pathname !== "/api/source") return;
+    let disposed = false, pending = null, lastAt = -Infinity, deadline = 0;
+    const settle = () => {
+      clearTimeout(deadline);
+      deadline = 0;
+      pending?.controller.abort();
+      pending = null;
+    };
+    const live = op => pending === op && !disposed && art?.video === video;
+    // A seek while the reconnect is pending belongs to it: the element is in an
+    // error state, so a seek applied there would be lost when the relay is
+    // reattached. Keep only the latest target; the cooldown, the probe budget
+    // and the once-per-30 s limit are not reset by it.
+    const retarget = target => {
+      const op = pending;
+      if (!op || !live(op) || !Number.isFinite(target)) return false;
+      op.target = Math.max(0, target);
+      if (pendingPreview) pendingPreview.target = op.target;
+      if (!op.attached) return true;
+      if (video.readyState > 0) return false;
+      primeProgressivePosition(video, op.target);
+      return true;
+    };
+    const giveUp = (op, elapsed) => {
+      settle();
+      if (art?.video === video && !document.hidden && !isCasting()) reportPlaybackStall("relay-reconnect", elapsed);
+    };
+    // Resolves true once the relay serves the media again, false when the
+    // cooldown exceeds the budget, the relay keeps failing, or the op ended.
+    const relayReady = async op => {
+      const began = Date.now();
+      for (let probe = 1; probe <= RELAY_PROBES; probe++) {
+        let wait = 1000;
+        try {
+          const response = await fetch(relay.href, { headers: { Range: "bytes=0-0" }, cache: "no-store",
+            credentials: "same-origin", signal: op.controller.signal });
+          if (response.status === 206 || response.status === 200) {
+            response.body?.cancel().catch(() => {});
+            return live(op);
+          }
+          const header = Number(response.headers.get("retry-after"));
+          let body = null;
+          try { body = await response.json(); } catch { /* no JSON body */ }
+          const hinted = Number.isFinite(header) && header > 0 ? header * 1000 : Number(body?.retryAfterMs) || 0;
+          if (![502, 503, 504].includes(response.status)) return false;
+          if (hinted > 0) wait = hinted + 250;
+        } catch {
+          if (op.controller.signal.aborted) return false;
+        }
+        if (!live(op) || probe === RELAY_PROBES || Date.now() - began + wait > RELAY_COOLDOWN_BUDGET_MS) return false;
+        await new Promise(resolve => { op.timer = setTimeout(resolve, wait); });
+        if (!live(op)) return false;
+      }
+      return false;
+    };
+    const reattach = op => {
+      op.attached = true;
+      video.addEventListener("loadedmetadata", () => {
+        if (pending !== op || art?.video !== video) return;
+        video.playbackRate = op.rate;
+        armSeekRecoveryGrace();
+        // A resume preview starts playback once a frame at the target is shown.
+        if (!pendingPreview) startPlayback(video);
+      }, { once: true });
+      deadline = setTimeout(() => {
+        if (pending !== op || disposed) return;
+        if (!video.error && video.currentTime > op.target + 0.2) settle();
+        else giveUp(op, 12000);
+      }, 12000);
+      if (video.style) protectResumePreview(video, op.target);
+      stopProgressiveMse(video);
+      if (!startProgressiveMse(video, relay.href, op.target)) {
+        video.src = relay.href;
+        primeProgressivePosition(video, op.target);
+      }
+    };
+    // Capture first so the library cannot start its independent retry loop.
+    const onMediaError = event => {
+      if (disposed || pending || art?.video !== video || video.error?.code !== 2 || !playbackHasStarted
+        || playbackFailureReported || isCasting()) return;
+      const target = Math.max(0, Number(video.currentTime) || 0, lastProgressPosition);
+      if (target < lastAt + 30) return;
+      event.stopImmediatePropagation();
+      lastAt = target;
+      const op = pending = { target, rate: video.playbackRate, controller: new AbortController(), timer: 0 };
+      op.controller.signal.addEventListener("abort", () => clearTimeout(op.timer));
+      const began = Date.now();
+      cancelScheduledRecovery();
+      clearStartupWatchdog();
+      clearStallWatchdog();
+      showLoading();
+      send("recover", { reason: "relay-reconnect", ...getStatus() });
+      relayReady(op).then(ready => {
+        if (!live(op)) return;
+        if (ready) reattach(op);
+        else giveUp(op, Date.now() - began);
+      });
+    };
+    const progressed = () => {
+      if (pending && !video.error && video.currentTime > pending.target + 0.2) settle();
+    };
+    video.addEventListener("error", onMediaError, true);
+    video.addEventListener("timeupdate", progressed);
+    const ownedTarget = () => (pending && live(pending) ? pending.target : null);
+    retargetRecovery = retarget;
+    pendingRelayTarget = ownedTarget;
+    playerCleanups.push(() => {
+      disposed = true;
+      settle();
+      if (retargetRecovery === retarget) retargetRecovery = null;
+      if (pendingRelayTarget === ownedTarget) pendingRelayTarget = null;
+      video.removeEventListener("error", onMediaError, true);
+      video.removeEventListener("timeupdate", progressed);
+    });
+  }
+
+  // Set the default start position before the demuxer presents frame zero.
+  // loadedmetadata still validates the target against the replacement duration.
+  function primeProgressivePosition(video, target) {
+    if (target > 0 && video.readyState === 0) {
+      try { video.currentTime = target; } catch { /* metadata fallback below */ }
+    }
+  }
+
+  function progressiveMseEligible(url) {
+    if (!MSE_PROGRESSIVE || sourceIsHls || !window.ZenkaiMseSession?.supported()) return false;
+    try {
+      const resolved = new URL(url, location.origin);
+      if (resolved.origin !== location.origin) return false;
+      // The relay names its upstream; anything other than MP4 stays native.
+      const inner = resolved.pathname === "/api/source" ? new URL(resolved.searchParams.get("url") || "") : resolved;
+      return !/\.(?:m3u8|webm|mkv|ts)$/i.test(inner.pathname) && !/m3u8|mpegurl|hls/i.test(params.get("type") || "");
+    } catch { return false; }
+  }
+
+  function stopProgressiveMse(video) {
+    if (mseSession && mseSession.video === video) mseSession.destroy();
+    if (mseSession && !mseSession.active) mseSession = null;
+  }
+
+  // Returns false when MSE cannot be used, so the caller loads natively.
+  function startProgressiveMse(video, url, target, onProgress) {
+    if (!(target > 0) || !progressiveMseEligible(url)) return false;
+    stopProgressiveMse(video);
+    const owns = () => mseSession === session && art?.video === video && !playbackFailureReported;
+    const session = window.ZenkaiMseSession.start({
+      video,
+      url: new URL(url, location.origin).href,
+      target,
+      onProgress,
+      onUnsupported(reason) {
+        if (!owns()) return;
+        mseSession = null;
+        video.dataset.mse = "native";
+        send("recover", { reason: "mse-native:" + String(reason).slice(0, 60), ...getStatus() });
+        video.src = url;
+        primeProgressivePosition(video, target);
+      },
+      onFatal(reason) {
+        if (!owns()) return;
+        mseSession = null;
+        reportPlaybackStall("mse-" + reason, 0);
+      }
+    });
+    if (!session) return false;
+    mseSession = session;
+    video.dataset.mse = "active";
+    primeProgressivePosition(video, target);
+    playerCleanups.push(() => stopProgressiveMse(video));
+    return true;
+  }
+
+  function protectResumePreview(video, target = startAt, deferredPlay = true) {
+    pendingPreview?.discard();
+    if (sourceIsHls || target <= 0 || !video.requestVideoFrameCallback) return;
+    const opacity = video.style.opacity;
+    let ticket, timeout, submitted;
+    video.style.opacity = "0";
+    const guard = pendingPreview = { discard, target };
+    const owns = () => pendingPreview === guard && art?.video === video && !playbackFailureReported;
+    function discard() {
+      if (pendingPreview !== guard) return;
+      pendingPreview = null;
+      clearTimeout(timeout);
+      video.cancelVideoFrameCallback(ticket);
+      video.removeEventListener("seeking", adopt);
+      video.removeEventListener("seeked", verify);
+      video.style.opacity = opacity;
+    }
+    function adopt() {
+      if (owns() && video.readyState >= 1 && video.seeking && Math.abs(video.currentTime - guard.target) > 0.01) {
+        guard.target = video.currentTime;
+        submitted = undefined;
+      }
+    }
+    function verify() {
+      if (!owns() || video.error || video.seeking || video.readyState < 2 || !Number.isFinite(submitted)) return;
+      const wanted = guard.target < playableDuration(video) ? guard.target : 0;
+      if (Math.abs(submitted - wanted) >= 0.5 || Math.abs(submitted - video.currentTime) >= 0.5) return;
+      discard();
+      hideLoading();
+      if (deferredPlay && !guard.paused) startPlayback(video);
+    }
+    const next = (_, frame) => {
+      if (!owns()) return;
+      if (frame.width) submitted = frame.mediaTime;
+      verify();
+      if (owns()) ticket = video.requestVideoFrameCallback(next);
+    };
+    video.addEventListener("seeking", adopt);
+    video.addEventListener("seeked", verify);
+    // Never expose an unverified preview on expiry. The relay has its own
+    // absolute deadline, so only initial resume needs a separate failover.
+    if (deferredPlay) timeout = setTimeout(() => {
+      if (owns() && !video.error && !document.hidden && !isCasting()) reportPlaybackStall("resume-frame", 8000);
+    }, 8000);
+    ticket = video.requestVideoFrameCallback(next);
+    playerCleanups.push(discard);
+  }
+
   function wireArtEvents() {
     if (!art) return;
     const video = art.video;
     if (video) {
       video.preload = "auto";
+      protectResumePreview(video);
+      if (!sourceIsHls) primeProgressivePosition(video, startAt);
+      installDirectMediaRecovery(video);
+      installRelayReconnect(video);
     }
 
     art.on("ready", () => {
@@ -2276,9 +2777,10 @@
 
     let initialMetadata = true;
     art.on("video:loadedmetadata", () => {
-      if (initialMetadata && !hls && startAt > 0 && startAt < playableDuration(video)) {
+      if (initialMetadata && !hls && startAt > 0 && !["relay", "returned"].includes(video.dataset.directRecovery)) {
+        const target = startAt < playableDuration(video) ? startAt : 0;
         armSeekRecoveryGrace();
-        video.currentTime = startAt;
+        if (!video.seeking || Math.abs(video.currentTime - target) > 0.01) video.currentTime = target;
       }
       initialMetadata = false;
       send("loadedmetadata", getStatus());
@@ -2340,6 +2842,7 @@
       armStallWatchdog("stalled");
     });
     art.on("video:seeked", () => {
+      cancelScheduledRecovery();
       clearStallWatchdog();
       cancelRebufferObservation();
       syncSkipSegments(video.currentTime || 0);
@@ -2373,17 +2876,20 @@
       syncSkipSegments(position);
       send("time", getStatus());
     });
+    art.on("video:ratechange", () => send("time", getStatus()));
     art.on("video:volumechange", () => {
       send("volume", getStatus());
     });
     art.on("error", (error) => {
+      if (art?.video !== video || playbackFailureReported) return;
+      if (retryDirectMedia?.()) return;
       console.error("[ZenkaiPlayer] ArtPlayer error", error);
       clearStartupWatchdog();
       showError("Video failed to load", "This stream could not be played. Try another source or retry this episode.");
       send("error", "playback-error");
     });
 
-    startPlayback(video);
+    if (!pendingPreview) startPlayback(video);
   }
 
   // Autoplay policy is why playback used to sit there until you clicked it.
@@ -2429,12 +2935,14 @@
   }
 
   function startPlayback(video) {
+    const generation = ++playGeneration;
     const attempt = video?.play?.();
     if (!attempt || typeof attempt.catch !== "function") return;
     attempt.catch((error) => {
-      if (art?.video !== video) return;
+      if (art?.video !== video || generation !== playGeneration) return;
       // Only autoplay blocking is worth retrying. An AbortError means a seek or a
       // source swap interrupted us and something else has already taken over.
+      if (error?.name === "AbortError") return;
       if (error?.name !== "NotAllowedError" || video.muted) {
         hideLoading();
         send("pause", getStatus());
@@ -2444,17 +2952,48 @@
       const retry = video.play?.();
       if (!retry || typeof retry.then !== "function") return;
       retry.then(() => {
-        if (art?.video !== video) return;
+        if (art?.video !== video || generation !== playGeneration) return;
         if (art?.notice) art.notice.show = "Muted to start - tap or press a key for sound";
         armUnmuteOnGesture(video);
         send("volume", getStatus());
       }).catch(() => {
-        if (art?.video !== video) return;
+        if (art?.video !== video || generation !== playGeneration) return;
         video.muted = false;
         hideLoading();
         send("pause", getStatus());
       });
     });
+  }
+
+  // Use the normal hls.js loader for every miss, including byte ranges.
+  function verifiedFragmentLoader() {
+    const Loader = window.Hls.DefaultConfig?.loader;
+    if (!Loader || parent === window) return {};
+    class VerifiedLoader extends Loader {
+      load(context, config, callbacks) {
+        let data, absolute;
+        const playlist = ["manifest", "level"].includes(context.type) && context.responseType === "text";
+        if ((playlist || context.responseType === "arraybuffer") && !context.rangeEnd && !context.rangeStart) {
+          try {
+            absolute = new URL(context.url, location.href).href;
+            data = parent.takeVerifiedVodFragment?.(window, absolute, playlist);
+          }
+          catch { /* A cross-origin player has no handoff. */ }
+        }
+        if (!data) return super.load(context, config, callbacks);
+        this.context = context;
+        const stats = this.stats;
+        stats.loading.start = performance.now();
+        queueMicrotask(() => {
+          if (!this.context || stats.aborted) return;
+          stats.loading.first = stats.loading.end = performance.now();
+          stats.total = stats.loaded = playlist ? data.length : data.byteLength;
+          stats.chunkCount = 1;
+          callbacks.onSuccess({ url: absolute, data, code: 200 }, stats, context, null);
+        });
+      }
+    }
+    return { fLoader: VerifiedLoader, pLoader: VerifiedLoader };
   }
 
   function loadHls(video, url) {
@@ -2470,6 +3009,7 @@
     }
     const isAnimeAv1UpnStream = /animeav1\.uns\.bio/i.test(decodeURIComponent(String(url || "")));
     hls = new window.Hls({
+      ...verifiedFragmentLoader(),
       enableWorker: true,
       // These catalog streams are on-demand episodes. Normal buffering is more
       // reliable than low-latency live tuning when a segment arrives slowly.
@@ -2677,7 +3217,8 @@
       paused: video.paused,
       muted: video.muted,
       volume: video.volume,
-      rate: video.playbackRate
+      rate: video.playbackRate,
+      subtitles: art?.option?.subtitle?.url ? art.subtitle?.show : undefined
     };
   }
 
@@ -2727,6 +3268,7 @@
   }
 
   function monitorPlaybackHealth(video) {
+    if (checkDirectFrames?.(video)) return;
     if (!playbackHasStarted || !video || video.paused || video.ended || video.error) {
       resetPlaybackHealth(video);
       return;
@@ -2824,10 +3366,17 @@
     if (!art?.video) return;
     const video = art.video;
     if (command === "play") startPlayback(video);
-    if (command === "pause") video.pause?.();
+    if (command === "pause") {
+      if (pendingPreview) pendingPreview.paused = true;
+      video.pause?.();
+    }
     if (command === "seek") {
       armSeekRecoveryGrace();
-      art.seek = Math.max(0, Number(value) || 0);
+      const target = Math.max(0, Number(value) || 0);
+      if (!retargetRecovery?.(target)) art.seek = target;
+    }
+    if (command === "subtitleVisibility" && !forceSubtitles && art?.option?.subtitle?.url && art.subtitle) {
+      art.subtitle.show = Boolean(value);
     }
     if (command === "speed") video.playbackRate = Number(value) || 1;
     if (command === "volume") video.volume = Math.max(0, Math.min(1, Number(value) || 0));
@@ -2881,7 +3430,7 @@
     }
     try {
       armSeekRecoveryGrace();
-      art.seek = nextTime;
+      if (!retargetRecovery?.(nextTime)) art.seek = nextTime;
       hideLoading();
       showSeekToast(delta);
       send("seek", getStatus());
@@ -2917,6 +3466,7 @@
         hideLoading();
         return;
       }
+      if (retryDirectMedia?.()) return;
       cancelScheduledRecovery();
       showError("Stream is taking too long", "The server is buffering too slowly. Trying another verified source.");
       send("error", "startup-timeout");
@@ -2949,7 +3499,7 @@
       }
       const progressed = Number(video.currentTime || 0) - startedPosition > 0.35;
       if (progressed) return;
-      reportPlaybackStall(reason, Date.now() - startedAt);
+      if (!checkDirectFrames?.(video)) reportPlaybackStall(reason, Date.now() - startedAt);
     };
     stallTimer = setTimeout(check, PLAYBACK_STALL_DEADLINE_MS);
   }
@@ -2973,6 +3523,8 @@
     // waiting is normal before the first frame. Reloading here discards a
     // healthy cold transfer before the startup watchdog has assessed it.
     if (!playbackHasStarted && startupTimer) return;
+    // The direct archive path has its own one-shot relay and frame watchdog.
+    if (checkDirectFrames) return;
     if (!video || video.paused || video.ended || document.hidden || recoveryTimer || bufferedAhead(video) > 2) return;
     const seekGraceRemaining = seekRecoveryUntil - Date.now();
     if (seekGraceRemaining > 0) {
@@ -3008,6 +3560,10 @@
   }
 
   function reloadVideoAtPosition(video) {
+    if (mseSession?.video === video && mseSession.active) {
+      mseSession.restart();
+      return;
+    }
     recoveryReloadCleanup?.();
     const position = Math.max(0, Number(video.currentTime) || 0);
     const cleanup = () => {
@@ -3302,6 +3858,8 @@
       const remote = Number(media.getEstimatedTime());
       if (Number.isFinite(remote)) return remote;
     }
+    const owned = pendingRelayTarget?.();
+    if (Number.isFinite(owned)) return owned;
     return Number(art?.video?.currentTime || 0);
   }
 
@@ -3311,7 +3869,7 @@
   function seekTo(seconds) {
     const target = Math.max(0, Number(seconds) || 0);
     if (castSeek(target)) return "remote";
-    if (art?.video) art.video.currentTime = target;
+    if (art?.video && !retargetRecovery?.(target)) art.video.currentTime = target;
     return "local";
   }
 
@@ -3333,11 +3891,11 @@
   }
 
   function hideLoading() {
-    elements.loading.hidden = true;
+    if (!pendingPreview) elements.loading.hidden = true;
   }
 
   function showError(errorTitle, message) {
-    hideLoading();
+    elements.loading.hidden = true;
     elements.errorTitle.textContent = errorTitle;
     elements.errorMessage.textContent = message;
     elements.error.hidden = false;
@@ -3403,6 +3961,7 @@
   }
 
   function destroyPlayer() {
+    ++playGeneration;
     for (const cleanup of playerCleanups.splice(0)) {
       try { cleanup(); } catch (error) { /* Continue releasing the other resources. */ }
     }
