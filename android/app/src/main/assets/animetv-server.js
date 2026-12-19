@@ -12,13 +12,11 @@ const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
 const { LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
-let imageProcessor;
-function getImageProcessor() {
-  if (imageProcessor === undefined) {
-    try { imageProcessor = require("sharp"); }
-    catch { imageProcessor = null; }
-  }
-  return imageProcessor;
+let sharp = null;
+try {
+  sharp = require("sharp");
+} catch {
+  sharp = null;
 }
 
 const root = path.resolve(__dirname);
@@ -903,10 +901,6 @@ function handleRequest(request, response) {
     }
 
     if (url.pathname === "/api/health") {
-      for (const name of ["x-zenkai-readiness-id", "x-zenkai-startup-id"]) {
-        const value = request.headers[name];
-        if (typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)) response.setHeader(name, value);
-      }
       handleHealth(response);
       return;
     }
@@ -1674,8 +1668,7 @@ async function buildImageProxyPayload(url, source) {
   let outputBuffer = originalBuffer;
   let outputType = contentType;
   let optimized = false;
-  const sharp = /svg|gif/i.test(contentType) ? null : getImageProcessor();
-  if (sharp) {
+  if (sharp && !/svg|gif/i.test(contentType)) {
     try {
       outputBuffer = await sharp(originalBuffer, { animated: false, limitInputPixels: 36_000_000 })
         .rotate()
@@ -2435,37 +2428,17 @@ function sourcePlaylistIsReusable(text) {
   return sourcePlaylistIsVod(text) || sourcePlaylistIsMaster(text);
 }
 
-// Reuse a complete, public VOD playlist only within the origin's remaining
-// lifetime. Short-lived and signed paths keep the original conservative limit.
-function playlistReuseMs(snapshot, target) {
-  const { headers, body } = snapshot;
-  const policy = headers["cache-control"] || "";
-  if (snapshot.status !== 200 || !/^#EXTM3U\s/.test(body.trimStart())
-    || !sourcePlaylistIsReusable(body) || headers["set-cookie"] || headers["content-range"]
-    || /(?:private|no-cache|no-store)/i.test(policy) || /html/i.test(headers["content-type"] || "")) return 0;
-  const lifetime = policy.match(/(?:^|,)\s*max-age=(\d+)\b/i);
-  if (!lifetime) return SOURCE_PLAYLIST_MEMORY_TTL_MS;
-  const remaining = (Number(lifetime[1]) - Number(headers.age || 0)) * 1000;
-  if (!(remaining > 0)) return 0;
-  const reusable = /\bpublic\b/i.test(policy) && /^https:\/\//i.test(target)
-    && !/[?#]/.test(target) && !/\?|^#EXT-X-(?:KEY|SESSION-KEY|STREAM-INF):/mi.test(body)
-    && /#EXT-X-ENDLIST\s*$/i.test(body)
-    && /^#EXTINF:/m.test(body);
-  return Math.min(remaining, reusable ? 60000 : SOURCE_PLAYLIST_MEMORY_TTL_MS);
-}
-
 function sourcePlaylistResponse(snapshot) {
   return new Response(snapshot.body, {
     status: snapshot.status,
     statusText: snapshot.statusText,
-    headers: { ...snapshot.headers, age: String((Number(snapshot.headers.age) || 0)
-      + Math.max(0, Math.floor((Date.now() - snapshot.ts) / 1000))) }
+    headers: snapshot.headers
   });
 }
 
 async function fetchCoalescedSourcePlaylist(target, headers, cacheKey) {
   const cached = sourcePlaylistCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < cached.reuseMs) {
+  if (cached && Date.now() - cached.ts < SOURCE_PLAYLIST_MEMORY_TTL_MS) {
     return sourcePlaylistResponse(cached);
   }
   if (cached) sourcePlaylistCache.delete(cacheKey);
@@ -2474,8 +2447,7 @@ async function fetchCoalescedSourcePlaylist(target, headers, cacheKey) {
   if (!pending) {
     pending = (async () => {
       const snapshot = await fetchSourcePlaylistSnapshot(target, headers);
-      snapshot.reuseMs = playlistReuseMs(snapshot, target);
-      if (snapshot.reuseMs > 0) {
+      if (snapshot.status >= 200 && snapshot.status < 300 && sourcePlaylistIsReusable(snapshot.body)) {
         while (sourcePlaylistCache.size >= SOURCE_PLAYLIST_CACHE_MAX) {
           sourcePlaylistCache.delete(sourcePlaylistCache.keys().next().value);
         }
@@ -2559,242 +2531,6 @@ async function resolveStreamTapeMediaForRelay(targetUrl) {
     streamTapeRelayInflight.set(mediaId, pending);
   }
   return pending;
-}
-
-// Only inspect top-level boxes whose headers are already in the validation
-// prefix. Never walk mdat or guess a tail location from the file size.
-function frontMoovEnd(head, total) {
-  for (let at = 0; at + 8 <= head.length;) {
-    const kind = head.toString("latin1", at + 4, at + 8);
-    let length = head.readUInt32BE(at);
-    if (length === 1) {
-      if (at + 16 > head.length || head.readUInt32BE(at + 8) !== 0) return 0;
-      length = head.readUInt32BE(at + 12);
-      if (length < 16) return 0;
-    }
-    if (length < 8 || at + length > total) return 0;
-    at += length;
-    if (kind === "moov") return at;
-    if (!["ftyp", "free", "wide", "skip"].includes(kind)) return 0;
-  }
-  return 0;
-}
-
-// Validate before correcting MIME types or exposing a successful range. Buffer
-// small verification reads to EOF. Larger reads stream under exact byte counting.
-async function validateProgressiveResponse(upstream, range, signal, timeoutMs, trace, layout) {
-  const status = upstream.status;
-  const type = upstream.headers.get("content-type") || "";
-  const length = upstream.headers.get("content-length");
-  const cr = upstream.headers.get("content-range");
-  const mark = reason => trace.push(status + ":" + reason + ":" +
-    (/^\d{1,12}$/.test(length) ? length : "-") + ":" +
-    (/^(HIT|MISS|BYPASS|DYNAMIC|EXPIRED)$/i.test(upstream.headers.get("cf-cache-status")) ?
-      upstream.headers.get("cf-cache-status").toLowerCase() : "-"));
-  if (!upstream.ok) { mark("http"); return upstream; }
-  let reader;
-  const reject = reason => {
-    mark(reason);
-    void (reader || upstream.body)?.cancel().catch(() => {});
-    return new Response(null, { status: 502, headers: { "cache-control": "no-store" } });
-  };
-  if (/html/i.test(type)) return reject("html");
-  if (type && !/^(?:(?:video|audio)\/|application\/(?:octet-stream|mp4)\b)/i.test(type)) return reject("mime");
-  if (!upstream.body || !/^(identity)?$/i.test(upstream.headers.get("content-encoding") || "")) return reject("encoding");
-  if (length !== null && (!/^\d+$/.test(length) || !Number.isSafeInteger(+length) || +length < 1)) return reject("length");
-  const request = range && /^bytes=(\d*)-(\d*)$/i.exec(range);
-  if (range && (!request || (!request[1] && !request[2]) ||
-      request.slice(1).some(n => n && !Number.isSafeInteger(+n)))) return reject("request");
-  let start = 0, size = length === null ? null : +length, representationSize = size;
-  if (status === 206) {
-    const m = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(cr || "");
-    if (!request || !m || m.slice(1).some(n => !Number.isSafeInteger(+n))) return reject("range");
-    const end = +m[2], total = +m[3];
-    representationSize = total;
-    start = +m[1];
-    const wanted = request[1] ? +request[1] : Math.max(0, total - Number(request[2]));
-    const last = request[1] && request[2] ? Math.min(+request[2], total - 1) : total - 1;
-    if (start !== wanted || end !== last || end < start || end >= total) return reject("offset");
-    if (size !== null && size !== end - start + 1) return reject("length");
-    size = end - start + 1;
-  } else if (status !== 200 || cr !== null || (request && request[1] !== "0")) {
-    return reject("ignored");
-  }
-  reader = upstream.body.getReader();
-  let bytes = 0, done = false, expired = false;
-  const chunks = [];
-  const cancel = () => { void reader.cancel().catch(() => {}); };
-  const timer = setTimeout(() => { expired = true; cancel(); }, timeoutMs);
-  signal.addEventListener("abort", cancel, { once: true });
-  try {
-    const inspectAll = size !== null && size <= 131072;
-    while (!signal.aborted && !expired && (inspectAll || bytes < 64)) {
-      const part = await reader.read();
-      if (part.done) { done = true; break; }
-      bytes += part.value.byteLength;
-      if (size !== null && bytes > size) return reject("overflow");
-      chunks.push(part.value);
-    }
-    if (signal.aborted) throw signal.reason;
-    if (expired || !bytes || (done && size !== null && bytes !== size)) return reject("short");
-    const head = Buffer.concat(chunks, Math.min(bytes, 128));
-    const prefix = head.toString("latin1");
-    if (/^(?:\xef\xbb\xbf)?\s*(?:<(?:!--|!doctype|\?xml|[a-z][\w-]*(?:\s|\/?>))|#EXTM3U|\{\s*"|\[\s*\{)/i.test(prefix)) return reject("markup");
-    if (!start && (bytes >= 8 || status === 200) &&
-      !/^(ftyp|moov|mdat|free|wide|skip|styp|moof)$/.test(prefix.slice(4, 8))) return reject("signature");
-    if (!start && bytes >= 8) {
-      const boxSize = head.readUInt32BE(0);
-      const limit = representationSize ?? (done ? bytes : null);
-      if ((boxSize > 1 && boxSize < 8) || (limit !== null && (boxSize > limit || (boxSize === 1 && limit < 16)))) {
-        return reject("box");
-      }
-    }
-    if (status === 200 && done && bytes < 12) return reject("short");
-    if (layout && status === 206 && !start) layout.moovEnd = frontMoovEnd(head, representationSize);
-    mark("media");
-  } catch (error) {
-    if (signal.aborted) throw error;
-    return reject("broken");
-  } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", cancel);
-  }
-  if (done) return new Response(Buffer.concat(chunks, bytes), upstream);
-  return new Response(new ReadableStream({
-    start(controller) { for (const chunk of chunks) controller.enqueue(chunk); chunks.length = 0; },
-    async pull(controller) {
-      const next = await reader.read();
-      if (next.done) {
-        if (size !== null && bytes !== size) return controller.error(new Error("Truncated media range"));
-        return controller.close();
-      }
-      bytes += next.value.byteLength;
-      if (size !== null && bytes > size) {
-        cancel();
-        return controller.error(new Error("Oversized media range"));
-      }
-      controller.enqueue(next.value);
-    },
-    cancel() { return reader.cancel(); }
-  }), upstream);
-}
-
-// Recover only an unfinished suffix of the same public representation.
-// A 4 MiB range at 42 kB/s takes ~100 s. Limit a second slow read by
-// projected delivery time. The gateway timer covers headers only.
-// Count time spent awaiting upstream reads, never time blocked on the client.
-function watchArchiveRange(response, target, headers, signal, retryAfter = mediaRetryAfter, layout) {
-  if (response.status !== 206 || !response.body) return response;
-  const url = new URL(target);
-  const tag = response.headers.get("etag");
-  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("content-range") || "");
-  if (url.protocol !== "https:" || url.port || url.username || url.password || url.search || url.hash
-    || !/(^|\.)archive\.org$/i.test(url.hostname) || !/\.mp4$/i.test(url.pathname)
-    || !/^"[\x21\x23-\x7e]{1,128}"$/.test(tag || "") || !match) return response;
-  const start = Number(match[1]), firstEnd = Number(match[2]);
-  const initial = start === 0 && firstEnd + 1 === SOURCE_PROGRESSIVE_INITIAL_CHUNK_BYTES;
-  if (!start && !initial) return response;
-  // One extra read at most, limited to the missing metadata. A broken
-  // initial connection spends the same allowance on the combined suffix.
-  const extend = initial && layout?.moovEnd > firstEnd + 1
-    && layout.moovEnd <= 2 * SOURCE_PROGRESSIVE_INITIAL_CHUNK_BYTES
-    && layout.moovEnd <= Number(match[3]);
-  const end = extend ? layout.moovEnd - 1 : firstEnd;
-  const size = end - start + 1;
-  if (size <= 131072 || size > SOURCE_PROGRESSIVE_CHUNK_BYTES) return response;
-  const output = { status: 206, headers: new Headers(response.headers) };
-  if (extend) {
-    output.headers.set("content-range", "bytes 0-" + end + "/" + match[3]);
-    output.headers.set("content-length", String(size));
-  }
-  const local = new AbortController();
-  const started = Date.now();
-  let reader = response.body.getReader(), sent = 0, windowBytes = 0, waiting = 0;
-  let stopped = false, switched = false, slow = false;
-  function stop() {
-    if (stopped) return;
-    stopped = true;
-    signal.removeEventListener("abort", stop);
-    local.abort();
-    void reader.cancel().catch(() => {});
-  }
-  signal.addEventListener("abort", stop, { once: true });
-  if (signal.aborted) stop();
-  async function resume(planned = false) {
-    const now = Date.now();
-    if (stopped || switched || !sent || sent >= size || (!planned && (retryAfter.get(url.hostname) || 0) > now)) {
-      throw new Error("Archive range stalled");
-    }
-    switched = true;
-    if (!planned) {
-      retryAfter.delete(url.hostname);
-      if (retryAfter.size >= 200) retryAfter.delete(retryAfter.keys().next().value);
-      retryAfter.set(url.hostname, now + 10000);
-    }
-    void reader.cancel().catch(() => {});
-    const range = "bytes=" + (start + sent) + "-" + end;
-    const raw = await fetchWithTimeout(target, { signal: local.signal,
-      headers: { ...headers, Range: range, "If-Match": tag } }, 4000);
-    if (stopped || raw.status !== 206 || raw.headers.get("etag") !== tag ||
-        raw.headers.get("content-range") !== "bytes " + (start + sent) + "-" + end + "/" + match[3]) {
-      void raw.body?.cancel().catch(() => {});
-      throw new Error("Archive continuation mismatch");
-    }
-    const next = await validateProgressiveResponse(raw, range, local.signal, Math.max(1, 4000 - (Date.now() - now)), []);
-    if (stopped || next.status !== 206) {
-      void next.body?.cancel().catch(() => {});
-      throw new Error("Invalid archive continuation");
-    }
-    reader = next.body.getReader();
-  }
-  return new Response(new ReadableStream({
-    async pull(controller) {
-      try {
-        if (slow) { slow = false; await resume(); }
-        while (!stopped) {
-          const began = Date.now();
-          let timer, part;
-          try {
-            part = await Promise.race([reader.read(), new Promise(resolve => {
-              timer = setTimeout(() => resolve(null), 4000);
-            })]);
-          } catch (error) {
-            if (error.message !== "Truncated media range" && error.cause?.code !== "UND_ERR_SOCKET") throw error;
-            part = null;
-          } finally { clearTimeout(timer); }
-          if (stopped) break;
-          if (!part) { await resume(); continue; }
-          if (part.done) {
-            if (extend && !switched && sent === firstEnd + 1) {
-              await resume(true);
-              continue;
-            }
-            if (sent !== size) throw new Error("Incomplete archive range");
-            signal.removeEventListener("abort", stop);
-            controller.close();
-            return;
-          }
-          sent += part.value.byteLength;
-          if (sent > size) throw new Error("Excess archive bytes");
-          waiting += Math.max(0, Date.now() - began);
-          windowBytes += part.value.byteLength;
-          if (waiting >= 3000) {
-            const remaining = Math.max(0, 60000 - (Date.now() - started));
-            if (switched && windowBytes * remaining < (size - sent) * waiting && windowBytes * 1000 < 64 * 1024 * waiting) {
-              throw new Error("Archive continuation below delivery budget");
-            }
-            slow = !switched && windowBytes * 1000 < 96 * 1024 * waiting && size - sent >= 131072 &&
-              (retryAfter.get(url.hostname) || 0) <= Date.now();
-            waiting = windowBytes = 0;
-          }
-          controller.enqueue(part.value);
-          return;
-        }
-        throw new Error("Archive delivery stopped");
-      } catch (error) { stop(); controller.error(error); }
-    },
-    cancel: stop
-  }), output);
 }
 
 async function handleSourceProxy(request, url, response) {
@@ -2934,26 +2670,10 @@ async function handleSourceProxy(request, url, response) {
     const playlistCacheKey = canCoalescePlaylist
       ? `${target}\n${headers.Referer || ""}\n${headers["User-Agent"] || ""}`
       : "";
-    const progressive = !isHeadRequest && !targetLooksLikePlaylist && !isZillaOtherSegment
-      && !isZillaDisguisedSegment && !isGuploadSegment && !isAnimeAv1VodSegment
-      && !isCloudwindowVodSegment && !isReusableResolverVodSegment
-      && (isProgressiveMedia || (/^bytes=(?:0-131071|1048576-1179647|\d+-)$/i.test(request.headers.range || "")
-        && !/\.(?:ts|m4s|aac|webm|woff2|vtt)$/i.test(targetUrl.pathname)));
-    const trace = [];
     const upstream = canCoalescePlaylist
       ? await fetchCoalescedSourcePlaylist(target, headers, playlistCacheKey)
       : await fetchMediaWithRecovery(relayTarget, relayController.signal,
-        async remainingMs => {
-          const begin = Date.now();
-          const result = await fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs);
-          if (!progressive) return result;
-          const layout = {};
-          const validated = await validateProgressiveResponse(result, headers.Range, relayController.signal,
-            Math.max(1, remainingMs - (Date.now() - begin)), trace, layout);
-          return /^bytes=\d+-$/i.test(request.headers.range || "")
-            ? watchArchiveRange(validated, relayTarget, headers, relayController.signal, mediaRetryAfter, layout)
-            : validated;
-        });
+        (remainingMs) => fetchWithTimeout(relayTarget, { headers, signal: relayController.signal }, remainingMs));
     if (!upstream.ok) {
       recordSourceFailure(failureKey, upstreamHttpError("Media", upstream));
       log("warn", "Source relay upstream rejected request", {
@@ -2987,11 +2707,6 @@ async function handleSourceProxy(request, url, response) {
       "Content-Type": contentType,
       "Cache-Control": "no-store, max-age=0"
     };
-    if (trace.length) {
-      responseHeaders["X-Zenkai-Media"] = trace.join(",");
-      const id = request.headers["x-zenkai-media-id"];
-      if (/^[a-f0-9-]{36}$/i.test(id || "")) responseHeaders["X-Zenkai-Media-Id"] = id;
-    }
     ["accept-ranges", "content-length", "content-range", "etag", "last-modified", "retry-after"].forEach((name) => {
       const value = upstream.headers.get(name);
       if (value) responseHeaders[name] = value;
@@ -3043,12 +2758,6 @@ async function handleSourceProxy(request, url, response) {
         // The player immediately repeats the master request already made by its
         // health check. Reuse it briefly, well inside signed-source lifetimes.
         responseHeaders["Cache-Control"] = "public, max-age=30, s-maxage=300, stale-while-revalidate=600, stale-if-error=1800";
-      }
-      const upstreamPolicy = upstream.headers.get("cache-control") || "";
-      if (/private|no-cache|no-store/i.test(upstreamPolicy) || upstream.headers.has("set-cookie")) {
-        responseHeaders["Cache-Control"] = "private, no-store";
-      } else if (upstream.ok && upstream.headers.has("age")) {
-        responseHeaders.Age = upstream.headers.get("age");
       }
       responseHeaders["Content-Length"] = String(Buffer.byteLength(playlist));
       response.writeHead(upstream.status, responseHeaders);

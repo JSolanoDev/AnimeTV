@@ -7,7 +7,6 @@ import { EventEmitter } from "node:events";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import embeds from "../lib/underhentai-embeds.cjs";
-import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
@@ -69,32 +68,6 @@ test("one hundred concurrent AnimeAV1 manifest reads share one upstream request"
   const expired = await harness.context.fetchCoalescedSourcePlaylist("ignored", {}, "fixture");
   assert.equal(calls, 2);
   assert.match(await expired.text(), /b\.m4s/);
-});
-
-test("public VOD reuse respects origin age, signed URLs, private policy and incomplete responses", async () => {
-  for (const [policy, suffix, status, secondHit] of [
-    ["public, max-age=300", "", 200, true], ["public, max-age=20", "", 200, false],
-    ["public, max-age=300", "?expires=1", 200, false], ["private", "", 200, false],
-    ["no-store", "", 200, false], ["public, max-age=300", "", 206, false]
-  ]) {
-    let calls = 0;
-    const h = playlistHarness(() => {
-      calls++;
-      return new Response("#EXTM3U\n#EXTINF:5,\nmedia.ts\n#EXT-X-ENDLIST", {
-        status, headers: { "cache-control": policy, age: "5" }
-      });
-    });
-    const get = () => h.context.fetchCoalescedSourcePlaylist("https://media.test/movie.m3u8" + suffix, {}, "same");
-    await get();
-    h.advance(16000);
-    const response = await get();
-    assert.equal(calls, secondHit ? 1 : 2);
-    if (secondHit) assert.equal(response.headers.get("age"), "21");
-    if (status === 206 || /private|no-store/.test(policy)) assert.equal(h.context.sourcePlaylistCache.size, 0);
-    h.advance(60000);
-    await get();
-    assert.equal(calls, secondHit ? 2 : 3);
-  }
 });
 
 test("live manifests are coalesced in flight but never retained", async () => {
@@ -160,6 +133,8 @@ test("AnimeAV1 fragment verification requires a complete response", () => {
   const probe = section(client, "async function probeMediaBytes(", "function hlsManifestChildLine(");
   assert.match(probe, /refererHost === "animeav1\.uns\.bio"/);
   assert.match(probe, /options\.cacheCompleteSegment \|\| isAnimeAv1VodSegment/);
+  assert.match(probe, /completeSegmentDelivered/);
+  assert.match(probe, /!deliveredEnough \|\| !completeSegmentDelivered/);
 });
 
 test("progressive health checks separate bounded startup from media throughput", () => {
@@ -170,132 +145,10 @@ test("progressive health checks separate bounded startup from media throughput",
   assert.match(probe, /bytesPerSecond = receivedBytes \/ Math\.max\(0\.001, \(Date\.now\(\) - bodyStartedAt\) \/ 1000\)/);
 });
 
-test("HLS verification proves complete first fragment and continuation of second fragment", () => {
+test("HLS verification proves two complete player-shaped fragments", () => {
   const probe = section(client, "async function probeHlsManifest(", "async function probePlayableFallback(");
-  assert.match(probe, /cacheCompleteSegment: index === 0/);
+  assert.match(probe, /cacheCompleteSegment: index < 2/);
   assert.doesNotMatch(probe, /cacheCompleteSegment: index === 0 && Boolean\(options\.prefetchSegment\)/);
-  assert.match(probe, /hlsManifestMediaLines\(manifest, options\.startTime, 2\)/);
-});
-
-test("HLS verification rejects invalid first/second fragments and truncated responses", async () => {
-  const manifest = "#EXTM3U\n#EXTINF:4,\nseg0.ts\n#EXTINF:4,\nseg1.ts\n#EXT-X-ENDLIST";
-  const goodChunk = new Uint8Array(40 * 1024);
-  for (const mode of ["good", "bad-first", "bad-second", "truncated-first", "wrong-start", "short-range", "wrong-length", "truncated-second", "extra-bytes", "bad-total", "bad-syntax", "html"]) {
-    const seen = [];
-    const context = vm.createContext({
-      Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
-      location: { origin: "https://app.test", href: "https://app.test/" },
-      window: { setTimeout, clearTimeout },
-      FALLBACK_PROBE_TIMEOUT_MS: 1500,
-      proxiedStreamUrl: (u) => u.startsWith("http") ? `/api/source?url=${encodeURIComponent(u)}` : u,
-      originalStreamUrlFromProxy: (u) => u,
-      fetchWithTimeout: async (url, init) => {
-        seen.push(init.headers?.Range || null);
-        if (url.includes("show.m3u8")) return new Response(manifest);
-        if (url.includes("seg0.ts")) {
-          if (mode === "bad-first") return new Response(null, { status: 404 });
-          if (mode === "truncated-first") return new Response(new Uint8Array(1024), { headers: { "Content-Type": "video/mp2t", "Content-Length": String(goodChunk.length) } });
-          return new Response(goodChunk, { headers: { "Content-Type": "video/mp2t" } });
-        }
-        if (url.includes("seg1.ts")) {
-          if (mode === "bad-second") return new Response(null, { status: 404 });
-          const range = {
-            "wrong-start": "bytes 65536-106495/106496",
-            "short-range": "bytes 0-40959/81920",
-            "bad-total": "bytes 0-40959/40000",
-            "bad-syntax": "bytes 0-40959?"
-          }[mode] || "bytes 0-40959/40960";
-          const headers = { "Content-Type": "video/mp2t", "Content-Range": range };
-          if (mode === "wrong-length") headers["Content-Length"] = "65536";
-          let body = goodChunk;
-          if (mode === "truncated-second") body = goodChunk.slice(1);
-          if (mode === "extra-bytes") body = new Uint8Array(goodChunk.length + 1);
-          if (mode === "html") body = Buffer.concat([Buffer.from("<html>"), Buffer.alloc(goodChunk.length - 6)]);
-          return new Response(body, { status: 206, headers });
-        }
-        return new Response(null, { status: 404 });
-      }
-    });
-    vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), context);
-    assert.equal(await context.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, { timeoutMs: 1500 }), mode === "good", mode);
-    assert.deepEqual(seen, [null, null, "bytes=0-65535"]);
-  }
-});
-
-test("UPN second fragment rejects mid-stream failure after 64 KB and Range probes reject ignored or mismatched ranges", async () => {
-  const manifest = "#EXTM3U\n#EXTINF:4,\nhttps://cdn.test/seg-1.woff2\n#EXTINF:4,\nhttps://cdn.test/seg-2.woff2\n#EXT-X-ENDLIST";
-  const seg1 = new Uint8Array(64 * 1024);
-  const upnCtx = vm.createContext({
-    Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
-    location: { origin: "https://app.test", href: "https://app.test/" },
-    window: { setTimeout, clearTimeout },
-    FALLBACK_PROBE_TIMEOUT_MS: 1500,
-    proxiedStreamUrl: (u) => `/api/source?url=${encodeURIComponent(u)}`,
-    originalStreamUrlFromProxy: (u) => {
-      const parsed = new URL(u, "https://app.test");
-      return parsed.searchParams.get("url") || u;
-    },
-    fetchWithTimeout: async (url) => {
-      if (url.includes("show.m3u8")) return new Response(manifest);
-      if (url.includes("seg-1.woff2")) return new Response(seg1, { headers: { "Content-Type": "video/mp2t" } });
-      if (url.includes("seg-2.woff2")) {
-        let pulls = 0;
-        return {
-          ok: true, status: 200,
-          headers: new Headers({ "Content-Type": "video/mp2t" }),
-          body: { getReader: () => ({
-            read: async () => (++pulls === 1 ? { done: false, value: new Uint8Array(70 * 1024) } : Promise.reject(new Error("reset"))),
-            cancel: async () => {}
-          }) }
-        };
-      }
-      return new Response(null, { status: 404 });
-    }
-  });
-  vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), upnCtx);
-  assert.equal(await upnCtx.probeHlsManifest("https://cdn.test/show.m3u8", "https://animeav1.uns.bio/e/1", 0, { timeoutMs: 1500 }), false);
-
-  for (const bad of [{ status: 200, headers: { "Content-Type": "video/mp4" } }, { status: 206, headers: { "Content-Type": "video/mp4", "Content-Range": "bytes 0-1023/2048" } }]) {
-    const mp4Ctx = vm.createContext({
-      Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
-      location: { origin: "https://app.test", href: "https://app.test/" },
-      window: { setTimeout, clearTimeout },
-      FALLBACK_PROBE_TIMEOUT_MS: 1500,
-      proxiedStreamUrl: (u) => u,
-      originalStreamUrlFromProxy: (u) => u,
-      fetchWithTimeout: async () => new Response(new Uint8Array(64 * 1024), bad)
-    });
-    vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), mp4Ctx);
-    assert.equal(await mp4Ctx.probeMediaBytes("https://cdn.test/video.mp4", "", 1500, "no-store", { rangeStart: 1024 * 1024 }), false);
-  }
-});
-
-test("progressive verification requires complete movie data at both requested offsets", async () => {
-  for (const start of [0, 1048576]) {
-    for (const mode of ["valid", "html", "markup", "ignored", "unknown", "truncated", "wrong"]) {
-      const size = 131072;
-      const body = Buffer.alloc(size - Number(mode === "truncated"), 0x27);
-      if (!start) body.write("\x00\x00\x00\x18ftypisom", "latin1");
-      if (mode === "markup") body.write("<p>expired</p>");
-      const ctx = vm.createContext({
-        Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
-        location: { origin: "https://app.test", href: "https://app.test/" },
-        window: { setTimeout, clearTimeout }, FALLBACK_PROBE_TIMEOUT_MS: 1500,
-        proxiedStreamUrl: u => u, originalStreamUrlFromProxy: u => u,
-        fetchWithTimeout: async () => {
-          if (mode === "html") return new Response("<html>expired</html>".padEnd(48), { headers: { "content-type": "text/html" } });
-          const headers = { "content-type": "video/mp4" };
-          if (mode === "ignored") return new Response(body, { headers });
-          headers["content-range"] = "bytes " + (start + Number(mode === "wrong")) + "-" +
-            (start + size - 1) + "/" + (mode === "unknown" ? "*" : 2000000);
-          return new Response(body, { status: 206, headers });
-        }
-      });
-      vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), ctx);
-      assert.equal(await ctx.probeMediaBytes("https://mp4upload.test/video.mp4", "", 1500, "no-store", { rangeStart: start }),
-        mode === "valid", mode + " at " + start);
-    }
-  }
 });
 
 test("HLS verification follows extensionless variant playlists", async () => {
@@ -551,75 +404,6 @@ test("a marked restart shares the full container deadline on the second health p
   assert.equal(h.timers.size, 0);
 });
 
-test("cold readiness tolerates multiple marked starting responses within its bounded retry budget", async () => {
-  let checks = 0;
-  const h = startupHarness(url => {
-    if (url === "/api/health") {
-      if (++checks <= 2) return new Response(null, { status: 503, headers: {
-        "x-zenkai-backend-state": "starting", "retry-after": "0"
-      } });
-      return readyResponse();
-    }
-    return Response.json({ ok: true });
-  }, { cold: true });
-  assert.equal((await h.context.fetchWithTimeout("/api/animeav1/sources")).status, 200);
-  assert.equal(checks, 3);
-  assert.equal(h.timers.size, 0);
-
-  let stuckChecks = 0;
-  const stuck = startupHarness(url => {
-    if (url === "/api/health") {
-      stuckChecks++;
-      return new Response(null, { status: 503, headers: {
-        "x-zenkai-backend-state": "starting", "retry-after": "0"
-      } });
-    }
-    return Response.json({ ok: true });
-  }, { cold: true });
-  await assert.rejects(stuck.context.fetchWithTimeout("/api/animeav1/sources"), /Backend temporarily unavailable/);
-  assert.equal(stuckChecks, 9);
-  assert.equal(stuck.timers.size, 0);
-
-  let clock = 100000;
-  let fourCalls = 0;
-  const four503s = startupHarness(url => {
-    if (url === "/api/health") {
-      clock += 600;
-      if (++fourCalls <= 4) return new Response(null, { status: 503, headers: {
-        "x-zenkai-backend-state": "starting", "retry-after": "10"
-      } });
-      return readyResponse();
-    }
-    return Response.json({ ok: true });
-  }, { cold: true });
-  four503s.context.Date = { now: () => clock };
-  const origSetTimeout = four503s.context.window.setTimeout;
-  four503s.context.window.setTimeout = (fn, ms) => {
-    if (ms === 10000) { clock += 10000; return origSetTimeout(fn, 0); }
-    return origSetTimeout(fn, ms);
-  };
-  assert.equal((await four503s.context.fetchWithTimeout("/api/animeav1/sources")).status, 200);
-  assert.equal(fourCalls, 5);
-  assert.equal(four503s.timers.size, 0);
-});
-
-test("the last health probe can only consume the time left in the shared startup window", async () => {
-  let clock = 100000;
-  let checks = 0;
-  const h = startupHarness(() => {
-    if (++checks > 2) return readyResponse();
-    clock += 22000;
-    return new Response(null, { status: 503, headers: { "x-zenkai-backend-state": "starting", "retry-after": "0" } });
-  }, { cold: true });
-  h.context.Date = { now: () => clock };
-  const budgets = [];
-  const arm = h.context.window.setTimeout;
-  h.context.window.setTimeout = (fn, ms) => { if (ms) budgets.push(ms); return arm(fn, ms); };
-  await h.context.ensureBackendReady();
-  assert.deepEqual(budgets.filter(ms => ms >= 6000), [24000, 25000, 6000]);
-  assert.equal(h.timers.size, 0);
-});
-
 test("ordinary outages, media bytes, other origins and writes are never startup-replayed", async () => {
   for (const [url, options, response] of [
     ["/api/animeav1/sources", {}, Response.json({}, { status: 503 })],
@@ -684,33 +468,14 @@ test("episode cancellation stops its startup recovery without cancelling another
   assert.equal(h.timers.size, 0);
 });
 
-test("metadata startup recovery stays within the original caller timeout", async () => {
+test("startup recovery stays within the original caller timeout", async () => {
   let release;
   const health = new Promise(resolve => { release = resolve; });
   const h = startupHarness(url => url === "/api/health" ? health : startingResponse());
-  await assert.rejects(h.context.fetchWithTimeout("/api/anilist/media", {}, 20), { name: "TimeoutError" });
+  await assert.rejects(h.context.fetchWithTimeout("/api/animeav1/sources", {}, 20), { name: "TimeoutError" });
   release(readyResponse());
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.calls.length, 2);
-  assert.equal(h.timers.size, 0);
-});
-
-test("a marked restart suspends only the source deadline and rearms it for one replay", async () => {
-  let finishHealth;
-  const health = new Promise(resolve => { finishHealth = resolve; });
-  let attempts = 0;
-  const h = startupHarness((url, { signal }) => {
-    if (url === "/api/health") return health;
-    if (++attempts === 1) return startingResponse();
-    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
-  });
-  const pending = h.context.fetchWithTimeout("/api/animeav1/sources", {}, 15);
-  const rejected = assert.rejects(pending, { name: "TimeoutError" });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(h.timers.size, 1, "only the shared readiness timer runs while the container starts");
-  finishHealth(readyResponse());
-  await rejected;
-  assert.equal(attempts, 2);
   assert.equal(h.timers.size, 0);
 });
 
@@ -1241,7 +1006,7 @@ function relayHarness(fetchImpl) {
   let now = 100000;
   const calls = [];
   const c = vm.createContext({
-    URL, URLSearchParams, AbortController, Buffer, Readable, ReadableStream, pipeline,
+    URL, URLSearchParams, AbortController, Buffer, Readable, pipeline,
     Response, setTimeout, clearTimeout,
     Date: class extends Date { static now() { return now; } },
     sourceFailureCache: new Map(), SOURCE_FAILURE_CACHE_MAX: 200, SOURCE_FAILURE_TTL_MS: 15000,
@@ -1276,7 +1041,7 @@ test("failed media URLs keep genuine errors but stop repeat upstream transfers a
   let down = true;
   const h = relayHarness(url => {
     if (down && url.includes("failed")) throw new Error("upstream timeout");
-    return new Response("\x00\x00\x00\x0cftypisom", { headers: { "content-type": "video/mp4" } });
+    return new Response("small fixture", { headers: { "content-type": "video/mp4" } });
   });
   const failed = new URL("https://app.test/api/source?url=https://media.test/failed.mp4");
   for (let i = 0; i < 3; i++) {
@@ -1293,7 +1058,7 @@ test("failed media URLs keep genuine errors but stop repeat upstream transfers a
   const fallback = h.response();
   await h.c.handleSourceProxy(h.request(), new URL("https://app.test/api/source?url=https://media.test/fallback.mp4"), fallback);
   assert.equal(fallback.status, 200);
-  assert.equal(fallback.text(), "\x00\x00\x00\x0cftypisom");
+  assert.equal(fallback.text(), "small fixture");
   h.advance(15000);
   down = false;
   const recovered = h.response();
@@ -1369,79 +1134,6 @@ test("media cooldowns isolate referers, honor Retry-After, and remain bounded", 
   assert.equal(h.c.sourceFailureCache.size, 200);
 });
 
-test("progressive relay rejects the 48-byte startup and continuation HTML responses and malformed ranges", async () => {
-  const html = "<html>expired</html>".padEnd(48);
-  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from("ftypisom"), Buffer.alloc(36)]);
-  for (const [range, status, type, cr, body] of [
-    ["bytes=0-131071", 200, "text/html", "", html],
-    ["bytes=13008896-", 200, "text/html", "", html],
-    ["bytes=1048576-1048623", 206, "video/mp4", "bytes 1048576-1048623/2000000", html],
-    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", Buffer.alloc(48)],
-    ["bytes=0-47", 206, "video/mp4", "bytes 1-48/100", mp4],
-    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/47", mp4],
-    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", mp4.subarray(0, 42)],
-    ["bytes=0-47", 206, "video/mp4", "garbage", mp4],
-    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", Buffer.from("0000ftypisom".padEnd(48))],
-    ["bytes=1048576-1048623", 206, "video/mp4", "bytes 1048576-1048623/2000000", "<p>Access denied</p>".padEnd(48)],
-    ["bytes=0-47", 206, "video/mp4", "bytes 0-47/100", Buffer.concat([mp4, mp4])],
-    ["bytes=1-47", 200, "video/mp4", "", mp4]
-  ]) {
-    const h = relayHarness(() => new Response(body, { status, headers: { "content-type": type, ...(cr ? { "content-range": cr } : {}) } }));
-    const req = h.request(), res = h.response();
-    req.headers.range = range;
-    await h.c.handleSourceProxy(req, new URL("https://app.test/api/source?url=https://media.test/movie.mp4"), res);
-    assert.equal(res.status, 502, range);
-    assert.ok(h.calls.length <= 2);
-    assert.match(res.headers["Cache-Control"], /no-store/);
-    assert.doesNotMatch(res.text(), /expired/);
-  }
-  for (const full of [true, false]) {
-    let n = 0;
-    const h = relayHarness(() => ++n === 1 ? new Response(html, { headers: { "content-type": "text/html" } })
-      : new Response(mp4, { status: full ? 200 : 206, headers: {
-        "content-type": "video/mp4", "content-length": "48", ...(full ? {} : { "content-range": "bytes 0-47/48" })
-      } }));
-    const req = h.request(), res = h.response();
-    req.headers.range = full ? "bytes=0-" : "bytes=0-47";
-    await h.c.handleSourceProxy(req, new URL("https://app.test/api/source?url=https://media.test/movie.mp4"), res);
-    assert.equal(res.status, full ? 200 : 206);
-    assert.equal(n, 2);
-    assert.equal(res.text(), mp4.toString());
-    assert.equal(h.c.sourceFailureCache.size, 0);
-    assert.match(res.headers["X-Zenkai-Media"], /200:html/);
-  }
-});
-
-test("a 48-byte provider error is correlated through the relay and gateway without a cache read or write", async () => {
-  for (const offset of [0, 13008896]) {
-    const url = new URL("https://fixture.test/api/source?url=https://media.test/secret.mp4");
-    const h = relayHarness(() => new Response("<html>expired</html>".padEnd(48), {
-      headers: { "content-type": "text/html", "content-length": "48", "cf-cache-status": "HIT" }
-    }));
-    const cache = { match: assert.fail, put: assert.fail };
-    const request = new Request(url, { headers: { Range: "bytes=" + offset + "-", "x-zenkai-media-id": "untrusted" } });
-    const response = await handleGateway(request, { BACKEND_ORIGIN: "https://container-backend.invalid" }, {}, {
-      containerMedia: true, cache,
-      fetchImpl: async (_url, options) => {
-        const req = h.request(), res = h.response();
-        req.headers = Object.fromEntries(options.headers);
-        await h.c.handleSourceProxy(req, url, res);
-        assert.equal(h.calls.length, 2);
-        assert.equal(h.calls[0][1].headers.Range, h.calls[1][1].headers.Range);
-        assert.equal(h.calls[0][1].headers["x-zenkai-media-id"], undefined);
-        return new Response(res.text(), { status: res.status, headers: res.headers });
-      }
-    });
-    assert.equal(response.status, 502);
-    assert.equal(response.headers.get("x-zenkai-media-relay"), "correlated");
-    assert.match(response.headers.get("x-zenkai-media-id"), /^[a-f0-9-]{36}$/);
-    assert.equal(response.headers.get("x-zenkai-media"), "200:html:48:hit,200:html:48:hit");
-    assert.equal(response.headers.get("x-zenkai-gateway-cache"), "BYPASS");
-    assert.match(response.headers.get("cache-control"), /no-store/);
-    assert.doesNotMatch(await response.text(), /expired|secret/);
-  }
-});
-
 test("media HEAD probes preserve Cast content length and never consume the movie", async () => {
   let cancelled = false;
   const h = relayHarness((_url, options) => {
@@ -1468,7 +1160,7 @@ test("leaving an episode cancels its transfer without penalizing the source", as
   const h = relayHarness((_url, options) => {
     signal = options.signal;
     return new Response(new ReadableStream({
-      start(controller) { controller.enqueue(Buffer.from("\x00\x00\x00\x0cftypisom".padEnd(64))); },
+      start(controller) { controller.enqueue(new Uint8Array([1, 2, 3])); },
       cancel() { cancelled = true; }
     }), { headers: { "content-type": "video/mp4" } });
   });
@@ -1488,7 +1180,7 @@ test("leaving an episode cancels its transfer without penalizing the source", as
 test("a broken upstream body is contained and briefly suppresses only that media URL", async () => {
   let controller;
   const h = relayHarness(() => new Response(new ReadableStream({
-    start(value) { controller = value; value.enqueue(Buffer.from("\x00\x00\x00\x0cftypisom".padEnd(64))); }
+    start(value) { controller = value; value.enqueue(new Uint8Array([1, 2, 3])); }
   }), { headers: { "content-type": "video/mp4" } }));
   const url = new URL("https://app.test/api/source?url=https://media.test/broken.mp4");
   const req = h.request();
@@ -1613,7 +1305,7 @@ function imageHarness(fetchImpl) {
     imageProxyInflight: new Map(),
     imageOriginInflight: new Map(),
     imageRetryAfter: new Map(),
-    getImageProcessor: () => null,
+    sharp: null,
     fetch: async (...args) => { calls.push(args); return fetchImpl(...args); },
     sendJson: (response, body, status) => Object.assign(response, { body, status })
   });
@@ -1983,36 +1675,4 @@ test("a late provider miss cannot overwrite refreshed AnimeAV1 sources at the or
   assert.equal((await ordinary).status, 200);
   assert.equal((await request()).data, good);
   assert.equal(pending.length, 2);
-});
-
-test("complete public UPN continuation is consumed once by its owner and never when private", async () => {
-  for (const policy of ["public, max-age=15", "private, max-age=15", "no-store"]) {
-    const owner = {};
-    const context = vm.createContext({
-      Date, URL, TextDecoder, AbortController, Headers, Response, navigator: {},
-      state: { activeShow: {}, activeEpisode: { episode: {} } },
-      document: { getElementById: () => ({ contentWindow: owner }) },
-      location: { origin: "https://app.test", href: "https://app.test/" },
-      window: { setTimeout: (fn, t) => setTimeout(fn, t).unref(), clearTimeout },
-      FALLBACK_PROBE_TIMEOUT_MS: 1500,
-      proxiedStreamUrl: u => "/api/source?url=" + encodeURIComponent(u),
-      originalStreamUrlFromProxy: u => u,
-      fetchWithTimeout: async (url, init) => {
-        if (url.includes("show.m3u8")) return new Response("#EXTM3U\n#EXTINF:4,\nhttps://cdn.test/seg-1.woff2\n#EXTINF:4,\nhttps://cdn.test/seg-2.woff2\n#EXT-X-ENDLIST");
-        assert.equal(init.headers.Range, undefined);
-        const data = new Uint8Array(81920);
-        data[0] = 0x47;
-        return new Response(data, { headers: { "Content-Type": "video/mp2t", "Cache-Control": policy } });
-      }
-    });
-    vm.runInContext(section(client, "function manifestChildUrl(", "function persistVerifiedFallbackSource("), context);
-    assert.equal(await context.probeHlsManifest("https://cdn.test/show.m3u8", "https://animeav1.uns.bio", 0,
-      { cacheMode: "default", timeoutMs: 1500 }), true);
-    for (const i of [1,2]) {
-      const url = "https://app.test" + context.proxiedStreamUrl("https://cdn.test/seg-" + i + ".woff2");
-      assert.equal(context.takeVerifiedVodFragment({}, url), null);
-      assert.equal(context.takeVerifiedVodFragment(owner, url)?.byteLength, policy.startsWith("public") ? 81920 : undefined);
-      assert.equal(context.takeVerifiedVodFragment(owner, url), null);
-    }
-  }
 });

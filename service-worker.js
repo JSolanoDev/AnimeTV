@@ -1,4 +1,4 @@
-const CACHE_NAME = "zenkaitv-v1063";
+const CACHE_NAME = "zenkaitv-v1049";
 const ADULT_CATALOG_CACHE = "zenkaitv-adult-catalog-v1";
 // Remote artwork lives in its OWN cache that survives version bumps. It used
 // to share CACHE_NAME, so every deploy wiped every poster and the app
@@ -24,8 +24,6 @@ const SHELL_ASSETS = [
   // round trips from first-play startup.
   versioned("./player/player.html"),
   versioned("./player/player.css"),
-  versioned("./player/mp4-remux.js"),
-  versioned("./player/mse-session.js"),
   versioned("./player/player.js")
 ];
 

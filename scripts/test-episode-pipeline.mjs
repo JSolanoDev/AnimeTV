@@ -771,7 +771,7 @@ test("HLS verification retries one temporary fragment failure within its origina
     if (url.endsWith("second.ts") && count === 1) return new Response(null, {
       status: 502, headers: { "Retry-After": "0" }
     });
-    return new Response(new Uint8Array(512).fill(0x47), { headers: { "Content-Type": "video/mp2t" } });
+    return new Response(new Uint8Array(512), { headers: { "Content-Type": "video/mp2t" } });
   });
   assert.equal(await sandbox.probeHlsManifest("https://cdn.test/show.m3u8", "", 0, {
     retry: { used: false }, timeoutMs: 1500
@@ -878,7 +878,7 @@ test("readiness: a healthy HLS playlist still verifies two real fragments", asyn
     calls.push(url);
     return url.endsWith("m3u8")
       ? new Response("#EXTM3U\n#EXTINF:6,\nfirst.ts\n#EXTINF:6,\nsecond.ts\n#EXT-X-ENDLIST\n")
-      : new Response(new Uint8Array(64 * 1024).fill(0x47), { headers: { "Content-Type": "video/mp2t" } });
+      : new Response(new Uint8Array(64 * 1024), { headers: { "Content-Type": "video/mp2t" } });
   });
   assert.equal(await sandbox.probeHlsManifest("https://cdn.test/episode.m3u8"), true);
   assert.deepEqual(calls, ["https://cdn.test/episode.m3u8", "https://cdn.test/first.ts", "https://cdn.test/second.ts"]);
@@ -898,18 +898,6 @@ test("readiness: servers ignoring a seek range cannot pass continuation verifica
       rangeStart: 1024 * 1024
     }), expected);
   }
-});
-
-test("cached verification expires with a signed media URL including through the same-origin relay", () => {
-  const sandbox = vm.createContext({ URL, location: new URL("https://local.test"), PLAYBACK_SOURCE_HEALTH_OK_TTL_MS: 90000 });
-  vm.runInContext(section(clientSource, "function playbackUrlExpiresAt(", "function inspectPlaybackSourceHealth("), sandbox);
-  const now = Date.now();
-  const verified = url => sandbox.hasFreshVerifiedPlaybackSource({ verifiedPlayable: true, verifiedAt: now, videoUrl: url });
-  const dead = "https://media.test/a?expires=" + Math.floor(now / 1000 - 1);
-  assert.equal(verified(dead), false);
-  assert.equal(verified("/api/source?url=" + encodeURIComponent(dead)), false);
-  assert.equal(verified("https://media.test/a?exp=" + (now + 5000)), true);
-  assert.equal(verified("https://media.test/a?key=opaque"), true);
 });
 
 test("readiness: reaching the segment byte cap is not proof of a complete fragment", async () => {
@@ -989,7 +977,7 @@ test("audit: an old autoplay rejection cannot mute or resume a replacement playe
   let rejectPlay;
   let calls = 0;
   const oldVideo = { muted: false, play: () => { calls++; return new Promise((_resolve, reject) => { rejectPlay = reject; }); } };
-  const sandbox = vm.createContext({ art: { video: oldVideo }, playGeneration: 0 });
+  const sandbox = vm.createContext({ art: { video: oldVideo } });
   vm.runInContext(section(playerSource, "  function startPlayback(", "  function loadHls("), sandbox);
   sandbox.startPlayback(oldVideo);
   sandbox.art = { video: {} };
@@ -997,20 +985,6 @@ test("audit: an old autoplay rejection cannot mute or resume a replacement playe
   await new Promise(setImmediate);
   assert.equal(calls, 1);
   assert.equal(oldVideo.muted, false);
-});
-
-test("stale play promise on a reused video cannot mute the new resource", async () => {
-  let rejectOld, calls = 0;
-  const video = { muted: false, play: () => ++calls === 1
-    ? new Promise((_, reject) => { rejectOld = reject; }) : Promise.resolve() };
-  const sandbox = vm.createContext({ art: { video }, playGeneration: 0 });
-  vm.runInContext(section(playerSource, "  function startPlayback(", "  function loadHls("), sandbox);
-  sandbox.startPlayback(video);
-  sandbox.startPlayback(video);
-  rejectOld({ name: "NotAllowedError" });
-  await new Promise(setImmediate);
-  assert.equal(calls, 2);
-  assert.equal(video.muted, false);
 });
 
 test("audit: next-episode probes wait for buffer and stop after a navigation", async () => {
@@ -1071,7 +1045,7 @@ test("audit: player retries release observers/listeners and preserve page contro
     removeEventListener(name, fn) { listeners.get(name)?.delete(fn); }
   };
   const sandbox = vm.createContext({
-    playerCleanups: cleanups, playGeneration: 0, art: null, hlsRecoveryTimer: null, sheet: null, hlsLevels: [],
+    playerCleanups: cleanups, art: null, hlsRecoveryTimer: null, sheet: null, hlsLevels: [],
     ResizeObserver: class { constructor() { observers++; } observe() {} disconnect() { disconnected++; } },
     syncPictureInsets() {},
     window: { ...target, screen: { orientation: target }, clearTimeout() {} },
@@ -2398,7 +2372,7 @@ test("7f5. every selected source proves media and progressive mirrors prove cont
   assert.match(clientSource, /requiresSustainedProbe\s*=\s*\/\(\?:mp4upload\|yourupload\|youupload\|streamtape\)/);
   assert.match(clientSource, /rangeEnd\s*=\s*rangeStart \+ rangeSize - 1/);
   assert.match(clientSource, /reader\.read\(\)/);
-  assert.match(clientSource, /requiresSustainedProbe && receivedBytes < rangeSize/);
+  assert.match(clientSource, /minimumBytes\s*=\s*requiresSustainedProbe\s*\?\s*128\s*\*\s*1024\s*:\s*32\s*\*\s*1024/);
   assert.match(clientSource, /bytesPerSecond\s*>=\s*96\s*\*\s*1024/);
   assert.match(clientSource, /rangeStart:\s*1024 \* 1024/);
   assert.match(clientSource, /Promise\.all\(\[firstProbe, continuationProbe\]\)/);
@@ -2434,7 +2408,7 @@ test("7f5b. HLS verification warms the segment used by a resumed episode", () =>
   assert.match(clientSource, /startTime:\s*Math\.max\(0, Number\(getResumePosition\(episode\)\)/);
   assert.match(clientSource, /cacheCompleteSegment\s*\?\s*\{\}\s*:\s*\{ Range:/);
   assert.match(clientSource, /maxCachedSegmentBytes\s*=\s*12 \* 1024 \* 1024/);
-  assert.match(clientSource, /if \(!streamEnded\) reader\?\.cancel/);
+  assert.match(clientSource, /if \(!streamEnded\) await reader\?\.cancel/);
 });
 
 test("7f6. VOE VOD fragments use a short shared CDN cache", () => {
@@ -2985,41 +2959,6 @@ test("11c10. late primary verification preserves the first mounted working sourc
   assert.equal(selections, 0);
 });
 
-test("replacement restores explicit subtitle visibility and playback settings only once for its owner", () => {
-  for (const subtitles of [false, true, undefined]) {
-    const sent = [];
-    let receive;
-    const contentWindow = {};
-    const sandbox = vm.createContext({
-      Event,
-      document: { createDocumentFragment: () => new EventTarget() },
-      state: { uiPreferences: {} },
-      window: { addEventListener: (_, fn) => { receive = fn; }, removeEventListener() {} },
-      getLanguagePreferences: () => ({}), playerFitScaleValue: () => 1,
-      postApkPlayerCommand: (_, key, value) => {
-        if (["volume", "muted", "speed", "subtitleVisibility"].includes(key)) sent.push([key, value]);
-      }
-    });
-    vm.runInContext(section(clientSource, "function createApkPlayerController(", "function postApkPlayerCommand("), sandbox);
-    const recovery = { volume: 0.37, muted: true, rate: 1.25, subtitles };
-    const controller = sandbox.createApkPlayerController({ contentWindow, addEventListener() {} }, { recovery });
-    const post = (vcmd, val, source = contentWindow) => receive({ source, data: { vcmd, val } });
-    post("loadedmetadata", {}, {});
-    assert.deepEqual(sent, []);
-    post("loadedmetadata", {});
-    post("ready", {});
-    post("loadedmetadata", {});
-    const expected = [["volume", 0.37], ["speed", 1.25], ["muted", true]];
-    if (subtitles !== undefined) expected.push(["subtitleVisibility", subtitles]);
-    assert.deepEqual(sent, expected);
-    post("time", { position: 196, subtitles });
-    controller.destroy();
-    post("time", { position: 0, subtitles: !subtitles });
-    assert.equal(controller.currentTime, 196);
-    assert.equal(controller.subtitleVisibility, subtitles);
-  }
-});
-
 test("11c11. iframe media-error state is exposed before recovery and cleared on playback", () => {
   const listeners = new Map();
   const contentWindow = {};
@@ -3240,8 +3179,7 @@ test("11h. playback failure verifies and opens the backup without asking", () =>
     "function renderDirectVideoPlayer(",
     "function renderPlaybackError("
   );
-  assert.match(renderer, /findVerifiedAdFreeFallbackSource\(episode, options\.excludedMedia\)/);
-  assert.match(renderer, /!options\.excludedMedia\?\.has\(sourceDirectUrl\(verified\)\)/);
+  assert.match(renderer, /findVerifiedAdFreeFallbackSource\(episode\)/);
   assert.ok(renderer.indexOf("prepareReliablePlaybackSource(") < renderer.indexOf("await Promise.race([firstCandidateReady"));
   assert.match(renderer, /selectEpisodePlaybackSource\(episode, verifiedFallback\.id\)/);
   assert.match(renderer, /playActiveShow\(\{ allowSourceLookup: false, restart: true \}\)/);
@@ -4555,41 +4493,4 @@ test("a verified primary releases Play during the backup window", async () => {
     finishBackup(backup);
     await run;
   }
-});
-
-test("a backup discovered while late primary fragments are being verified still gets checked", async () => {
-  let now = 0;
-  const timers = [];
-  const checked = [];
-  let completeDiscovery, failPrimary;
-  const discovery = new Promise(resolve => { completeDiscovery = resolve; });
-  const primary = { id: "primary" };
-  const backup = { id: "backup" };
-  const episode = { sourceOptions: [] };
-  const sandbox = sourceRaceContext({
-    Date: { now: () => now },
-    wait: ms => new Promise(resolve => timers.push({ ms, resolve })),
-    attachPlaybackFailureFallbacks: () => discovery,
-    verifyReliablePlaybackCandidate: async (_ep, source) => {
-      checked.push(source.id);
-      if (source === primary) return new Promise(resolve => { failPrimary = resolve; });
-      return source;
-    }
-  });
-  const result = sandbox.prepareReliablePlaybackSource({}, episode, { timeoutMs: 14000, pendingDiscovery: discovery });
-  await new Promise(setImmediate);
-  timers.find(t => t.ms === 2800).resolve();
-  await new Promise(setImmediate);
-  now = 8460;
-  episode.sourceOptions.push(primary);
-  timers.find(t => t.ms === 250).resolve();
-  await new Promise(setImmediate);
-  now = 9373;
-  episode.sourceOptions.push(backup);
-  completeDiscovery();
-  await new Promise(setImmediate);
-  now = 11000;
-  failPrimary(null);
-  assert.equal((await result)?.id, "backup");
-  assert.deepEqual(checked, ["primary", "backup"]);
 });

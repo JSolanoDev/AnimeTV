@@ -182,60 +182,33 @@ async function ensureBackendReady(signal) {
     const probeTimeoutMs = 24000; // Container startup allows 20 seconds plus transport time.
     let timer = window.setTimeout(() => controller.abort(), probeTimeoutMs);
     let retryTimer;
-    const startedAt = Date.now();
-    const maxStartupWindowMs = 50000;
-    const trace = { id: globalThis.crypto?.randomUUID?.(), attempts: [], state: "checking" };
-    window.zenkaiLastReadiness = trace;
     // One local check covers a sleeping container; provider timeouts start afterward.
     backendReadiness = (async () => {
-      const check = async () => {
-        const response = await waitForBackendReadiness(fetch("/api/health", {
-          cache: "no-store", signal: controller.signal,
-          headers: trace.id ? { "X-Zenkai-Readiness-Id": trace.id } : {}
-        }), controller.signal);
-        trace.attempts.push({
-          check: trace.attempts.length + 1, status: response.status,
-          remainingMs: Math.max(0, startedAt + maxStartupWindowMs - Date.now()),
-          retryAfter: response.headers?.get("retry-after") ?? null,
-          ray: response.headers?.get("cf-ray") ?? null
-        });
-        return response;
-      };
+      const check = () => waitForBackendReadiness(fetch("/api/health", {
+        cache: "no-store", signal: controller.signal
+      }), controller.signal);
       let response = await check();
-      for (let retry = 0; retry < 8 && Date.now() - startedAt < maxStartupWindowMs
-        && response.status === 503 && response.headers.get("x-zenkai-backend-state") === "starting"; retry++) {
+      if (response.status === 503 && response.headers.get("x-zenkai-backend-state") === "starting") {
         const retryAfter = response.headers.get("retry-after") ?? "1";
-        if (!/^\d+$/.test(retryAfter) || Number(retryAfter) > 10) { trace.state = "retry-after-outside-policy"; break; }
-        const requestedDelay = Number(retryAfter) * 1000;
-        const remaining = maxStartupWindowMs - (Date.now() - startedAt);
-        if (requestedDelay >= remaining) { trace.state = "insufficient-budget"; break; }
-        // Honour the server floor and spread short retry hints over the existing window.
-        const backoff = Math.min(10000, 1000 * 2 ** retry);
-        const delay = Math.max(requestedDelay, Math.min(backoff, Math.max(0, remaining - 1000)));
-        await response.body?.cancel();
-        window.clearTimeout(timer);
-        timer = window.setTimeout(() => controller.abort(), Math.min(remaining, delay + probeTimeoutMs));
-        await waitForBackendReadiness(new Promise(resolve => {
-          retryTimer = window.setTimeout(resolve, delay);
-        }), controller.signal);
-        window.clearTimeout(retryTimer);
-        response = await check();
+        if (/^\d+$/.test(retryAfter) && Number(retryAfter) <= 10) {
+          const delay = Number(retryAfter) * 1000;
+          await response.body?.cancel();
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => controller.abort(), delay + probeTimeoutMs);
+          await waitForBackendReadiness(new Promise(resolve => {
+            retryTimer = window.setTimeout(resolve, delay);
+          }), controller.signal);
+          response = await check();
+        }
       }
-      if (!response.ok) {
-        if (trace.state === "checking") trace.state = trace.attempts.length === 9 ? "attempt-limit" : "health-unavailable";
-        await response.body?.cancel();
-        throw new Error("Backend temporarily unavailable");
-      }
+      if (!response.ok) { await response.body?.cancel(); throw new Error("Backend temporarily unavailable"); }
       const health = await waitForBackendReadiness(response.json(), controller.signal);
       if (health.ok !== true || health.app !== "ZenkaiTV" || health.api !== "ready") {
         throw new Error("Backend temporarily unavailable");
       }
-      trace.state = "ready";
       backendReadyAt = Date.now();
       backendUnavailableUntil = 0;
     })().catch(() => {
-      if (controller.signal.aborted) trace.state = "health-timeout";
-      else if (trace.state === "checking") trace.state = "invalid-health-or-transport";
       backendReadyAt = 0;
       backendUnavailableUntil = Date.now() + 10000;
       throw new Error("Backend temporarily unavailable");
@@ -285,10 +258,9 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
   const abort = () => controller.abort(options.signal?.reason);
   if (options.signal?.aborted) abort();
   else options.signal?.addEventListener("abort", abort, { once: true });
-  const armDeadline = () => window.setTimeout(() => {
+  const timeout = window.setTimeout(() => {
     controller.abort(new DOMException("Request deadline exceeded", "TimeoutError"));
   }, timeoutMs);
-  let timeout = armDeadline();
   try {
     const response = await fetch(url, { ...options, signal: controller.signal });
     if (response.status !== 503 || response.headers.get("x-zenkai-backend-state") !== "starting"
@@ -296,14 +268,11 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
     const parsed = new URL(url, location.href || location.origin);
     if (parsed.origin !== location.origin || !parsed.pathname.startsWith("/api/")
       || ["/api/health", "/api/source"].includes(parsed.pathname)) return response;
-    // The Worker rejected this read before it reached a provider. Charge
-    // readiness to its own bounded check, preserving navigation cancellation.
-    const episodeLookup = /^\/api\/(?:animeav1|animeneon|animeyt|jkanime|tioanime)\/sources$/.test(parsed.pathname);
-    if (episodeLookup) window.clearTimeout(timeout);
+    // A marked startup failure never reached the Node handler. Resume once only;
+    // provider errors and media delivery are not replayed, and the original deadline remains.
     if (!await waitForBackendStartup(controller.signal)) return response;
     await response.body?.cancel();
     if (controller.signal.aborted) throw new DOMException("Request cancelled", "AbortError");
-    if (episodeLookup) timeout = armDeadline();
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
     if (controller.signal.reason?.name === "TimeoutError") throw controller.signal.reason;

@@ -30,7 +30,6 @@ function installAdBlockGuards() {
 let anipubCatalogCache = readResponseCache("anipub-full-catalog", CATALOG_CACHE_TTL);
 let anipubCatalogLoadingPromise = null;
 let adultCatalogLoadingPromise = null;
-const adultDetailFlights = new WeakMap();
 let adultCatalogLoadedAt = 0;
 const anipubEpisodesCache = new Map();
 if (!localStorage.getItem(LANGUAGE_PREFERENCES_KEY)) setDefaultLanguage("japanese", "spanish");
@@ -2865,15 +2864,7 @@ async function loadAdultCatalog(force = false) {
 }
 
 async function hydrateAdultShowDetails(show) {
-  if (!show || typeof AdultSourceRegistry === "undefined") return show;
-  if (adultDetailFlights.has(show)) return adultDetailFlights.get(show);
-  if (show.adultDetailsLoaded) return show;
-  const flight = loadAdultShowDetails(show).finally(() => adultDetailFlights.delete(show));
-  adultDetailFlights.set(show, flight);
-  return flight;
-}
-
-async function loadAdultShowDetails(show) {
+  if (!show || show.adultDetailsLoaded || typeof AdultSourceRegistry === "undefined") return show;
   isolateAdultSourceMetadata(show);
   const adapter = AdultSourceRegistry.get();
   const details = await adapter.getDetails(show.adultId || show.slug || show.id);
@@ -5125,7 +5116,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1063";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1049";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -12963,7 +12954,7 @@ function renderEpisodeList(show, options = {}) {
     ? (state.activeDetailTab === "gallery" ? "gallery" : "episodes")
     : (state.activeDetailTab === "seasons" ? "seasons" : "episodes");
   const cardSeasons = franchiseList.length ? franchiseList : seasons;
-  const adultEpisodeGalleryGroups = isAdultDetailShow && tab === "gallery"
+  const adultEpisodeGalleryGroups = isAdultDetailShow
     ? seasons.flatMap((season, seasonIndex) => {
         const seasonLabel = getSeasonDisplayTitle(show, season) || season.title || `Season ${season?.season || seasonIndex + 1}`;
         return (season?.episodes || []).map((episode, episodeIndex) => {
@@ -15218,11 +15209,7 @@ function streamNeedsSlowManifestGrace(url = "") {
 }
 
 function writeEpisodeSourcePayloadCache(cache, key, payload) {
-  if (payload) {
-    cache.delete(key);
-    cache.set(key, { payload, cachedAt: Date.now() });
-    if (cache.size > 256) cache.delete(cache.keys().next().value);
-  }
+  if (payload) cache.set(key, { payload, cachedAt: Date.now() });
   return payload;
 }
 
@@ -15840,23 +15827,8 @@ function createApkPlayerController(iframe, options = {}) {
     postApkPlayerCommand(iframe, "hasNext", available);
   }
 
-  let disposed = false;
-  // A relay switch emits loadedmetadata again on the same video. Only the
-  // initial handshake owns defaults, never a later seek or recovery.
-  let settingsApplied = false;
-  function restorePlayerSettings() {
-    if (disposed || settingsApplied) return;
-    settingsApplied = true;
-    const settings = options.recovery;
-    controller.volume = settings?.volume ?? Number(state.uiPreferences.defaultVolume ?? 0.1);
-    if (!settings) return;
-    controller.playbackRate = settings.rate;
-    controller.muted = settings.muted;
-    if (typeof settings.subtitles === "boolean") postApkPlayerCommand(iframe, "subtitleVisibility", settings.subtitles);
-  }
-
   function onMessage(event) {
-    if (disposed || event.source !== iframe.contentWindow) return;
+    if (event.source !== iframe.contentWindow) return;
     let data = event.data;
     try {
       if (typeof data === "string") data = JSON.parse(data);
@@ -15894,10 +15866,6 @@ function createApkPlayerController(iframe, options = {}) {
       if (Number.isFinite(value.position)) controller._currentTime = value.position;
       if (Number.isFinite(value.duration)) controller.duration = value.duration;
       if (Number.isFinite(value.buffer)) controller.bufferedEnd = value.buffer;
-      if (Number.isFinite(value.volume)) controller._volume = value.volume;
-      if (Number.isFinite(value.rate)) controller._playbackRate = value.rate;
-      if (typeof value.muted === "boolean") controller._muted = value.muted;
-      if (typeof value.subtitles === "boolean") controller.subtitleVisibility = value.subtitles;
     }
     if (command === "ready" || command === "loadedmetadata") {
       emit("loadedmetadata");
@@ -15906,7 +15874,7 @@ function createApkPlayerController(iframe, options = {}) {
       postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
       postApkPlayerCommand(iframe, "quality", Number(state.uiPreferences.playerQuality || 0));
       postApkPlayerCommand(iframe, "audiolang", getLanguagePreferences().audio || "");
-      restorePlayerSettings();
+      controller.volume = Number(state.uiPreferences.defaultVolume ?? 0.1);
     } else if (command === "play") {
       controller.paused = false;
       emit("play");
@@ -15947,17 +15915,14 @@ function createApkPlayerController(iframe, options = {}) {
   }
 
   window.addEventListener("message", onMessage);
-  controller.destroy = () => {
-    disposed = true;
-    window.removeEventListener("message", onMessage);
-  };
+  controller.destroy = () => window.removeEventListener("message", onMessage);
   iframe.addEventListener("load", () => {
-    if (disposed) return;
     syncNextEpisodeState();
     postApkPlayerCommand(iframe, "segments", options.skipSegments?.() || {});
     postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
     postApkPlayerCommand(iframe, "quality", Number(state.uiPreferences.playerQuality || 0));
     postApkPlayerCommand(iframe, "audiolang", getLanguagePreferences().audio || "");
+    controller.volume = Number(state.uiPreferences.defaultVolume ?? 0.1);
   });
   return controller;
 }
@@ -16969,11 +16934,7 @@ function saveWatchProgress(video, episode, opts = {}) {
   });
 }
 
-const activeRecoveryPositions = new WeakMap();
-
 function getResumePosition(episode) {
-  const recovery = activeRecoveryPositions.get(episode);
-  if (recovery && recovery.show === state.activeShow) return recovery.position;
   const key = getWatchKey(state.activeShow, episode);
   const item = key ? getWatchMap()[key] : null;
   return item?.lastPosition > 8 ? item.lastPosition : 0;
@@ -18567,18 +18528,6 @@ async function attachAnimeYTSources(show, episode, options = {}) {
   }
   try {
     const data = await lookup;
-    // An Archive MP4 can beat the preferred HLS lookup by just one frame
-    // yet leave the decoder waiting for seconds. Only join an already running
-    // lookup for this exact episode. Never start a request or delay a retry.
-    if (data?.ok && !episode._failedSourceIds?.size && !episode.animeAv1SourcesChecked
-      && typeof _animeAv1EpisodeSourceInflight !== "undefined" && _animeAv1EpisodeSourceInflight.size
-      && isScraperEnabled("animeav1") && data.sources?.some(source =>
-        /^https:\/\/(?:[\w.-]+\.)?archive\.org\/[^?#]+\.mp4$/i.test(source.videoUrl || ""))) {
-      const slug = episode.providerAnimeSlug || animeAv1ProviderSlugForShow(show);
-      const lookupKey = slug && `${slug}:${getInventoryProviderEpisodeId(show, episode)}:SUB`;
-      const pending = lookupKey && _animeAv1EpisodeSourceInflight.get(lookupKey);
-      if (pending) await Promise.race([pending.catch(() => null), wait(40)]);
-    }
     // A language/season switch must not merge a late response into its replacement.
     const current = animeYTTarget(show, episode);
     if (!current || `${current.title}:${current.season}:${current.episode}:sub` !== key || !data?.ok) return;
@@ -20396,7 +20345,6 @@ function playActiveShow(options = {}) {
     debugPromotion(`playback initialization failed: ${String(error?.message || "").replace(/https?:\/\/\S+/gi, "[URL]")}`);
     const frame = document.querySelector("#videoFrame");
     if (frame) renderPlaybackError(frame, context.episode, {
-      readinessFailure: error?.message === "Backend temporarily unavailable",
       title: "Could not start playback",
       message: "Retry this episode or try another source."
     });
@@ -21019,36 +20967,6 @@ async function fetchPlaybackProbe(target, init, timeoutMs, retry) {
   return fetchWithTimeout(target, init, remaining);
 }
 
-// A verified VOD playlist, initialization section and segment may each be
-// handed to this episode's player once.
-// Never persist signed URLs or bytes, or reuse a partial, live or private response.
-const verifiedVodFragments = new Map();
-
-function offerVerifiedVodFragment(entry) {
-  if (!entry || entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode) return;
-  const { key } = entry;
-  verifiedVodFragments.delete(key);
-  if (verifiedVodFragments.size >= 6) verifiedVodFragments.delete(verifiedVodFragments.keys().next().value);
-  verifiedVodFragments.set(key, entry);
-  window.setTimeout(() => {
-    if (verifiedVodFragments.get(key) === entry) verifiedVodFragments.delete(key);
-  }, 10000);
-}
-
-function takeVerifiedVodFragment(owner, key, playlist = false) {
-  const entry = verifiedVodFragments.get(key);
-  if (!entry || !owner || document.getElementById("animePlayerFrame")?.contentWindow !== owner) return null;
-  if (playlist !== Boolean(entry.manifest)) return null;
-  verifiedVodFragments.delete(key);
-  if (entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode
-    || Date.now() >= entry.expires) return null;
-  if (playlist) return entry.manifest;
-  const data = new Uint8Array(entry.size);
-  let offset = 0;
-  for (const chunk of entry.chunks) { data.set(chunk, offset); offset += chunk.byteLength; }
-  return data.buffer;
-}
-
 async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROBE_TIMEOUT_MS, cacheMode = "no-store", options = {}) {
   const target = proxiedStreamUrl(url, referer);
   if (!target) return false;
@@ -21096,96 +21014,55 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
       await response.body?.cancel().catch(() => {});
       return false;
     }
-    const acceptedType = /^(?:video|audio)\//.test(contentType)
-      || /^application\/(?:octet-stream|mp4)\b/.test(contentType);
-    const mediaPath = /\.(?:mp4|m4v|webm|mov|ts|m4s|aac)$/i.test(originalPath) || isAnimeAv1VodSegment;
-    const declared = response.headers.get("content-length");
-    const length = declared === null ? null : Number(declared);
-    const encoded = !/^(?:identity)?$/i.test(response.headers.get("content-encoding") || "");
-    let valid = acceptedType || (!contentType && mediaPath);
-    let expectedBytes = encoded ? null : length;
-    if (declared !== null && (!/^\d+$/.test(declared) || !Number.isSafeInteger(length))) valid = false;
-    if (response.status === 206) {
-      const match = /^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(contentRange);
-      const start = Number(match?.[1]);
-      const end = Number(match?.[2]);
-      const total = match?.[3] === "*" ? null : Number(match?.[3]);
-      expectedBytes = end - start + 1;
-      valid &&= !encoded && Number.isSafeInteger(start) && Number.isSafeInteger(end)
-        && start === rangeStart && end >= start && Number.isSafeInteger(expectedBytes)
-        && (total === null ? !requiresSustainedProbe : (Number.isSafeInteger(total) && total > end))
-        && (cacheCompleteSegment ? total === end + 1 : end === Math.min(rangeEnd, (total ?? Infinity) - 1))
-        && (length === null || length === expectedBytes);
-    } else {
-      // A server may send the whole HLS segment despite the zero-based Range.
-      // Consume that bounded representation to EOF. It cannot prove a progressive seek.
-      valid &&= response.status === 200 && !contentRange && rangeStart === 0
-        && (cacheCompleteSegment || options.allowFullSegment === true);
-    }
-    if (!valid || expectedBytes > readLimit || !response.body?.getReader) {
-      response.body?.cancel().catch(() => {});
+    const acceptedType = /^(video|audio)\//.test(contentType)
+      || /application\/(?:octet-stream|mp4)/.test(contentType)
+      || /video|audio|octet-stream|mp4/i.test(contentRange);
+    const acceptedUrl = /\.(?:mp4|m4v|webm|mov|ts|m4s|aac)(?:$|[?#])/i.test(originalStreamUrlFromProxy(url));
+    const plausible = response.ok
+      && !contentType.includes("text/html")
+      && (acceptedType || Boolean(contentRange) || acceptedUrl);
+    const deliveredRangeStart = contentRange.match(/^bytes\s+(\d+)-/i)?.[1];
+    const continuationMatches = !rangeStart || (
+      response.status === 206 && Number(deliveredRangeStart) === rangeStart
+    );
+    if (!plausible || !continuationMatches || !response.body?.getReader) {
+      await response.body?.cancel().catch(() => {});
       return false;
     }
 
+    // Waiting only for response headers lets a stalled host look healthy. Read
+    // enough body data to prove the server is actually delivering media before
+    // giving it to the player. The request remains bounded and is cancelled as
+    // soon as a small sample arrives.
     reader = response.body.getReader();
     const bodyStartedAt = Date.now();
-    const remainingMs = Math.max(0, timeoutMs - (Date.now() - startedAt));
-    if (!remainingMs) return false;
+    const minimumBytes = requiresSustainedProbe ? 128 * 1024 : 32 * 1024;
     let receivedBytes = 0;
-    const prefix = new Uint8Array(64);
-    let prefixLength = 0;
-    const policy = response.headers.get("cache-control") || "";
-    const freshSeconds = Number(policy.match(/(?:^|,)\s*max-age=(\d+)/i)?.[1]) - Number(response.headers.get("age") || 0);
-    const collect = options.onVerified && cacheCompleteSegment && cacheMode === "default"
-      && response.status === 200 && !response.redirected && !encoded
-      && /\bpublic\b/i.test(policy) && !/no-store|no-cache|private/i.test(policy) && freshSeconds > 0
-      && new URL(target, location.origin).origin === location.origin
-      && new URL(target, location.origin).pathname === "/api/source";
-    const chunks = [];
-    const readBody = async () => {
-      while (true) {
-        const { done, value } = await reader.read();
-        streamEnded = done;
-        if (done) return receivedBytes > 0 && (expectedBytes === null || receivedBytes === expectedBytes);
-        if (!value?.byteLength) continue;
-        if (prefixLength < prefix.length) {
-          const part = value.subarray(0, prefix.length - prefixLength);
-          prefix.set(part, prefixLength);
-          prefixLength += part.length;
-        }
-        if (collect) chunks.push(value);
-        receivedBytes += value.byteLength;
-        if (receivedBytes > readLimit || (expectedBytes !== null && receivedBytes > expectedBytes)) return false;
-      }
-    };
-    let timer;
-    try {
-      const complete = await Promise.race([
-        readBody(),
-        new Promise(resolve => { timer = window.setTimeout(() => resolve(false), remainingMs); })
+    while (
+      !streamEnded
+      && (
+        receivedBytes < minimumBytes
+        || (cacheCompleteSegment && receivedBytes < readLimit)
+      )
+    ) {
+      const remainingMs = Math.max(0, timeoutMs - (Date.now() - startedAt));
+      if (remainingMs < 50) break;
+      let timeoutId = 0;
+      const chunk = await Promise.race([
+        reader.read(),
+        new Promise((resolve) => {
+          timeoutId = window.setTimeout(() => resolve(null), remainingMs);
+        })
       ]);
-      if (!complete || (requiresSustainedProbe && receivedBytes < rangeSize)) return false;
-    } finally {
-      window.clearTimeout(timer);
+      if (timeoutId) window.clearTimeout(timeoutId);
+      if (!chunk) break;
+      streamEnded = Boolean(chunk.done);
+      receivedBytes += Number(chunk.value?.byteLength || 0);
     }
-    const signature = String.fromCharCode(...prefix.subarray(0, prefixLength));
-    if (/^(?:\xef\xbb\xbf)?\s*(?:<(?:!--|!doctype|\?xml|[a-z][\w-]*(?:\s|\/?>))|#EXTM3U|\{\s*"|\[\s*\{)/i.test(signature)) return false;
-    if (requiresSustainedProbe && !rangeStart && !/^(?:ftyp|moov|mdat|free|wide|skip)$/.test(signature.slice(4, 8))
-      && !(prefix[0] === 0x1a && prefix[1] === 0x45 && prefix[2] === 0xdf && prefix[3] === 0xa3)) return false;
-    if (response.status === 200 && !cacheCompleteSegment) {
-      // An ignored range is useful only as an entire identifiable HLS segment.
-      // AES-128 HLS has no cleartext signature and must end on a block boundary.
-      const isSegment = prefix[0] === 0x47 || /^(?:ID3|OggS)/.test(signature)
-        || /^(?:ftyp|styp|moof|sidx|mdat|emsg|free)$/.test(signature.slice(4, 8))
-        || (prefix[0] === 0xff && (prefix[1] & 0xf0) === 0xf0)
-        || (prefix[0] === 0x0b && prefix[1] === 0x77);
-      if (!isSegment && !(options.encryptedSegment && receivedBytes % 16 === 0)) return false;
-    }
-    if (collect && (options.encryptedSegment ? receivedBytes % 16 === 0 :
-      prefix[0] === 0x47 || /^(?:ftyp|styp|moof|sidx|mdat|emsg|free)$/.test(signature.slice(4, 8)))) {
-      options.onVerified({ chunks, size: receivedBytes, key: new URL(target, location.origin).href,
-        expires: bodyStartedAt + Math.min(10, freshSeconds) * 1000 });
-    }
+    const deliveredEnough = receivedBytes >= minimumBytes || (!requiresSustainedProbe && streamEnded && receivedBytes > 0);
+    const completeSegmentDelivered = !cacheCompleteSegment
+      || streamEnded;
+    if (!deliveredEnough || !completeSegmentDelivered) return false;
     if (!requiresSustainedProbe) return true;
     // Startup latency is already bounded by timeoutMs. Measure sustained media
     // delivery from the first response body instead, so a short resolver/CDN
@@ -21195,7 +21072,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
   } catch {
     return false;
   } finally {
-    if (!streamEnded) reader?.cancel().catch(() => {});
+    if (!streamEnded) await reader?.cancel().catch(() => {});
   }
 }
 
@@ -21247,7 +21124,6 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       await response.body?.cancel().catch(() => {});
       return false;
     }
-    const receivedAt = Date.now();
     const manifest = await readPlaybackProbeText(response, deadlineAt);
     if (!manifest.includes("#EXTM3U")) return false;
     const childLines = hlsManifestMediaLines(manifest, options.startTime, 2);
@@ -21267,30 +21143,15 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     const mediaUrls = childLines
       .map((line) => manifestChildUrl(line, url))
       .filter((line, index, values) => line && values.indexOf(line) === index);
-    const owner = typeof state !== "undefined" && state.activeEpisode?.episode
-      && /^#EXT-X-ENDLIST\s*$/m.test(manifest) && !/^#EXT-X-BYTERANGE/m.test(manifest)
-      ? { show: state.activeShow, episode: state.activeEpisode.episode } : null;
-    let handoff, continuation, initPart, validated = false;
     const probes = mediaUrls.map((mediaUrl, index) => probeMediaBytes(
       mediaUrl,
       referer,
       Math.min(timeoutMs, childTimeout),
       options.cacheMode || "no-store",
       // A complete first fragment validates the same no-Range request shape
-      // used by hls.js and warms the cache for immediate frame 1. The second
-      // remains a 64 KB continuation check except for AnimeAV1 UPN, whose
-      // media policy in probeMediaBytes still verifies every full fragment.
-      {
-        cacheCompleteSegment: index === 0, allowFullSegment: true,
-        // A no-Range continuation (UPN) can be a second complete fragment.
-        // probeMediaBytes excludes partial, private and stale responses.
-        onVerified: owner ? entry => {
-          if (index === 0) handoff = { ...owner, ...entry };
-          else continuation = { ...owner, ...entry };
-        } : null,
-        encryptedSegment: /^#EXT-X-KEY:METHOD=AES-128[,\r\n]/m.test(manifest),
-        retry: options.retry, priority: options.prefetchSegment ? "high" : "auto"
-      }
+      // used by hls.js. The second remains a small continuation check except
+      // for AnimeAV1 UPN, whose media policy verifies every full fragment.
+      { cacheCompleteSegment: index < 2, retry: options.retry, priority: options.prefetchSegment ? "high" : "auto" }
     ));
     // The decoder also needs the initialization section of fragmented MP4.
     // Let the player reuse that small file while the media checks are in flight.
@@ -21301,33 +21162,12 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       const init = maps?.length === 1 && /^#EXT-X-MAP:URI="(\/api\/source\?[^"\r\n]+)"\s*$/.exec(maps[0]);
       if (init) {
         void probeMediaBytes(init[1], referer, Math.min(timeoutMs, childTimeout), "default", {
-          cacheCompleteSegment: true, maxBytes: 256 * 1024,
-          onVerified: owner ? entry => {
-            initPart = { ...owner, ...entry };
-            if (validated) offerVerifiedVodFragment(initPart);
-          } : null
+          cacheCompleteSegment: true, maxBytes: 256 * 1024
         }).catch(() => {});
       }
     }
     const results = await Promise.all(probes);
-    const valid = results.length > 0 && results.every(Boolean);
-    if (valid && handoff) {
-      validated = true;
-      offerVerifiedVodFragment(handoff);
-      if (continuation) offerVerifiedVodFragment(continuation);
-      if (initPart) offerVerifiedVodFragment(initPart);
-      const policy = response.headers.get("cache-control") || "";
-      const seconds = Number(policy.match(/(?:^|,)\s*max-age=(\d+)\b/i)?.[1]) - Number(response.headers.get("age") || 0);
-      const key = new URL(target, location.origin);
-      if (response.status === 200 && !response.redirected && !response.headers.has("content-range")
-        && key.origin === location.origin && key.pathname === "/api/source"
-        && /\bpublic\b/i.test(policy) && !/private|no-cache|no-store/i.test(policy) && seconds > 0
-        && /^#EXTM3U\s/.test(manifest) && /#EXT-X-ENDLIST\s*$/.test(manifest)
-        && !/^#EXT-X-(?:KEY|SESSION-KEY|STREAM-INF):/mi.test(manifest)) {
-        offerVerifiedVodFragment({ ...owner, key: key.href, manifest, expires: receivedAt + Math.min(seconds, 10) * 1000 });
-      }
-    }
-    return valid;
+    return results.length > 0 && results.every(Boolean);
   } catch {
     return false;
   }
@@ -21495,9 +21335,8 @@ function verifyFallbackCandidate(episode, source, options = {}) {
   return verification;
 }
 
-async function findVerifiedAdFreeFallbackSource(episode = {}, excludedMedia) {
-  const playbackSources = getEpisodePlaybackSources(episode)
-    .filter(source => !excludedMedia?.has(sourceDirectUrl(source)));
+async function findVerifiedAdFreeFallbackSource(episode = {}) {
+  const playbackSources = getEpisodePlaybackSources(episode);
   const preferredIds = [
     episode._verifiedFallbackSourceId,
     ...(Array.isArray(episode._verifiedFallbackSourceIds) ? episode._verifiedFallbackSourceIds : []),
@@ -21560,26 +21399,9 @@ function playbackSourceHealthKey(source = {}) {
   ]);
 }
 
-function playbackUrlExpiresAt(value) {
-  if (!value || !/[?&](?:url|exp|expires)=/i.test(value)) return Infinity;
-  try {
-    let url = new URL(value, location.origin);
-    if (url.origin === location.origin && url.pathname === "/api/source" && url.searchParams.has("url")) {
-      url = new URL(url.searchParams.get("url"));
-    }
-    let deadline = Infinity;
-    for (const [key, stamp] of url.searchParams) {
-      if (!/^(?:exp|expires)$/i.test(key) || !/^\d{10}(?:\d{3})?$/.test(stamp)) continue;
-      deadline = Math.min(deadline, Number(stamp) * (stamp.length === 10 ? 1000 : 1));
-    }
-    return deadline;
-  } catch { return Infinity; }
-}
-
 function hasFreshVerifiedPlaybackSource(source = {}) {
   return Boolean(
     source?.verifiedPlayable
-    && Date.now() < playbackUrlExpiresAt(source.videoUrl)
     && Date.now() - Number(source.verifiedAt || 0) < PLAYBACK_SOURCE_HEALTH_OK_TTL_MS
   );
 }
@@ -21608,11 +21430,9 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
   const deadlineAt = now + timeoutMs;
   const verification = (async () => {
     const resolved = await resolveFallbackCandidateToDirect(source, { timeoutMs });
-    const expiresAt = playbackUrlExpiresAt(resolved?.url);
     const remainingMs = Math.max(0, deadlineAt - Date.now());
     const playable = Boolean(
       resolved?.url
-      && expiresAt > Date.now()
       && remainingMs >= 150
       && await probePlayableFallback(resolved, {
         timeoutMs: remainingMs,
@@ -21627,16 +21447,15 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
         // candidate must prove consecutive media segments before selection.
         manifestOnly: false
       })
-      && expiresAt > Date.now()
     );
     playbackSourceHealthCache.set(key, {
       ok: playable,
       resolved: playable ? resolved : null,
-      expiresAt: playable
-        ? Math.min(Date.now() + PLAYBACK_SOURCE_HEALTH_OK_TTL_MS, expiresAt)
-        : Date.now() + (cacheFailures ? PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS : 0)
+      expiresAt: Date.now() + (playable
+        ? PLAYBACK_SOURCE_HEALTH_OK_TTL_MS
+        : cacheFailures ? PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS : 0)
     });
-    if (expiresAt > Date.now() && (playable || cacheFailures)) recordPlaybackFamilyHealth(source, playable);
+    if (playable || cacheFailures) recordPlaybackFamilyHealth(source, playable);
     return playable ? resolved : null;
   })().catch(() => {
     playbackSourceHealthCache.set(key, {
@@ -21728,7 +21547,6 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
     }
     const previousSelection = getSelectedEpisodeSource(episode);
     const availableSources = getEpisodePlaybackSources(episode)
-      .filter(source => !options.excludedMedia?.has(sourceDirectUrl(source)))
       .filter((source) => !episode._failedSourceIds?.has(source.id))
       .filter(isAdFreeFallbackCandidate);
     const healthySources = availableSources.filter((source) => !hasRecentlyFailedPlaybackFamily(source));
@@ -21895,7 +21713,6 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       Math.max(0, deadlineAt - Date.now())
     );
     const hasReadyBackup = () => getEpisodePlaybackSources(episode).some((source) => (
-      !options.excludedMedia?.has(sourceDirectUrl(source)) &&
       !episode._failedSourceIds?.has(source.id)
       && isAdFreeFallbackCandidate(source)
       && isFastPreferredPlaybackSource(source)
@@ -21925,7 +21742,6 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       source.id, source.videoUrl, source.externalUrl, source.streamResolver?.endpoint, source.referer
     ]);
     const collectCandidates = () => getEpisodePlaybackSources(episode)
-      .filter(source => !options.excludedMedia?.has(sourceDirectUrl(source)))
       .filter((source) => (
         !primaryResult.completed
         || failedPrimaryRefresh
@@ -21988,7 +21804,6 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
       && sources.some((source) => source.languageVersion === "spanish" && !hasRecentlyFailedPlaybackFamily(source));
     const findVerifiedSource = () => {
       const eligible = getEpisodePlaybackSources(episode).filter((source) => (
-        !options.excludedMedia?.has(sourceDirectUrl(source)) &&
         !episode._failedSourceIds?.has(source.id)
         && isAdFreeFallbackCandidate(source)
       ));
@@ -22058,15 +21873,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
         const tickMs = Math.min(250, Math.max(0, lateDiscoveryDeadline - Date.now()));
         await Promise.race([completion, wait(tickMs)]);
         verifiedBackup = await verifyAvailableCandidates();
-        if (backupComplete) {
-          // Discovery can finish while verifyAvailableCandidates() is reading
-          // another provider's fragments. Its snapshot predates that arrival.
-          if (!verifiedBackup && collectCandidates().length) {
-            if (!softFailures) deadlineAt = Math.max(deadlineAt, Date.now() + RELIABLE_PLAYBACK_PRIMARY_PROBE_MS);
-            verifiedBackup = await verifyAvailableCandidates();
-          }
-          break;
-        }
+        if (backupComplete) break;
       }
     }
 
@@ -22413,11 +22220,8 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   const shell = frame.querySelector(".vidstream-player");
   setPlayerCinema(shell, true, { silent: true });
   const iframe = frame.querySelector("#animePlayerFrame");
-  const handoff = activeRecoveryPositions.get(episode);
-  const recoverySettings = handoff?.show === skipShow ? handoff : null;
   const player = useApkPlayer
     ? createApkPlayerController(iframe, {
-        recovery: recoverySettings,
         skipSegments: () => episodeSkipSegmentsPayload(skipShow, episode),
         onBack: exitPlayerToSources,
         hasNext: () => Boolean(getEpisodeNavigationTargets().next),
@@ -22451,7 +22255,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   if (iframe && player?.isApkPlayer) iframe._zenkaiPlayerController = player;
   if (player) player._mountedPlaybackSource = selectedSource;
   // Apply the saved default volume (factory default is 10% so it's not jarring)
-  if (player && !useApkPlayer) {
+  if (player) {
     const savedVol = Number(state.uiPreferences.defaultVolume ?? 0.1);
     player.volume = Math.min(1, Math.max(0, Number.isFinite(savedVol) ? savedVol : 0.1));
   }
@@ -22494,7 +22298,6 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     });
   }
   let recoveringPlayback = false;
-  let lastPlaybackPosition = 0;
   player?.addEventListener("playing", () => {
     if (recoveringPlayback) return;
     if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) return;
@@ -22531,13 +22334,6 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     );
     if (!isAdultShow) {
       recoveringPlayback = true;
-      // A refresh can reissue the same failed progressive media under a new ID.
-      // Keep exclusions local to this automatic handoff chain, never persist them.
-      const excludedMedia = new Set(recoverySettings?.excludedMedia);
-      const failedUrl = activeSource && sourceDirectUrl(activeSource);
-      if (failedUrl) excludedMedia.add(failedUrl);
-      const recovery = { show: skipShow, excludedMedia, position: Number(player.currentTime) || lastPlaybackPosition,
-        volume: player.volume, muted: player.muted, rate: player.playbackRate, subtitles: player.subtitleVisibility };
       episode._playbackFallbackPromptActive = true;
       try { saveWatchProgress(player, episode, { force: true }); }
       catch { console.warn("[VideoPlayer] Could not save the recovery resume point"); }
@@ -22567,7 +22363,6 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
       );
 
       const verifiedFallback = await findRuntimePlaybackFallback(skipShow, episode, activeSource, {
-        excludedMedia,
         isCurrent: () => (!playbackContext || isPlaybackAttemptCurrent(playbackContext, skipShow, episode))
           && state.activeShow === skipShow
           && (state.activeEpisode?.episode === episode
@@ -22594,14 +22389,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         // A media error can fire before the original playback promise releases
         // activePlaybackRun. Force a new attempt so automatic recovery cannot
         // silently reuse that completed run and wait for a second user click.
-        // A disrupted video can lose its clock before the error arrives.
-        // Keep this handoff local to the same episode and backup attempt.
-        activeRecoveryPositions.set(episode, recovery);
-        try {
-          await playActiveShow({ allowSourceLookup: false, restart: true });
-        } finally {
-          if (activeRecoveryPositions.get(episode) === recovery) activeRecoveryPositions.delete(episode);
-        }
+        await playActiveShow({ allowSourceLookup: false, restart: true });
         return;
       }
 
@@ -22636,11 +22424,6 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   // The embedded player receives its resume point in the URL.
   if (player && !useApkPlayer && resumeAt) {
     player.addEventListener("loadedmetadata", () => {
-      if (recoverySettings) {
-        player.volume = recoverySettings.volume;
-        player.muted = recoverySettings.muted;
-        player.playbackRate = recoverySettings.rate;
-      }
       if (resumeAt < (player.duration || resumeAt + 1) - 5) player.currentTime = resumeAt;
     }, { once: true });
   }
@@ -22648,7 +22431,6 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   // pause / exit / completion so the resume point is never lost.
   player?.addEventListener("timeupdate", () => {
     if (recoveringPlayback) return;
-    if (player.currentTime > 0 && Number.isFinite(player.currentTime)) lastPlaybackPosition = player.currentTime;
     saveWatchProgress(player, episode);
     if (!useApkPlayer) captureNativeEpisodeFrame(player, episode);
   });
@@ -22682,21 +22464,20 @@ async function findRuntimePlaybackFallback(show, episode, activeSource, options 
       refreshProviderKeys: playbackRecoveryProviderKeys(episode, activeSource)
     })).catch(() => null);
     const firstCandidateReady = Promise.resolve(episode._playbackFailureFastPromise || fallbackLookup).catch(() => null);
-    const verification = { timeoutMs: 2800, excludedMedia: options.excludedMedia };
-    let verified = await prepareReliablePlaybackSource(show, episode, verification);
+    let verified = await prepareReliablePlaybackSource(show, episode, { timeoutMs: 2800 });
     if (!isCurrent()) return null;
     if (!verified && !episode.playbackFailureFallbacksComplete) {
       await Promise.race([firstCandidateReady, wait(650)]);
       if (!isCurrent()) return null;
-      verified = await prepareReliablePlaybackSource(show, episode, verification);
+      verified = await prepareReliablePlaybackSource(show, episode, { timeoutMs: 2800 });
       if (!isCurrent()) return null;
     }
     if (!verified && !episode.playbackFailureFallbacksComplete) {
       await fallbackLookup;
       if (!isCurrent()) return null;
-      verified = await findVerifiedAdFreeFallbackSource(episode, options.excludedMedia);
+      verified = await findVerifiedAdFreeFallbackSource(episode);
     }
-    return isCurrent() && verified && !options.excludedMedia?.has(sourceDirectUrl(verified)) ? verified : null;
+    return isCurrent() ? verified : null;
   };
   try {
     return await Promise.race([
@@ -22744,11 +22525,6 @@ function renderPlaybackError(frame, episode, options = {}) {
   setPlayerCinema(shell, true, { silent: true });
   frame.querySelector("[data-try-another]")?.addEventListener("click", showSourcePickerPanel);
   frame.querySelector("[data-retry-episode]")?.addEventListener("click", () => {
-    if (options.readinessFailure) {
-      backendUnavailableUntil = 0;
-      playActiveShow();
-      return;
-    }
     if (episode._failedSourceIds) episode._failedSourceIds.clear();
     for (const source of getEpisodePlaybackSources(episode)) {
       playbackSourceHealthCache.delete(playbackSourceHealthKey(source));
@@ -25089,7 +24865,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1063");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1049");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

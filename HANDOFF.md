@@ -2,58 +2,6 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1063 seek ownership during the relay cooldown wait (December 18)
-
-The v1062 scratch cooldown suite found a release-blocking defect on web and Android. A seek during the cooldown wait (from the parent or the keyboard, single or rapid) was lost: `retargetRecovery` was installed only by the direct-media recovery, so on relay sources the seek reached the errored element and `reattach` resumed at the stale target. Fix in `installRelayReconnect`: while a reconnect is pending it owns `retargetRecovery`, keeping only the latest target and leaving the cooldown, probe budget and 30 s limit unchanged. `currentPlaybackTime()` reports the pending target (`pendingRelayTarget`), so +/-10 keyboard seeks accumulate. Both are released on dispose. The scratch cases are folded into `scripts/test-mse-player-browser.mjs` (34 checks: 15 s cooldown, 10 Retry-After variants, 4 seek cases, episode change, provider switch, close). No existing assertion was removed. Web and Android pass 34/34. Asset version 1063. Gates: `.cache/v1063-gates/`.
-
-HLS full-all failure (v1062 and v1061): classified as pre-existing browser resource contention when four players run in one headless Chrome. It is not a regression and not delivery. Single-profile and two-process 30-minute HLS runs pass on both builds. Evidence: `.cache/v1062-hls/CLASSIFICATION.md`.
-
-## v1062 relay cooldown wait (December 18)
-
-Product decision: when a relay reconnect meets the relay's per-media failure cooldown (`SOURCE_FAILURE_TTL_MS`, 15 s, 502 with `Retry-After`), the player waits it out instead of reporting. `installRelayReconnect` probes `bytes=0-0`, honours `Retry-After` within a 20 s budget (at most 4 probes), then reattaches at the position. A 403/429 cooldown (60 s) is still reported at once. Two new cooldown checks in `scripts/test-mse-player-browser.mjs`. The reconnect checks now measure frames from the reload, which is stricter. Asset version 1062. Report section: "Waiting out the relay cooldown (v1062)".
-
-- Next: full local gates (`.cache/v1062-gates/`), commit, CI, promote to staging over `b82ec991`, and rerun the hosted scenarios. A hosted run whose upstream trips the cooldown still fails the bench's 124 s observation window by design.
-
-## v1061 relay reconnect (December 18)
-
-Same branch. Fixes the AnimeNeon hosted stall: a relay progressive source had no in-place retry, so one relay 502 ended playback, the page excluded the media, and ArtPlayer's own retry reloaded from time 0. `installRelayReconnect` in `player/player.js` (Android mirror identical) now reconnects the same relay once at the playback position (MSE where eligible), at most once per 30 s, with a 12 s deadline. A persistent failure is still reported to the page. Three new checks in `scripts/test-mse-player-browser.mjs` (one 502, persistent 502, 502 during an MSE resume) pass on web and Android copies. All 39 local gate steps pass on this code (`.cache/v1061-gates/`). Asset version 1061. Report section: "Relay reconnect (v1061)".
-
-- Done: `8dbc16d9` passed CI and the container check, and is on isolated staging as `b82ec991` (run 50330148442; assets match; `?v=1061`). Hosted case 1: 8 of 9 runs pass. AnimeNeon failed once: an upstream range failure at 105.5 s tripped the relay's 15 s per-target failure cooldown (`SOURCE_FAILURE_TTL_MS`), so the one reconnect got immediate 502s. The harness exits 0 on failures; judge rows from the JSON.
-- Next: decide how to handle an upstream failure that trips the relay cooldown (see report "Hosted staging (v1061)"). The 470-start matrix is not started.
-
-## v1060 MSE recovery gate fixes (December 18)
-
-Branch `codex/v1036-playback-validation`. The v1059 MSE commit `83460427` is pushed. This follow-up (asset version 1060) holds the fixes the local gates found. All 39 local gate steps pass on the final code in one sequential run: unit suites, check, lint, build-verify, mirror, layouts, backward seek 10/10, mp4-chain 10/10, extended and standard fault cases on web and Android assets, resumes, and three 30-minute runs. Commands and logs: `.cache/v1060-gates/run.sh` and `summary.txt` (local only). Report: `docs/v1059-mse-recovery.md`.
-
-- `player/mse-session.js` changes: span and fragment caches, distance-ordered eviction, paused read-ahead cap, a retry that requests only the missing suffix, and an open-ended relay head read that reads 1 MiB and cancels when the relay returns the whole file.
-- New `scripts/test-mse-player-browser.mjs` (11 Chrome checks on the built player; `--android` for the asset copy).
-- Staging: an early promotion commit `4548de34` of `83460427` sits on `cloudflare-staging/container-staging-2026-10-09`. Its run was cancelled before deploy. The branch head is now `038a3c92` (v1060). Each later promotion is a commit whose parents are the current staging head and the gated candidate, with an identical tree, pushed normally (no force-push).
-- Done: `ce9767e1` passed CI and the container check, and is deployed to isolated staging as `038a3c92` (run 50286277131; assets match; `?v=1060`).
-- Hosted retests of the v1057 failures (case 1): 5 of 7 attempts pass. The forced-seek fault failed once because `/api/animeyt/sources` never answered, then passed. AnimeNeon only failed once: a relay 502 mid-stream during native playback from 0, and the replacement made no media request for 25 s. It then passed. Details: report section "Hosted staging (v1060)"; raw rows in `.cache/v1060-hosted/`.
-- Next: find out why the AnimeNeon replacement stalls after a relay 502 (pre-existing; v1057 failed the same way). Get the hosted targeted scenarios to pass cleanly before the 470-start matrix. Production v1049 stays untouched.
-- Left uncommitted on purpose: `docs/playback-reliability-progress.md` (pre-existing edit) and `scripts/v1059-study/`.
-- A detached v1058 baseline worktree is in the session scratchpad (`v1058-base`); remove it with `git worktree remove` when done.
-
-## v1059 MSE recovery candidate (December 17)
-
-Same worktree and branch, base `765877f0`. Asset version 1059, all 30 Android mirrors in sync. Nothing committed, pushed or deployed; production stays v1049. Recommendation: **HOLD**, meaning local GO but staging verification is outstanding. Full report: `docs/v1059-mse-recovery.md`.
-
-- New `player/mp4-remux.js` and `player/mse-session.js`. A resumed (start > 0) same-origin progressive MP4 and the relay retry play through MSE with keyframe-aligned fMP4 fragments only, so no PTS-0 sample exists to present. Native fallback applies for unsupported layouts or codecs and any failure before the first append. `?mse=0` disables MSE.
-- Local Chrome: failed backward seek 10/10 (v1058: 4/10), raw first frame exactly 120. Repeated provider failure (mp4-chain) 10/10 web and 10/10 Android assets over two series (v1058: 0/10). Cold resume first frame p50 643 ms vs 465 ms native (+178 ms, head-read wait).
-- Test harness: `test-playback-recovery-browser.mjs` now paces closed ranges like open ones, so the injected fault applies to MSE reads. No assertion changed. VM sandboxes declare the new globals.
-- Next: staging only, then rerun backward-seek, mp4-chain and the start matrix against hosted archive.org; test real Android WebView/TV; run lint (ESLint not installed locally).
-
-## v1059 decoded-frame study (December 17, investigation only)
-
-Worktree `AnimeTV-v1036-playback-validation`, branch `codex/v1036-playback-validation`, HEAD `765877f0` (v1058, NO-GO). Production v1049 untouched. No runtime code changed, nothing committed, pushed or deployed.
-
-- Reproduced the v1058 raw-frame failure locally: failed backward seek 4/10 and 1/4 complete passes, with raw first frame at PTS 0 and the visible frame at 120.067 s.
-- Cause: after the relay `src` swap, Chrome starts its pipeline at 0. The demuxer has already read the first post-`moov` sample, and Chrome presents it during start preroll while its default-position seek is pending. Often the frame is already decoded before `loadedmetadata` reaches JS. The player's ordering (prime `currentTime` at readyState 0) is already correct.
-- Ruled out in the real player: deferring play to `seeked` (1/10), `preload="metadata"` (4/10), plus poster (4/10), against a 4/10 control. Also ruled out: media layout, relay latency and element reuse. The isolated probe passed 15/15 on the same file.
-- December 14 MSE study analysed: keyframe-aligned MSE ("mse-near") passed 57/57 raw, visible and pixel checks with roughly 10x fewer bytes. The 24 rejected MSE trials were codec-string errors in the probe.
-- Open decision: build an MSE recovery path with client-side progressive-to-fMP4 remux (recommended to evaluate), server-side remux, or accept the limitation. Details, tables and reproduction: `docs/v1059-decoded-frame-study.md`. Diagnostic harnesses: `scripts/v1059-study/diag-*.mjs`, `gen-layout.mjs` (untracked). Local FFmpeg: `.cache/v1052-media-tools/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v9.0.2.exe`.
-- `docs/playback-reliability-progress.md` carries a pre-existing uncommitted edit that splices one paragraph into another and looks accidental. Left untouched for review.
-
 ## Catalog backend startup v1035
 
 Production v1034 (c048a7151ff92f2500c9d93ff414b9e7ca1923d4, Worker 2bb77773-7a43-43f6-a070-5d1cf6d5ce83) served the reviewed assets. During rollout both dedicated catalog requests returned 503 and an empty first visit failed to recover. A warm visit showed 24 placeholders followed by 24 matching releases. The v1033 rollback pair is Git 2b4a1e52c2e5cfd72497c153042a1a2abc951ecd and Worker 13149ba1-2282-4246-966a-4a1948f7ad2e.
