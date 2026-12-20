@@ -2,6 +2,41 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1063 is live in production (December 20)
+
+Released on the owner's authorization. main `27aded62` (v1063 plus catalog data only) was deployed by run 50580231747, Worker `f8a5d7a6`. Both hosts serve 25× `?v=1063`, client `c3fa6835…` (matches staging). Production smokes all passed: AnimeAV1, AnimeYT, AnimeNeon, and 2 warm starts at 1.3 and 1.7 s.
+
+- Rollback: revert on main with a normal push to return to v1049, then check `?v=1049` and client `0450a7ae…`.
+- Next: monitor replacement and playback-error rates, relay 502s and cold starts. Do not start v1064 without approval.
+- Release docs are committed on the branch only (not main), to avoid a docs-only production redeploy.
+
+## v1063: GO, awaiting deployment authorization (December 20)
+
+The owner accepted the cache-disabled P95 miss (2.146 s) as minor. v1063 (`b1f3fc2d`, staging `983c2e79`) is the release candidate.
+
+- Next: deploy only on the owner's explicit authorization, using the rollout and rollback steps in `docs/v1063-release-assessment.md`.
+- Before deploying, take a fresh production snapshot, because catalog publishes redeploy production.
+- Production stays on v1049 until then.
+
+## v1063 release matrix: conditional GO, awaiting owner (December 20)
+
+The owner chose option 1: forced-seek recovery is best-effort, and the matrix was run. Runtime was not modified. Staging v1063 matrix (`.cache/v1063-matrix/`): 470/470 starts and 940/940 seeks passed, with 0 page errors, 0 cooldowns and 0 duplicate transfers.
+
+- Normal warm: median 1.009 s, P95 1.518 s.
+- Cache-disabled warm: median 1.177 s, P95 **2.146 s**, which misses the 2.000 s gate by 0.146 s.
+- Cold: median 3.968 s, P95 5.624 s, max 14.9 s.
+- Cold proof was in-band (controller `runningBefore: false`) because there is no Cloudflare token here. 2 not-cold attempts were kept and not counted.
+- A pre-matrix smoke run (`smoke.jsonl`) timed out on a waking container. It is recorded and was not investigated.
+
+Recommendation in `docs/v1063-release-assessment.md`: conditional GO. Release needs the owner to accept the latency miss and to separately authorize deployment.
+
+- Next: wait for the owner. Do not deploy, create v1064 or start optimization work without approval. Production stays on v1049.
+- Still uncommitted: the assessment doc, this file and the matrix data (`.cache` is local). Never commit `docs/playback-reliability-progress.md` or `scripts/v1059-study/`.
+
+## v1063 release assessment: NO-GO pending a policy decision (December 19)
+
+Committed `b1f3fc2d`. CI and the container check passed. Staging is `983c2e79` (Worker `e61b32e8`). Production is untouched on v1049. Hosted AnimeYT forced seek fault: 5/13 passed. Failures track relay first-response time (passes 1.3-2.3 s; misses 3.6 s or more, against the fixed 8 s direct->relay deadline), and 3 runs failed at startup on relay 502s or no response. All other hosted scenarios 7/7. The 470-start matrix was NOT run (owner: stop if the retest fails). The rollback to v1049 was rehearsed on staging. Full report: `docs/v1063-release-assessment.md`. Owner decisions: no v1064, no deadline change and no new optimization without approval.
+
 ## v1063 seek ownership during the relay cooldown wait (December 18)
 
 The v1062 scratch cooldown suite found a release-blocking defect on web and Android. A seek during the cooldown wait (from the parent or the keyboard, single or rapid) was lost: `retargetRecovery` was installed only by the direct-media recovery, so on relay sources the seek reached the errored element and `reattach` resumed at the stale target. Fix in `installRelayReconnect`: while a reconnect is pending it owns `retargetRecovery`, keeping only the latest target and leaving the cooldown, probe budget and 30 s limit unchanged. `currentPlaybackTime()` reports the pending target (`pendingRelayTarget`), so +/-10 keyboard seeks accumulate. Both are released on dispose. The scratch cases are folded into `scripts/test-mse-player-browser.mjs` (34 checks: 15 s cooldown, 10 Retry-After variants, 4 seek cases, episode change, provider switch, close). No existing assertion was removed. Web and Android pass 34/34. Asset version 1063. Gates: `.cache/v1063-gates/`.
