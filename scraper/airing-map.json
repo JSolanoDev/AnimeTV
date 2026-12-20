@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T18:45:43.195Z",
+  "generatedAt": "2026-12-20T12:03:06.237Z",
   "count": 6693,
   "entries": {
     "animeav1-one-piece": {
@@ -6524,7 +6524,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -6794,9 +6794,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ],
@@ -7129,6 +7129,17 @@
           "seasonYear": 2025,
           "startedAt": 1758240000000,
           "order": 2
+        },
+        {
+          "anilistId": 204429,
+          "title": "Chainsaw Man: Shikaku-hen",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1798761600000,
+          "order": 3
         }
       ]
     },
@@ -8797,9 +8808,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 3
         }
       ],
@@ -9422,9 +9433,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 2
         }
       ]
@@ -12584,7 +12595,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -13263,9 +13274,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 3
         }
       ]
@@ -21387,9 +21398,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 2
         }
       ]
@@ -25894,6 +25905,17 @@
           "seasonYear": 2025,
           "startedAt": 1758240000000,
           "order": 2
+        },
+        {
+          "anilistId": 204429,
+          "title": "Chainsaw Man: Shikaku-hen",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1798761600000,
+          "order": 3
         }
       ]
     },
@@ -26909,9 +26931,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -28874,7 +28896,7 @@
           "title": "Black Clover 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790985600000,
@@ -31291,9 +31313,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797688800000,
-      "nextAiringEpisodeNumber": 12,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": 1798293600000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 97940,
@@ -31311,15 +31333,15 @@
           "title": "Black Clover 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790985600000,
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-12T15:13:17.653Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-19T18:27:31.788Z"
     },
     "anilist-127720": {
       "anilistId": 127720,
@@ -35936,7 +35958,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -35980,7 +36002,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -36025,7 +36047,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -36033,8 +36055,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-12T17:27:03.115Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-19T18:38:05.540Z"
     },
     "anilist-138565": {
       "anilistId": 138565,
@@ -36584,9 +36606,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -36650,9 +36672,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -36716,9 +36738,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -36782,9 +36804,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ],
@@ -38204,8 +38226,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797751800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798356600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 170942,
@@ -38230,8 +38252,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-13T09:36:13.049Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-20T09:54:25.975Z"
     },
     "anilist-9656": {
       "anilistId": 9656,
@@ -40221,9 +40243,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 2
         }
       ]
@@ -40231,8 +40253,8 @@
     "anilist-201388": {
       "anilistId": 201388,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "UNDEFINED",
-      "seasonYear": null,
+      "season": "SUMMER",
+      "seasonYear": 2027,
       "anilistEpisodeCount": 12,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -40254,9 +40276,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 2
         }
       ]
@@ -43554,8 +43576,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797753600000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798358400000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 158898,
@@ -43591,8 +43613,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-13T09:36:31.757Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-20T09:56:55.954Z"
     },
     "anilist-169228": {
       "anilistId": 169228,
@@ -43956,8 +43978,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797755400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798360200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 18689,
@@ -44015,8 +44037,8 @@
           "order": 5
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-13T09:37:21.291Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-20T09:57:54.117Z"
     },
     "anilist-190704": {
       "anilistId": 190704,
@@ -55128,12 +55150,23 @@
           "anilistId": 191788,
           "title": "Aoashi 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
           "order": 2
+        },
+        {
+          "anilistId": 221350,
+          "title": "Aoashi 2nd Season Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ]
     },
@@ -61111,7 +61144,7 @@
           "title": "Black Clover 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790985600000,
@@ -101954,39 +101987,6 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
-    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -118314,7 +118314,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -118435,9 +118435,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -151230,21 +151230,32 @@
           "anilistId": 191788,
           "title": "Aoashi 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
           "order": 2
+        },
+        {
+          "anilistId": 221350,
+          "title": "Aoashi 2nd Season Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ]
     },
     "anilist-191788": {
       "anilistId": 191788,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": 24,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1797753600000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
@@ -151263,12 +151274,23 @@
           "anilistId": 191788,
           "title": "Aoashi 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
           "order": 2
+        },
+        {
+          "anilistId": 221350,
+          "title": "Aoashi 2nd Season Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -172318,7 +172340,7 @@
     },
     "animeav1-kashita-maryoku-wa-revo-barai-de-kyousei-choushuu": {
       "anilistId": 202250,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -172363,7 +172385,7 @@
           "anilistId": 209872,
           "title": "Ranma 1/2 (2024) 3rd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -172371,12 +172393,12 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-12T17:27:03.115Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-19T18:38:05.540Z"
     },
     "animeav1-magicalexplorer": {
       "anilistId": 169581,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -172388,7 +172410,7 @@
     },
     "animeav1-vertex-force": {
       "anilistId": 209562,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -172403,9 +172425,9 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797688800000,
-      "nextAiringEpisodeNumber": 12,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": 1798293600000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 97940,
@@ -172423,15 +172445,15 @@
           "title": "Black Clover 2nd Season",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1790985600000,
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-12T15:13:17.653Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-19T18:27:31.788Z"
     },
     "animeav1-marronnier-oukoku-no-shichinin-no-kishi": {
       "anilistId": 212799,
@@ -172442,8 +172464,8 @@
       "nextAiringAt": 1798277100000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-05T15:30:22.845Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-19T18:37:42.212Z"
     },
     "animeav1-zombie-sagashitemasu": {
       "anilistId": 199007,
@@ -172451,15 +172473,15 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797690600000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798295400000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-12T15:14:23.218Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-19T18:28:23.175Z"
     },
     "animeav1-romelia-senki": {
       "anilistId": 180894,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -172470,7 +172492,7 @@
           "anilistId": 180894,
           "title": "Romelia Senki: Maou wo Taoshita nochi mo Jinrui Yabasou dakara Guntai Soshiki Shita",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -172494,10 +172516,10 @@
     },
     "animeav1-tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu": {
       "anilistId": 187402,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 13,
       "nextAiringAt": 1797685200000,
       "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
@@ -172510,11 +172532,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797694200000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798299000000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-12T18:58:47.099Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-19T19:55:03.902Z"
     },
     "anilist-21": {
       "anilistId": 21,
@@ -182281,6 +182303,17 @@
           "seasonYear": 2025,
           "startedAt": 1758240000000,
           "order": 2
+        },
+        {
+          "anilistId": 204429,
+          "title": "Chainsaw Man: Shikaku-hen",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1798761600000,
+          "order": 3
         }
       ]
     },
@@ -182314,6 +182347,17 @@
           "seasonYear": 2025,
           "startedAt": 1758240000000,
           "order": 2
+        },
+        {
+          "anilistId": 204429,
+          "title": "Chainsaw Man: Shikaku-hen",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1798761600000,
+          "order": 3
         }
       ]
     },
@@ -183111,9 +183155,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 3
         }
       ]
@@ -183155,9 +183199,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 3
         }
       ],
@@ -183166,8 +183210,8 @@
     "anilist-198966": {
       "anilistId": 198966,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "",
-      "seasonYear": null,
+      "season": "SUMMER",
+      "seasonYear": 2027,
       "anilistEpisodeCount": null,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -183200,9 +183244,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
           "order": 3
         }
       ]
@@ -183365,9 +183409,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 2
         }
       ]
@@ -183375,8 +183419,8 @@
     "anilist-199793": {
       "anilistId": 199793,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "",
-      "seasonYear": null,
+      "season": "FALL",
+      "seasonYear": 2027,
       "anilistEpisodeCount": null,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -183398,9 +183442,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 2
         }
       ]
@@ -238448,10 +238492,10 @@
     },
     "animeav1-ao-ashi-season-2": {
       "anilistId": 191788,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": 24,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1797753600000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
@@ -238470,12 +238514,23 @@
           "anilistId": 191788,
           "title": "Aoashi 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
-          "episodes": null,
+          "status": "FINISHED",
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791072000000,
           "order": 2
+        },
+        {
+          "anilistId": 221350,
+          "title": "Aoashi 2nd Season Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": 12,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -238487,8 +238542,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
-      "nextAiringAt": 1797751800000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798356600000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 170942,
@@ -238513,8 +238568,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-13T09:36:13.049Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-20T09:54:25.975Z"
     },
     "animeav1-dark-summoner-to-dekiteiru": {
       "anilistId": 208025,
@@ -242066,8 +242121,8 @@
       "nextAiringAt": 1798296300000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-12T17:27:29.535Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-19T18:40:35.256Z"
     },
     "animeav1-diamond-no-ace-act-ii-second-season-part-2": {
       "anilistId": 213658,
@@ -242075,8 +242130,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797755400000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798360200000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 18689,
@@ -242134,8 +242189,8 @@
           "order": 5
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-13T09:37:21.291Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-20T09:57:54.117Z"
     },
     "animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2": {
       "anilistId": 213657,
@@ -242143,8 +242198,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1797753600000,
-      "nextAiringEpisodeNumber": 11,
+      "nextAiringAt": 1798358400000,
+      "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
         {
           "anilistId": 158898,
@@ -242180,8 +242235,8 @@
           "order": 3
         }
       ],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-13T09:36:31.757Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-20T09:56:55.954Z"
     },
     "anilist-166062": {
       "anilistId": 166062,
@@ -242630,7 +242685,7 @@
     },
     "anilist-180894": {
       "anilistId": 180894,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -242641,7 +242696,7 @@
           "anilistId": 180894,
           "title": "Romelia Senki: Maou wo Taoshita nochi mo Jinrui Yabasou dakara Guntai Soshiki Shita",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -242676,7 +242731,7 @@
           "anilistId": 180894,
           "title": "Romelia Senki: Maou wo Taoshita nochi mo Jinrui Yabasou dakara Guntai Soshiki Shita",
           "format": "ONA",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -242778,8 +242833,8 @@
     "anilist-219714": {
       "anilistId": 219714,
       "airingStatus": "NOT_YET_RELEASED",
-      "season": "",
-      "seasonYear": null,
+      "season": "FALL",
+      "seasonYear": 2027,
       "anilistEpisodeCount": null,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
@@ -242834,9 +242889,9 @@
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
+          "season": "FALL",
+          "seasonYear": 2027,
+          "startedAt": 1822348800000,
           "order": 5
         }
       ]
@@ -243597,6 +243652,50 @@
           "seasonYear": 2027,
           "startedAt": 1799539200000,
           "order": 18
+        }
+      ]
+    },
+    "anilist-221292": {
+      "anilistId": 221292,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "SPRING",
+      "seasonYear": 2027,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 177474,
+          "title": "Tougen Anki",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752192000000,
+          "order": 1
+        },
+        {
+          "anilistId": 204650,
+          "title": "Tougen Anki: Nikko・Kegon no Taki-hen",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1790899200000,
+          "order": 2
+        },
+        {
+          "anilistId": 221292,
+          "title": "Tougen Anki: Nikko・Kegon no Taki-hen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 3
         }
       ]
     },
@@ -244395,7 +244494,7 @@
       "anilistBanner": ""
     },
     "anilist-215855": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b215855-z86bqRqVcr13.png",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx215855-7eNLZc0JZZZb.jpg",
       "anilistBanner": ""
     },
     "anilist-215856": {
@@ -249838,6 +249937,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx177098-PD8wTppylqog.png",
       "anilistBanner": ""
     },
+    "anilist-221348": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221348-YRNXw64pcL4o.jpg",
+      "anilistBanner": ""
+    },
     "anilist-154967": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154967-W9cIm0qlz6fj.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/154967-uUEtnP9NOTGu.jpg"
@@ -250116,7 +250219,7 @@
     },
     "anilist-101687": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx101687-DhdYV3mriAio.jpg",
-      "anilistBanner": ""
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/101687-mkbg1mTTpTyh.jpg"
     },
     "anilist-101503": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx101503-AfECTeI73xTp.jpg",
@@ -265742,6 +265845,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx143393-wv4bYZf1PBIH.png",
       "anilistBanner": ""
     },
+    "anilist-221343": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221343-BEBMZUOx6sDc.jpg",
+      "anilistBanner": ""
+    },
     "anilist-1691": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1691-dMen71ICnKJ9.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1691-AhcMS3Rwjs1D.jpg"
@@ -266810,10 +266917,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -267062,6 +267165,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -267153,18 +267272,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -276027,7 +276134,7 @@
       "anilistBanner": ""
     },
     "anilist-6351": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/6351.jpg",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx6351-ibYQgxygTxJg.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/6351-R7cIGGQDNUvR.jpg"
     },
     "anilist-149957": {
@@ -277086,6 +277193,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx156631-4Qsjbjpx8kE7.jpg",
       "anilistBanner": ""
     },
+    "anilist-221350": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221350-hmQWMqWWKQdH.jpg",
+      "anilistBanner": ""
+    },
     "anilist-121458": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx121458-7g7ib6faj3AL.png",
       "anilistBanner": ""
@@ -277214,10 +277325,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx202228-vLg6EzdyYeW5.jpg",
       "anilistBanner": ""
     },
-    "anilist-221292": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221292-wWLi2MUTD980.jpg",
-      "anilistBanner": ""
-    },
     "anilist-206401": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx206401-8cAebkI0i8BA.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/206401-sKPZQks8FxNL.jpg"
@@ -277233,6 +277340,10 @@
     "anilist-209562": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx209562-kQQbTKDuql9p.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/209562-dvyIvOOVgDNp.jpg"
+    },
+    "anilist-221328": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx221328-9yJh8NTdbuM3.png",
+      "anilistBanner": ""
     },
     "anilist-212799": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx212799-n7WDdic7IL1z.png",
@@ -277308,6 +277419,10 @@
     },
     "anilist-142553": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx142553-wKpAM5Y7lPjv.png",
+      "anilistBanner": ""
+    },
+    "anilist-221347": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221347-wNJe2uFxCCoq.jpg",
       "anilistBanner": ""
     },
     "anilist-154298": {
