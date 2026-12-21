@@ -2,7 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1066 artwork-integrity fix (December 21, on staging, awaiting production approval)
+## v1067 HTTP-cache artwork repair (December 21, on staging, awaiting production approval)
+
+v1066 is in production (worker b3701d7d). In the owner's Chrome it evicted the cut-off Cache Storage entry, but the refetch was answered by Chrome's HTTP cache. That cache held the same cut-off 68 KB file from 04:33: `/api/image` is immutable for a year, and the transcode was chunked with no Content-Length. A forced reload fetch returns the whole 209 KB file.
+
+Fix (`8cb51410`): an incomplete artwork download is retried once with `cache: "reload"`. Unit tests are in `scripts/test-service-worker-artwork.mjs`. Also reproduced in real Chrome with the real worker (`.cache/v1067-gates/httpcache-check.mjs`): v1066 stays broken, v1067 repairs it on the first controlled load.
+
+After deploying, re-check the owner's Chrome on `/anime/dark-summoner-to-dekiteiru` (read-only via Claude in Chrome).
+
+## v1066 artwork-integrity fix (December 21, IN PRODUCTION)
 
 v1065 is in production (worker e6fccd7c). The owner's Chrome still showed a blank Dark Summoner background. Inspected via Claude in Chrome: its `zenkaitv-images-v1` entry was a 68 KB WebP whose RIFF header declares a larger file. The transcode was cut off during the v1064 container restart. The SW stored it because it checked only status and type, and serves it before the network. "Clear cached images" does not clear Cache Storage.
 
