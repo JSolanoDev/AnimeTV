@@ -34,7 +34,7 @@ function worker({ stored = new Map(), network = () => imageResponse(webp(4096)) 
   const context = vm.createContext({
     self: { location: new URL(`${ORIGIN}/service-worker.js`), addEventListener: (type, fn) => { listeners[type] = fn; }, skipWaiting() {}, clients: { claim() {} } },
     caches: { open: async () => cache, keys: async () => [], match: async () => undefined, delete: async () => true },
-    fetch: async (request) => { fetches.push(request.url || request); return network(request); },
+    fetch: async (request, init = {}) => { fetches.push({ url: request.url || request, cache: init.cache || request.cache || "default" }); return network(request, init); },
     Response, Request, Headers, URL, URLSearchParams, Promise, Uint8Array, DataView, String, Number, Math, console
   });
   vm.runInContext(source, context, { filename: "service-worker.js" });
@@ -72,7 +72,7 @@ test("a truncated transcode from an older worker is evicted and refetched, not s
   const sw = worker({ stored, network: () => imageResponse(webp(4096)) });
   const response = await sw.request(HERO);
   assert.equal((await response.arrayBuffer()).byteLength, 4096);
-  assert.deepEqual(sw.fetches, [HERO]);
+  assert.deepEqual(sw.fetches.map((entry) => entry.url), [HERO]);
   assert.equal((await stored.get(HERO).clone().arrayBuffer()).byteLength, 4096, "the whole file replaces the cut-off one");
 });
 
@@ -82,7 +82,24 @@ test("a cut-off network transcode is shown once but never stored", async () => {
   assert.equal(response.status, 200);
   assert.equal(sw.stored.has(HERO), false);
   await sw.request(HERO);
-  assert.equal(sw.fetches.length, 2, "the next visit asks the network again");
+  assert.equal(sw.fetches.filter((entry) => entry.cache === "default").length, 2, "the next visit asks the network again");
+});
+
+test("a cut-off file held by the HTTP cache is bypassed once with a reload fetch", async () => {
+  // The reported case: Chrome's disk cache kept the immutable, cut-off 04:33 copy.
+  const sw = worker({ network: (request, init) => imageResponse(init.cache === "reload" ? webp(4096) : webp(2048, 4096)) });
+  const response = await sw.request(HERO);
+  assert.equal((await response.arrayBuffer()).byteLength, 4096);
+  assert.deepEqual(sw.fetches.map((entry) => entry.cache), ["default", "reload"]);
+  assert.equal((await sw.stored.get(HERO).clone().arrayBuffer()).byteLength, 4096);
+  await sw.request(HERO);
+  assert.equal(sw.fetches.length, 2, "the repaired file is then served from Cache Storage");
+});
+
+test("a whole network transcode is not fetched twice", async () => {
+  const sw = worker({ network: () => imageResponse(webp(4096)) });
+  await sw.request(HERO);
+  assert.deepEqual(sw.fetches.map((entry) => entry.cache), ["default"]);
 });
 
 test("a complete cached transcode is still served without touching the network", async () => {

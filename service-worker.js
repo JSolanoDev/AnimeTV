@@ -1,4 +1,4 @@
-const CACHE_NAME = "zenkaitv-v1066";
+const CACHE_NAME = "zenkaitv-v1067";
 const ADULT_CATALOG_CACHE = "zenkaitv-adult-catalog-v1";
 // Remote artwork lives in its OWN cache that survives version bumps. It used
 // to share CACHE_NAME, so every deploy wiped every poster and the app
@@ -141,6 +141,17 @@ async function artworkResponseIsComplete(response) {
   }
 }
 
+// The HTTP cache can hold the same cut-off file: /api/image is immutable for a
+// year, so a plain refetch would be answered from it. One incomplete artwork
+// download is therefore retried with cache: "reload", which skips the browser's
+// HTTP cache and replaces its entry with the whole file.
+function fetchCompleteArtwork(request) {
+  return fetch(request).then(async (response) => {
+    if (!isArtworkResponse(response) || await artworkResponseIsComplete(response)) return response;
+    return fetch(request.url, { cache: "reload", credentials: "same-origin" }).catch(() => response);
+  });
+}
+
 // Storage is optional: neither quota errors nor unsupported cache responses
 // may replace a successful download or cause a second network request.
 function storeResponse(event, cachePromise, request, response, trim = false) {
@@ -228,7 +239,7 @@ self.addEventListener("fetch", (event) => {
             return complete;
           })
           : Promise.resolve(false);
-        return usable.then((complete) => complete ? cached : fetch(event.request).then((response) => {
+        return usable.then((complete) => complete ? cached : fetchCompleteArtwork(event.request).then((response) => {
           if (isArtworkResponse(response)) storeResponse(event, cache, event.request, response, true);
           return response;
         }).catch(() => new Response("", { status: 503 })));
