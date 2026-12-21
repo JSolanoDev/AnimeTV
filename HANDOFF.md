@@ -2,7 +2,37 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1066 artwork-integrity fix (December 21, on staging, awaiting production approval)
+## v1068 player upgrade: Cast controller + timeline preview (December 21, STAGING CANDIDATE, not in production)
+
+Production stays on v1067 until the owner authorizes v1068.
+
+- **Duplicate TV:** Chrome's built-in "remote playback" route listed the TV a second time. It is disabled on the video element when the Cast SDK is present (`disableRemotePlayback`), so Chrome is unaffected elsewhere. Safari has no Cast SDK path, so native AirPlay is untouched.
+- **Cast controller:**
+  - An expanded card and a mini bar, with TV progress and duration, play/pause, ±10 s, a seek bar, mute and volume, text and audio tracks (when the receiver reports them), and Stop/Disconnect.
+  - While casting, the local progress, time, volume and play overlay are hidden.
+- **Episode flow:**
+  - Next-episode autoplay survives the iframe swap through a sessionStorage handoff (120 s TTL). The new frame keeps its local copy muted and paused.
+  - On disconnect the local player continues from the TV position, paused.
+- **Failure handling:**
+  - A receiver ERROR reloads at the TV position, at most twice per 5 minutes, then shows an explanation.
+  - Per-receiver codec memory in localStorage, 30 days: AV1, HEVC or VP9 is skipped only after 2 failures with no success. H.264 is never learned.
+- **Timeline preview:** a 16:9 purple card with a timestamp, shown for mouse, touch, keyboard and TV-remote seeks. It uses metadata only: `?thumbnails=<vtt>` or `?sprite=` params. With no metadata it shows the timestamp alone and makes no request. No video seeks, no downloads, no server work.
+- **Tests:**
+  - `scripts/test-player-timeline.mjs` (in `npm test`) found and fixed an empty param that resolved to the page URL.
+  - `scripts/browser-check-player-cast.mjs` plus `scripts/fixtures/fake-cast-sender.js` give 36/36 browser checks with a modelled receiver.
+  - All gates, lint and the MSE/recovery browser suites pass.
+- **A/B against v1067 (local, 5 runs):** startup median 308 → 315 ms, seek error ≤ 0.009 → 0.000 s, media bytes identical, heap 4.4 → 4.5 MB. Gzip cost: player.js +11.7 KB, player.css +1.4 KB.
+- **Not verified:** a physical Chromecast (real codec behaviour, track lists, session persistence across the frame swap on real hardware), the Android TV app, and Safari AirPlay. The owner has a TV checklist.
+
+## v1067 HTTP-cache artwork repair (December 21, IN PRODUCTION, confirmed in owner's Chrome)
+
+v1066 is in production (worker b3701d7d). In the owner's Chrome it evicted the cut-off Cache Storage entry, but the refetch was answered by Chrome's HTTP cache. That cache held the same cut-off 68 KB file from 04:33: `/api/image` is immutable for a year, and the transcode was chunked with no Content-Length. A forced reload fetch returns the whole 209 KB file.
+
+Fix (`8cb51410`): an incomplete artwork download is retried once with `cache: "reload"`. Unit tests are in `scripts/test-service-worker-artwork.mjs`. Also reproduced in real Chrome with the real worker (`.cache/v1067-gates/httpcache-check.mjs`): v1066 stays broken, v1067 repairs it on the first controlled load.
+
+Deployed: main `ccc43389`. In the owner's Chrome, read-only: v1067 loaded, the Dark Summoner background decodes at 2560x1440, the saved copy is the whole 209750 B, and the home hero and detail page both show art. Next: the player upgrade (now v1068, above), then the selective artwork repair.
+
+## v1066 artwork-integrity fix (December 21, IN PRODUCTION)
 
 v1065 is in production (worker e6fccd7c). The owner's Chrome still showed a blank Dark Summoner background. Inspected via Claude in Chrome: its `zenkaitv-images-v1` entry was a 68 KB WebP whose RIFF header declares a larger file. The transcode was cut off during the v1064 container restart. The SW stored it because it checked only status and type, and serves it before the network. "Clear cached images" does not clear Cache Storage.
 
