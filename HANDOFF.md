@@ -2,7 +2,9 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1064 image-loading candidate (December 21, in progress)
+## v1064 image-loading candidate (December 21, on staging, awaiting approval)
+
+Status: the tested tree `82748b06` (code `90cf3c98` plus main data up to `1bed31bf`) is on staging as `2d04cb64`. Production remains on v1063. Later branch commits touch only docs and the benchmark script. Results are in `docs/v1064-image-assessment.md`. Under identical paired conditions, hero time fell 22-48% and cache-off image bytes fell 18-25% on the home page, 15-24% on the detail page and 30-69% on Back. There were 0 flickers, 0 blank thumbnails and 0 errors. AnimeNeon returns intermittent upstream 502s on both versions; that is not a regression. Rollout needs the owner's authorization: fast-forward main.
 
 Scope: background and thumbnail loading only. No change to the playback engine, provider protections, safety exclusions or the gateway. Benchmark: `scripts/benchmark-images.mjs` (desktop 1920x1080, mobile 393x852 @3x, TV 960x540 @2x; normal and disabled cache; fresh browser per sample). Data in `.cache/img-bench/`.
 

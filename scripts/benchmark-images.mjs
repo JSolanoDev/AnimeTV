@@ -7,7 +7,9 @@ import fs from "node:fs";
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
   ? "file:///" + process.env.PLAYWRIGHT_MODULE.replace(/^\/+/, "") : "playwright");
-const origin = process.env.IMG_ORIGIN || "https://zenkaitv.com";
+// IMG_ORIGINS=a,b interleaves origins per sample so both see the same catalog moment.
+const origins = (process.env.IMG_ORIGINS || process.env.IMG_ORIGIN || "https://zenkaitv.com").split(",");
+let origin = origins[0];
 const out = process.argv[2];
 if (!out) throw new Error("Supply an output JSONL file");
 const runs = Number(process.env.IMG_RUNS || 3);
@@ -164,6 +166,7 @@ async function blankDuringScroll(page) {
 async function detailRoundTrip(page, tr) {
   const link = await page.$('a[href*="#anime/"], a[href*="/anime/"]');
   if (!link) return { error: "no card link" };
+  const href = await link.getAttribute("href");
   await page.evaluate(() => window.scrollTo(0, 0));
   tr.t0.phase = "detail";
   const t = Date.now();
@@ -179,12 +182,13 @@ async function detailRoundTrip(page, tr) {
     await sleep(50);
   }
   await sleep(3000);
-  return { detailOpenedMs: Date.now() - t, backVisibleMs };
+  return { detailOpenedMs: Date.now() - t, backVisibleMs, href };
 }
 
 // A fresh browser per sample: contexts in one browser process can share cached
 // image bytes, which made "first visit" samples look already cached.
-for (let run = 0; run < runs; run++) for (const profile of profiles) for (const mode of modes) {
+for (let run = 0; run < runs; run++) for (const profile of profiles) for (const mode of modes) for (const sampleOrigin of origins) {
+  origin = sampleOrigin;
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const ctx = await browser.newContext({ ...PROFILES[profile], ...(mode === "disabled" ? { serviceWorkers: "block" } : {}) });
