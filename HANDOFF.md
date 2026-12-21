@@ -2,7 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1065 background fix (December 21, on staging, awaiting production approval)
+## v1066 artwork-integrity fix (December 21, on staging, awaiting production approval)
+
+v1065 is in production (worker e6fccd7c). The owner's Chrome still showed a blank Dark Summoner background. Inspected via Claude in Chrome: its `zenkaitv-images-v1` entry was a 68 KB WebP whose RIFF header declares a larger file. The transcode was cut off during the v1064 container restart. The SW stored it because it checked only status and type, and serves it before the network. "Clear cached images" does not clear Cache Storage.
+
+Fix (`537e1c06`): the SW stores artwork only when the bytes are whole (Content-Length, RIFF size, JPEG FFD9, PNG IEND, GIF 3B). Cached `/api/image` entries are checked before use, and cut-off ones are evicted and refetched. The image cache is not renamed, so good art is kept. Test: `scripts/test-service-worker-artwork.mjs` (in `test:metadata`); it fails on the v1065 worker.
+
+Evidence: a planted cut-off copy reproduces the blank page on production v1065 and is self-healed on local and staging v1066. All gates and lint pass. Staging AnimeAV1 playback PASS.
+
+## v1065 background fix (December 21, IN PRODUCTION)
 
 Owner report: the first carousel slide and the anime page showed blank backgrounds (Dark Summoner to Dekiteiru) after v1064.
 
