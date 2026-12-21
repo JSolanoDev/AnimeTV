@@ -1106,6 +1106,7 @@ function indicatorHydrationHarness() {
     _carouselIndicatorHydrationGeneration: 0,
     state: { route: "home" },
     carouselIndicatorArtwork: (show) => show.art,
+    carouselIndicatorDeliveredUrl: (url) => url,
     isAdultCatalogShow: (show) => Boolean(show.adult),
     preloadArtworkImage: (url, width, quality, priority) => {
       calls.push({ url, width, quality, priority });
@@ -1515,8 +1516,9 @@ test("manual carousel selection warms only the intended final-art preview and he
   const indicators = section("function carouselIndicatorArtwork(", "function simpleCarouselText(");
   assert.match(render, /const hiResArt = carouselResolvedBackdropArtwork\(show\);/);
   assert.match(indicators, /return getCardPosterCandidates\(show\)\[0\] \|\| carouselArtworkOrPoster\(show\);/);
-  assert.match(indicators, /imageDeliveryUrl\(carouselIndicatorArtwork\(show\), 180, 72\)/);
-  assert.match(indicators, /preloadArtworkImage\(url, 180, 72, false\)/);
+  assert.match(indicators, /const delivered = imageDeliveryUrl\(art, 180, 72\);/);
+  assert.match(indicators, /: carouselIndicatorDeliveredUrl\(art\);/);
+  assert.match(indicators, /preloadArtworkImage\(url, 180, 72, false, carouselIndicatorDeliveredUrl\(url\)\)/);
   assert.match(indicators, /pointerenter[\s\S]*?focus[\s\S]*?pointerdown/);
   assert.match(indicators, /warmCarouselIndicatorTarget\(targetShow, true\);[\s\S]*?state\.carouselIndex/);
   assert.match(indicators, /const art = carouselResolvedBackdropArtwork\(show\);[\s\S]*?preloadArtworkImage\(art, CAROUSEL_BLUR_WIDTH, CAROUSEL_BLUR_QUALITY, true\);[\s\S]*?preloadCinematicBackdrop\(art, true\);/);
@@ -1635,4 +1637,43 @@ test("hero memo rejects old thumbnail inputs without disturbing valid originals"
   value = JSON.stringify(memo);
   assert.equal(c.readHeroMemo(), null);
   assert.equal(clears, 1);
+});
+
+test("strip thumbnails are device-sized and the preload requests the same URL as the <img>", () => {
+  const helper = section("function carouselIndicatorDeliveredUrl(", "function carouselIndicatorImageUrl(");
+  const urlFor = (dpr, rem = 16) => {
+    const c = vm.createContext({
+      window: { devicePixelRatio: dpr },
+      document: { documentElement: {} },
+      getComputedStyle: () => ({ fontSize: rem + "px" }),
+      imageDeliveryUrl: (url) => url.replace("/t/p/original/", "/t/p/w342/")
+    });
+    vm.runInContext(helper, c);
+    return c.carouselIndicatorDeliveredUrl("https://image.tmdb.org/t/p/original/neutral.jpg");
+  };
+  assert.equal(urlFor(1), "https://image.tmdb.org/t/p/w185/neutral.jpg", "1x desktop: 116px strip fits w185");
+  assert.equal(urlFor(2), "https://image.tmdb.org/t/p/w342/neutral.jpg", "2x TV keeps w342");
+  assert.equal(urlFor(3), "https://image.tmdb.org/t/p/w342/neutral.jpg", "3x mobile keeps w342");
+  assert.equal(urlFor(1, 26), "https://image.tmdb.org/t/p/w342/neutral.jpg", "a larger rem that needs more than 185px keeps w342");
+  const c = vm.createContext({ window: { devicePixelRatio: 1 }, document: { documentElement: {} },
+    getComputedStyle: () => ({ fontSize: "16px" }), imageDeliveryUrl: (url) => "https://cdn.myanimelist.net/x.jpg" });
+  vm.runInContext(helper, c);
+  assert.equal(c.carouselIndicatorDeliveredUrl("x"), "https://cdn.myanimelist.net/x.jpg", "non-TMDB artwork is untouched");
+  const indicators = section("function carouselIndicatorImageUrl(", "function simpleCarouselText(");
+  assert.match(indicators, /preloadArtworkImage\(url, 180, 72, false, carouselIndicatorDeliveredUrl\(url\)\)/);
+  assert.match(indicators, /: carouselIndicatorDeliveredUrl\(art\);/);
+});
+
+test("the pre-rendered schedule does not fetch posters eagerly while another route is on screen", () => {
+  const template = section("function scheduleCardTemplate(", "function renderSchedule()");
+  assert.match(template, /const onScreen = state\.route === "schedule";/);
+  assert.match(template, /loading="\$\{onScreen && index < 12 \? "eager" : "lazy"\}"/);
+  assert.match(template, /fetchpriority="\$\{onScreen && index < 6 \? "high" : "auto"\}"/);
+});
+
+test("the next slide's backdrop waits for the visible hero, bounded by four seconds", () => {
+  const render = section("function renderCarousel()", "let _carouselDotsHtml");
+  assert.match(render, /if \(_carouselPaintedId !== paintedId\) return;/);
+  assert.match(render, /carouselBackdropImage\.addEventListener\("load", resolve, \{ once: true \}\);/);
+  assert.match(render, /new Promise\(\(resolve\) => window\.setTimeout\(resolve, 4000\)\)/);
 });

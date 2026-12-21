@@ -4066,7 +4066,9 @@ async function loadAnimeAv1Latest(force = false) {
 
   state.av1LatestLoading = true;
   try {
-    const res = await fetchWithTimeout("/api/animeav1/latest", {}, 9000);
+    // The hero line-up comes from this gateway-cached feed; do not hold it (and
+    // the hero artwork request that follows) behind the health round trip.
+    const res = await fetchWithTimeout("/api/animeav1/latest", { optimisticRead: true }, 9000);
     if (!res.ok) throw new Error(`AnimeAV1 latest HTTP ${res.status}`);
     const json = await res.json();
     if (Array.isArray(json.items) && json.items.length) {
@@ -4217,7 +4219,9 @@ const CINEMATIC_BACKDROP_WIDTH = (() => {
     return 1920;
   }
 })();
-const CINEMATIC_BACKDROP_QUALITY = 92;
+// 85, measured against the TMDB originals at 1920w: 30-38% fewer bytes than 92
+// with SSIM 0.979->0.976 and 0.982->0.976 (scripts/benchmark-images.mjs notes).
+const CINEMATIC_BACKDROP_QUALITY = 85;
 
 function cinematicArtworkSourceUrl(url) {
   const raw = String(url || "").trim();
@@ -5125,7 +5129,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1063";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1064";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5227,8 +5231,28 @@ function renderCarousel() {
   if (typeof enrichTmdbImages === "function" && items.length > 1) {
     const next = items[(state.carouselIndex + 1) % items.length];
     if (next && String(next.id) !== String(show.id)) {
-      if (!isAdultCatalogShow(next) || next._tmdbResolved) preloadHeroImage(next);
-      else enrichTmdbImages(next, { refresh: false }).then(() => preloadHeroImage(next)).catch(() => {});
+      // Even at low priority, starting the next slide's full backdrop together
+      // with the visible one split the connection: measured 498 KB next-slide
+      // bytes arriving alongside a 231 KB visible hero. Wait for the visible
+      // hero (bounded), then warm the next slide well inside the dwell.
+      const paintedId = String(show.id || "");
+      const warmNext = () => {
+        if (_carouselPaintedId !== paintedId) return;
+        if (!isAdultCatalogShow(next) || next._tmdbResolved) preloadHeroImage(next);
+        else enrichTmdbImages(next, { refresh: false }).then(() => preloadHeroImage(next)).catch(() => {});
+      };
+      if (!hiResArt || !carouselBackdropImage) warmNext();
+      else Promise.race([
+        new Promise((resolve) => {
+          // Checked after this render has assigned the visible hero's src.
+          window.setTimeout(() => {
+            if (carouselBackdropImage.complete && carouselBackdropImage.naturalWidth) { resolve(); return; }
+            carouselBackdropImage.addEventListener("load", resolve, { once: true });
+            carouselBackdropImage.addEventListener("error", resolve, { once: true });
+          }, 0);
+        }),
+        new Promise((resolve) => window.setTimeout(resolve, 4000))
+      ]).then(warmNext, warmNext);
     }
   }
   const hasLandscapeBanner = Boolean(hiResArt || show.banner || show.backdrop || show.heroImage || show.wideImage || show.landscapeImage);
@@ -5432,11 +5456,28 @@ function carouselIndicatorArtwork(show = {}) {
   return getCardPosterCandidates(show)[0] || carouselArtworkOrPoster(show);
 }
 
+// The strip thumbnail is 7.2rem wide (5.5rem on small screens). TMDB has no
+// size between w185 and w342, and imageDeliveryUrl rounds 180 up to w342, so a
+// 1x desktop downloaded ~3x the pixels it shows. Pick w185 only when it still
+// covers the drawn device pixels; 2x/3x screens keep w342. The hydration preload
+// and the <img> use this same URL, so the browser never fetches both.
+function carouselIndicatorDeliveredUrl(art) {
+  const delivered = imageDeliveryUrl(art, 180, 72);
+  try {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const devicePx = Math.ceil(7.2 * rem * Math.max(1, Number(window.devicePixelRatio) || 1));
+    if (devicePx <= 185 && /^https:\/\/image\.tmdb\.org\/t\/p\/w342\//.test(delivered)) {
+      return delivered.replace("/t/p/w342/", "/t/p/w185/");
+    }
+  } catch { /* keep the default size */ }
+  return delivered;
+}
+
 function carouselIndicatorImageUrl(show = {}) {
   const art = carouselIndicatorArtwork(show);
   if (!art) return "";
   return isAdultCatalogShow(show) ? imageDeliveryUrl(art, 360, 86)
-    : imageDeliveryUrl(carouselIndicatorArtwork(show), 180, 72);
+    : carouselIndicatorDeliveredUrl(art);
 }
 
 function warmCarouselIndicatorTarget(show, immediate = false) {
@@ -5528,7 +5569,7 @@ function scheduleCarouselIndicatorHydration(items = []) {
   // Start the same eight small URLs immediately. One slow image must not hide
   // every decoded thumbnail; the shared preload cache prevents duplicate loads.
   void Promise.allSettled(artwork.map((url) =>
-    (adult ? preloadArtworkImage(url, 360, 86, false) : preloadArtworkImage(url, 180, 72, false)).then((loaded) => {
+    (adult ? preloadArtworkImage(url, 360, 86, false) : preloadArtworkImage(url, 180, 72, false, carouselIndicatorDeliveredUrl(url))).then((loaded) => {
       if (loaded) reveal();
     })
   )).then(reveal);
@@ -7396,11 +7437,15 @@ function scheduleCardTemplate(show, index) {
   const target = getCardTarget(show);
   const title = getShowTitle(show);
   const deliveredCandidates = getSchedulePosterCandidates(show);
+  // The schedule is also pre-rendered while Home is on screen. Eager, high-priority
+  // posters there cost ~1 MB that competed with the visible hero. Lazy images
+  // inside the hidden route are not fetched until the route is shown.
+  const onScreen = state.route === "schedule";
   const fallbackData = deliveredCandidates.length > 1
     ? ` data-image-fallbacks="${escapeHtml(encodeURIComponent(JSON.stringify(deliveredCandidates)))}" data-image-fallback-index="0"`
     : "";
   const poster = deliveredCandidates[0]
-    ? `<img referrerpolicy="no-referrer" class="schedule-thumb-img release-poster-img" src="${escapeHtml(deliveredCandidates[0])}" alt="" width="259" height="370" loading="${index < 12 ? "eager" : "lazy"}" fetchpriority="${index < 6 ? "high" : "auto"}" decoding="async"${fallbackData}>`
+    ? `<img referrerpolicy="no-referrer" class="schedule-thumb-img release-poster-img" src="${escapeHtml(deliveredCandidates[0])}" alt="" width="259" height="370" loading="${onScreen && index < 12 ? "eager" : "lazy"}" fetchpriority="${onScreen && index < 6 ? "high" : "auto"}" decoding="async"${fallbackData}>`
     : "";
   const time = scheduleAiringTimeText(show);
   return `
@@ -25089,7 +25134,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1063");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1064");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

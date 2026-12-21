@@ -258,6 +258,10 @@ if (typeof document !== "undefined" && document.visibilityState === "visible"
 
 function isBackendRead(url, options) {
   if (String(options.method || "GET").toUpperCase() !== "GET") return false;
+  // A public read the gateway caches can be served without the container. It
+  // goes out at once; a marked startup 503 still joins the readiness check
+  // in fetchWithTimeout and is retried, so a sleeping container behaves as before.
+  if (options.optimisticRead === true) return false;
   const parsed = new URL(url, location.href || location.origin);
   return parsed.origin === location.origin && /^https?:$/.test(parsed.protocol)
     && parsed.pathname.startsWith("/api/")
