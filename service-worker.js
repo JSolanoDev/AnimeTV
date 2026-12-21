@@ -1,4 +1,4 @@
-const CACHE_NAME = "zenkaitv-v1065";
+const CACHE_NAME = "zenkaitv-v1066";
 const ADULT_CATALOG_CACHE = "zenkaitv-adult-catalog-v1";
 // Remote artwork lives in its OWN cache that survives version bumps. It used
 // to share CACHE_NAME, so every deploy wiped every poster and the app
@@ -107,6 +107,40 @@ function isArtworkResponse(response) {
     && /^image\//i.test(response.headers.get("Content-Type") || "");
 }
 
+// A 200 image/* response can still be cut off mid-transfer (a container
+// restart while a transcode streams). Cache Storage would then pin a file that
+// never decodes, across deploys and "clear cached images". Only whole files are
+// stored or served: the declared length, the RIFF size or the format's end
+// marker must match the bytes actually received.
+function artworkBytesAreComplete(bytes, declaredLength) {
+  const length = bytes.length;
+  if (!length) return false;
+  if (declaredLength && Number(declaredLength) !== length) return false;
+  const ascii = (start, end) => String.fromCharCode(...bytes.subarray(start, end));
+  if (length >= 12 && ascii(0, 4) === "RIFF") {
+    const riffSize = (bytes[4] | (bytes[5] << 8) | (bytes[6] << 16) | (bytes[7] << 24)) >>> 0;
+    return riffSize + 8 === length;
+  }
+  if (bytes[0] === 0xFF && bytes[1] === 0xD8) {
+    for (let i = length - 2; i >= Math.max(2, length - 64); i -= 1) {
+      if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9) return true;
+    }
+    return false;
+  }
+  if (length >= 8 && bytes[0] === 0x89 && ascii(1, 4) === "PNG") return ascii(Math.max(0, length - 8), length - 4) === "IEND";
+  if (ascii(0, 3) === "GIF") return bytes[length - 1] === 0x3B;
+  return true;
+}
+
+async function artworkResponseIsComplete(response) {
+  try {
+    const bytes = new Uint8Array(await response.clone().arrayBuffer());
+    return artworkBytesAreComplete(bytes, response.headers.get("Content-Length"));
+  } catch {
+    return false;
+  }
+}
+
 // Storage is optional: neither quota errors nor unsupported cache responses
 // may replace a successful download or cause a second network request.
 function storeResponse(event, cachePromise, request, response, trim = false) {
@@ -114,6 +148,7 @@ function storeResponse(event, cachePromise, request, response, trim = false) {
   const copy = response.clone();
   event.waitUntil(Promise.resolve(cachePromise).then(async (cache) => {
     if (!cache) return;
+    if (trim && !(await artworkResponseIsComplete(copy))) return;
     await cache.put(request, copy);
     if (trim) await trimImageCache(cache);
   }).catch(() => {}));
@@ -186,11 +221,17 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       readCacheEntry(IMAGE_CACHE, event.request).then(({ cache, cached }) => {
         // Old workers cached empty 204 responses; do not pin those across deploys.
-        if (isArtworkResponse(cached)) return cached;
-        return fetch(event.request).then((response) => {
+        // Earlier workers could also store a truncated transcode: evict it.
+        const usable = isArtworkResponse(cached)
+          ? artworkResponseIsComplete(cached).then((complete) => {
+            if (!complete) cache?.delete(event.request).catch(() => {});
+            return complete;
+          })
+          : Promise.resolve(false);
+        return usable.then((complete) => complete ? cached : fetch(event.request).then((response) => {
           if (isArtworkResponse(response)) storeResponse(event, cache, event.request, response, true);
           return response;
-        }).catch(() => new Response("", { status: 503 }));
+        }).catch(() => new Response("", { status: 503 })));
       })
     );
     return;
