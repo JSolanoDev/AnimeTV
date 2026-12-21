@@ -1,6 +1,6 @@
 # v1064 image-loading candidate: assessment
 
-Status: **candidate on isolated staging, awaiting approval. Production remains on v1063.**
+Status: **deployed to production on December 21 with the owner's approval.** Details are under "Production rollout" at the end.
 
 - Candidate: branch `codex/v1036-playback-validation` at `82748b06` (the tested tree; later commits only add this document and benchmark-script tooling). That is code commit `90cf3c98`, merged with main's data-only catalog commits up to `1bed31bf`.
 - Staging: `2d04cb64`, which has a tree identical to `82748b06`. Deploy run 50722666420 succeeded, and CI and the container verification passed.
@@ -101,3 +101,16 @@ Investigated and rejected:
 2. Verify production serves `?v=1064` and `CACHE_NAME zenkaitv-v1064`, and rerun one paired image sample.
 
 Rollback: revert the v1064 commit on main with a normal push; the site returns to v1063.
+
+## Production rollout (December 21)
+
+- The owner approved ("Deploy v1064"). `main` was fast-forwarded `1bed31bf..e27e5fb1` with a normal push.
+- The "Deploy Cloudflare production" run 50728442777 succeeded, and CI passed. Worker version: `86f221da-08cf-4d0f-841a-1bf4f6b0c06e`.
+- Production serves 25× `?v=1064` and `CACHE_NAME zenkaitv-v1064`. The `client.js` sha256 prefix `6a60b104535ab22b` matches the local build.
+- Right after the rollout, `/api/health` returned 503 with `x-zenkai-backend-state: starting` while the container restarted. It reached 200 within about 6 s.
+- Post-deploy smoke (one sample per profile and mode):
+  - no failures and no page errors;
+  - cache-off home image bytes: desktop 2721 KB, mobile 2147 KB, TV 2191 KB.
+  - The desktop first-visit hero took 5.5 s. That was the first sample, taken during the container restart. Mobile and TV first-visit heroes took 1.1 s and 1.4 s.
+- Playback on production: AnimeAV1 desktop, AnimeAV1 mobile and AnimeYT all PASS with both seeks.
+- Rollback: `git revert 90cf3c98` on main, then a normal push. That restores the v1063 code.

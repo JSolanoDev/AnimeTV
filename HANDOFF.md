@@ -2,7 +2,11 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1064 image-loading candidate (December 21, on staging, awaiting approval)
+## v1064 image-loading release (December 21, IN PRODUCTION)
+
+Production runs v1064: main `e27e5fb1`, deploy run 50728442777, worker `86f221da-08cf-4d0f-841a-1bf4f6b0c06e`, client hash `6a60b104535ab22b`. The post-deploy image and playback smoke passed. Rollback: revert `90cf3c98` on main. Next: the player upgrade (timeline previews and Cast).
+
+### Candidate notes
 
 Status: the tested tree `82748b06` (code `90cf3c98` plus main data up to `1bed31bf`) is on staging as `2d04cb64`. Production remains on v1063. Later branch commits touch only docs and the benchmark script. Results are in `docs/v1064-image-assessment.md`. Under identical paired conditions, hero time fell 22-48% and cache-off image bytes fell 18-25% on the home page, 15-24% on the detail page and 30-69% on Back. There were 0 flickers, 0 blank thumbnails and 0 errors. AnimeNeon returns intermittent upstream 502s on both versions; that is not a regression. Rollout needs the owner's authorization: fast-forward main.
 
