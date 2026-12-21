@@ -2,6 +2,27 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1065 background fix (December 21, on staging, awaiting production approval)
+
+Owner report: the first carousel slide and the anime page showed blank backgrounds (Dark Summoner to Dekiteiru) after v1064.
+
+Root cause:
+- v1064 changed every hero URL (q=92 -> q=85), so returning visitors' cached copies no longer matched.
+- Service-worker image fetches carry Cloudflare's `cf_clearance` cookie, and the gateway skipped its cache for any request with a cookie. Every background therefore needed the container. When it was cold or restarting, both pages stayed blank.
+- A single proxy error also rejected that artwork for the whole session.
+
+Fix (`4ee72865`):
+- Gateway: `/api/image` is cookie-independent. It is cached and forwarded without cookies. Other paths are unchanged.
+- Client: a proxy error, or a stall (4.5 s while the backend is not known healthy, 12 s regardless, measured across rotating slides), switches cinematic art to TMDB w1280 for 5 minutes on both pages. Artwork is no longer rejected for a proxy failure.
+
+Evidence:
+- All gates and lint pass.
+- Browser checks locally and on staging: an image error recovers at once, a cold stall recovers in about 4.5 s, a healthy stall recovers in about 12 s, and the normal path is unchanged.
+- With the service worker in control, production v1064 image fetches return BYPASS and staging v1065 returns HIT.
+- Staging playback smoke: AnimeAV1 desktop and mobile both PASS.
+
+Then resume the player upgrade. The plan is in this session: duplicate TV means the same TV is listed twice in Chrome's picker. Fix: `disableRemotePlayback` on Chromium only. The separate Stop control stays (test 16o). After that, the selective artwork repair.
+
 ## v1064 image-loading release (December 21, IN PRODUCTION)
 
 Production runs v1064: main `e27e5fb1`, deploy run 50728442777, worker `86f221da-08cf-4d0f-841a-1bf4f6b0c06e`, client hash `6a60b104535ab22b`. The post-deploy image and playback smoke passed. Rollback: revert `90cf3c98` on main. Next: the player upgrade (timeline previews and Cast).
