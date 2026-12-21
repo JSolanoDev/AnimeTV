@@ -39,6 +39,8 @@ function harness() {
     confirmedCarouselAiringInstant: show => show.confirmedNextAiringAt || 0,
     hqImage: value => value,
     cinematicBackdropUrl: value => value,
+    // Fixture URLs stand in for the canonical transcode; no CDN stand-in exists.
+    isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {},
     imageDeliveryUrl: value => value,
     isArtworkLowQuality: (url, role) => failures.get(role)?.has(url),
     markArtworkLowQuality: (url, role) => { if (!failures.has(role)) failures.set(role, new Set()); failures.get(role).add(url); },

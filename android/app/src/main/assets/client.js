@@ -4245,7 +4245,79 @@ function cinematicBackdropUrl(url) {
   const original = cinematicArtworkSourceUrl(url);
   if (original === "https://image.tmdb.org/t/p/original/1nvQIKGeY4nY672DvIrKbk1RYRg.jpg") return original;
   // Resizing a w780 input cannot restore the detail discarded by that CDN size.
-  return imageDeliveryUrl(original, CINEMATIC_BACKDROP_WIDTH, CINEMATIC_BACKDROP_QUALITY);
+  const delivered = imageDeliveryUrl(original, CINEMATIC_BACKDROP_WIDTH, CINEMATIC_BACKDROP_QUALITY);
+  if (cinematicProxyInTrouble() && isCinematicProxyUrl(delivered)) return directCinematicArtworkUrl(original) || delivered;
+  return delivered;
+}
+
+// The hero and detail backgrounds are transcoded by the container (/api/image).
+// When it is cold, restarting or erroring, both pages used to sit on an empty
+// background - and one failed request rejected that artwork for the whole
+// session. A failure or a stall on a cold backend now switches cinematic art to
+// the CDN's own file for a few minutes instead. The artwork itself is unchanged.
+const CINEMATIC_PROXY_TROUBLE_MS = 5 * 60 * 1000;
+const CINEMATIC_PROXY_COLD_STALL_MS = 4500;
+const CINEMATIC_PROXY_HARD_STALL_MS = 12000;
+let cinematicProxyTroubleUntil = 0;
+// When the oldest still-unanswered transcode was requested. The carousel moves
+// on every ~7s, so a per-slide deadline would never be reached; the hard
+// deadline is measured from here and only a delivered transcode resets it.
+let cinematicProxyWaitingSince = 0;
+
+function cinematicProxyInTrouble() {
+  return Date.now() < cinematicProxyTroubleUntil;
+}
+
+function noteCinematicProxyTrouble(reason) {
+  if (!cinematicProxyInTrouble()) console.warn(`[ZenkaiTV] image proxy ${reason}; using the artwork CDN directly for 5 minutes`);
+  cinematicProxyTroubleUntil = Date.now() + CINEMATIC_PROXY_TROUBLE_MS;
+}
+
+function noteCinematicProxyLoaded(url) {
+  if (isCinematicProxyUrl(url)) cinematicProxyWaitingSince = 0;
+}
+
+function isCinematicProxyUrl(url) {
+  return String(url || "").startsWith("/api/image?");
+}
+
+// The CDN file a proxied cinematic URL stands in for; "" when there is none.
+function directCinematicArtworkUrl(original) {
+  try {
+    const parsed = new URL(String(original || ""));
+    if (["image.tmdb.org", "media.themoviedb.org"].includes(parsed.hostname.toLowerCase())
+      && /^\/t\/p\/original\/.+/.test(parsed.pathname)) {
+      parsed.pathname = parsed.pathname.replace(/^\/t\/p\/original\//, "/t/p/w1280/");
+      return parsed.toString();
+    }
+  } catch { /* not an absolute CDN URL */ }
+  return "";
+}
+
+// A healthy backend that is merely slow (a phone on a weak network) keeps the
+// sharper transcode; only a backend not known to be up gets the early switch.
+function backendKnownHealthy() {
+  try { return typeof backendReadyAt !== "undefined" && backendReadyAt > 0 && Date.now() - backendReadyAt < 4 * 60 * 1000; }
+  catch { return false; }
+}
+
+// Calls onStall once if `stillWaiting()` holds after the cold-backend or hard
+// deadline. Returns a cancel function.
+function watchCinematicProxyStall(url, stillWaiting, onStall) {
+  if (!isCinematicProxyUrl(url)) return () => {};
+  let done = false;
+  if (!cinematicProxyWaitingSince) cinematicProxyWaitingSince = Date.now();
+  const fire = (hard) => {
+    if (done || !stillWaiting()) return;
+    if (!hard && backendKnownHealthy()) return;
+    done = true;
+    noteCinematicProxyTrouble(hard ? "stalled" : "stalled while the backend was not ready");
+    onStall();
+  };
+  const cold = window.setTimeout(() => fire(false), CINEMATIC_PROXY_COLD_STALL_MS);
+  const hard = window.setTimeout(() => fire(true),
+    Math.max(0, cinematicProxyWaitingSince + CINEMATIC_PROXY_HARD_STALL_MS - Date.now()));
+  return () => { done = true; window.clearTimeout(cold); window.clearTimeout(hard); };
 }
 
 // Builds a responsive srcset string so each device downloads an image sized for
@@ -5129,7 +5201,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1064";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1065";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5309,12 +5381,15 @@ function renderCarousel() {
             }
           }
           applyCarouselArtworkLayout(carouselBackdropImage);
+          noteCinematicProxyLoaded(deliveredArt);
           if (isAdultCatalogShow(show)) show._paintedCarouselArtwork = art;
           carouselBackdropImage.dataset.decodedSrc = deliveredArt;
           carouselStage.classList.remove("is-backdrop-loading");
           clearCarouselBlurPlaceholder();
           signalAppLoader("hero");
-          writeHeroMemo({
+          // Only the canonical transcode is remembered; a CDN stand-in would be
+          // rejected (and the memo cleared) by readHeroMemo on the next visit.
+          if (isCinematicProxyUrl(deliveredArt)) writeHeroMemo({
             id: String(show.id || ""),
             title: getShowTitle(show) || show.title || "",
             art,
@@ -5344,7 +5419,11 @@ function renderCarousel() {
           || state.route !== "home" || _carouselPaintedId !== String(show.id || ""))) return;
         delete carouselBackdropImage.dataset.decodedSrc;
         clearCarouselBlurPlaceholder();
-        if (isAdultCatalogShow(show)) markArtworkLowQuality(art, "adult-carousel");
+        // A proxy failure says nothing about the artwork: repaint the same art
+        // from the CDN instead of rejecting it for the rest of the session.
+        if (isCinematicProxyUrl(deliveredArt) && directCinematicArtworkUrl(cinematicArtworkSourceUrl(art))) {
+          noteCinematicProxyTrouble("failed");
+        } else if (isAdultCatalogShow(show)) markArtworkLowQuality(art, "adult-carousel");
         else {
           markArtworkLowQuality(art, "backdrop");
           try { ImageResolver.markImageFailed(art); } catch { /* resolver optional */ }
@@ -5355,6 +5434,17 @@ function renderCarousel() {
       };
       delete carouselBackdropImage.dataset.decodedSrc;
       carouselBackdropImage.src = deliveredArt;
+      if (directCinematicArtworkUrl(cinematicArtworkSourceUrl(art))) {
+        watchCinematicProxyStall(deliveredArt,
+          () => carouselBackdropImage.getAttribute("src") === deliveredArt
+            && carouselBackdropImage.dataset.decodedSrc !== deliveredArt
+            && !(carouselBackdropImage.complete && carouselBackdropImage.naturalWidth),
+          () => {
+            show._paintedCarouselArtwork = "";
+            _carouselPaintedId = null;
+            renderCarousel();
+          });
+      }
       // Load a small copy of this exact final artwork while the sharp file
       // decodes. The two visible states therefore never use different images.
       showCarouselBlurPlaceholder(art, deliveredArt);
@@ -12400,8 +12490,27 @@ function applyWatchBackdrop(show, season) {
     backdrop.dataset.backdropUrl = "";
     applyWatchBackdrop(show, season);
   };
+  const proxyFallback = isCinematicProxyUrl(deliveredArt) && Boolean(directCinematicArtworkUrl(cinematicArtworkSourceUrl(art)));
+  const cancelStall = proxyFallback
+    ? watchCinematicProxyStall(deliveredArt, () => targetIsCurrent() && !probe.complete, () => {
+      probe.onload = null;
+      probe.onerror = null;
+      backdrop.dataset.backdropUrl = "";
+      applyWatchBackdrop(show, season);
+    })
+    : () => {};
+  const validateLoaded = probe.onload;
+  probe.onload = (...args) => { cancelStall(); noteCinematicProxyLoaded(deliveredArt); return validateLoaded?.(...args); };
   probe.onerror = () => {
+    cancelStall();
     if (!targetIsCurrent()) return;
+    // The proxy failed, not the artwork: retry the same art from the CDN.
+    if (proxyFallback) {
+      noteCinematicProxyTrouble("failed");
+      backdrop.dataset.backdropUrl = "";
+      applyWatchBackdrop(show, season);
+      return;
+    }
     try { ImageResolver.markImageFailed(art); }
     catch { backdropQualityCache.set(qualityKey, false); }
     backdrop.dataset.backdropUrl = "";
@@ -25134,7 +25243,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1064");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1065");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
