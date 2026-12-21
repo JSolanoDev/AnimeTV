@@ -585,6 +585,7 @@
                 captureReceiverStatus();
                 syncCastControl(castStateNow());
                 syncCastStopControl();
+                continueCastHandoff();
               }, 0);
             } else if (name === "SESSION_ENDING") {
               castSessionStopping = true;
@@ -592,6 +593,7 @@
             } else if (name === "SESSION_ENDED") {
               // Cancel any in-flight media watcher without disconnecting a newer
               // session that may already be starting.
+              const wasPlaying = castPlaybackConfirmed;
               castSessionStopping = false;
               castPlaybackConfirmed = false;
               castAttemptSeq++;
@@ -601,6 +603,7 @@
               mediaSessionSeenAt = null;
               syncCastControl(castStateNow());
               syncCastStopControl();
+              keepPositionAfterCast(wasPlaying);
             }
           });
           window.__ZENKAI_CAST_CONTEXT_CONFIGURED__ = true;
@@ -610,6 +613,9 @@
         castLog("initialization complete", { receiverApplicationId: castReceiverAppId, castState: castStateNow() });
         syncCastControl(castStateNow());
         syncCastStopControl();
+        // A frame opened for the next episode while the TV was playing: an
+        // already-joined session can take it straight away.
+        continueCastHandoff();
       } catch (error) {
         castInitState = "init-failed";
         console.error("[Cast] initialization failed", error);
@@ -667,6 +673,7 @@
     control.classList.toggle("is-visible", visible);
     control.classList.toggle("is-stopping", visible && castSessionStopping);
     control.setAttribute("aria-hidden", visible ? "false" : "true");
+    renderCastPanel();
   }
 
   async function stopConfirmedCast() {
@@ -1058,6 +1065,11 @@
         if (remotePlayer.isMediaLoaded && !mediaSessionSeenAt) mediaSessionSeenAt = "remote player reported loaded";
         captureReceiverStatus();
       };
+      // High-frequency changes only refresh the controller; they are not logged.
+      const follow = () => { noteRemoteProgress(); renderCastPanel(); };
+      for (const key of ["CURRENT_TIME_CHANGED", "IS_PAUSED_CHANGED", "VOLUME_LEVEL_CHANGED", "IS_MUTED_CHANGED"]) {
+        if (E?.[key]) remoteController.addEventListener(E[key], follow);
+      }
       for (const [key, name] of [["IS_CONNECTED_CHANGED", "IS_CONNECTED_CHANGED"], ["IS_MEDIA_LOADED_CHANGED", "IS_MEDIA_LOADED_CHANGED"], ["PLAYER_STATE_CHANGED", "PLAYER_STATE_CHANGED"], ["MEDIA_INFO_CHANGED", "MEDIA_INFO_CHANGED"], ["DURATION_CHANGED", "DURATION_CHANGED"]]) {
         if (E?.[key]) remoteController.addEventListener(E[key], report(name));
       }
@@ -1093,7 +1105,13 @@
     const status = media.playerState ? String(media.playerState) : null;
     if (status) castLog("receiver playerState", status, "idleReason", media.idleReason ?? null);
     if (status && enumName(window.chrome?.cast?.media?.PlayerState, status) === "IDLE") {
+      const idle = enumName(window.chrome?.cast?.media?.IdleReason, media.idleReason || "");
+      const wasPlaying = castPlaybackConfirmed;
       castPlaybackConfirmed = false;
+      // Only media that was confirmed playing counts: the ladder handles its own
+      // failed attempts and abandons them itself.
+      if (wasPlaying && !castLadderRunning && idle === "FINISHED") handleCastFinished();
+      else if (wasPlaying && !castLadderRunning && idle === "ERROR") scheduleCastRecovery("receiver error");
     }
     syncCastStopControl();
   }
@@ -1191,9 +1209,22 @@
     } catch (error) {
       console.warn("[Cast] metadata skipped", error);
     }
+    let activeTrackIds = [];
+    try {
+      const text = castTextTracks();
+      if (text.tracks.length) {
+        media.tracks = text.tracks;
+        activeTrackIds = text.active;
+      }
+    } catch (error) {
+      console.warn("[Cast] subtitles skipped", error);
+    }
     const request = new window.chrome.cast.media.LoadRequest(media);
-    const at = Number(art?.video?.currentTime || 0);
+    // A recovery or next-episode handoff names its own start; otherwise the TV
+    // picks up where this device is.
+    const at = castResumeAt != null ? Number(castResumeAt) : Number(art?.video?.currentTime || 0);
     request.currentTime = Number.isFinite(at) && at > 1 ? at : 0;
+    if (activeTrackIds.length) request.activeTrackIds = activeTrackIds;
     request.autoplay = true;
     return request;
   }
@@ -1409,6 +1440,542 @@
     return { ...watched, loaded, kind, detection, deadlineMs };
   }
 
+  // ── Cast controller ─────────────────────────────────────────────────────
+  // What the viewer sees and drives while the episode plays on the TV. All of it
+  // reads the RECEIVER's state (RemotePlayer / media session), never the paused
+  // local <video>, and every action goes through the same Cast calls the
+  // keyboard path already uses, so there is one source of truth for the TV.
+  const CAST_HANDOFF_KEY = "zenkai-cast-handoff";
+  const CAST_HANDOFF_TTL_MS = 120000;
+  const CAST_HANDOFF_SESSION_WAIT_MS = 8000;
+  const CAST_RECEIVER_MEMORY_KEY = "zenkai-cast-receivers-v1";
+  const CAST_RECEIVER_MEMORY_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  // H.264 is the one codec every Cast receiver decodes. Only the optional codecs
+  // are learned per receiver, so a flaky network can never teach the player to
+  // skip the stream every TV can play.
+  const CAST_LEARNED_CODECS = new Set(["AV1", "HEVC", "VP9"]);
+  const CAST_RECOVERY_LIMIT = 2;
+  const CAST_RECOVERY_WINDOW_MS = 300000;
+  const CAST_STATUS_INTERVAL_MS = 1000;
+  let castResumeAt = null;
+  let castLastRemoteTime = 0;
+  let castLastRemoteDuration = 0;
+  let castRecoveries = [];
+  let castRecoveryTimer = 0;
+  let castFinishedHandled = false;
+  let castPanel = null;
+  let castPanelExpanded = true;
+  let castPanelMessage = "";
+  let castPanelMode = "";
+  let castStatusSentAt = 0;
+  let castHandoffPending = false;
+  let castHandoffMutedLocal = false;
+  // Set once the TV has confirmed playback, consumed when the session ends.
+  // Kept apart from castPlaybackConfirmed, which receiver events can clear a
+  // moment before SESSION_ENDED arrives.
+  let castPositionOwed = false;
+
+  function safeStorage(kind) {
+    try { return window[kind] || null; } catch (error) { return null; }
+  }
+
+  // Identifies the receiver only for this browser's own memory of what it could
+  // decode. Never logged and never sent anywhere.
+  function castReceiverKey() {
+    try {
+      const device = castSession()?.getCastDevice?.();
+      return String(device?.deviceId || device?.friendlyName || "");
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function castReceiverName() {
+    try { return String(castSession()?.getCastDevice?.()?.friendlyName || "").trim() || "your TV"; }
+    catch (error) { return "your TV"; }
+  }
+
+  function readReceiverMemory() {
+    try {
+      const parsed = JSON.parse(safeStorage("localStorage")?.getItem?.(CAST_RECEIVER_MEMORY_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  }
+
+  // The Cast sender SDK exposes no codec query, so the receiver's capability is
+  // learned from what it actually did: a codec counts as unsupported on THIS
+  // receiver only after it failed twice and never played.
+  function rememberReceiverCodec(codec, worked) {
+    const key = castReceiverKey();
+    if (!key || !CAST_LEARNED_CODECS.has(codec)) return;
+    const now = Date.now();
+    const all = readReceiverMemory();
+    const entry = all[key] && typeof all[key] === "object" ? all[key] : {};
+    const previous = entry[codec] || { ok: 0, fail: 0 };
+    entry[codec] = worked
+      ? { ok: (previous.ok || 0) + 1, fail: 0, at: now }
+      : { ok: previous.ok || 0, fail: (previous.fail || 0) + 1, at: now };
+    all[key] = entry;
+    for (const receiver of Object.keys(all)) {
+      for (const name of Object.keys(all[receiver] || {})) {
+        if (!(now - Number(all[receiver][name]?.at || 0) < CAST_RECEIVER_MEMORY_TTL_MS)) delete all[receiver][name];
+      }
+      if (!Object.keys(all[receiver] || {}).length) delete all[receiver];
+    }
+    try { safeStorage("localStorage")?.setItem?.(CAST_RECEIVER_MEMORY_KEY, JSON.stringify(all)); } catch (error) { /* storage is optional */ }
+  }
+
+  function receiverRejectsCodec(codec) {
+    if (!CAST_LEARNED_CODECS.has(codec)) return false;
+    const entry = readReceiverMemory()[castReceiverKey()]?.[codec];
+    return Boolean(entry && !entry.ok && entry.fail >= 2 && Date.now() - Number(entry.at || 0) < CAST_RECEIVER_MEMORY_TTL_MS);
+  }
+
+  function countsAsCodecEvidence(outcome) {
+    return ["playing", "stalled", "error", "timeout", "rejected"].includes(outcome);
+  }
+
+  // A next-episode handoff survives the player frame being replaced: the new
+  // frame finds it, joins the same origin-scoped session and loads its episode.
+  function writeCastHandoff() {
+    try {
+      safeStorage("sessionStorage")?.setItem?.(CAST_HANDOFF_KEY, JSON.stringify({ from: segmentsEpisodeKey, at: Date.now() }));
+    } catch (error) { /* storage is optional */ }
+  }
+
+  function takeCastHandoff() {
+    const storage = safeStorage("sessionStorage");
+    try {
+      const raw = storage?.getItem?.(CAST_HANDOFF_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !(Date.now() - Number(parsed.at || 0) < CAST_HANDOFF_TTL_MS)) {
+        storage.removeItem?.(CAST_HANDOFF_KEY);
+        return null;
+      }
+      // The frame that wrote it must not pick it up again.
+      if (String(parsed.from) === String(segmentsEpisodeKey)) return null;
+      return parsed;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function clearCastHandoff() {
+    try { safeStorage("sessionStorage")?.removeItem?.(CAST_HANDOFF_KEY); } catch (error) { /* optional */ }
+  }
+
+  // Called as soon as this frame exists: silence the local copy before it can
+  // play over the TV, then wait briefly for the session to be joined.
+  function prepareCastHandoff() {
+    if (!takeCastHandoff()) return;
+    castHandoffPending = true;
+    castPanelMode = "handoff";
+    try {
+      if (art?.video && !art.video.muted) {
+        art.video.muted = true;
+        castHandoffMutedLocal = true;
+      }
+      art?.video?.pause?.();
+    } catch (error) { /* video not ready yet */ }
+    renderCastPanel();
+    window.setTimeout(() => {
+      if (!castHandoffPending) return;
+      // No session came back: this device plays the episode itself.
+      castHandoffPending = false;
+      castPanelMode = "";
+      clearCastHandoff();
+      restoreHandoffAudio();
+      renderCastPanel();
+    }, CAST_HANDOFF_SESSION_WAIT_MS);
+  }
+
+  function restoreHandoffAudio() {
+    if (!castHandoffMutedLocal) return;
+    castHandoffMutedLocal = false;
+    try { if (art?.video) art.video.muted = false; } catch (error) { /* gone */ }
+  }
+
+  function continueCastHandoff() {
+    if (!castHandoffPending || !castSession() || castLadderRunning || castPlaybackConfirmed) return;
+    castHandoffPending = false;
+    clearCastHandoff();
+    castResumeAt = 0;
+    castLog("continuing the cast with the next episode");
+    loadCastMedia().finally(() => {
+      if (!castPlaybackConfirmed) restoreHandoffAudio();
+    });
+  }
+
+  function noteRemoteProgress() {
+    if (!castPlaybackConfirmed || !remotePlayer?.isMediaLoaded) return;
+    const time = Number(remotePlayer.currentTime);
+    const duration = Number(remotePlayer.duration);
+    if (Number.isFinite(time) && time >= 0) castLastRemoteTime = time;
+    if (Number.isFinite(duration) && duration > 0) castLastRemoteDuration = duration;
+    const now = Date.now();
+    if (now - castStatusSentAt >= CAST_STATUS_INTERVAL_MS) {
+      castStatusSentAt = now;
+      send("time", getStatus());
+    }
+  }
+
+  // The receiver finished the episode. The parent treats "complete" exactly as a
+  // local `ended`: it records the episode as watched and opens the next one,
+  // whose frame then picks the handoff up and keeps the TV going.
+  function handleCastFinished() {
+    if (castFinishedHandled) return;
+    castFinishedHandled = true;
+    castPositionOwed = false;
+    const duration = castLastRemoteDuration || Number(remotePlayer?.duration) || 0;
+    if (duration > 0) castLastRemoteTime = duration;
+    castPanelMode = "finished";
+    if (hasNextEpisode) writeCastHandoff();
+    renderCastPanel();
+    send("time", getStatus());
+    send("complete", getStatus());
+  }
+
+  // Bounded: a receiver that keeps dropping the stream gets two fresh loads from
+  // where it stopped within five minutes, then a clear message instead of a loop.
+  function scheduleCastRecovery(reason) {
+    if (castRecoveryTimer || castLadderRunning || castSessionStopping || !castSession()) return;
+    const now = Date.now();
+    castRecoveries = castRecoveries.filter((at) => now - at < CAST_RECOVERY_WINDOW_MS);
+    if (castRecoveries.length >= CAST_RECOVERY_LIMIT) {
+      castPanelMode = "error";
+      castPanelMessage = "The TV keeps dropping this stream. Try another source, or stop casting to keep watching here.";
+      renderCastPanel();
+      return;
+    }
+    castRecoveries.push(now);
+    castPanelMode = "recovering";
+    castResumeAt = castLastRemoteTime > 1 ? castLastRemoteTime : null;
+    castLog("receiver dropped the media - reloading", { reason, attempt: castRecoveries.length });
+    renderCastPanel();
+    castRecoveryTimer = window.setTimeout(() => {
+      castRecoveryTimer = 0;
+      if (!castSession()) return;
+      loadCastMedia();
+    }, 1500);
+  }
+
+  // Called once the session is gone. The TV's position becomes this device's
+  // position, paused, so leaving the TV never loses the viewer's place.
+  function keepPositionAfterCast(wasPlaying) {
+    window.clearTimeout(castRecoveryTimer);
+    castRecoveryTimer = 0;
+    const owed = wasPlaying || castPositionOwed;
+    castPositionOwed = false;
+    const at = castLastRemoteTime;
+    castPanelMode = "";
+    castPanelMessage = "";
+    renderCastPanel();
+    const video = art?.video;
+    castLog("session ended", { positionOwed: owed, tvPosition: Math.round(at), localReady: video?.readyState ?? null });
+    if (!owed || !(at > 1) || !video) return;
+    try {
+      video.pause();
+      // A frame that never played locally (a next-episode handoff) may not have
+      // metadata yet; the position is applied as soon as it does.
+      if (video.readyState >= 1) seekTo(at);
+      else video.addEventListener("loadedmetadata", () => seekTo(at), { once: true });
+      if (art) art.notice.show = `Continue here from ${formatClock(at)}`;
+      send("time", getStatus());
+    } catch (error) {
+      console.warn("[Cast] could not restore the local position", error);
+    }
+  }
+
+  function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = String(total % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+  }
+
+  function castTracks(type) {
+    const media = castMedia();
+    const list = media?.media?.tracks;
+    if (!Array.isArray(list)) return [];
+    const wanted = window.chrome?.cast?.media?.TrackType?.[type] || type;
+    return list.filter((track) => track && (track.type === wanted || String(track.type).toUpperCase() === type));
+  }
+
+  function setCastTracks(type, trackId) {
+    const media = castMedia();
+    const Request = window.chrome?.cast?.media?.EditTracksInfoRequest;
+    if (!media || !Request) return;
+    const otherType = type === "TEXT" ? "AUDIO" : "TEXT";
+    const keep = castTracks(otherType).map((track) => track.trackId).filter((id) => (media.activeTrackIds || []).includes(id));
+    const ids = trackId === "" || trackId == null ? keep : [...keep, Number(trackId)];
+    try {
+      media.editTracksInfo(new Request(ids), () => renderCastPanel(), (error) => {
+        console.warn("[Cast] track change refused", error);
+        if (art) art.notice.show = type === "TEXT" ? "The TV could not switch subtitles" : "The TV could not switch audio";
+      });
+    } catch (error) {
+      console.warn("[Cast] track change threw", error);
+    }
+  }
+
+  function castPanelVisible() {
+    if (!castSession() && castPanelMode !== "handoff") return false;
+    return castPanelMode === "handoff" || castLadderRunning || castPlaybackConfirmed
+      || castPanelMode === "error" || castPanelMode === "recovering" || castPanelMode === "finished";
+  }
+
+  function ensureCastPanel() {
+    const root = art?.template?.$player;
+    if (!root || !root.ownerDocument) return null;
+    if (castPanel && castPanel.isConnected) return castPanel;
+    const doc = root.ownerDocument;
+    const panel = doc.createElement("section");
+    panel.className = "ztv-cast-panel";
+    panel.setAttribute("aria-label", "Casting controls");
+    panel.hidden = true;
+    panel.innerHTML = `
+      <div class="ztv-cast-head">
+        <span class="ztv-cast-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18v3h3a3 3 0 0 0-3-3Zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7Zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 3 10Zm18-7H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/></svg></span>
+        <span class="ztv-cast-heading">
+          <span class="ztv-cast-device" data-cast="device"></span>
+          <span class="ztv-cast-state" data-cast="state" aria-live="polite"></span>
+        </span>
+        <button type="button" class="ztv-cast-btn ztv-cast-mini-play" data-cast-act="play" aria-label="Pause on TV"></button>
+        <button type="button" class="ztv-cast-btn ztv-cast-toggle" data-cast-act="toggle" aria-expanded="true" aria-label="Collapse casting controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+      </div>
+      <div class="ztv-cast-mini-bar" aria-hidden="true"><span data-cast="mini-fill"></span></div>
+      <div class="ztv-cast-body">
+        <p class="ztv-cast-message" data-cast="message" hidden></p>
+        <div class="ztv-cast-timeline">
+          <span class="ztv-cast-time" data-cast="current">0:00</span>
+          <input type="range" class="ztv-cast-seek" data-cast="seek" min="0" max="0" step="1" value="0" aria-label="Position on TV">
+          <span class="ztv-cast-time" data-cast="duration">0:00</span>
+        </div>
+        <div class="ztv-cast-row">
+          <button type="button" class="ztv-cast-btn" data-cast-act="back" aria-label="Back 10 seconds">-10</button>
+          <button type="button" class="ztv-cast-btn ztv-cast-main" data-cast-act="play" aria-label="Pause on TV"></button>
+          <button type="button" class="ztv-cast-btn" data-cast-act="forward" aria-label="Forward 10 seconds">+10</button>
+          <span class="ztv-cast-volume">
+            <button type="button" class="ztv-cast-btn" data-cast-act="mute" aria-label="Mute TV"></button>
+            <input type="range" class="ztv-cast-volume-range" data-cast="volume" min="0" max="100" step="5" value="100" aria-label="TV volume">
+          </span>
+          <select class="ztv-cast-select" data-cast="text" aria-label="Subtitles on TV" hidden></select>
+          <select class="ztv-cast-select" data-cast="audio" aria-label="Audio on TV" hidden></select>
+          <button type="button" class="ztv-cast-btn ztv-cast-end" data-cast-act="end">Stop casting</button>
+        </div>
+      </div>`;
+    const stopEvent = (event) => event.stopPropagation();
+    for (const type of ["pointerdown", "pointerup", "click", "dblclick", "touchstart", "keydown"]) {
+      panel.addEventListener(type, stopEvent);
+    }
+    panel.addEventListener("click", (event) => {
+      const action = event.target?.closest?.("[data-cast-act]")?.dataset?.castAct;
+      if (action) runCastPanelAction(action);
+    });
+    const seek = panel.querySelector('[data-cast="seek"]');
+    seek.addEventListener("input", () => {
+      panel.dataset.scrubbing = "1";
+      panel.querySelector('[data-cast="current"]').textContent = formatClock(seek.value);
+    });
+    seek.addEventListener("change", () => {
+      delete panel.dataset.scrubbing;
+      seekTo(Number(seek.value));
+    });
+    // Arrow keys on the slider must not also reach the page-level +/-10 handler.
+    seek.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      seekBy(event.key === "ArrowRight" ? 10 : -10);
+    });
+    const volume = panel.querySelector('[data-cast="volume"]');
+    volume.addEventListener("change", () => {
+      if (!remotePlayer || !remoteController) return;
+      remotePlayer.volumeLevel = Math.max(0, Math.min(1, Number(volume.value) / 100));
+      try { remoteController.setVolumeLevel(); } catch (error) { console.warn("[Cast] volume change failed", error); }
+    });
+    panel.querySelector('[data-cast="text"]').addEventListener("change", (event) => setCastTracks("TEXT", event.target.value));
+    panel.querySelector('[data-cast="audio"]').addEventListener("change", (event) => setCastTracks("AUDIO", event.target.value));
+    root.appendChild(panel);
+    castPanel = panel;
+    return panel;
+  }
+
+  function runCastPanelAction(action) {
+    if (action === "toggle") {
+      castPanelExpanded = !castPanelExpanded;
+      renderCastPanel();
+      return;
+    }
+    if (action === "back" || action === "forward") {
+      seekBy(action === "forward" ? 10 : -10);
+      return;
+    }
+    if (action === "play") {
+      try { remoteController?.playOrPause(); } catch (error) { console.warn("[Cast] play/pause failed", error); }
+      return;
+    }
+    if (action === "mute") {
+      try { remoteController?.muteOrUnmute(); } catch (error) { console.warn("[Cast] mute failed", error); }
+      return;
+    }
+    if (action === "end") {
+      if (castPlaybackConfirmed) {
+        stopConfirmedCast();
+        return;
+      }
+      // Nothing is confirmed on the TV (a failed load, a recovery that gave
+      // up): disconnecting is still the viewer's call, and nothing else ends it.
+      const ctx = castContext();
+      castAttemptSeq++;
+      castPanelMode = "";
+      castPanelMessage = "";
+      try { Promise.resolve(ctx?.endCurrentSession?.(true)).catch(() => {}); } catch (error) { /* already gone */ }
+      renderCastPanel();
+    }
+  }
+
+  function castStateLabel() {
+    const name = castReceiverName();
+    if (castPanelMode === "handoff") return "Continuing on your TV…";
+    if (castPanelMode === "recovering") return "Reconnecting to the TV…";
+    if (castPanelMode === "error") return "Can't play on the TV";
+    if (castPanelMode === "finished") return hasNextEpisode ? "Episode finished — next one starting…" : "Episode finished";
+    if (castStateNow() === "CONNECTING") return `Connecting to ${name}…`;
+    if (castLadderRunning && !castPlaybackConfirmed) return `Starting on ${name}…`;
+    const state = enumName(window.chrome?.cast?.media?.PlayerState, remotePlayer?.playerState || castMedia()?.playerState || "");
+    if (state === "BUFFERING") return `Buffering on ${name}…`;
+    if (state === "PAUSED" || remotePlayer?.isPaused) return `Paused on ${name}`;
+    if (state === "PLAYING") return `Playing on ${name}`;
+    return `Connected to ${name}`;
+  }
+
+  function fillTrackSelect(select, type, offLabel) {
+    const tracks = castTracks(type);
+    const usable = type === "TEXT" ? tracks.length > 0 : tracks.length > 1;
+    select.hidden = !usable;
+    if (!usable) return;
+    const active = castMedia()?.activeTrackIds || [];
+    const signature = tracks.map((track) => `${track.trackId}:${track.name || track.language || ""}`).join("|");
+    if (select.dataset.signature !== signature) {
+      select.dataset.signature = signature;
+      select.replaceChildren();
+      if (offLabel) select.append(new Option(offLabel, ""));
+      tracks.forEach((track, index) => {
+        const label = String(track.name || track.language || `${type === "TEXT" ? "Subtitles" : "Audio"} ${index + 1}`);
+        select.append(new Option(label, String(track.trackId)));
+      });
+    }
+    const current = tracks.find((track) => active.includes(track.trackId));
+    select.value = current ? String(current.trackId) : (offLabel ? "" : String(tracks[0]?.trackId ?? ""));
+  }
+
+  function renderCastPanel() {
+    const panel = ensureCastPanel();
+    if (!panel) return;
+    const visible = castPanelVisible();
+    panel.hidden = !visible;
+    art?.template?.$player?.classList?.toggle?.("ztv-is-casting", visible);
+    if (!visible) return;
+    panel.classList.toggle("is-collapsed", !castPanelExpanded);
+    panel.dataset.mode = castPanelMode || (castPlaybackConfirmed ? "playing" : "starting");
+    const toggle = panel.querySelector('[data-cast-act="toggle"]');
+    toggle.setAttribute("aria-expanded", castPanelExpanded ? "true" : "false");
+    toggle.setAttribute("aria-label", castPanelExpanded ? "Collapse casting controls" : "Expand casting controls");
+    panel.querySelector('[data-cast="device"]').textContent = castReceiverName();
+    panel.querySelector('[data-cast="state"]').textContent = castStateLabel();
+    const message = panel.querySelector('[data-cast="message"]');
+    message.hidden = !castPanelMessage;
+    message.textContent = castPanelMessage;
+
+    const live = castPlaybackConfirmed && Boolean(remotePlayer?.isMediaLoaded);
+    const duration = live ? (Number(remotePlayer.duration) || castLastRemoteDuration) : castLastRemoteDuration;
+    const time = live ? (Number(remotePlayer.currentTime) || 0) : castLastRemoteTime;
+    const seek = panel.querySelector('[data-cast="seek"]');
+    seek.disabled = !live || !(duration > 0);
+    if (!panel.dataset.scrubbing) {
+      seek.max = String(Math.max(0, Math.floor(duration || 0)));
+      seek.value = String(Math.floor(time || 0));
+      panel.querySelector('[data-cast="current"]').textContent = formatClock(time);
+    }
+    panel.querySelector('[data-cast="duration"]').textContent = formatClock(duration);
+    panel.querySelector('[data-cast="mini-fill"]').style.width = duration > 0 ? `${Math.min(100, (time / duration) * 100)}%` : "0%";
+
+    const paused = Boolean(remotePlayer?.isPaused);
+    for (const button of panel.querySelectorAll('[data-cast-act="play"]')) {
+      button.disabled = !live;
+      button.innerHTML = paused
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>';
+      button.setAttribute("aria-label", paused ? "Play on TV" : "Pause on TV");
+    }
+    for (const button of panel.querySelectorAll('[data-cast-act="back"], [data-cast-act="forward"]')) button.disabled = !live;
+    const muted = Boolean(remotePlayer?.isMuted);
+    const mute = panel.querySelector('[data-cast-act="mute"]');
+    mute.disabled = !live;
+    mute.setAttribute("aria-label", muted ? "Unmute TV" : "Mute TV");
+    mute.innerHTML = muted
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm11.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8.7v2.1a7 7 0 0 1 0 13.2v2.1a9 9 0 0 0 0-17.4z"/></svg>';
+    const volume = panel.querySelector('[data-cast="volume"]');
+    volume.disabled = !live;
+    if (document.activeElement !== volume) volume.value = String(Math.round((Number(remotePlayer?.volumeLevel ?? 1)) * 100));
+    fillTrackSelect(panel.querySelector('[data-cast="text"]'), "TEXT", "Subtitles off");
+    fillTrackSelect(panel.querySelector('[data-cast="audio"]'), "AUDIO", "");
+    const end = panel.querySelector('[data-cast-act="end"]');
+    end.textContent = castPlaybackConfirmed ? "Stop casting" : "Disconnect TV";
+    end.disabled = castSessionStopping;
+  }
+
+  // Subtitles the local player can show are offered to the receiver too, when
+  // they are WebVTT at an absolute http(s) address the TV can fetch itself.
+  function castTextTracks() {
+    const Track = window.chrome?.cast?.media?.Track;
+    const TrackType = window.chrome?.cast?.media?.TrackType;
+    if (!Track || !TrackType?.TEXT) return { tracks: [], active: [] };
+    const tracksOut = [];
+    const active = [];
+    const selected = subtitle || findPreferredTrack()?.url || "";
+    const showing = Boolean(art?.subtitle?.show) || forceSubtitles;
+    tracks.forEach((entry, index) => {
+      let url = "";
+      try { url = new URL(String(entry.url || ""), window.location.origin).href; } catch (error) { return; }
+      if (!/^https?:/i.test(url) || !/\.vtt(?:$|[?#])|format=vtt|text\/vtt/i.test(`${url} ${entry.type || ""}`)) return;
+      const track = new Track(index + 1, TrackType.TEXT);
+      track.trackContentId = url;
+      track.trackContentType = "text/vtt";
+      track.subtype = window.chrome?.cast?.media?.TextTrackType?.SUBTITLES || "SUBTITLES";
+      track.name = String(entry.label || entry.language || `Subtitles ${index + 1}`);
+      if (entry.language) track.language = String(entry.language);
+      tracksOut.push(track);
+      if (showing && selected && String(entry.url) === String(selected)) active.push(track.trackId);
+    });
+    return { tracks: tracksOut, active };
+  }
+
+  castBridge = {
+    remoteStatus(video) {
+      if (!castPlaybackConfirmed && castPanelMode !== "finished") return null;
+      const live = Boolean(remotePlayer?.isMediaLoaded);
+      return {
+        position: (live && Number(remotePlayer.currentTime)) || castLastRemoteTime,
+        duration: (live && Number(remotePlayer.duration)) || castLastRemoteDuration || playableDuration(video),
+        buffer: 0,
+        paused: live ? Boolean(remotePlayer.isPaused) : true,
+        muted: Boolean(remotePlayer?.isMuted),
+        volume: Number(remotePlayer?.volumeLevel ?? video.volume),
+        rate: 1,
+        casting: true
+      };
+    },
+    beforeNextEpisode() {
+      if (castPlaybackConfirmed && castSession()) writeCastHandoff();
+    }
+  };
+
   async function loadCastMedia() {
     const session = castSession();
     castPlaybackConfirmed = false;
@@ -1418,6 +1985,9 @@
     castLoadError = null;
     castBlockedForCodec = false;
     castCodecResult = "not-run";
+    castFinishedHandled = false;
+    if (castPanelMode !== "recovering") castPanelMode = "";
+    castPanelMessage = "";
     if (!session) {
       castLoadResult = "no-session";
       console.error("[Cast] loadMedia skipped - no current session after connect");
@@ -1443,8 +2013,23 @@
         castLastContentType = candidate.contentType;
         castLoadCalled = true;
         castLoadResult = "pending";
+        renderCastPanel();
+        if (index < ladder.length - 1) {
+          const known = await detectCastVideoCodec(candidate.url, candidate.contentType);
+          if (token !== castAttemptSeq) return;
+          if (receiverRejectsCodec(known.codec)) {
+            castAttempts.push({
+              rung: index + 1, of: ladder.length, episode: episode || "(none)", candidate: candidate.label,
+              host: hostOnly(candidate.url), codec: known.codec, outcome: "skipped",
+              detail: `this receiver failed ${known.codec} before and never played it`, fallbackAttempted: index > 0
+            });
+            castLog("skipping a codec this receiver could not play before", { codec: known.codec, candidate: candidate.label });
+            continue;
+          }
+        }
         const result = await attemptCast(session, candidate, token, index < ladder.length - 1);
         if (token !== castAttemptSeq) return;
+        if (countsAsCodecEvidence(result.outcome)) rememberReceiverCodec(result.detection?.codec, result.outcome === "playing");
         castAttempts.push({
           rung: index + 1,
           of: ladder.length,
@@ -1476,6 +2061,11 @@
         if (result.outcome === "playing") {
           castLoadResult = "playing";
           castPlaybackConfirmed = true;
+          castPositionOwed = true;
+          castResumeAt = null;
+          castPanelMode = "";
+          castLastRemoteTime = Number(result.lastTime) || castLastRemoteTime;
+          restoreHandoffAudio();
           syncCastStopControl();
           castLog("playing on the receiver", { candidate: candidate.label, waitedMs: result.waitedMs });
           if (art) art.notice.show = "Casting";
@@ -1506,6 +2096,13 @@
         }
       }
       // Every rung failed. Say so plainly rather than leaving the TV spinning.
+      castResumeAt = null;
+      castPanelMode = "error";
+      castPanelMessage = castAttempts.some((attempt) => attempt.outcome === "skipped")
+        ? "This TV could not decode this episode's video format before, and no other source would play. Keep watching on this device, or try another server."
+        : ladder.length > 1
+          ? "None of this episode\u2019s sources would play on your TV. Keep watching on this device, or try another server."
+          : "Your TV could not play this source, and this episode has no other.";
       if (art) {
         art.notice.show = ladder.length > 1
           ? "None of this episode\u2019s sources would play on your TV."
@@ -1514,6 +2111,7 @@
       console.error("[Cast] every candidate failed", JSON.stringify({ attempts: castAttempts }));
     } finally {
       castLadderRunning = false;
+      renderCastPanel();
     }
   }
 
@@ -1644,6 +2242,13 @@
     }
 
     art = new window.Artplayer(playerOptions);
+    // Chromium also offers its own Remote Playback route for every <video>.
+    // Next to the Cast SDK session that listed the same TV twice in Chrome's
+    // picker, and the second entry bypassed the source ladder. Safari has no
+    // window.chrome, so castSupported is false there and AirPlay is untouched.
+    if (castSupported && art.video && "disableRemotePlayback" in art.video) {
+      art.video.disableRemotePlayback = true;
+    }
     wireArtEvents();
     wireVolumePanelLinger();
     attachChromeToPlayer();
@@ -1653,11 +2258,13 @@
     syncChromeForDevice();
     followControlVisibility();
     wireTapToHideControls();
+    wireTimelinePreview();
     watchPictureInsets();
     syncNextEpisodeControl();
     mountSkipLayer();
     // Up front, not on click: the SDK has to be loaded and the context configured
     // before anything can know whether a receiver exists.
+    if (castSupported) prepareCastHandoff();
     initCastFramework();
     console.log("[Cast] debug helper installed", window.location.href);
     startMascot();
@@ -3210,6 +3817,10 @@
   function getStatus() {
     const video = art?.video;
     if (!video) return {};
+    // While the TV plays, ITS clock is the viewer's progress: saving the paused
+    // local position would rewind "continue watching" to where casting began.
+    const remote = castBridge?.remoteStatus?.(video);
+    if (remote) return remote;
     return {
       position: video.currentTime || 0,
       duration: playableDuration(video),
@@ -3423,6 +4034,10 @@
     const position = currentPlaybackTime();
     const nextTime = Math.max(0, Math.min(duration, position + delta));
     if (nextTime === position) return;
+    // Keyboard and TV-remote seeks get the same preview card as the mouse,
+    // anchored at the target on the progress bar.
+    showPlayerControls();
+    showTimelinePreview(nextTime, { transient: true });
     if (isCasting()) {
       castSeek(nextTime);
       showSeekToast(delta);
@@ -3437,6 +4052,298 @@
     } catch (error) {
       console.warn("[ZenkaiPlayer] Seek failed", error);
     }
+  }
+
+  // ── Timeline preview ────────────────────────────────────────────────────
+  // Thumbnails come ONLY from metadata a source already publishes: a WebVTT
+  // thumbnail track (?thumbnails=<url>) whose cues point at images with
+  // #xywh= regions, or one sprite sheet described by ?sprite=<url>&spriteCols=
+  // &spriteRows=&spriteInterval=&spriteWidth=&spriteHeight=. Without either,
+  // the card is the timestamp alone. The active video is never sought, no
+  // media is downloaded to make a frame, and nothing runs on a server.
+  const TIMELINE_VTT_MAX_BYTES = 512 * 1024;
+  const TIMELINE_VTT_TIMEOUT_MS = 4000;
+  const TIMELINE_CARD_WIDTH = 176;
+  const timelinePreviewSpec = parseTimelinePreviewSpec(params);
+  const timelineSheets = new Map();
+  let timelineCues = null;
+  let timelineLoad = null;
+  let timelineCard = null;
+  let timelineHideTimer = 0;
+  let timelineDragging = false;
+  let timelineFrame = 0;
+  let timelinePending = null;
+
+  function timelineUrl(value, base) {
+    // An absent parameter must stay absent, not resolve to this page's own URL.
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    try {
+      const url = new URL(raw, base || window.location.href);
+      return /^https?:$/.test(url.protocol) ? url.href : "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function parseTimelinePreviewSpec(search) {
+    const vtt = timelineUrl(search.get("thumbnails"));
+    if (vtt) return { kind: "vtt", url: vtt };
+    const sheet = timelineUrl(search.get("sprite"));
+    const numbers = ["spriteCols", "spriteRows", "spriteInterval", "spriteWidth", "spriteHeight"].map((key) => Number(search.get(key)));
+    const [cols, rows, interval, width, height] = numbers;
+    if (sheet && numbers.every((value) => Number.isFinite(value) && value > 0) && Number.isInteger(cols) && Number.isInteger(rows)) {
+      return { kind: "sprite", url: sheet, cols, rows, interval, width, height };
+    }
+    return null;
+  }
+
+  function parseVttTimestamp(value) {
+    const match = String(value || "").trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d{1,3}))?$/);
+    if (!match) return NaN;
+    const [, h = "0", m, s, ms = "0"] = match;
+    return Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(ms.padEnd(3, "0")) / 1000;
+  }
+
+  // WebVTT thumbnail tracks: every cue's payload is an image URL, optionally
+  // followed by #xywh=x,y,w,h for one tile of a sprite sheet.
+  function parseThumbnailVtt(text, baseUrl) {
+    const cues = [];
+    const blocks = String(text || "").replace(/\r\n?/g, "\n").split(/\n{2,}/);
+    for (const block of blocks) {
+      const lines = block.split("\n").map((line) => line.trim()).filter(Boolean);
+      const timing = lines.findIndex((line) => line.includes("-->"));
+      if (timing < 0 || !lines[timing + 1]) continue;
+      const [from, to] = lines[timing].split("-->").map((part) => part.trim().split(/\s+/)[0]);
+      const start = parseVttTimestamp(from);
+      const end = parseVttTimestamp(to);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
+      const [target, fragment = ""] = lines[timing + 1].split("#");
+      const url = timelineUrl(target, baseUrl);
+      if (!url) continue;
+      const box = fragment.match(/^xywh=(\d+),(\d+),(\d+),(\d+)$/);
+      cues.push(box
+        ? { start, end, url, x: Number(box[1]), y: Number(box[2]), w: Number(box[3]), h: Number(box[4]) }
+        : { start, end, url, x: 0, y: 0, w: 0, h: 0 });
+    }
+    return cues.sort((a, b) => a.start - b.start);
+  }
+
+  function spriteCueAt(spec, time) {
+    const index = Math.floor(Math.max(0, time) / spec.interval);
+    if (index >= spec.cols * spec.rows) return null;
+    return {
+      url: spec.url,
+      x: (index % spec.cols) * spec.width,
+      y: Math.floor(index / spec.cols) * spec.height,
+      w: spec.width,
+      h: spec.height
+    };
+  }
+
+  function timelineCueAt(time) {
+    if (!timelinePreviewSpec) return null;
+    if (timelinePreviewSpec.kind === "sprite") return spriteCueAt(timelinePreviewSpec, time);
+    if (!timelineCues) return null;
+    let low = 0;
+    let high = timelineCues.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      const cue = timelineCues[mid];
+      if (time < cue.start) high = mid - 1;
+      else if (time >= cue.end) low = mid + 1;
+      else return cue;
+    }
+    return null;
+  }
+
+  // One small text file, fetched the first time the viewer previews. A broken
+  // or oversized track simply leaves the timestamp-only card in place.
+  function loadTimelineMetadata() {
+    if (!timelinePreviewSpec || timelinePreviewSpec.kind !== "vtt" || timelineLoad) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), TIMELINE_VTT_TIMEOUT_MS);
+    timelineLoad = fetch(timelinePreviewSpec.url, { signal: controller.signal, credentials: "omit" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`thumbnail track HTTP ${response.status}`);
+        const text = await response.text();
+        if (text.length > TIMELINE_VTT_MAX_BYTES || !/^\uFEFF?WEBVTT/.test(text)) throw new Error("not a WebVTT thumbnail track");
+        timelineCues = parseThumbnailVtt(text, timelinePreviewSpec.url);
+        if (timelinePending) renderTimelinePreview();
+      })
+      .catch((error) => {
+        timelineCues = [];
+        console.warn("[ZenkaiPlayer] timeline thumbnails unavailable; showing timestamps only", error?.message || error);
+      })
+      .finally(() => window.clearTimeout(timer));
+  }
+
+  // Sheets are ordinary images, decoded once and reused for every tile.
+  function timelineSheet(url) {
+    let sheet = timelineSheets.get(url);
+    if (sheet) return sheet;
+    sheet = { ready: false, failed: false, width: 0, height: 0 };
+    timelineSheets.set(url, sheet);
+    const image = new Image();
+    image.decoding = "async";
+    image.onload = () => {
+      sheet.ready = true;
+      sheet.width = image.naturalWidth;
+      sheet.height = image.naturalHeight;
+      if (timelinePending) renderTimelinePreview();
+    };
+    image.onerror = () => { sheet.failed = true; };
+    image.src = url;
+    return sheet;
+  }
+
+  // While the TV plays, the controller's own timeline is the one that matters
+  // (the local bar is hidden then), so previews anchor there.
+  function timelineProgressElement() {
+    const root = art?.template?.$player;
+    return root?.querySelector?.(".ztv-cast-panel:not([hidden]):not(.is-collapsed) .ztv-cast-seek")
+      || root?.querySelector?.(".ztv-cast-panel:not([hidden]).is-collapsed .ztv-cast-mini-bar")
+      || root?.querySelector?.(".art-control-progress")
+      || null;
+  }
+
+  function ensureTimelineCard() {
+    const root = art?.template?.$player;
+    if (!root) return null;
+    if (timelineCard?.isConnected) return timelineCard;
+    timelineCard = document.createElement("div");
+    timelineCard.className = "ztv-timeline-preview";
+    timelineCard.setAttribute("aria-hidden", "true");
+    timelineCard.innerHTML = '<div class="ztv-timeline-thumb"></div><span class="ztv-timeline-time"></span>';
+    timelineCard.hidden = true;
+    root.appendChild(timelineCard);
+    return timelineCard;
+  }
+
+  function timelineDuration() {
+    const duration = Number(getStatus()?.duration);
+    return Number.isFinite(duration) && duration > 0 ? duration : 0;
+  }
+
+  function showTimelinePreview(time, options = {}) {
+    const duration = timelineDuration();
+    if (!duration) return;
+    timelinePending = { time: Math.max(0, Math.min(duration, Number(time) || 0)), duration, transient: Boolean(options.transient) };
+    loadTimelineMetadata();
+    if (!timelineFrame) {
+      timelineFrame = window.requestAnimationFrame(() => {
+        timelineFrame = 0;
+        renderTimelinePreview();
+      });
+    }
+    window.clearTimeout(timelineHideTimer);
+    if (options.transient) timelineHideTimer = window.setTimeout(hideTimelinePreview, 1400);
+  }
+
+  function hideTimelinePreview() {
+    window.clearTimeout(timelineHideTimer);
+    timelinePending = null;
+    if (timelineCard) timelineCard.hidden = true;
+    art?.template?.$player?.classList?.remove?.("ztv-timeline-active");
+  }
+
+  function renderTimelinePreview() {
+    const pending = timelinePending;
+    const card = ensureTimelineCard();
+    const progress = timelineProgressElement();
+    if (!pending || !card || !progress) return;
+    const root = art.template.$player;
+    const bar = progress.getBoundingClientRect();
+    const frame = root.getBoundingClientRect();
+    if (!bar.width) return;
+    const cue = timelineCueAt(pending.time);
+    const sheet = cue ? timelineSheet(cue.url) : null;
+    const thumb = card.firstElementChild;
+    const hasImage = Boolean(cue && sheet?.ready && !sheet.failed);
+    card.classList.toggle("has-image", hasImage);
+    if (hasImage) {
+      const tileWidth = cue.w || sheet.width;
+      const tileHeight = cue.h || sheet.height;
+      const scale = TIMELINE_CARD_WIDTH / tileWidth;
+      thumb.style.backgroundImage = `url("${cue.url.replace(/["\\]/g, "\\$&")}")`;
+      thumb.style.backgroundSize = `${sheet.width * scale}px ${sheet.height * scale}px`;
+      thumb.style.backgroundPosition = `${-cue.x * scale}px ${-cue.y * scale}px`;
+      thumb.style.aspectRatio = `${tileWidth} / ${tileHeight}`;
+    } else {
+      thumb.style.backgroundImage = "";
+    }
+    card.lastElementChild.textContent = formatPreviewClock(pending.time, pending.duration);
+    card.hidden = false;
+    root.classList.add("ztv-timeline-active");
+    const cardWidth = card.offsetWidth || (hasImage ? TIMELINE_CARD_WIDTH : 64);
+    const fraction = pending.time / pending.duration;
+    const center = bar.left - frame.left + fraction * bar.width;
+    const left = Math.max(8, Math.min(frame.width - cardWidth - 8, center - cardWidth / 2));
+    card.style.left = `${Math.round(left)}px`;
+    card.style.bottom = `${Math.round(frame.bottom - bar.top + 10)}px`;
+  }
+
+  function formatPreviewClock(seconds, duration) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = String(total % 60).padStart(2, "0");
+    return h || duration >= 3600 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+  }
+
+  // Mouse hover, touch scrubbing and pen all arrive as pointer events on the
+  // progress bar. Keyboard and TV-remote seeks call showTimelinePreview from
+  // seekBy with the target time.
+  function wireTimelinePreview() {
+    const progress = timelineProgressElement();
+    if (!progress || progress.dataset.timelinePreview === "1") return;
+    progress.dataset.timelinePreview = "1";
+    const timeAt = (event) => {
+      const rect = progress.getBoundingClientRect();
+      if (!rect.width) return null;
+      const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      return fraction * timelineDuration();
+    };
+    progress.addEventListener("pointermove", (event) => {
+      const time = timeAt(event);
+      if (time != null) showTimelinePreview(time);
+    });
+    progress.addEventListener("pointerdown", (event) => {
+      timelineDragging = true;
+      const time = timeAt(event);
+      if (time != null) showTimelinePreview(time);
+    });
+    progress.addEventListener("pointerleave", (event) => { if (!timelineDragging && event.pointerType !== "touch") hideTimelinePreview(); });
+    window.addEventListener("pointermove", (event) => {
+      if (!timelineDragging) return;
+      const time = timeAt(event);
+      if (time != null) showTimelinePreview(time);
+    }, { passive: true });
+    // Touch drives the preview directly: Chrome cancels a touch's pointer
+    // events as soon as it decides the gesture might pan.
+    const touchTime = (event) => {
+      const touch = event.touches?.[0] || event.changedTouches?.[0];
+      return touch ? timeAt(touch) : null;
+    };
+    progress.addEventListener("touchstart", (event) => {
+      timelineDragging = true;
+      const time = touchTime(event);
+      if (time != null) showTimelinePreview(time);
+    }, { passive: true });
+    progress.addEventListener("touchmove", (event) => {
+      const time = touchTime(event);
+      if (time != null) showTimelinePreview(time);
+    }, { passive: true });
+    const release = () => {
+      if (!timelineDragging) return;
+      timelineDragging = false;
+      window.clearTimeout(timelineHideTimer);
+      timelineHideTimer = window.setTimeout(hideTimelinePreview, 500);
+    };
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") release(); });
+    window.addEventListener("touchend", release, { passive: true });
+    window.addEventListener("touchcancel", release, { passive: true });
   }
 
   function showSeekToast(delta) {
@@ -3786,6 +4693,10 @@
   // ladder would have quietly had nothing but its own source, for ever.
   let castCandidatesResolve = null;
 
+  // Same reason as castCandidatesResolve: getStatus() and requestNextEpisode()
+  // live out here, the Cast controller's state lives inside initPlayer().
+  let castBridge = null;
+
   // Content type for an ARBITRARY url, so every rung of the Cast ladder is
   // described from its own address rather than from the one source this frame
   // happens to have been opened with.
@@ -3951,6 +4862,7 @@
 
   function requestNextEpisode() {
     if (!hasNextEpisode) return;
+    castBridge?.beforeNextEpisode?.();
     send("next", getStatus());
   }
 
