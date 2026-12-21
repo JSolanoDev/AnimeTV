@@ -2,13 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1067 HTTP-cache artwork repair (December 21, on staging, awaiting production approval)
+## v1067 HTTP-cache artwork repair (December 21, IN PRODUCTION, confirmed in owner's Chrome)
 
 v1066 is in production (worker b3701d7d). In the owner's Chrome it evicted the cut-off Cache Storage entry, but the refetch was answered by Chrome's HTTP cache. That cache held the same cut-off 68 KB file from 04:33: `/api/image` is immutable for a year, and the transcode was chunked with no Content-Length. A forced reload fetch returns the whole 209 KB file.
 
 Fix (`8cb51410`): an incomplete artwork download is retried once with `cache: "reload"`. Unit tests are in `scripts/test-service-worker-artwork.mjs`. Also reproduced in real Chrome with the real worker (`.cache/v1067-gates/httpcache-check.mjs`): v1066 stays broken, v1067 repairs it on the first controlled load.
 
-After deploying, re-check the owner's Chrome on `/anime/dark-summoner-to-dekiteiru` (read-only via Claude in Chrome).
+Deployed: main `ccc43389`. In the owner's Chrome, read-only: v1067 loaded, the Dark Summoner background decodes at 2560x1440, the saved copy is the whole 209750 B, and the home hero and detail page both show art. Next: resume the player upgrade, then the selective artwork repair.
 
 ## v1066 artwork-integrity fix (December 21, IN PRODUCTION)
 
