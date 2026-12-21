@@ -437,7 +437,8 @@ test("rendered calendar cards use the provider slot, not a different next-episod
     animePathForShow: () => "/anime/neutral-series",
     cardEpisodeLabel: () => "EP 2",
     escapeHtml: value => String(value),
-    t: key => key
+    t: key => key,
+    state: { route: "schedule" }
   });
   vm.runInContext(section(client, "function scheduleAiringTimeText(", "function renderSchedule()"), context);
   const show = { id: "neutral-series", title: "Neutral Series", animeytScheduleAt: at,

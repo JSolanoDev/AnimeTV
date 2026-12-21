@@ -2,6 +2,40 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1064 image-loading candidate (December 21, in progress)
+
+Scope: background and thumbnail loading only. No change to the playback engine, provider protections, safety exclusions or the gateway. Benchmark: `scripts/benchmark-images.mjs` (desktop 1920x1080, mobile 393x852 @3x, TV 960x540 @2x; normal and disabled cache; fresh browser per sample). Data in `.cache/img-bench/`.
+
+Changes, each measured first:
+
+1. The pre-rendered schedule no longer marks its first 12 posters eager or its first 6 high priority while another route is on screen. That was about 1 MB of hidden w500 posters at 1.4 s competing with the hero.
+2. Carousel strip thumbnails are device-sized: w185 when it covers 7.2rem x DPR (1x desktop), otherwise w342. The preload and the `<img>` share one URL.
+3. Hero WebP quality goes from 92 to 85: 30-38% fewer bytes, SSIM 0.979->0.976 and 0.982->0.976 against the TMDB originals.
+4. The next slide's backdrop preload waits for the visible hero to load (at most 4 s) instead of sharing the connection with it.
+5. `/api/animeav1/latest`, which is gateway-cached and decides the hero line-up, skips the `/api/health` wait (`optimisticRead`). A marked startup 503 still goes through the existing wait-and-retry path.
+
+Rejected after measuring: normalizing the gateway image cache key by Accept-Encoding. Cloudflare already normalizes that header, and all variants HIT the same entry.
+
+Tests: two harness stubs were added (`state`, `carouselIndicatorDeliveredUrl`). Two source-shape patterns in `test-loading-feedback.mjs` were updated to the new expressions, and three behavioural tests were added. No other assertion was changed.
+
+- Queued next (owner request, December 21): ArtPlayer timeline thumbnail previews and Google Cast upgrades, including the duplicate TV entry in the Cast list and the separate stop-casting button. Cast already works. The owner has a TV for receiver testing.
+
+## Adult playback check on production v1063 (December 21)
+
+Opaque probe: the production player iframe opened directly with resolved sources; only timings, seeks and errors recorded; data in `.cache/v1063-adult/`.
+
+- **Provider mix:** 23 of 24 sampled episodes resolve to LuluStream HLS relayed through `/api/source` (referer `lplaygo.com`); 1 is an iframe embed.
+- **Results:** adult 8/8 and regular 8/8 passed, with all seeks decoding and 0 errors.
+  - Adult first frame: median 1.92 s, max 2.71 s.
+  - Regular first frame: median 1.23 s, max 1.46 s.
+- **Why adult starts slower:**
+  - The upstream segment host answers in about 200-300 ms, against about 100 ms for regular.
+  - Every adult master playlist has exactly one variant, which costs an extra playlist round-trip (about 190 ms).
+  - Adult segments are smaller (about 1.1 MB against 4.5 MB), so there are more requests (25 against 15).
+- **Segment cache headers:** adult segments are sent `no-store` because `isReusableResolverVodSegment` only matches the VidHide and StreamWish referers. It costs nothing measurable: 0 refetches per session on both sides, and the production gateway reports BYPASS for regular segments too.
+- **Recovery:** the v1061-v1063 relay reconnect skips HLS (`sourceIsHls`), so adult HLS and regular HLS recover the same way, through hls.js. KrakenFiles and HentaiPlayer MP4 go through the relay and get the reconnect.
+- **Owner decision (December 21): leave adult playback as is; no v1064.** Declined change, for reference: when a LuluStream master has a single variant and no alternate renditions, hand the variant playlist to the player directly. This saves one round-trip of about 0.2 s.
+
 ## v1063 is live in production (December 20)
 
 Released on the owner's authorization. main `27aded62` (v1063 plus catalog data only) was deployed by run 50580231747, Worker `f8a5d7a6`. Both hosts serve 25× `?v=1063`, client `c3fa6835…` (matches staging). Production smokes all passed: AnimeAV1, AnimeYT, AnimeNeon, and 2 warm starts at 1.3 and 1.7 s.
