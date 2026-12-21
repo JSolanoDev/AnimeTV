@@ -38,6 +38,8 @@ function backdropHarness() {
     getDetailSeasons: value => value.seasons, watchBackdropKey: (value, season) => `${value.id}:${season.number}`,
     getShowTitle: value => value.title, getBestCapturedEpisodeFrame: () => "", animeBackdropFallback: () => "fallback",
     cinematicBackdropUrl: value => value, artworkQualityKey: value => value, backdropQualityCache: new Map(),
+    // Fixture URLs stand in for the canonical transcode; no CDN stand-in exists.
+    cinematicArtworkSourceUrl: value => value, isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {},
     getWatchBackdropArtwork: value => value.tmdbBackdrop, markArtworkLowQuality() {},
     artworkDimensionsAreUseful: (image, role) => { roles.push(role); return role === "backdrop"; },
     backdropPixelsLookUseful: () => false, ImageResolver: { markImageFailed() {} }

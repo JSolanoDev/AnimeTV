@@ -18,6 +18,11 @@ const PUBLIC_CACHE_TTLS = new Map([
   ["/api/anilist/airing", 120],
   ["/api/animeav1/latest", 60]
 ]);
+// The image proxy returns the same public, immutable bytes whatever cookies the
+// browser holds, and never reads them. Cloudflare's own cf_clearance cookie rides
+// on every service-worker image fetch, so treating it as "private" made every
+// hero a container request - and, with the container cold, a blank background.
+const COOKIE_INDEPENDENT_PATHS = new Set(["/api/image"]);
 const METADATA_CACHE_PATHS = new Set(["/api/tmdb/search", "/api/tmdb/tv", "/api/tmdb/season",
   "/api/anilist/airing", "/api/animeav1/latest"]);
 const CACHE_POLICY_HEADER = "X-Zenkai-Cache-Policy";
@@ -58,7 +63,8 @@ function backendOrigin(env, incoming) {
 
 function publicCacheRequest(request, url) {
   return request.method === "GET" && PUBLIC_CACHE_TTLS.has(url.pathname)
-    && !["authorization", "cookie", "range", "if-none-match", "if-modified-since"].some((key) => request.headers.has(key))
+    && !["authorization", "cookie", "range", "if-none-match", "if-modified-since"]
+      .some((key) => request.headers.has(key) && !(key === "cookie" && COOKIE_INDEPENDENT_PATHS.has(url.pathname)))
     && !/\b(?:no-cache|no-store|max-age\s*=\s*0)\b/i.test(request.headers.get("cache-control") || "")
     && !/\bno-cache\b/i.test(request.headers.get("pragma") || "")
     && ![...url.searchParams.keys()].some((key) => /^(?:refresh|force|nocache|no-cache|bypass)$/i.test(key));
@@ -186,6 +192,8 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
   const mediaId = containerMedia && url.pathname === "/api/source" ? crypto.randomUUID() : "";
   const outbound = forwardHeaders(request, production);
   outbound.delete("x-zenkai-media-id");
+  // A shared cache entry must not be built from one visitor's cookies.
+  if (COOKIE_INDEPENDENT_PATHS.has(url.pathname)) outbound.delete("cookie");
   if (mediaId) outbound.set("x-zenkai-media-id", mediaId);
   let upstream;
   try {

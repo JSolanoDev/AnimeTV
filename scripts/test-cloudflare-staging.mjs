@@ -234,6 +234,23 @@ test("cached compression variants stay isolated and preserve exactly one encoded
   assert.match(source, /secureResponse\(hit,\s*\{[^}]+\},\s*"manual"\)/);
 });
 
+test("the public image proxy is cached and forwarded without the visitor's cookies", async () => {
+  const forwarded = [];
+  const stored = [];
+  const image = () => new Response(new Uint8Array([82, 73, 70, 70]), { status: 200, headers: {
+    "Content-Type": "image/webp", "Content-Length": "4", "Cache-Control": "public, max-age=31536000, immutable" } });
+  const response = await handleGateway(request("/api/image?src=https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Foriginal%2Fneutral.jpg&w=1920&q=85",
+    { headers: { Cookie: "cf_clearance=fixture" } }), ENV, { waitUntil: (p) => stored.push(p) },
+  { cache: { match: async () => undefined, put: async () => {} }, fetchImpl: async (_url, init) => { forwarded.push(init.headers.get("cookie")); return image(); } });
+  assert.equal(response.headers.get("x-zenkai-gateway-cache"), "MISS");
+  assert.deepEqual(forwarded, [null], "the visitor's cookie never reaches the shared image transcode");
+  assert.equal(stored.length > 0, true, "the image is stored for every later visitor");
+  const other = await handleGateway(request("/api/catalog", { headers: { Cookie: "session=fixture" } }), ENV, {
+    waitUntil: () => assert.fail("Should not cache")
+  }, { cache: { match: () => assert.fail("Should not read cache") }, fetchImpl: async () => json() });
+  assert.equal(other.headers.get("x-zenkai-gateway-cache"), "BYPASS", "every other path keeps cookie requests private");
+});
+
 test("private, conditional, ranged, refresh and source requests never share the public cache", async () => {
   const cases = [
     ["/api/catalog", { headers: { Authorization: "Bearer fixture" } }],

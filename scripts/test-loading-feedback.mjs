@@ -689,7 +689,8 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
     applyCarouselArtworkLayout: () => {},
     carouselStage: { classList: { remove: () => events.push("reveal") } },
     clearCarouselBlurPlaceholder: () => events.push("clear"),
-    signalAppLoader: () => events.push("signal"), writeHeroMemo: () => events.push("save"), getShowTitle: () => "One"
+    signalAppLoader: () => events.push("signal"), writeHeroMemo: () => events.push("save"), getShowTitle: () => "One",
+    isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {}
   });
   vm.runInContext(render.slice(start, end) + "revealBackdrop();", c);
   current = "slide-two";
@@ -1169,6 +1170,8 @@ test("the first validated detail background paints without an extra fade or imag
     highResSources: new Set([art]),
     wideSources: new Set([art]),
     cinematicBackdropUrl: (url) => url,
+    // Fixture URLs stand in for the canonical transcode; no CDN stand-in exists.
+    isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {},
     backdrop: { dataset: { backdropKey: "current" }, classList: { contains: (name) => classes.has(name) } },
     document: { body: { classList: { contains: () => false } } },
     overlay: { hidden: false }, key: "current", adultShow: false, show: { _tmdbResolved: true },
@@ -1392,6 +1395,8 @@ test("regular carousel never admits unverified fallback artwork; adult behavior 
     hqImage: value => value,
     preloadedArtworkDimensions: new Map(),
     cinematicBackdropUrl: value => value,
+    // Fixture URLs stand in for the canonical transcode; no CDN stand-in exists.
+    isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {},
     isArtworkLowQuality: () => false,
     pickImage: values => values.find(Boolean) || "",
     stableArtworkCandidates: (_show, values) => values,
@@ -1676,4 +1681,93 @@ test("the next slide's backdrop waits for the visible hero, bounded by four seco
   assert.match(render, /if \(_carouselPaintedId !== paintedId\) return;/);
   assert.match(render, /carouselBackdropImage\.addEventListener\("load", resolve, \{ once: true \}\);/);
   assert.match(render, /new Promise\(\(resolve\) => window\.setTimeout\(resolve, 4000\)\)/);
+});
+
+function proxyFallbackHarness({ healthy = false } = {}) {
+  const timers = [];
+  const warnings = [];
+  const c = vm.createContext({
+    Date: { now: () => c.__now },
+    __now: 1000,
+    URL,
+    console: { warn: (m) => warnings.push(m) },
+    backendReadyAt: healthy ? 900 : 0,
+    window: {
+      setTimeout: (fn, ms) => { timers.push({ fn, at: c.__now + ms }); return timers.length; },
+      clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; }
+    },
+    CINEMATIC_BACKDROP_WIDTH: 1920,
+    imageDeliveryUrl: (url, w, q) => `/api/image?src=${encodeURIComponent(url)}&w=${w}&q=${q}`,
+    HELL_MODE_WATCH_BACKDROP: "hell"
+  });
+  vm.runInContext("const CINEMATIC_BACKDROP_QUALITY = 85;\n" + section("function cinematicArtworkSourceUrl(", "// Builds a responsive srcset"), c);
+  const advance = (ms) => { c.__now += ms; for (const t of timers) if (t.fn && t.at <= c.__now) { const fn = t.fn; t.fn = null; fn(); } };
+  return { c, advance, warnings };
+}
+
+test("cinematic art keeps the transcode normally and switches to the CDN file while the proxy is in trouble", () => {
+  const h = proxyFallbackHarness();
+  const art = "https://image.tmdb.org/t/p/original/neutral.jpg";
+  assert.match(h.c.cinematicBackdropUrl(art), /^\/api\/image\?src=.*&w=1920&q=85$/);
+  h.c.noteCinematicProxyTrouble("failed");
+  assert.equal(h.c.cinematicBackdropUrl(art), "https://image.tmdb.org/t/p/w1280/neutral.jpg");
+  assert.equal(h.c.cinematicBackdropUrl("https://cdn.example.test/neutral.jpg").startsWith("/api/image?"), true,
+    "art without a CDN stand-in keeps the proxy");
+  h.advance(5 * 60 * 1000 + 1);
+  assert.match(h.c.cinematicBackdropUrl(art), /^\/api\/image\?/, "the switch expires");
+  assert.equal(h.warnings.length, 1);
+});
+
+test("a stalled transcode switches early only when the backend is not known to be healthy", () => {
+  const url = "/api/image?src=x&w=1920&q=85";
+  for (const [healthy, earlyExpected] of [[false, true], [true, false]]) {
+    const h = proxyFallbackHarness({ healthy });
+    let stalls = 0;
+    h.c.watchCinematicProxyStall(url, () => true, () => { stalls += 1; });
+    h.advance(4500);
+    assert.equal(stalls, earlyExpected ? 1 : 0);
+    h.advance(7500);
+    assert.equal(stalls, 1, "the hard deadline always fires exactly once");
+  }
+  const h = proxyFallbackHarness();
+  let stalls = 0;
+  const cancel = h.c.watchCinematicProxyStall(url, () => true, () => { stalls += 1; });
+  cancel();
+  h.advance(20000);
+  assert.equal(stalls, 0, "a loaded image cancels the watcher");
+  h.c.watchCinematicProxyStall("https://image.tmdb.org/t/p/w1280/x.jpg", () => true, () => { stalls += 1; });
+  h.advance(20000);
+  assert.equal(stalls, 0, "CDN URLs are never watched");
+});
+
+test("the hard stall deadline spans rotating slides and resets only on a delivered transcode", () => {
+  const h = proxyFallbackHarness({ healthy: true });
+  let stalls = 0;
+  let slide = 1;
+  h.c.watchCinematicProxyStall("/api/image?src=a&w=1920&q=85", () => slide === 1, () => { stalls += 1; });
+  h.advance(7000);
+  slide = 2;
+  h.c.watchCinematicProxyStall("/api/image?src=b&w=1920&q=85", () => slide === 2, () => { stalls += 1; });
+  h.advance(5000);
+  assert.equal(stalls, 1, "12s after the first unanswered request, not 12s after the latest slide");
+  const healthy = proxyFallbackHarness({ healthy: true });
+  let later = 0;
+  healthy.c.watchCinematicProxyStall("/api/image?src=a&w=1920&q=85", () => false, () => {});
+  healthy.advance(7000);
+  healthy.c.noteCinematicProxyLoaded("/api/image?src=a&w=1920&q=85");
+  healthy.c.watchCinematicProxyStall("/api/image?src=b&w=1920&q=85", () => true, () => { later += 1; });
+  healthy.advance(11000);
+  assert.equal(later, 0, "a delivered transcode restarts the clock");
+  healthy.advance(1000);
+  assert.equal(later, 1);
+});
+
+test("a failed or stalled hero transcode repaints the same art instead of rejecting it", () => {
+  const render = section("function renderCarousel()", "let _carouselDotsHtml");
+  assert.match(render, /if \(isCinematicProxyUrl\(deliveredArt\) && directCinematicArtworkUrl\(cinematicArtworkSourceUrl\(art\)\)\) \{\s*noteCinematicProxyTrouble\("failed"\);\s*\} else if \(isAdultCatalogShow\(show\)\) markArtworkLowQuality\(art, "adult-carousel"\);/);
+  assert.match(render, /watchCinematicProxyStall\(deliveredArt,/);
+  assert.match(render, /noteCinematicProxyLoaded\(deliveredArt\);/);
+  assert.match(render, /if \(isCinematicProxyUrl\(deliveredArt\)\) writeHeroMemo\(/);
+  const watch = section("function applyWatchBackdrop(", "function compactMetadataLine(");
+  assert.match(watch, /if \(proxyFallback\) \{\s*noteCinematicProxyTrouble\("failed"\);\s*backdrop\.dataset\.backdropUrl = "";\s*applyWatchBackdrop\(show, season\);\s*return;\s*\}/);
 });
