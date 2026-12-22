@@ -57,14 +57,23 @@ async function trial(arm, index) {
     if (mobile) await card.tap(); else await card.click();
     await page.waitForFunction(() => window.__m.ready, null, { timeout: 40000 }).catch(() => {});
     row.nav = await page.evaluate(() => { const m = window.__m, d = (v) => v ? Math.round(v - m.click) : null; return { shell: d(m.shell), episodes: d(m.episodes), ready: d(m.ready), art: d(m.art) }; });
-    // The episode a viewer most plausibly plays from here: the selected or first row.
-    const pick = page.locator("#episodeList [data-episode-index]:not([disabled])").first();
+    // Default: the first row, which the page did not guess when a card advertises
+    // its newest episode. MEASURE_PICK=selected plays the episode the page selected.
+    const pickIndex = process.env.MEASURE_PICK === "selected" ? await page.evaluate(() => {
+      const list = [...document.querySelectorAll("#episodeList [data-episode-index]:not([disabled])")];
+      const selected = state.activeEpisode;
+      return Math.max(0, list.findIndex((row) => Number(row.dataset.episodeIndex) === selected?.episodeIndex && Number(row.dataset.seasonIndex) === selected?.seasonIndex));
+    }) : 0;
+    const pick = page.locator("#episodeList [data-episode-index]:not([disabled])").nth(pickIndex);
     await pick.waitFor({ timeout: 10000 });
     await page.waitForFunction(() => window.__m.art, null, { timeout: 6000 }).catch(() => {});
     row.nav.art = await page.evaluate(() => window.__m.art ? Math.round(window.__m.art - window.__m.click) : null);
     row.bytesBeforeIntent = bytes;
-    if (!mobile) await pick.hover();
-    await sleep(dwell);
+    // Late metadata scrolls the list; a viewer points again when the row moves away.
+    for (let waited = 0; waited < dwell; waited += 500) {
+      if (!mobile && !(await pick.evaluate((node) => node.matches(":hover")))) await pick.hover();
+      await sleep(500);
+    }
     row.bytesBeforePlay = bytes;
     await page.evaluate(() => {
       const p = window.__p = {};

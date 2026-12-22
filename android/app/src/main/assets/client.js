@@ -5201,7 +5201,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1069";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1070";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -13173,7 +13173,10 @@ function renderEpisodeList(show, options = {}) {
   const previousScrollTop = episodeList.dataset.scrollContext === scrollContext ? previousRows?.scrollTop : null;
   // Late metadata redraws this list under a viewer who is already on a row.
   // Without this, keyboard and remote focus falls to <body> and OK does nothing.
-  const focusedRow = episodeList.dataset.scrollContext === scrollContext
+  // Keyed by the opened page, not the show id: live catalog data replaces the
+  // bootstrap id while the page is open.
+  const focusContext = `${state.activeOpenToken}:${scrollContext.slice(scrollContext.lastIndexOf(":s"))}`;
+  const focusedRow = episodeList.dataset.focusContext === focusContext
     ? document.activeElement?.closest?.("#episodeList [data-season-index][data-episode-index]") : null;
   const focusedRowKey = focusedRow ? [focusedRow.dataset.seasonIndex, focusedRow.dataset.episodeIndex] : null;
   const focusedRowRing = Boolean(focusedRow?.classList.contains("is-tv-focused"));
@@ -13421,6 +13424,7 @@ function renderEpisodeList(show, options = {}) {
     </section>
   `;
   episodeList.dataset.scrollContext = scrollContext;
+  episodeList.dataset.focusContext = focusContext;
   if (previousScrollTop !== null && previousScrollTop !== undefined) {
     const rows = episodeList.querySelector("#epRows");
     if (rows) rows.scrollTo({ top: previousScrollTop, behavior: "instant" });
@@ -13627,9 +13631,6 @@ function renderEpisodeList(show, options = {}) {
         const seasonIndex = Number(button.dataset.seasonIndex);
         const episodeIndex = Number(button.dataset.episodeIndex);
         const episode = seasons[seasonIndex]?.episodes?.[episodeIndex];
-        if (episode && typeof smartPreloadEnabled === "function" && smartPreloadEnabled()) {
-          preloadEpisodeStream(show, { season: seasons[seasonIndex], episode, seasonIndex, episodeIndex }, 1);
-        }
         if (episode) void warmPrimaryPlaybackIntent(show, {
           episodeNumber: getCanonicalEpisodeNumber(episode),
           providerEpisodeId: episode.providerEpisodeId,
@@ -24457,6 +24458,42 @@ function wireSmartPreload() {
     const card = event.pointerType === "touch" && !state.activeShow && cardFrom(event);
     if (card) preloadShowDetails(showFor(card), { immediate: true });
   }, { passive: true });
+  // Episode rows. Real movement only: the list scrolls itself to the newest
+  // episode and redraws as metadata lands, which slides rows under a resting
+  // pointer without anyone choosing them. Tracked by episode, not by element, so
+  // a redraw does not lose a choice either.
+  let rowTimer = 0;
+  let rowKey = "";
+  let last = "";
+  const leaveRow = () => {
+    window.clearTimeout(rowTimer);
+    rowKey = "";
+  };
+  const enterRow = (row) => {
+    const show = state.activeShow;
+    if (!row || !show) { if (rowKey) leaveRow(); return; }
+    const seasonIndex = Number(row.dataset.seasonIndex);
+    const episodeIndex = Number(row.dataset.episodeIndex);
+    const key = `${state.activeOpenToken}:${seasonIndex}:${episodeIndex}`;
+    if (key === rowKey) return;
+    leaveRow();
+    rowKey = key;
+    rowTimer = window.setTimeout(() => {
+      if (rowKey !== key || state.activeShow !== show || state.playIntent) return;
+      const season = getDetailSeasons(show)[seasonIndex];
+      const episode = season?.episodes?.[episodeIndex];
+      if (episode) preloadEpisodeStream(show, { season, episode, seasonIndex, episodeIndex }, 1);
+    }, SmartPreload.ROW_DWELL_MS);
+  };
+  const rowFrom = (event) => event.target?.closest?.("#episodeList [data-season-index][data-episode-index]") || null;
+  document.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    const at = `${event.clientX},${event.clientY}`;
+    if (at === last) return;
+    last = at;
+    enterRow(rowFrom(event));
+  }, { passive: true });
+  document.addEventListener("focusin", (event) => { const row = rowFrom(event); if (row) enterRow(row); });
   fakePlay?.addEventListener("pointerenter", () => {
     const show = state.activeShow;
     if (show && !state.playIntent) preloadEpisodeStream(show, likelyEpisodeSelection(show, getDetailSeasons(show)), 1);
@@ -25454,7 +25491,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1069");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1070");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

@@ -106,6 +106,26 @@ async function history() {
   await page.context().close();
 }
 
+// The list moves under a resting pointer; only the viewer's own movement counts.
+async function restingPointer() {
+  const page = await open();
+  await page.waitForSelector(rows, { timeout: 40000 });
+  await page.waitForFunction(() => window.SmartPreload.report().streamReady > 0, null, { timeout: 15000 });
+  await sleep(1500);
+  const box = await page.locator(rows).nth(1).boundingBox();
+  await page.mouse.move(box.x + 40, box.y - 400 > 0 ? box.y - 400 : 2);
+  const before = (await report(page)).streamStarted;
+  await page.evaluate((y) => { document.querySelector("#episodeList").style.transform = `translateY(${y}px)`; }, (box.y - 400 > 0 ? box.y - 400 : 2) - box.y - 20);
+  await sleep(1000);
+  check("rows sliding under a resting pointer prepare nothing", (await report(page)).streamStarted === before);
+  await page.evaluate(() => { document.querySelector("#episodeList").style.transform = ""; });
+  await page.locator(rows).nth(1).hover();
+  await page.evaluate(() => renderEpisodeList(state.activeShow));
+  await sleep(700);
+  check("a redraw does not lose the episode being pointed at", (await report(page)).streamStarted === before + 1);
+  await page.context().close();
+}
+
 async function limits() {
   const saver = await open({}, `/anime/${slug}?preload=1`, () => Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true, effectiveType: "4g", downlink: 10 }) }));
   await saver.waitForSelector(rows, { timeout: 40000 });
@@ -129,7 +149,9 @@ async function killSwitch() {
 }
 
 const guard = (name, run) => run().catch((error) => check(`${name} completed`, false, String(error.message).split("\n")[0]));
-await Promise.all([guard("switching", switching), guard("keyboard", keyboard), guard("touch", touch)]);
-await Promise.all([guard("history", history), guard("limits", limits), guard("kill switch", killSwitch)]);
+// Alone: its pointer steps are shorter than the dwell only on an unloaded machine.
+await guard("switching", switching);
+await Promise.all([guard("keyboard", keyboard), guard("touch", touch)]);
+await Promise.all([guard("history", history), guard("limits", limits), guard("resting pointer", restingPointer), guard("kill switch", killSwitch)]);
 await browser.close();
 process.exitCode = failed ? 1 : 0;
