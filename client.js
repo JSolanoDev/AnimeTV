@@ -5201,7 +5201,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1068";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1069";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10549,6 +10549,7 @@ function scrollToRoute(route) {
 }
 
 async function openShow(id, target = {}) {
+  const openStartedAt = Date.now();
   const wantedId = String(id || "");
   // Remember the card + scroll offset so closing the detail view returns the
   // user exactly where they were instead of snapping back to the top.
@@ -10711,6 +10712,7 @@ async function openShow(id, target = {}) {
             providerAnimeSlug: row.providerAnimeSlug
           })).catch(() => {});
         }
+        if (typeof scheduleLikelyEpisodePreload === "function") scheduleLikelyEpisodePreload(show, openToken);
       }
 
       renderEpisodeList(show, {
@@ -10718,7 +10720,10 @@ async function openShow(id, target = {}) {
         franchiseReady: !isAdultShow,
         hydrateExtras: false
       });
-      if (watchDetailsReady(show, detailSeasons)) setWatchDetailLoading(false, openToken);
+      if (watchDetailsReady(show, detailSeasons)) {
+        setWatchDetailLoading(false, openToken);
+        if (typeof smartPreload !== "undefined") smartPreload?.opened(Date.now() - openStartedAt);
+      }
       resetEpisodePanelScroll();
       refreshFocusables();
 
@@ -11376,6 +11381,11 @@ function closeShow(options = {}) {
   const closeToken = Symbol("watch-close");
   state.activeOpenToken = closeToken;
   state.playIntent = false;
+  if (typeof smartPreload !== "undefined") {
+    smartPreload?.cancelAll();
+    smartPreload?.playEnded();
+    dropPreparedVodFragments();
+  }
   stopActivePlayback();
   state.pendingLatestEpisodeReveal = null;
   state.latestEpisodeOpenToken = null;
@@ -13161,6 +13171,12 @@ function renderEpisodeList(show, options = {}) {
   const scrollContext = `${episodeChunkContextKey(show, activeSeason, state.activeSeasonIndex)}:${activeChunkIndex}`;
   const previousRows = episodeList.querySelector("#epRows");
   const previousScrollTop = episodeList.dataset.scrollContext === scrollContext ? previousRows?.scrollTop : null;
+  // Late metadata redraws this list under a viewer who is already on a row.
+  // Without this, keyboard and remote focus falls to <body> and OK does nothing.
+  const focusedRow = episodeList.dataset.scrollContext === scrollContext
+    ? document.activeElement?.closest?.("#episodeList [data-season-index][data-episode-index]") : null;
+  const focusedRowKey = focusedRow ? [focusedRow.dataset.seasonIndex, focusedRow.dataset.episodeIndex] : null;
+  const focusedRowRing = Boolean(focusedRow?.classList.contains("is-tv-focused"));
   episodeList.hidden = false;
   // Drives the compact-width rules that drop the redundant Seasons tab but
   // keep the Gallery one. Set before the markup so the two can never disagree.
@@ -13608,7 +13624,12 @@ function renderEpisodeList(show, options = {}) {
     const cancelWarm = bindEpisodeRowWarmup(button,
       () => state.activeShow === show && !state.playIntent && !document.hidden && !navigator.connection?.saveData,
       () => {
-        const episode = seasons[Number(button.dataset.seasonIndex)]?.episodes?.[Number(button.dataset.episodeIndex)];
+        const seasonIndex = Number(button.dataset.seasonIndex);
+        const episodeIndex = Number(button.dataset.episodeIndex);
+        const episode = seasons[seasonIndex]?.episodes?.[episodeIndex];
+        if (episode && typeof smartPreloadEnabled === "function" && smartPreloadEnabled()) {
+          preloadEpisodeStream(show, { season: seasons[seasonIndex], episode, seasonIndex, episodeIndex }, 1);
+        }
         if (episode) void warmPrimaryPlaybackIntent(show, {
           episodeNumber: getCanonicalEpisodeNumber(episode),
           providerEpisodeId: episode.providerEpisodeId,
@@ -13637,6 +13658,12 @@ function renderEpisodeList(show, options = {}) {
       selectEpisodeByPosition(Number(button.dataset.seasonIndex), Number(button.dataset.episodeIndex), true, seasons);
     });
   });
+
+  if (focusedRowKey) {
+    const row = episodeList.querySelector(`[data-season-index="${focusedRowKey[0]}"][data-episode-index="${focusedRowKey[1]}"]`);
+    row?.focus({ preventScroll: true });
+    if (focusedRowRing) row?.classList.add("is-tv-focused");
+  }
 
   // ── Chunk selection ──────────────────────────────────────────────────────
   episodeList.querySelectorAll("[data-chunk-index]").forEach((btn) => {
@@ -20604,6 +20631,9 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
   if (activePlaybackRun?.attempt === playbackContext.attempt) {
     activePlaybackRun.key = playbackContext.key;
   }
+  if (activeEpisode && state.playIntent && typeof smartPreload !== "undefined") {
+    smartPreload?.playStarted(playbackContext.key, getEpisodePlaybackSources(activeEpisode).some(hasFreshVerifiedPlaybackSource));
+  }
   const { seasonNumber } = selectedSeasonIdentity(show, state.activeEpisode);
   if (activeEpisode && typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)) {
     await attachPlaybackSourceOptions(show, activeEpisode, seasonNumber);
@@ -21179,14 +21209,24 @@ async function fetchPlaybackProbe(target, init, timeoutMs, retry) {
 const verifiedVodFragments = new Map();
 
 function offerVerifiedVodFragment(entry) {
-  if (!entry || entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode) return;
+  if (!entry || entry.show !== state.activeShow) return;
+  // A predictively prepared episode is not selected yet. Hold only one such
+  // episode; takeVerifiedVodFragment still demands that it is the one playing.
+  if (entry.prepared) dropPreparedVodFragments(entry.episode);
+  else if (entry.episode !== state.activeEpisode?.episode) return;
   const { key } = entry;
   verifiedVodFragments.delete(key);
   if (verifiedVodFragments.size >= 6) verifiedVodFragments.delete(verifiedVodFragments.keys().next().value);
   verifiedVodFragments.set(key, entry);
   window.setTimeout(() => {
     if (verifiedVodFragments.get(key) === entry) verifiedVodFragments.delete(key);
-  }, 10000);
+  }, entry.prepared ? Math.max(0, entry.expires - Date.now()) : 10000);
+}
+
+function dropPreparedVodFragments(except = null) {
+  for (const [key, entry] of verifiedVodFragments) {
+    if (entry.prepared && entry.episode !== except) verifiedVodFragments.delete(key);
+  }
 }
 
 function takeVerifiedVodFragment(owner, key, playlist = false) {
@@ -21241,7 +21281,8 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
       cache: cacheMode,
       credentials: "omit",
       priority: options.priority || "auto",
-      headers: requestHeaders
+      headers: requestHeaders,
+      ...(options.signal ? { signal: options.signal } : {})
     }, timeoutMs, options.retry);
     const contentType = String(response.headers.get("content-type") || "").toLowerCase();
     const contentRange = response.headers.get("content-range") || "";
@@ -21301,7 +21342,9 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
         const { done, value } = await reader.read();
         streamEnded = done;
         if (done) return receivedBytes > 0 && (expectedBytes === null || receivedBytes === expectedBytes);
+        if (options.signal?.aborted) return false;
         if (!value?.byteLength) continue;
+        options.onBytes?.(value.byteLength);
         if (prefixLength < prefix.length) {
           const part = value.subarray(0, prefix.length - prefixLength);
           prefix.set(part, prefixLength);
@@ -21338,7 +21381,7 @@ async function probeMediaBytes(url = "", referer = "", timeoutMs = FALLBACK_PROB
     if (collect && (options.encryptedSegment ? receivedBytes % 16 === 0 :
       prefix[0] === 0x47 || /^(?:ftyp|styp|moof|sidx|mdat|emsg|free)$/.test(signature.slice(4, 8)))) {
       options.onVerified({ chunks, size: receivedBytes, key: new URL(target, location.origin).href,
-        expires: bodyStartedAt + Math.min(10, freshSeconds) * 1000 });
+        expires: bodyStartedAt + Math.min(options.holdSeconds || 10, freshSeconds) * 1000 });
     }
     if (!requiresSustainedProbe) return true;
     // Startup latency is already bounded by timeoutMs. Measure sustained media
@@ -21395,7 +21438,8 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     const response = await fetchPlaybackProbe(target, {
       cache: options.cacheMode || "no-store",
       credentials: "omit",
-      priority: options.prefetchSegment ? "high" : "auto"
+      priority: options.prefetchSegment ? "high" : "auto",
+      ...(options.signal ? { signal: options.signal } : {})
     }, Math.min(timeoutMs, remainingMs), options.retry);
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
@@ -21421,9 +21465,12 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
     const mediaUrls = childLines
       .map((line) => manifestChildUrl(line, url))
       .filter((line, index, values) => line && values.indexOf(line) === index);
-    const owner = typeof state !== "undefined" && state.activeEpisode?.episode
+    const owner = typeof state !== "undefined" && (options.owner || state.activeEpisode?.episode)
       && /^#EXT-X-ENDLIST\s*$/m.test(manifest) && !/^#EXT-X-BYTERANGE/m.test(manifest)
-      ? { show: state.activeShow, episode: state.activeEpisode.episode } : null;
+      ? (options.owner || { show: state.activeShow, episode: state.activeEpisode.episode }) : null;
+    // Prepared bytes wait for a click, but never past their own cache lifetime
+    // or the verified source they belong to.
+    const holdSeconds = options.owner?.prepared ? 80 : 10;
     let handoff, continuation, initPart, validated = false;
     const probes = mediaUrls.map((mediaUrl, index) => probeMediaBytes(
       mediaUrl,
@@ -21443,7 +21490,8 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
           else continuation = { ...owner, ...entry };
         } : null,
         encryptedSegment: /^#EXT-X-KEY:METHOD=AES-128[,\r\n]/m.test(manifest),
-        retry: options.retry, priority: options.prefetchSegment ? "high" : "auto"
+        retry: options.retry, priority: options.prefetchSegment ? "high" : "auto",
+        signal: options.signal, onBytes: options.onBytes, holdSeconds
       }
     ));
     // The decoder also needs the initialization section of fragmented MP4.
@@ -21455,7 +21503,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
       const init = maps?.length === 1 && /^#EXT-X-MAP:URI="(\/api\/source\?[^"\r\n]+)"\s*$/.exec(maps[0]);
       if (init) {
         void probeMediaBytes(init[1], referer, Math.min(timeoutMs, childTimeout), "default", {
-          cacheCompleteSegment: true, maxBytes: 256 * 1024,
+          cacheCompleteSegment: true, maxBytes: 256 * 1024, signal: options.signal, onBytes: options.onBytes, holdSeconds,
           onVerified: owner ? entry => {
             initPart = { ...owner, ...entry };
             if (validated) offerVerifiedVodFragment(initPart);
@@ -21478,7 +21526,7 @@ async function probeHlsManifest(url = "", referer = "", depth = 0, options = {})
         && /\bpublic\b/i.test(policy) && !/private|no-cache|no-store/i.test(policy) && seconds > 0
         && /^#EXTM3U\s/.test(manifest) && /#EXT-X-ENDLIST\s*$/.test(manifest)
         && !/^#EXT-X-(?:KEY|SESSION-KEY|STREAM-INF):/mi.test(manifest)) {
-        offerVerifiedVodFragment({ ...owner, key: key.href, manifest, expires: receivedAt + Math.min(seconds, 10) * 1000 });
+        offerVerifiedVodFragment({ ...owner, key: key.href, manifest, expires: receivedAt + Math.min(seconds, holdSeconds) * 1000 });
       }
     }
     return valid;
@@ -21500,6 +21548,7 @@ async function probePlayableFallback(resolved = {}, options = {}) {
       manifestOnly: Boolean(options.manifestOnly),
       retry: options.prefetchSegment && !options.manifestOnly ? { used: false } : null,
       startTime: Math.max(0, Number(options.startTime) || 0),
+      signal: options.signal, onBytes: options.onBytes, owner: options.owner,
       prefetchSegment: Boolean(options.prefetchSegment)
     });
   }
@@ -21507,14 +21556,15 @@ async function probePlayableFallback(resolved = {}, options = {}) {
   const needsContinuationProof = /(?:mp4upload|yourupload|youupload|streamtape)/i.test(
     originalStreamUrlFromProxy(url)
   );
-  const firstProbe = probeMediaBytes(url, referer, timeoutMs, options.cacheMode || "no-store");
+  const probeScope = { signal: options.signal, onBytes: options.onBytes };
+  const firstProbe = probeMediaBytes(url, referer, timeoutMs, options.cacheMode || "no-store", probeScope);
   if (!needsContinuationProof) return firstProbe;
   const continuationProbe = probeMediaBytes(
     url,
     referer,
     timeoutMs,
     options.cacheMode || "no-store",
-    { rangeStart: 1024 * 1024 }
+    { rangeStart: 1024 * 1024, ...probeScope }
   );
   const results = await Promise.all([firstProbe, continuationProbe]);
   return results.every(Boolean);
@@ -21776,6 +21826,7 @@ function inspectPlaybackSourceHealth(source = {}, options = {}) {
         cacheMode: "default",
         startTime: Math.max(0, Number(options.startTime) || 0),
         prefetchSegment: Boolean(options.prefetchSegment),
+        signal: options.signal, onBytes: options.onBytes, owner: options.owner,
         // A master playlist alone is not proof of playback: some providers
         // publish one while its media fragments are already gone. Every HLS
         // candidate must prove consecutive media segments before selection.
@@ -22005,6 +22056,7 @@ async function prepareReliablePlaybackSource(show, episode, options = {}) {
             verifyReliablePlaybackCandidate(episode, source, {
               timeoutMs: primaryVerificationBudget,
               softFailure: softFailures,
+              signal: options.signal, onBytes: options.onBytes, owner: options.owner,
               prefetchSegment: Boolean(options.prefetchSegment)
             })
           ))).then((source) => {
@@ -22275,6 +22327,11 @@ function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}
   const promiseKey = eagerBackups ? "_playbackIntentEagerPromise" : "_playbackIntentWarmPromise";
   if (episode[promiseKey]) return episode[promiseKey];
 
+  // Speculative callers may cancel between provider stages. Play never passes
+  // a signal, so nothing here can stop a real start.
+  const scope = { signal: options.signal, onBytes: options.onBytes, owner: options.owner };
+  const stopped = () => Boolean(options.signal?.aborted);
+
   const warm = Promise.resolve()
     .then(async () => {
       if (!eagerBackups && shouldPreferHlsLookup(show, episode)) {
@@ -22282,11 +22339,13 @@ function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}
           await attachAnimeAv1Sources(show, episode);
         }
         const primary = await prepareReliablePlaybackSource(show, episode, {
+          ...scope,
           primaryOnly: true,
           timeoutMs: Math.max(900, Number(options.timeoutMs) || RELIABLE_PLAYBACK_PRIMARY_PROBE_MS),
           prefetchSegment: Boolean(options.prefetchSegment)
         });
         if (primary) return primary;
+        if (stopped()) return null;
       }
       if (eagerBackups) {
         return prepareReliablePlaybackSource(show, episode, {
@@ -22303,12 +22362,14 @@ function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}
         await Promise.race([pending, wait(eagerBackups ? SOURCE_EAGER_FALLBACK_DELAY_MS : 2500)]);
         if (getEpisodePlaybackSources(episode).some((source) => isAnimeYTSource(source) && !hasRecentlyFailedPlaybackFamily(source))) {
           const primary = await prepareReliablePlaybackSource(show, episode, {
+            ...scope,
             primaryOnly: true, timeoutMs: 1500, softFailures: true,
             prefetchSegment: Boolean(options.prefetchSegment)
           });
           if (primary) return primary;
         }
       }
+      if (stopped()) return null;
       const language = preferredWatchLanguageForEpisode(show, episode);
       if (shouldPreferUpnShareLookup(show, episode) && isScraperEnabled("animeav1")) {
         await attachAnimeAv1Sources(show, episode);
@@ -22317,6 +22378,7 @@ function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}
         ))) {
           warmTopEpisodeSources(episode, 1);
           return prepareReliablePlaybackSource(show, episode, {
+            ...scope,
             primaryOnly: true,
             timeoutMs: Math.max(900, Number(options.timeoutMs) || RELIABLE_PLAYBACK_PRIMARY_PROBE_MS),
             prefetchSegment: Boolean(options.prefetchSegment)
@@ -22334,8 +22396,10 @@ function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}
       if (!hasPrimary && isScraperEnabled("animeav1")) {
         await attachAnimeAv1Sources(show, episode);
       }
+      if (stopped()) return null;
       warmTopEpisodeSources(episode, 1);
       return prepareReliablePlaybackSource(show, episode, {
+        ...scope,
         primaryOnly: true,
         timeoutMs: Math.max(900, Number(options.timeoutMs) || RELIABLE_PLAYBACK_PRIMARY_PROBE_MS),
         prefetchSegment: Boolean(options.prefetchSegment)
@@ -22652,6 +22716,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   player?.addEventListener("playing", () => {
     if (recoveringPlayback) return;
     if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) return;
+    if (typeof smartPreload !== "undefined") smartPreload?.playPresented(playbackContext?.key);
     const activeSource = markPlaybackSourceVerified(
       episode,
       selectedSource || getSelectedEpisodeSource(episode)
@@ -24254,6 +24319,152 @@ syncFullscreenToggleState();
 
 // Flush the current playback position when the tab is hidden or the app closes,
 // so an abrupt exit (TV home button, tab close) still records where you were.
+// ── Predictive preloading ──────────────────────────────────────────────────
+// js/smart-preload.js owns timing, limits, cancellation and metrics. These are
+// only the app-side actions, all built from what a real open/Play already runs.
+const smartPreload = typeof SmartPreload === "undefined" ? null : (() => {
+  let session = null;
+  try { session = window.sessionStorage; } catch { /* storage is optional */ }
+  const enabled = SmartPreload.flag({ search: location.search, hostname: location.hostname, storage: session });
+  const manager = SmartPreload.create({
+    enabled: () => enabled,
+    // Playback, or an attempt to start it, owns the connection. The next
+    // episode is prepared separately, only once the player has a full buffer.
+    busy: () => document.hidden || state.playIntent || Boolean(document.querySelector("#animePlayerFrame, #animePlayer")),
+    connection: () => navigator.connection
+  });
+  SmartPreload.enabled = enabled;
+  SmartPreload.report = manager.report;
+  // Numbers only, kept in this tab: window.SmartPreload.report() in DevTools.
+  window.SmartPreload = SmartPreload;
+  return manager;
+})();
+
+function smartPreloadEnabled() {
+  return Boolean(smartPreload && SmartPreload.enabled);
+}
+
+function preloadShowDetails(show, { immediate = false } = {}) {
+  if (!smartPreloadEnabled() || !show) return;
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show);
+  smartPreload.request("detail", {
+    key: String(show.id || getShowKey(show)),
+    priority: immediate ? 2 : 1,
+    run: async ({ signal }) => {
+      const poster = getWatchPosterArtwork(show, null);
+      const background = getWatchBackdropArtwork(show, null);
+      const artwork = [
+        poster && preloadArtworkImage(poster, 640, 90, true),
+        background && background !== poster && preloadCinematicBackdrop(background, true)
+      ];
+      prefetchPlayerShell();
+      // An adult title's details also resolve every episode's sources. That is
+      // far too much server work for a hover, so only its artwork is prepared.
+      if (!adult) {
+        await hydrateCanonicalAnimeMetadata(show);
+        if (signal.aborted) return false;
+        await enrichTmdbImages(show, { refresh: false });
+        if (signal.aborted) return false;
+        await fetchAniListShowExtras(show);
+      }
+      await Promise.allSettled(artwork);
+      return !signal.aborted;
+    }
+  });
+}
+
+function smartPreloadEpisodeKey(show, selection) {
+  return playbackSelectionKey(show, selection);
+}
+
+function preloadEpisodeStream(show, selection, priority = 1) {
+  const episode = selection?.episode;
+  if (!smartPreloadEnabled() || !show || !episode || episode.locked || episode.unavailable) return;
+  if (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)) return;
+  const { seasonNumber } = selectedSeasonIdentity(show, selection, selection.seasonIndex);
+  smartPreload.request("stream", {
+    key: smartPreloadEpisodeKey(show, selection),
+    priority,
+    run: ({ signal, addBytes }) => warmEpisodePlaybackIntent(show, episode, seasonNumber, {
+      timeoutMs: 6500,
+      prefetchSegment: true,
+      signal,
+      onBytes: addBytes,
+      owner: { show, episode, prepared: true }
+    }).then((source) => hasFreshVerifiedPlaybackSource(source || {}))
+  });
+}
+
+// What this viewer will most plausibly play from a detail page: the episode the
+// page selected, else where their own history left off, else the first one.
+function likelyEpisodeSelection(show, seasons = []) {
+  if (state.activeEpisode?.episode) return state.activeEpisode;
+  const seasonIndex = seasons[state.activeSeasonIndex] ? state.activeSeasonIndex : 0;
+  const season = seasons[seasonIndex];
+  const episodes = season?.episodes || [];
+  const { seasonNumber } = selectedSeasonIdentity(show, { season, episode: episodes[0], seasonIndex, episodeIndex: 0 }, seasonIndex);
+  let index = 0;
+  for (let i = episodes.length - 1; i >= 0; i -= 1) {
+    const entry = getEpisodeWatchState(show, seasonNumber, getCanonicalEpisodeNumber(episodes[i], i + 1));
+    if (!entry) continue;
+    index = entry.watched ? i + 1 : i;
+    break;
+  }
+  const episode = episodes[index];
+  return episode ? { season, episode, seasonIndex, episodeIndex: index } : null;
+}
+
+let smartOpenTimer = 0;
+function scheduleLikelyEpisodePreload(show, openToken) {
+  window.clearTimeout(smartOpenTimer);
+  if (!smartPreloadEnabled()) return;
+  smartOpenTimer = window.setTimeout(() => {
+    if (state.activeOpenToken !== openToken || state.activeShow !== show || state.playIntent) return;
+    preloadEpisodeStream(show, likelyEpisodeSelection(show, getDetailSeasons(show)), 0);
+  }, SmartPreload.OPEN_DWELL_MS);
+}
+
+function wireSmartPreload() {
+  if (!smartPreloadEnabled()) return;
+  let timer = 0;
+  let current = null;
+  const cardFrom = (event) => event.target?.closest?.("[data-open-show], [data-continue-key][data-show-id]") || null;
+  const showFor = (card) => {
+    const id = String(card.dataset.openShow || card.dataset.showId || "");
+    return state.shows.find((entry) => String(entry.id) === id) || state.av1Shows?.get?.(id) || null;
+  };
+  const leave = () => {
+    window.clearTimeout(timer);
+    current = null;
+  };
+  const enter = (event) => {
+    if (event.pointerType === "touch") return;
+    const card = cardFrom(event);
+    if (!card) { if (current) leave(); return; }
+    if (card === current) return;
+    leave();
+    current = card;
+    timer = window.setTimeout(() => {
+      if (current === card && card.isConnected && !state.activeShow) preloadShowDetails(showFor(card));
+    }, SmartPreload.CARD_DWELL_MS);
+  };
+  // Mouse, then keyboard and TV remote (both move real focus).
+  document.addEventListener("pointerover", enter, { passive: true });
+  document.addEventListener("focusin", enter);
+  document.addEventListener("focusout", leave);
+  // A finger has no hover. Its press precedes the click by about 100 ms.
+  document.addEventListener("pointerdown", (event) => {
+    const card = event.pointerType === "touch" && !state.activeShow && cardFrom(event);
+    if (card) preloadShowDetails(showFor(card), { immediate: true });
+  }, { passive: true });
+  fakePlay?.addEventListener("pointerenter", () => {
+    const show = state.activeShow;
+    if (show && !state.playIntent) preloadEpisodeStream(show, likelyEpisodeSelection(show, getDetailSeasons(show)), 1);
+  }, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) smartPreload.cancelAll(); });
+}
+wireSmartPreload();
+
 document.addEventListener("visibilitychange", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pageshow", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pagehide", () => {
@@ -25243,7 +25454,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1068");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1069");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
