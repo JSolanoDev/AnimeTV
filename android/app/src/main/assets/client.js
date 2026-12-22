@@ -5201,7 +5201,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1070";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1071";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -21213,7 +21213,7 @@ function offerVerifiedVodFragment(entry) {
   if (!entry || entry.show !== state.activeShow) return;
   // A predictively prepared episode is not selected yet. Hold only one such
   // episode; takeVerifiedVodFragment still demands that it is the one playing.
-  if (entry.prepared) dropPreparedVodFragments(entry.episode);
+  if (entry.prepared) dropPreparedVodFragments(entry.prepared);
   else if (entry.episode !== state.activeEpisode?.episode) return;
   const { key } = entry;
   verifiedVodFragments.delete(key);
@@ -21226,7 +21226,7 @@ function offerVerifiedVodFragment(entry) {
 
 function dropPreparedVodFragments(except = null) {
   for (const [key, entry] of verifiedVodFragments) {
-    if (entry.prepared && entry.episode !== except) verifiedVodFragments.delete(key);
+    if (entry.prepared && entry.prepared !== except) verifiedVodFragments.delete(key);
   }
 }
 
@@ -21235,8 +21235,12 @@ function takeVerifiedVodFragment(owner, key, playlist = false) {
   if (!entry || !owner || document.getElementById("animePlayerFrame")?.contentWindow !== owner) return null;
   if (playlist !== Boolean(entry.manifest)) return null;
   verifiedVodFragments.delete(key);
-  if (entry.show !== state.activeShow || entry.episode !== state.activeEpisode?.episode
-    || Date.now() >= entry.expires) return null;
+  // Refreshed details rebuild episode objects between preparing and Play, so a
+  // prepared entry carries its selection key instead of relying on identity.
+  const sameEpisode = entry.prepared
+    ? entry.prepared === playbackSelectionKey()
+    : entry.episode === state.activeEpisode?.episode;
+  if (entry.show !== state.activeShow || !sameEpisode || Date.now() >= entry.expires) return null;
   if (playlist) return entry.manifest;
   const data = new Uint8Array(entry.size);
   let offset = 0;
@@ -24383,15 +24387,16 @@ function preloadEpisodeStream(show, selection, priority = 1) {
   if (!smartPreloadEnabled() || !show || !episode || episode.locked || episode.unavailable) return;
   if (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)) return;
   const { seasonNumber } = selectedSeasonIdentity(show, selection, selection.seasonIndex);
+  const key = smartPreloadEpisodeKey(show, selection);
   smartPreload.request("stream", {
-    key: smartPreloadEpisodeKey(show, selection),
+    key,
     priority,
     run: ({ signal, addBytes }) => warmEpisodePlaybackIntent(show, episode, seasonNumber, {
       timeoutMs: 6500,
       prefetchSegment: true,
       signal,
       onBytes: addBytes,
-      owner: { show, episode, prepared: true }
+      owner: { show, episode, prepared: key }
     }).then((source) => hasFreshVerifiedPlaybackSource(source || {}))
   });
 }
@@ -25491,7 +25496,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1070");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1071");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
