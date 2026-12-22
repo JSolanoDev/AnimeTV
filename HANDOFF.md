@@ -2,9 +2,9 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1072 native Cast controls + timeline frames (December 21, STAGING, not in production)
+## v1072 native Cast controls + timeline frames (December 21, IN PRODUCTION)
 
-Production stays on v1067 until the owner authorizes a release. v1072 replaces the v1068 Cast panel and metadata-only previews described below.
+Released on the owner's authorization: main `a7e6d4bf`, deploy run 50966048022, Worker `23add707`. Rollback point: main `17c4f423` (v1067). Live checks: Cast 26/26 (modelled receiver), timeline 37/37, 16/16 frames on four real titles, assets identical to staging. The first health call after the deploy failed while the backend container started. v1072 replaces the v1068 Cast panel and metadata-only previews described below.
 
 - **Cast:** the bar holds Google's `<google-cast-launcher>`. Device list, controls and Stop are Chrome's own dialog. The custom panel, mini bar and Stop button are gone. The compatibility ladder, receiver codec memory, bounded recovery and next-episode handoff are unchanged.
   - A session the viewer starts loads the episode. A rejoined session is left alone until the first press on the launcher.
@@ -16,16 +16,14 @@ Production stays on v1067 until the owner authorizes a release. v1072 replaces t
 - **Preload fix:** the page's own guess was dropped when the episode was still `locked` (no source yet) 1.2 s after opening. It now retries while locked; so do pointed-at rows. Local client on staging's API: 20/20 prepared, before that 3 of 8 missed.
 - **Checks:** `scripts/browser-check-timeline.mjs` (new), `scripts/browser-check-player-cast.mjs` (rewritten), `scripts/browser-check-smart-preload.mjs`.
 - **Staging evidence:** deploy run 50964096866 (first attempt hit a Cloudflare registry 503; the rerun passed). Preload 21/21, Cast 26/26 with a modelled receiver, timeline 37/37. Four real titles: 16/16 frames in 0.4-1.4 s, about 195 KB each, none failed.
-- **Owner confirmed (December 21):** casting works on their real TV with staging v1072. Production deploy not yet authorized.
+- **Owner confirmed (December 21):** casting works on their real TV with staging v1072.
 - **Not verified:** a physical Android TV, Safari.
 
-## v1069-v1071 predictive preloading (December 21, STAGING, flag off in production)
+## v1069-v1071 predictive preloading (December 21, code in production, switched OFF there)
 
 `js/smart-preload.js` decides, `client.js` (`wireSmartPreload`) runs. On only for the staging host; `?preload=1` / `?preload=0` overrides per tab; `window.SmartPreload.report()` shows counters. One stream at a time, cancelled on a newer intent, 80 s expiry, 30 MB unused ceiling, nothing while playing. Staging v1071 first frame p50/p95: desktop 803/1743 to 226/298 ms, phone 1198/1919 to 248/291 ms. On 3G nothing is prepared and neither arm reached a first frame.
 
-## v1068 player upgrade: Cast controller + timeline preview (December 21, STAGING CANDIDATE, not in production)
-
-Production stays on v1067 until the owner authorizes v1068.
+## v1068 player upgrade: Cast controller + timeline preview (December 21, superseded by v1072)
 
 - **Duplicate TV:** Chrome's built-in "remote playback" route listed the TV a second time. It is disabled on the video element when the Cast SDK is present (`disableRemotePlayback`), so Chrome is unaffected elsewhere. Safari has no Cast SDK path, so native AirPlay is untouched.
 - **Cast controller:**
