@@ -16,8 +16,15 @@ const browser = await chromium.launch({ channel: "chrome", args: ["--autoplay-po
 await fetch(`${origin}/api/health`).catch(() => {});
 
 async function trial(arm, index) {
-  const context = await browser.newContext(mobile
-    ? { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } } : { viewport: { width: 1440, height: 900 } });
+  // Throttling a page does not reach its service worker, which would then fetch
+  // everything at full speed; slow-network trials run without one.
+  const context = await browser.newContext({
+    ...(network ? { serviceWorkers: "block" } : {}),
+    ...(mobile ? { isMobile: true, hasTouch: true, viewport: { width: 393, height: 852 } } : { viewport: { width: 1440, height: 900 } })
+  });
+  if (network) await context.addInitScript(([effectiveType, downlink]) => {
+    Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ effectiveType, downlink, saveData: false, addEventListener() {} }) });
+  }, [process.env.MEASURE_NETWORK, network[0] / 1e6]);
   const page = await context.newPage();
   const row = { arm, index, mobile, network: process.env.MEASURE_NETWORK || "none", dwell };
   try {

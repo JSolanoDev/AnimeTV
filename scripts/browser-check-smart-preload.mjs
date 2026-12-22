@@ -73,10 +73,16 @@ async function keyboard() {
   check("keyboard / TV-remote focus prepares the episode", ready);
   await page.evaluate(() => renderEpisodeList(state.activeShow));
   check("a redraw keeps keyboard focus on the row", await page.evaluate(() => document.activeElement?.dataset.episodeIndex === "1"));
+  await page.evaluate(() => {
+    const take = window.takeVerifiedVodFragment;
+    window.__handed = 0;
+    window.takeVerifiedVodFragment = (...args) => { const data = take(...args); if (data?.byteLength > 65536) window.__handed += 1; return data; };
+  });
   await page.keyboard.press("Enter");
   check("Enter plays it", await playing(page));
   const r = await report(page);
   check("the prepared stream was reused", r.hits === 1, `first frame ${r.firstFrameHitMs.p50} ms`);
+  check("the player got the prepared segment instead of downloading it again", await page.evaluate(() => window.__handed) >= 1);
   await page.context().close();
 }
 
