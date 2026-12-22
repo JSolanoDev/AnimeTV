@@ -557,7 +557,10 @@ try {
     else await runCase();
   }
 } finally {
-  await browser?.close();
+  // Closing Chrome can hang on Windows once every case is done.
+  await Promise.race([browser?.close(), delay(5000)]);
   server.close();
+  server.closeAllConnections?.();
   rmSync(media, { recursive: true, force: true });
 }
+process.exit(process.exitCode || 0);

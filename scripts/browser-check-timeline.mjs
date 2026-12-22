@@ -199,7 +199,9 @@ async function remote() {
   const page = await open("av1.m3u8", { context: { viewport: { width: 1920, height: 1080 }, userAgent: "Mozilla/5.0 (Linux; Android 12; SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" } });
   await page.mouse.move(5, 5);
   for (let i = 0; i < 3; i += 1) { await page.keyboard.press("ArrowRight"); await sleep(120); }
-  const got = await colourShown(page);
+  // A nearby picture may show first; the exact one must replace it while the card is up.
+  let got = await colourShown(page);
+  for (let i = 0; i < 6 && got !== "green"; i += 1) { await sleep(100); got = await colourShown(page); }
   check("TV remote: holding right shows the target frame", got === "green", got);
   const at = await page.evaluate(() => document.querySelector("video").currentTime);
   check("TV remote: the seek itself still lands", at > 29 && at < 40, at.toFixed(1));

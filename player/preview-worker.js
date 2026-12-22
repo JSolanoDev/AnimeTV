@@ -220,7 +220,7 @@ async function decryptPrefix(job, spec, bytes) {
 // sets to the start of the next picture. Packet groups (PES) are not picture
 // boundaries: some encoders put a picture's last bytes in the following group.
 function tsKeyframe(b) {
-  let pmt = -1, pid = -1, started = false;
+  let pid = -1, started = false;
   const stream = new Uint8Array(b.length);
   let size = 0, scanned = 0, begin = -1, sps = null, idr = false;
   const scan = () => {
@@ -244,10 +244,10 @@ function tsKeyframe(b) {
     let p = at + 4;
     if (b[at + 3] & 0x20) p += 1 + b[p];
     if (!(b[at + 3] & 0x10) || p >= at + 188) continue;
-    if (id === 0 && start) {
-      p += 1 + b[p];
-      pmt = ((b[p + 10] & 31) << 8) | b[p + 11];
-    } else if (id === pmt && start && pid < 0) {
+    // The programme map is recognised by its own table id, not through the table
+    // that points to it: one host garbles the first 16 bytes of its segments,
+    // which players shrug off.
+    if (pid < 0 && start && !b[p] && b[p + 1] === 2 && (b[p + 2] & 0xf0) === 0xb0) {
       p += 1 + b[p];
       const end = p + 3 + (((b[p + 1] & 15) << 8) | b[p + 2]) - 4;
       for (let q = p + 12 + (((b[p + 10] & 15) << 8) | b[p + 11]); q + 5 <= end; q += 5 + (((b[q + 3] & 15) << 8) | b[q + 4])) {
