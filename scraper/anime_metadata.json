@@ -2215,8 +2215,8 @@
       "score": 76,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/chitose-kun-wa-ramune-bin-no-naka-part-2",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-22T13:09:21.947459+00:00",
       "episodes": [
         {
@@ -2563,16 +2563,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "lastEpisodeAt": "2026-12-15T16:30:08.918Z",
-      "latestAiredEp": 10
+      "sourceInventoryCheckedAt": "2026-12-22T17:09:49.223Z",
+      "lastEpisodeAt": "2026-12-22T16:45:49.196Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-dragon-ball-super-beerus",
@@ -26102,8 +26104,8 @@
       "score": 55,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/battle-spirits-re-zekkai-no-kuu",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-22T13:09:46.376632+00:00",
       "episodes": [
         {
@@ -26162,16 +26164,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "latestAiredEp": 10,
-      "lastEpisodeAt": "2026-12-15T14:30:08.918Z"
+      "sourceInventoryCheckedAt": "2026-12-22T17:09:49.223Z",
+      "latestAiredEp": 11,
+      "lastEpisodeAt": "2026-12-22T15:09:49.197Z",
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-black-clover-2nd-season",
@@ -42040,8 +42044,8 @@
       "score": 67,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/choujun-choujou-senpai",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-22T13:10:06.236748+00:00",
       "episodes": [
         {
@@ -42101,16 +42105,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-15T14:30:08.918Z"
+      "sourceInventoryCheckedAt": "2026-12-22T17:09:49.223Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-22T15:09:49.197Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-clevatess-ii-majuu-no-ou-to-itsuwari-no-yuusha-denshou",
@@ -76831,8 +76837,8 @@
       "score": 63,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/gensou-suikoden",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-22T13:10:51.527752+00:00",
       "episodes": [
         {
@@ -76892,16 +76898,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-15T14:30:08.918Z"
+      "sourceInventoryCheckedAt": "2026-12-22T17:09:49.223Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-22T15:09:49.197Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-grand-blue-season-3",
@@ -114725,8 +114733,8 @@
       "score": 74,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kyouran-reijou-nia-liston-byoujaku-reijou-ni-tensei-shita-kamigoroshi-no-bujin-no-karei-naru-musouroku",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-22T13:11:43.626901+00:00",
       "episodes": [
         {
@@ -114786,16 +114794,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-15T14:30:08.918Z"
+      "sourceInventoryCheckedAt": "2026-12-22T17:09:49.223Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-22T15:09:49.197Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-kanata-kara",
@@ -193117,8 +193127,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/shiotaiou-no-satou-san-ga-ore-ni-dake-amai",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-22T13:13:31.919369+00:00",
       "episodes": [
         {
@@ -193178,16 +193188,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-15T13:30:08.918Z"
+      "sourceInventoryCheckedAt": "2026-12-22T17:09:49.223Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-22T13:09:49.197Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-seitokai-ni-mo-ana-wa-aru",
