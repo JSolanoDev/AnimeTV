@@ -16,7 +16,8 @@ Production stays on v1067 until the owner authorizes a release. v1072 replaces t
 - **Preload fix:** the page's own guess was dropped when the episode was still `locked` (no source yet) 1.2 s after opening. It now retries while locked; so do pointed-at rows. Local client on staging's API: 20/20 prepared, before that 3 of 8 missed.
 - **Checks:** `scripts/browser-check-timeline.mjs` (new), `scripts/browser-check-player-cast.mjs` (rewritten), `scripts/browser-check-smart-preload.mjs`.
 - **Staging evidence:** deploy run 50964096866 (first attempt hit a Cloudflare registry 503; the rerun passed). Preload 21/21, Cast 26/26 with a modelled receiver, timeline 37/37. Four real titles: 16/16 frames in 0.4-1.4 s, about 195 KB each, none failed.
-- **Not verified:** a physical Chromecast with the new launcher, a physical Android TV, Safari.
+- **Owner confirmed (December 21):** casting works on their real TV with staging v1072. Production deploy not yet authorized.
+- **Not verified:** a physical Android TV, Safari.
 
 ## v1069-v1071 predictive preloading (December 21, STAGING, flag off in production)
 
