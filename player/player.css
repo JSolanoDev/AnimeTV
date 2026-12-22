@@ -402,8 +402,8 @@ body.fit-fill .art-video {
   min-width: 40px;
 }
 
-/* Google's launcher decides when there is a receiver to offer; its slot is only
-   laid out then. The glyph and its states are Google's, the colours are ours. */
+/* Laid out once the browser reports it can cast. The glyph and its states are
+   Google's, the colours are ours. */
 .art-control-chromecast {
   display: none !important;
   align-items: center;
@@ -415,10 +415,15 @@ body.fit-fill .art-video {
 }
 
 google-cast-launcher {
+  /* The launcher hides itself while no TV answers; ours stays put. */
+  display: block !important;
   width: 22px;
   height: 22px;
   border-radius: 6px;
   cursor: pointer;
+  /* The icon starts out with a class Google never styled, so it inherits this;
+     without it the first icon is black on black. */
+  fill: #fff;
   --connected-color: #a78bfa;
   --disconnected-color: #fff;
 }
@@ -1304,7 +1309,16 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   font-variant-numeric: tabular-nums;
 }
 
-/* Artplayer draws its own hover time; one label at a time. */
-.ztv-timeline-active .art-progress-tip {
+/* One timeline, one label. Artplayer reacts to a taller strip than the 6px line
+   and draws its own hover time there; our card replaces it, and the line's hit
+   area covers the whole strip so hover, picture and click always agree. */
+.art-progress-tip {
   display: none !important;
+}
+
+.art-control-progress::before {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: -16px 0 -5px;
 }

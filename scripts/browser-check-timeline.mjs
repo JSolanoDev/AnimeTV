@@ -58,6 +58,8 @@ async function open(file, { context: options = {}, ranges = true, init, query = 
 }
 const debug = (page) => page.evaluate(() => window.__ZENKAI_PREVIEW_DEBUG__());
 const pointAt = (page, seconds) => page.mouse.move(page.bar.x + page.bar.width * (seconds / 80), page.bar.y + page.bar.height / 2);
+// The exact frame, not the nearest one shown while it is read.
+const settled = (page) => page.waitForFunction(() => !window.__ZENKAI_PREVIEW_DEBUG__().busy, null, { timeout: 8000, polling: 50 }).catch(() => {});
 async function colourShown(page, timeout = 6000) {
   const shown = await page.waitForFunction(() => document.querySelector(".ztv-timeline-preview.has-image:not([hidden])"), null, { timeout }).then(() => true, () => false);
   if (!shown) return "no image";
@@ -78,11 +80,13 @@ async function format(label, file) {
   for (const [seconds, want] of [[70, "yellow"], [50, "blue"], [30, "green"], [10, "red"]]) {
     await pointAt(page, seconds);
     await sleep(250);
+    await settled(page);
+    await sleep(60);
     const got = await colourShown(page);
     seen.push(got === want ? "ok" : `${seconds}s ${got}`);
   }
   const stats = await debug(page);
-  check(`${label}: four hovered moments show their own frames`, seen.every((x) => x === "ok"), `${seen.join(", ")}; ${stats.made} made, ${Math.round(stats.bytes / 1024)} KB, last ${stats.lastMs} ms`);
+  check(`${label}: four hovered moments show their own frames`, seen.every((x) => x === "ok"), `${seen.join(", ")}; ${stats.made} made, ${stats.warmed} prepared, ${Math.round(stats.bytes / 1024)} KB, last ${stats.lastMs} ms`);
   const card = await page.evaluate(() => { const box = document.querySelector(".ztv-timeline-thumb").getBoundingClientRect(); return { ratio: box.width / box.height, time: document.querySelector(".ztv-timeline-time").textContent, playing: !document.querySelector("video").paused }; });
   check(`${label}: 16:9 card with its timestamp`, Math.abs(card.ratio - 16 / 9) < 0.05 && /^0:(09|1[01])$/.test(card.time), JSON.stringify(card));
   check(`${label}: the card is not dimmed by the control bar`, await page.evaluate(() => Number(getComputedStyle(document.querySelector(".ztv-timeline-preview")).zIndex) > Number(getComputedStyle(document.querySelector(".art-bottom")).zIndex)));
@@ -99,8 +103,46 @@ async function sweep() {
   for (let s = 2; s <= 78; s += 2) { await pointAt(page, s); await sleep(12); }
   await sleep(800);
   const stats = await debug(page);
-  check("sweeping the whole bar reads only a few frames", stats.made + stats.failed <= 4, `${stats.made} made`);
+  check("sweeping the whole bar reads only a few frames", stats.made + stats.failed <= 4 && stats.warmed <= 16, `${stats.made} made, ${stats.warmed} prepared`);
+  await settled(page); await sleep(60);
   check("and ends on the right one", await colourShown(page) === "yellow");
+  await page.context().close();
+}
+
+async function zone() {
+  const page = await open("blocks.mp4");
+  await page.mouse.move(600, 300); await sleep(500);
+  page.bar = await page.locator(".art-control-progress").boundingBox();
+  await pointAt(page, 50); await colourShown(page);
+  const lost = [];
+  for (let dy = -13; dy <= page.bar.height + 3; dy += 2) {
+    await page.mouse.move(page.bar.x + page.bar.width * 0.6 + (dy & 1), page.bar.y + dy); await sleep(260);
+    if (await page.evaluate(() => document.querySelector(".ztv-timeline-preview").hidden || !document.querySelector(".ztv-timeline-preview").classList.contains("has-image"))) lost.push(dy);
+  }
+  check("the picture stays anywhere around the line", !lost.length, lost.join());
+  check("there is only one time label", await page.evaluate(() => getComputedStyle(document.querySelector(".art-progress-tip")).display === "none"));
+  await page.mouse.move(600, 200); await sleep(400);
+  check("and it goes away when the pointer leaves", await page.evaluate(() => document.querySelector(".ztv-timeline-preview").hidden));
+  await page.mouse.click(page.bar.x + page.bar.width * 0.6, page.bar.y - 10); await sleep(500);
+  const at = await page.evaluate(() => document.querySelector("video").currentTime);
+  check("a click there seeks to that time", Math.abs(at - 48) < 3, at.toFixed(1));
+  const covered = await page.evaluate(() => [...document.querySelectorAll(".art-controls .art-control")].filter((node) => { const box = node.getBoundingClientRect(); return box.width && !node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 4)); }).length);
+  check("the wider zone does not cover the buttons", covered === 0, covered);
+  await page.context().close();
+}
+
+async function instant() {
+  const page = await open("av1.m3u8");
+  await page.mouse.move(600, page.bar.y - 60); await sleep(200); await page.mouse.move(610, page.bar.y - 60);
+  await page.waitForFunction(() => { const s = window.__ZENKAI_PREVIEW_DEBUG__(); return s.warmed > 3 && !s.busy; }, null, { timeout: 8000 }).catch(() => {});
+  page.bar = await page.locator(".art-control-progress").boundingBox();
+  const times = [];
+  for (const s of [70, 12, 48, 25]) {
+    const from = Date.now(); await pointAt(page, s);
+    await page.waitForFunction((want) => { const c = document.querySelector(".ztv-timeline-preview"); return c.classList.contains("has-image") && !c.hidden && c.textContent.includes(want); }, s >= 60 ? "1:" : ":" + String(s - 1).slice(0, 1), { timeout: 5000, polling: 10 }).catch(() => {});
+    times.push(Date.now() - from);
+  }
+  check("once the pointer nears the timeline, pictures appear at once", Math.max(...times) < 150, times.join("/") + " ms");
   await page.context().close();
 }
 
@@ -174,6 +216,7 @@ const guard = (name, run) => run().catch((error) => check(`${name} completed`, f
 await Promise.all([guard("mp4", () => format("MP4", "blocks.mp4")), guard("mp4 tail", () => format("MP4 with its index at the end", "blocks-tail.mp4")), guard("ts", () => format("HLS MPEG-TS", "ts.m3u8")), guard("av1", () => format("HLS AV1", "av1.m3u8"))]);
 await Promise.all([guard("touch", touch), guard("remote", remote), guard("published", published)]);
 await guard("sweep", sweep);
+await Promise.all([guard("zone", zone), guard("instant", instant)]);
 await Promise.all([guard("yields", yields), guard("unreadable", unreadable)]);
 await browser.close();
 console.log(`${passed}/${passed + failed} passed`);

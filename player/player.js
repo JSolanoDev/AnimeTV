@@ -664,17 +664,21 @@
     document.head.appendChild(script);
   }
 
-  // Google's launcher shows, hides and animates itself. Its slot in the bar
-  // follows it, so no gap is left where there is no receiver to offer.
+  // The button stays in the bar wherever the browser can cast, also while no TV
+  // answers: one that comes and goes reads as missing. player.css overrides the
+  // launcher's own hiding.
   function syncCastControl(stateName) {
     const control = art?.template?.$player?.querySelector?.(".art-control-chromecast");
     if (!control) return;
-    control.classList.toggle("is-cast-available", ["NOT_CONNECTED", "CONNECTING", "CONNECTED"].includes(stateName));
+    control.classList.toggle("is-cast-available", Boolean(stateName) && stateName !== "NO_SDK");
   }
 
   // <google-cast-launcher> opens Chrome's own Cast dialog: device list, playback
   // controls and Stop all live there. This runs just before it handles a click.
   function onCastLauncherClick(event) {
+    if (castStateNow() === "NO_DEVICES_AVAILABLE" && art) {
+      art.notice.show = "No TV found yet. Check that it is on and on the same Wi-Fi as this device.";
+    }
     // Resolve the ladder and inspect the selected manifest while the dialog is
     // open, so choosing a TV is not followed by seconds of a blank screen.
     void Promise.allSettled([
@@ -3872,20 +3876,26 @@
   }
 
   // ── Preview frames
-  // Only for a time the viewer is pointing at, one at a time, newest first.
+  // The time the viewer points at comes first. Once they head for the timeline, a
+  // few evenly spaced frames are filled in behind it, so there is always a near
+  // one to show at once while the exact one is read.
   // Playback always comes first: nothing is read while the episode is starting,
   // seeking or short of buffer, or on a slow or data-saving connection.
   // Frames are kept in memory only, so no trace of what was watched is stored.
-  const FRAME_DWELL_MS = 90;
+  const FRAME_DWELL_MS = 50;
   const FRAME_RETRY_MS = 350;
   const FRAME_MIN_BUFFER_SECONDS = 10;
   const FRAME_CACHE_LIMIT = 120;
   const FRAME_BUDGET_BYTES = 32 * 1024 * 1024;
   const FRAME_MAX_FAILURES = 3;
+  const FRAME_MAX_JOBS = 2;
+  const FRAME_GRID = 16;
   const timelineFrames = new Map();
-  const timelineFrameStats = { made: 0, failed: 0, bytes: 0, lastMs: 0, off: "" };
+  const timelineFrameStats = { made: 0, warmed: 0, failed: 0, bytes: 0, lastMs: 0, off: "" };
   let frameWorker = null;
-  let frameJob = null;
+  const frameJobs = new Map();
+  let framesWanted = false;
+  let frameGridTimer = 0;
   let frameTimer = 0;
   let frameQueuedAt = 0;
   let frameQueuedKey = "";
@@ -3955,12 +3965,60 @@
   function timelineFrameCue(time) {
     const wanted = timelineFrameSpec(time);
     if (!wanted) return { wanted: null, cue: null };
-    const url = timelineFrames.get(wanted.key);
-    if (url) {
+    const frame = timelineFrames.get(wanted.key);
+    if (frame) {
       timelineFrames.delete(wanted.key);
-      timelineFrames.set(wanted.key, url);
+      timelineFrames.set(wanted.key, frame);
     }
-    return { wanted, cue: url ? { url, x: 0, y: 0, w: 0, h: 0 } : null };
+    return { wanted, cue: frame ? { url: frame.url, x: 0, y: 0, w: 0, h: 0 } : null };
+  }
+
+  // The closest picture already decoded, never further than one grid step.
+  function nearestTimelineFrame(time) {
+    let best = null;
+    let distance = timelineDuration() / FRAME_GRID;
+    for (const frame of timelineFrames.values()) {
+      const away = Math.abs(frame.time - time);
+      if (away <= distance && timelineSheets.get(frame.url)?.ready) { best = frame; distance = away; }
+    }
+    return best && { url: best.url, x: 0, y: 0, w: 0, h: 0 };
+  }
+
+  const frameBusy = (key) => [...frameJobs.values()].some((job) => job.key === key);
+
+  // The next evenly spaced frame still missing: nearest the pointer first, else
+  // the one that best halves what is already covered.
+  function nextGridFrame() {
+    const step = timelineDuration() / FRAME_GRID;
+    if (!step) return null;
+    const missing = [];
+    for (let i = 0; i < FRAME_GRID; i += 1) {
+      const time = (i + 0.5) * step;
+      const wanted = timelineFrameSpec(time);
+      if (wanted && !timelineFrames.has(wanted.key) && !frameBusy(wanted.key)) missing.push({ i, time, wanted });
+    }
+    const reversed = (i) => ((i & 1) << 3) | ((i & 2) << 1) | ((i & 4) >> 1) | ((i & 8) >> 3);
+    const rank = timelinePending ? (slot) => Math.abs(slot.time - timelinePending.time) : (slot) => reversed(slot.i);
+    return missing.sort((a, b) => rank(a) - rank(b))[0] || null;
+  }
+
+  // Called when the viewer heads for the timeline, not when the episode starts:
+  // most plays never touch it and should not pay for it.
+  function wantTimelineFrames() {
+    if (timelinePreviewSpec || framesWanted) return;
+    framesWanted = true;
+    fillFrameGrid();
+  }
+
+  function fillFrameGrid() {
+    window.clearTimeout(frameGridTimer);
+    if (!framesWanted || !framesAvailable() || navigator.connection?.type === "cellular") return;
+    // One slot always stays free for the time being pointed at.
+    if (frameJobs.size >= FRAME_MAX_JOBS - (timelinePending ? 1 : 0)) return;
+    const next = nextGridFrame();
+    if (!next) return;
+    if (!playbackCanSpare(art?.video)) { frameGridTimer = window.setTimeout(fillFrameGrid, 1000); return; }
+    if (startFrameJob(next.wanted, next.time, true)) fillFrameGrid();
   }
 
   // Waits for the pointer to settle on one slot, so sweeping along the bar does
@@ -3977,16 +4035,20 @@
 
   function pumpTimelineFrame() {
     frameTimer = 0;
-    if (!timelinePending || frameJob || !framesAvailable()) return;
+    if (!timelinePending || !framesAvailable()) return;
     const { wanted, cue } = timelineFrameCue(timelinePending.time);
-    if (!wanted || cue) return;
+    if (!wanted || cue || frameBusy(wanted.key) || frameJobs.size >= FRAME_MAX_JOBS) return;
     if (!playbackCanSpare(art?.video)) { queueTimelineFrame(wanted.key, FRAME_RETRY_MS); return; }
+    startFrameJob(wanted, timelinePending.time, false);
+  }
+
+  function startFrameJob(wanted, time, warm) {
     if (!frameWorker) {
       try {
         frameWorker = new Worker(`/player/preview-worker.js${PLAYER_ASSET_QUERY}`);
       } catch (error) {
         timelineFrameStats.off = "worker blocked";
-        return;
+        return false;
       }
       frameWorker.onmessage = (event) => finishTimelineFrame(event.data || {});
       frameWorker.onerror = (event) => {
@@ -3997,24 +4059,28 @@
       };
       playerCleanups.push(() => dropTimelineFrames(true));
     }
-    frameJob = { id: (frameJobSeq += 1), key: wanted.key, at: performance.now() };
+    const id = (frameJobSeq += 1);
+    frameJobs.set(id, { key: wanted.key, time, warm, at: performance.now() });
     // Android TV boxes often have one hardware decoder, and the episode has it.
     const softwareOnly = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
-    frameWorker.postMessage({ id: frameJob.id, spec: wanted.spec, softwareOnly });
+    frameWorker.postMessage({ id, spec: wanted.spec, softwareOnly });
+    return true;
   }
 
   function finishTimelineFrame(result) {
-    if (!frameJob || result.id !== frameJob.id) return;
-    const job = frameJob;
-    frameJob = null;
+    const job = frameJobs.get(result.id);
+    if (!job) return;
+    frameJobs.delete(result.id);
     timelineFrameStats.bytes += Number(result.bytes) || 0;
     if (result.blob) {
       frameFailures = 0;
-      timelineFrameStats.made += 1;
+      timelineFrameStats[job.warm ? "warmed" : "made"] += 1;
       timelineFrameStats.lastMs = Math.round(performance.now() - job.at);
-      timelineFrames.set(job.key, URL.createObjectURL(result.blob));
+      const url = URL.createObjectURL(result.blob);
+      timelineFrames.set(job.key, { url, time: job.time });
+      timelineSheet(url); // decode now, so showing it is instant
       if (timelineFrames.size > FRAME_CACHE_LIMIT) {
-        const [oldest, url] = timelineFrames.entries().next().value;
+        const [oldest, { url }] = timelineFrames.entries().next().value;
         timelineFrames.delete(oldest);
         timelineSheets.delete(url);
         URL.revokeObjectURL(url);
@@ -4024,25 +4090,27 @@
       frameFailures = result.permanent ? FRAME_MAX_FAILURES : frameFailures + 1;
       console.warn("[ZenkaiPlayer] preview frame unavailable", result.error);
     }
-    if (!timelinePending) return;
-    renderTimelinePreview();
+    if (timelinePending) renderTimelinePreview();
+    fillFrameGrid();
   }
 
   function dropTimelineFrames(forget) {
     window.clearTimeout(frameTimer);
     frameTimer = 0;
+    window.clearTimeout(frameGridTimer);
     frameWorker?.terminate();
     frameWorker = null;
-    frameJob = null;
+    frameJobs.clear();
     if (!forget) return;
-    for (const url of timelineFrames.values()) { timelineSheets.delete(url); URL.revokeObjectURL(url); }
+    for (const { url } of timelineFrames.values()) { timelineSheets.delete(url); URL.revokeObjectURL(url); }
     timelineFrames.clear();
+    framesWanted = false;
     frameFailures = 0;
     timelineFrameStats.off = "";
   }
 
   // Counters only, for DevTools and the browser checks.
-  window.__ZENKAI_PREVIEW_DEBUG__ = () => ({ ...timelineFrameStats, cached: timelineFrames.size, busy: Boolean(frameJob) });
+  window.__ZENKAI_PREVIEW_DEBUG__ = () => ({ ...timelineFrameStats, cached: timelineFrames.size, busy: frameJobs.size > 0 });
 
   function ensureTimelineCard() {
     const root = art?.template?.$player;
@@ -4067,6 +4135,7 @@
     if (!duration) return;
     timelinePending = { time: Math.max(0, Math.min(duration, Number(time) || 0)), duration, transient: Boolean(options.transient) };
     loadTimelineMetadata();
+    wantTimelineFrames();
     if (!timelineFrame) {
       timelineFrame = window.requestAnimationFrame(() => {
         timelineFrame = 0;
@@ -4100,7 +4169,9 @@
       const frameCue = timelineFrameCue(pending.time);
       cue = frameCue.cue;
       waiting = !cue && Boolean(frameCue.wanted) && framesAvailable();
-      if (waiting && !frameJob) queueTimelineFrame(frameCue.wanted.key);
+      if (waiting && !frameBusy(frameCue.wanted.key)) queueTimelineFrame(frameCue.wanted.key);
+      // Meanwhile the nearest picture, instead of an empty box.
+      if (!cue || !timelineSheet(cue.url).ready) cue = nearestTimelineFrame(pending.time) || cue;
     }
     const sheet = cue ? timelineSheet(cue.url) : null;
     const thumb = card.firstElementChild;
@@ -4161,7 +4232,18 @@
       const time = timeAt(event);
       if (time != null) showTimelinePreview(time);
     });
-    progress.addEventListener("pointerleave", (event) => { if (!timelineDragging && event.pointerType !== "touch") hideTimelinePreview(); });
+    // A short grace, so brushing the edge of the bar does not drop the picture.
+    progress.addEventListener("pointerleave", (event) => {
+      if (timelineDragging || event.pointerType === "touch") return;
+      window.clearTimeout(timelineHideTimer);
+      timelineHideTimer = window.setTimeout(hideTimelinePreview, 220);
+    });
+    // Heading for the controls is the cue to have pictures ready.
+    const root = art.template.$player;
+    root.addEventListener("pointermove", (event) => {
+      const box = root.getBoundingClientRect();
+      if (!framesWanted && event.clientY > box.bottom - Math.min(160, box.height * 0.3)) wantTimelineFrames();
+    }, { passive: true });
     window.addEventListener("pointermove", (event) => {
       if (!timelineDragging) return;
       const time = timeAt(event);
