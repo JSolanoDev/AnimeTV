@@ -1835,8 +1835,8 @@
       "score": 55,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dark-machine-the-animation",
-      "totalEpisodes": 10,
-      "episode": 10,
+      "totalEpisodes": 11,
+      "episode": 11,
       "lastScrapedAt": "2026-12-22T13:09:21.946770+00:00",
       "episodes": [
         {
@@ -2183,16 +2183,18 @@
         7,
         8,
         9,
-        10
+        10,
+        11
       ],
-      "sourceEpisodeCount": 10,
-      "sourcePlayableEpisodeCount": 10,
+      "sourceEpisodeCount": 11,
+      "sourcePlayableEpisodeCount": 11,
       "sourceDeclaredEpisodeCount": 10,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-22T13:17:07.423Z",
-      "lastEpisodeAt": "2026-12-15T18:30:08.918Z",
-      "latestAiredEp": 10
+      "sourceInventoryCheckedAt": "2026-12-22T22:23:12.678Z",
+      "lastEpisodeAt": "2026-12-22T18:23:12.645Z",
+      "latestAiredEp": 11,
+      "sourceInventoryRetainedEpisodeCount": 10
     },
     {
       "id": "animeav1-chitose-kun-wa-ramune-bin-no-naka-part-2",
