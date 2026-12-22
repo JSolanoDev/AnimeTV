@@ -2,7 +2,7 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1075 no black pictures, one seek per drag, adult side (December 21, STAGING, not in production)
+## v1076 no black pictures, one seek per drag, adult side (December 21, STAGING, not in production)
 
 Owner feedback: one output only, pictures must change while moving and never be black; the adult side needs the same player.
 
@@ -12,6 +12,7 @@ Owner feedback: one output only, pictures must change while moving and never be 
 - **Phone:** a quick flick on the timeline triggered Chrome's swipe-back and left the player. That is also in production v1072. Fixed with `touch-action` / `overscroll-behavior`.
 - **Adult side:** same player page, but its hosts serve MPEG-TS, mostly AES-128, which got no pictures. The worker now decrypts standard AES-128 with the playlist's own key (no DRM), and finds picture ends in the stream, not by PES packet, which cut the last bytes off with that encoder.
 - **Garbled first bytes (v1075):** one host encrypts segments with an IV that does not match the playlist, corrupting their first 16 bytes. The worker finds the programme map by its table id instead of through the PAT. v1074 made 1-2 pictures there; v1075 makes 15.
+- **Recovery (v1076):** no picture is read while a failed source is being waited out (`pendingRelayTarget`). The MSE suite caught v1074/v1075 doing that after a key press.
 - **Throttling hosts:** they allow a burst of about 20 requests, then slow down, so picture reads delayed the next seek. Pictures now come from the pieces playback downloads anyway (`KeepingLoader`, `keepPlayedPiece`), plus at most 6 spaced reads for TS.
 - **Checks:** `browser-check-timeline.mjs` (56; new fixture `aes.m3u8`), `check-adult-player-features.mjs` (new; numbers only, `COMPARE=1`), `measure-timeline-gaps.mjs` (new).
 - **Test trap:** `test-playback-recovery-browser` and `test-mse-player-browser` test `dist/`, which was still v1065 until this release. Both also hung closing Chrome after the last case; they now exit. Run `npm run vercel-build` first, then restore `homepage-bootstrap.json`.
