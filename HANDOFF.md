@@ -2,6 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1073 timeline and Cast button fixes (December 21, STAGING, not in production)
+
+Owner feedback on production v1072: pictures slow, "two bars" so the picture gets lost, no Cast button.
+
+- **Two bars:** Artplayer reacts to a 21px strip and drew its own time label there; our card only answered the 6px line. The line's hit area now covers the strip (hover, picture and click agree), Artplayer's label is off, and leaving has a 220 ms grace.
+- **Slow pictures:** when the pointer nears the timeline, up to 16 evenly spaced frames are prepared (not at episode start, not on cellular), the nearest is shown at once and replaced by the exact one. Reads stop as soon as the keyframe has arrived. Two jobs at most.
+- **Cast button:** Google's launcher hides itself with no TV, and its first icon has an unstyled class, so it was black on black. The button now stays wherever the browser can cast, is white, and explains when no TV is found.
+- **Checks:** `scripts/browser-check-cast-button.mjs` (new, real Google SDK), `scripts/browser-check-timeline.mjs` (43 checks).
+
 ## v1072 native Cast controls + timeline frames (December 21, IN PRODUCTION)
 
 Released on the owner's authorization: main `a7e6d4bf`, deploy run 50966048022, Worker `23add707`. Rollback point: main `17c4f423` (v1067). Live checks: Cast 26/26 (modelled receiver), timeline 37/37, 16/16 frames on four real titles, assets identical to staging. The first health call after the deploy failed while the backend container started. v1072 replaces the v1068 Cast panel and metadata-only previews described below.

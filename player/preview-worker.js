@@ -32,7 +32,8 @@ const hex = (n) => n.toString(16).padStart(2, "0");
 
 // Bytes [start, start + size) of a resource, never more: a server that ignores
 // the Range header is cut off as soon as enough has arrived.
-async function read(job, url, start, size) {
+// `enough(bytes)` may end the read early.
+async function read(job, url, start, size, enough) {
   const response = await fetch(url, {
     headers: { Range: `bytes=${start}-${start + size - 1}` },
     signal: job.signal, credentials: "same-origin", priority: "low"
@@ -46,6 +47,7 @@ async function read(job, url, start, size) {
   const out = new Uint8Array(size);
   const body = response.body.getReader();
   let at = 0;
+  let ended = false;
   while (at < size) {
     const { done, value } = await body.read();
     if (done) break;
@@ -53,18 +55,19 @@ async function read(job, url, start, size) {
     const part = value.subarray(0, size - at);
     out.set(part, at);
     at += part.length;
+    if (enough?.(out.subarray(0, at))) { ended = true; break; }
   }
-  if (at === size) void body.cancel().catch(() => {});
+  if (ended || at === size) void body.cancel().catch(() => {});
   return { data: out.subarray(0, at), total };
 }
 
 // A growing prefix of one resource, so a second read continues the first.
 function prefix(job, url, base) {
   let have = new Uint8Array(0);
-  return async (size) => {
+  return async (size, enough) => {
     if (have.length >= size) return have;
     if (size > MAX_FRAME_BYTES) throw new Error("keyframe too large");
-    const { data } = await read(job, url, base + have.length, size - have.length);
+    const { data } = await read(job, url, base + have.length, size - have.length, enough && !have.length ? enough : null);
     const next = new Uint8Array(have.length + data.length);
     next.set(have);
     next.set(data, have.length);
@@ -168,7 +171,11 @@ async function hlsFmp4Frame(job, spec) {
     inits.set(spec.initUrl, track);
   }
   const grow = prefix(job, spec.url, spec.start || 0);
-  let bytes = await grow(FIRST_READ);
+  // Decode as soon as the keyframe itself has arrived.
+  let bytes = await grow(FIRST_READ, (part) => {
+    const sample = firstSample(part, track);
+    return !sample.need && sample.at + sample.size <= part.length;
+  });
   for (let hops = 0; hops < 4; hops += 1) {
     const sample = firstSample(bytes, track);
     const need = sample.need || sample.at + sample.size;
