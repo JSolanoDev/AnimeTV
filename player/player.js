@@ -3276,6 +3276,24 @@
     return { fLoader: VerifiedLoader, pLoader: VerifiedLoader };
   }
 
+  // Playback's own downloads double as preview pictures, at no cost to the host.
+  function fragmentLoaders() {
+    const loaders = verifiedFragmentLoader();
+    const Loader = loaders.fLoader || window.Hls.DefaultConfig?.loader;
+    if (!Loader) return loaders;
+    class KeepingLoader extends Loader {
+      load(context, config, callbacks) {
+        const onSuccess = callbacks.onSuccess;
+        super.load(context, config, { ...callbacks, onSuccess: (response, ...rest) => {
+          // hls.js hands the bytes to its own worker next, so copy first.
+          try { keepPlayedPiece(context.frag, response?.data); } catch (error) { /* Pictures never get in the way of playback. */ }
+          onSuccess(response, ...rest);
+        } });
+      }
+    }
+    return { ...loaders, fLoader: KeepingLoader };
+  }
+
   function loadHls(video, url) {
     destroyHls();
     if (!window.Hls || !window.Hls.isSupported()) {
@@ -3289,7 +3307,7 @@
     }
     const isAnimeAv1UpnStream = /animeav1\.uns\.bio/i.test(decodeURIComponent(String(url || "")));
     hls = new window.Hls({
-      ...verifiedFragmentLoader(),
+      ...fragmentLoaders(),
       enableWorker: true,
       // These catalog streams are on-demand episodes. Normal buffering is more
       // reliable than low-latency live tuning when a segment arrives slowly.
@@ -3745,6 +3763,7 @@
   let timelineCard = null;
   let timelineHideTimer = 0;
   let timelineDragging = false;
+  let timelineScrub = null;
   let timelineFrame = 0;
   let timelinePending = null;
 
@@ -3876,9 +3895,10 @@
   }
 
   // ── Preview frames
-  // The time the viewer points at comes first. Once they head for the timeline, a
-  // few evenly spaced frames are filled in behind it, so there is always a near
-  // one to show at once while the exact one is read.
+  // The time the viewer points at comes first. Evenly spaced frames are filled in
+  // behind it - a few once the viewer reaches for the player, closer together once
+  // they use the timeline - so a near one can always be shown at once while the
+  // exact one is read.
   // Playback always comes first: nothing is read while the episode is starting,
   // seeking or short of buffer, or on a slow or data-saving connection.
   // Frames are kept in memory only, so no trace of what was watched is stored.
@@ -3888,19 +3908,61 @@
   const FRAME_CACHE_LIMIT = 120;
   const FRAME_BUDGET_BYTES = 32 * 1024 * 1024;
   const FRAME_MAX_FAILURES = 3;
-  const FRAME_MAX_JOBS = 2;
+  const FRAME_MAX_JOBS = 4;
+  const FRAME_SLOW_MS = 1500;
   const FRAME_GRID = 16;
+  const FRAME_FINE_GRID = 48;
+  // Preparing ahead waits for more buffer than a frame being pointed at.
+  const FRAME_WARM_BUFFER_SECONDS = 20;
+  // A transport stream has no index, so each picture costs a large read, and the
+  // hosts that serve them throttle bursts - which would slow the next seek. Those
+  // get a few spaced reads; the rest comes from what playback downloads anyway.
+  const TS_GRID_FRAMES = 6;
+  const TS_GRID_GAP_MS = 1500;
+  const TS_DWELL_MS = 300;
+  const PIECE_BYTES = 384 * 1024;
+  const PIECE_LIMIT = 24;
+  const playedPieces = new Map();
+  const playedKeys = new Map();
+  let tsReadAt = 0;
+  let tsReads = 0;
   const timelineFrames = new Map();
   const timelineFrameStats = { made: 0, warmed: 0, failed: 0, bytes: 0, lastMs: 0, off: "" };
   let frameWorker = null;
   const frameJobs = new Map();
-  let framesWanted = false;
+  let framesWanted = 0;
+  let frameFailedAt = 0;
+  // Drops to one read at a time once a host proves slow.
+  let frameLanes = FRAME_MAX_JOBS;
   let frameGridTimer = 0;
   let frameTimer = 0;
   let frameQueuedAt = 0;
   let frameQueuedKey = "";
   let frameFailures = 0;
   let frameJobSeq = 0;
+
+  const isTransportStream = (spec) => spec?.kind === "hls" && !spec.initUrl;
+
+  function keepPlayedPiece(frag, data) {
+    if (!(data instanceof ArrayBuffer) || !frag?.url || frag.type !== "main" || frag.sn === "initSegment" || frag.initSegment || frag.byteRange?.length) return;
+    if (timelinePreviewSpec || typeof window.VideoDecoder !== "function" || playedPieces.has(frag.url)) return;
+    const lock = frag.decryptdata;
+    if (lock?.uri && lock.key?.length === 16) playedKeys.set(timelineUrl(lock.uri), new Uint8Array(lock.key));
+    playedPieces.set(frag.url, { frag, bytes: new Uint8Array(data.slice(0, PIECE_BYTES)) });
+    if (playedPieces.size > PIECE_LIMIT) playedPieces.delete(playedPieces.keys().next().value);
+    if (framesWanted) fillFrameGrid();
+  }
+
+  // Pictures waiting in what playback has already downloaded.
+  function nextPlayedFrame() {
+    for (const [url, { frag }] of playedPieces) {
+      const time = frag.start + 0.1;
+      const wanted = timelineFrameSpec(time);
+      if (wanted?.spec.url !== url || timelineFrames.has(wanted.key)) playedPieces.delete(url);
+      else if (!frameBusy(wanted.key)) return { time, wanted };
+    }
+    return null;
+  }
 
   function framesAvailable() {
     if (timelineFrameStats.off) return false;
@@ -3913,21 +3975,21 @@
     return false;
   }
 
-  function playbackCanSpare(video) {
+  function playbackCanSpare(video, seconds = FRAME_MIN_BUFFER_SECONDS) {
     if (!video || !playbackHasStarted || video.seeking || video.readyState < 3 || document.hidden || isCasting()) return false;
     if (video.paused) return true;
     const now = video.currentTime;
     const left = Number.isFinite(video.duration) ? video.duration - now - 1 : Infinity;
     for (let i = 0; i < video.buffered.length; i += 1) {
       if (video.buffered.start(i) <= now + 0.1 && video.buffered.end(i) > now) {
-        return video.buffered.end(i) - now >= Math.min(FRAME_MIN_BUFFER_SECONDS, left);
+        return video.buffered.end(i) - now >= Math.min(seconds, left);
       }
     }
     return false;
   }
 
   // The media address and keyframe slot for a time, or null when this source
-  // cannot provide one (live, encrypted, native HLS, no playlist yet).
+  // cannot provide one (live, DRM, native HLS, no playlist yet).
   function timelineFrameSpec(time) {
     if (hls) {
       const levels = hls.levels || [];
@@ -3940,13 +4002,20 @@
         if (details.fragments[mid].start <= time) low = mid; else high = mid - 1;
       }
       const frag = details.fragments[low];
-      if (!frag?.url || frag.encrypted || (frag.decryptdata?.method && frag.decryptdata.method !== "NONE")) return null;
+      if (!frag?.url) return null;
       const init = frag.initSegment;
+      // Plain AES-128 transport streams use the key this player already plays
+      // with. Any other encryption gets the timestamp alone.
+      const lock = frag.decryptdata?.method && frag.decryptdata.method !== "NONE" ? frag.decryptdata : null;
+      if (lock ? lock.method !== "AES-128" || !lock.uri || lock.iv?.length !== 16 || init || frag.byteRange?.length : frag.encrypted) return null;
       return {
         key: `h${Math.round(frag.start)}`,
         spec: {
           kind: "hls", url: frag.url, start: frag.byteRange?.length ? frag.byteRangeStartOffset : 0,
           initUrl: init?.url || "",
+          keyUrl: lock ? timelineUrl(lock.uri) : "",
+          keyData: lock ? playedKeys.get(timelineUrl(lock.uri)) || null : null,
+          iv: lock ? new Uint8Array(lock.iv) : null,
           initStart: init?.byteRange?.length ? init.byteRangeStartOffset : 0,
           initSize: init?.byteRange?.length ? init.byteRangeEndOffset - init.byteRangeStartOffset : 0
         }
@@ -3973,60 +4042,84 @@
     return { wanted, cue: frame ? { url: frame.url, x: 0, y: 0, w: 0, h: 0 } : null };
   }
 
-  // The closest picture already decoded, never further than one grid step.
+  // The closest picture already decoded.
   function nearestTimelineFrame(time) {
     let best = null;
-    let distance = timelineDuration() / FRAME_GRID;
+    let distance = Infinity;
     for (const frame of timelineFrames.values()) {
       const away = Math.abs(frame.time - time);
-      if (away <= distance && timelineSheets.get(frame.url)?.ready) { best = frame; distance = away; }
+      if (away < distance && timelineSheets.get(frame.url)?.ready) { best = frame; distance = away; }
     }
     return best && { url: best.url, x: 0, y: 0, w: 0, h: 0 };
   }
 
   const frameBusy = (key) => [...frameJobs.values()].some((job) => job.key === key);
 
-  // The next evenly spaced frame still missing: nearest the pointer first, else
-  // the one that best halves what is already covered.
+  // The next evenly spaced frame still missing. The coarse grid goes in the order
+  // that best halves what is covered; the fine one starts around the pointer.
   function nextGridFrame() {
-    const step = timelineDuration() / FRAME_GRID;
-    if (!step) return null;
-    const missing = [];
-    for (let i = 0; i < FRAME_GRID; i += 1) {
-      const time = (i + 0.5) * step;
-      const wanted = timelineFrameSpec(time);
-      if (wanted && !timelineFrames.has(wanted.key) && !frameBusy(wanted.key)) missing.push({ i, time, wanted });
-    }
-    const reversed = (i) => ((i & 1) << 3) | ((i & 2) << 1) | ((i & 4) >> 1) | ((i & 8) >> 3);
-    const rank = timelinePending ? (slot) => Math.abs(slot.time - timelinePending.time) : (slot) => reversed(slot.i);
-    return missing.sort((a, b) => rank(a) - rank(b))[0] || null;
+    const duration = timelineDuration();
+    if (!duration) return null;
+    const missing = (count) => {
+      const slots = [];
+      for (let i = 0; i < count; i += 1) {
+        const time = (i + 0.5) * duration / count;
+        const wanted = timelineFrameSpec(time);
+        if (wanted && !timelineFrames.has(wanted.key) && !frameBusy(wanted.key)) slots.push({ i, time, wanted });
+      }
+      return slots;
+    };
+    const reversed = ({ i }) => ((i & 1) << 3) | ((i & 2) << 1) | ((i & 4) >> 1) | ((i & 8) >> 3);
+    const coarse = missing(FRAME_GRID).sort((a, b) => reversed(a) - reversed(b))[0];
+    if (coarse || framesWanted < 2 || isTransportStream(timelineFrameSpec(0)?.spec)) return coarse || null;
+    const near = timelinePending?.time ?? currentPlaybackTime();
+    return missing(FRAME_FINE_GRID).sort((a, b) => Math.abs(a.time - near) - Math.abs(b.time - near))[0] || null;
   }
 
-  // Called when the viewer heads for the timeline, not when the episode starts:
-  // most plays never touch it and should not pay for it.
-  function wantTimelineFrames() {
-    if (timelinePreviewSpec || framesWanted) return;
-    framesWanted = true;
+  // 1: the viewer reached for the player. 2: they are using the timeline. Never
+  // from the episode starting by itself.
+  function wantTimelineFrames(level) {
+    if (timelinePreviewSpec || framesWanted >= level) return;
+    framesWanted = level;
     fillFrameGrid();
   }
 
   function fillFrameGrid() {
     window.clearTimeout(frameGridTimer);
-    if (!framesWanted || !framesAvailable() || navigator.connection?.type === "cellular") return;
+    if (!framesWanted || timelineFrameStats.off) return;
+    const played = frameJobs.size < 2 && !art?.video?.seeking && nextPlayedFrame();
+    if (played) {
+      if (startFrameJob(played.wanted, played.time, true)) fillFrameGrid();
+      return;
+    }
+    if (navigator.connection?.type === "cellular") return;
+    // Chrome's speed estimate moves about, so ask again rather than give up.
+    if (!framesAvailable()) {
+      if (!timelineFrameStats.off) frameGridTimer = window.setTimeout(fillFrameGrid, 3000);
+      return;
+    }
     // One slot always stays free for the time being pointed at.
-    if (frameJobs.size >= FRAME_MAX_JOBS - (timelinePending ? 1 : 0)) return;
+    if (frameJobs.size >= Math.max(1, frameLanes - (timelinePending ? 1 : 0))) return;
+    // Not started yet: look again rather than lose the request.
     const next = nextGridFrame();
-    if (!next) return;
-    if (!playbackCanSpare(art?.video)) { frameGridTimer = window.setTimeout(fillFrameGrid, 1000); return; }
+    if (!next && timelineDuration() && playbackHasStarted) return;
+    if (!next || Date.now() - frameFailedAt < 2000 || !playbackCanSpare(art?.video, FRAME_WARM_BUFFER_SECONDS)) { frameGridTimer = window.setTimeout(fillFrameGrid, 1000); return; }
+    if (isTransportStream(next.wanted.spec)) {
+      if (tsReads >= TS_GRID_FRAMES || frameJobs.size) return;
+      const wait = tsReadAt + TS_GRID_GAP_MS - Date.now();
+      if (wait > 0 || timelineDragging) { frameGridTimer = window.setTimeout(fillFrameGrid, Math.max(wait, 500)); return; }
+      tsReadAt = Date.now();
+      tsReads += 1;
+    }
     if (startFrameJob(next.wanted, next.time, true)) fillFrameGrid();
   }
 
   // Waits for the pointer to settle on one slot, so sweeping along the bar does
   // not read a frame for every slot it crosses. A slow drag still gets one.
-  function queueTimelineFrame(key, delay = FRAME_DWELL_MS) {
+  function queueTimelineFrame(key, delay = FRAME_DWELL_MS, settle = false) {
     const now = Date.now();
     if (frameTimer) {
-      if (key === frameQueuedKey || now - frameQueuedAt > FRAME_RETRY_MS) return;
+      if (key === frameQueuedKey || (!settle && now - frameQueuedAt > FRAME_RETRY_MS)) return;
     } else frameQueuedAt = now;
     frameQueuedKey = key;
     window.clearTimeout(frameTimer);
@@ -4035,10 +4128,13 @@
 
   function pumpTimelineFrame() {
     frameTimer = 0;
-    if (!timelinePending || !framesAvailable()) return;
+    if (!timelinePending || timelineFrameStats.off) return;
     const { wanted, cue } = timelineFrameCue(timelinePending.time);
-    if (!wanted || cue || frameBusy(wanted.key) || frameJobs.size >= FRAME_MAX_JOBS) return;
-    if (!playbackCanSpare(art?.video)) { queueTimelineFrame(wanted.key, FRAME_RETRY_MS); return; }
+    if (!wanted || cue || frameBusy(wanted.key) || frameJobs.size >= Math.max(2, frameLanes)) return;
+    if (!playedPieces.has(wanted.spec.url)) {
+      if (!framesAvailable()) return;
+      if (!playbackCanSpare(art?.video)) { queueTimelineFrame(wanted.key, FRAME_RETRY_MS); return; }
+    }
     startFrameJob(wanted, timelinePending.time, false);
   }
 
@@ -4063,7 +4159,10 @@
     frameJobs.set(id, { key: wanted.key, time, warm, at: performance.now() });
     // Android TV boxes often have one hardware decoder, and the episode has it.
     const softwareOnly = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
-    frameWorker.postMessage({ id, spec: wanted.spec, softwareOnly });
+    const piece = playedPieces.get(wanted.spec.url);
+    if (piece) playedPieces.delete(wanted.spec.url);
+    frameJobs.get(id).local = Boolean(piece);
+    frameWorker.postMessage({ id, spec: { ...wanted.spec, piece: piece?.bytes || null }, softwareOnly });
     return true;
   }
 
@@ -4071,6 +4170,7 @@
     const job = frameJobs.get(result.id);
     if (!job) return;
     frameJobs.delete(result.id);
+    if (!job.local && performance.now() - job.at > FRAME_SLOW_MS) frameLanes = 1;
     timelineFrameStats.bytes += Number(result.bytes) || 0;
     if (result.blob) {
       frameFailures = 0;
@@ -4087,11 +4187,26 @@
       }
     } else {
       timelineFrameStats.failed += 1;
-      frameFailures = result.permanent ? FRAME_MAX_FAILURES : frameFailures + 1;
+      // Several reads run at once, so one network blip counts once. Running out
+      // of time says the host is slow, not that it cannot be read.
+      if (job.local) { /* Only this piece; the source is fine. */ }
+      else if (/abort/i.test(result.error || "")) frameLanes = 1;
+      else if (result.permanent) frameFailures = FRAME_MAX_FAILURES;
+      else if (Date.now() - frameFailedAt > 1000) frameFailures += 1;
+      if (!job.local) frameFailedAt = Date.now();
       console.warn("[ZenkaiPlayer] preview frame unavailable", result.error);
     }
     if (timelinePending) renderTimelinePreview();
     fillFrameGrid();
+  }
+
+  // A seek needs every byte the connection can give.
+  function yieldTimelineFrames() {
+    if (!frameJobs.size) return;
+    frameWorker?.postMessage({ cancel: true });
+    frameJobs.clear();
+    window.clearTimeout(frameGridTimer);
+    frameGridTimer = window.setTimeout(fillFrameGrid, 1500);
   }
 
   function dropTimelineFrames(forget) {
@@ -4104,7 +4219,11 @@
     if (!forget) return;
     for (const { url } of timelineFrames.values()) { timelineSheets.delete(url); URL.revokeObjectURL(url); }
     timelineFrames.clear();
-    framesWanted = false;
+    playedPieces.clear();
+    playedKeys.clear();
+    tsReads = 0;
+    framesWanted = 0;
+    frameLanes = FRAME_MAX_JOBS;
     frameFailures = 0;
     timelineFrameStats.off = "";
   }
@@ -4135,7 +4254,7 @@
     if (!duration) return;
     timelinePending = { time: Math.max(0, Math.min(duration, Number(time) || 0)), duration, transient: Boolean(options.transient) };
     loadTimelineMetadata();
-    wantTimelineFrames();
+    wantTimelineFrames(2);
     if (!timelineFrame) {
       timelineFrame = window.requestAnimationFrame(() => {
         timelineFrame = 0;
@@ -4169,7 +4288,10 @@
       const frameCue = timelineFrameCue(pending.time);
       cue = frameCue.cue;
       waiting = !cue && Boolean(frameCue.wanted) && framesAvailable();
-      if (waiting && !frameBusy(frameCue.wanted.key)) queueTimelineFrame(frameCue.wanted.key);
+      if (waiting && !frameBusy(frameCue.wanted.key)) {
+        const settle = isTransportStream(frameCue.wanted.spec) && !playedPieces.has(frameCue.wanted.spec.url);
+        queueTimelineFrame(frameCue.wanted.key, settle ? TS_DWELL_MS : FRAME_DWELL_MS, settle);
+      }
       // Meanwhile the nearest picture, instead of an empty box.
       if (!cue || !timelineSheet(cue.url).ready) cue = nearestTimelineFrame(pending.time) || cue;
     }
@@ -4177,8 +4299,6 @@
     const thumb = card.firstElementChild;
     const hasImage = Boolean(cue && sheet?.ready && !sheet.failed);
     card.classList.toggle("has-image", hasImage);
-    // Keeps the card's size while a frame is on its way, so it does not jump.
-    card.classList.toggle("is-loading", !hasImage && (waiting || Boolean(cue && !sheet?.failed)));
     if (hasImage) {
       const tileWidth = cue.w || sheet.width;
       const tileHeight = cue.h || sheet.height;
@@ -4194,7 +4314,7 @@
     card.lastElementChild.textContent = formatPreviewClock(pending.time, pending.duration);
     card.hidden = false;
     root.classList.add("ztv-timeline-active");
-    const cardWidth = card.offsetWidth || (hasImage || waiting ? TIMELINE_CARD_WIDTH : 64);
+    const cardWidth = card.offsetWidth || (hasImage ? TIMELINE_CARD_WIDTH : 64);
     const fraction = pending.time / pending.duration;
     const center = bar.left - frame.left + fraction * bar.width;
     const left = Math.max(8, Math.min(frame.width - cardWidth - 8, center - cardWidth / 2));
@@ -4227,11 +4347,37 @@
       const time = timeAt(event);
       if (time != null) showTimelinePreview(time);
     });
-    progress.addEventListener("pointerdown", (event) => {
+    // Dragging moves the picture and the clock; the video is sought once, on
+    // release. Artplayer would seek it on every move, which throws the buffer away
+    // again and again and leaves nothing to make pictures with.
+    const strip = progress.closest(".art-progress") || progress;
+    const scrubTo = (time) => {
+      if (time == null) return;
+      timelineScrub = time;
+      art.emit("setBar", "played", time / (timelineDuration() || 1));
+      showPlayerControls();
+      showTimelinePreview(time);
+    };
+    const startScrub = (time) => {
       timelineDragging = true;
-      const time = timeAt(event);
-      if (time != null) showTimelinePreview(time);
+      scrubTo(time);
+    };
+    art.on("video:seeking", yieldTimelineFrames);
+    art.on("video:waiting", yieldTimelineFrames);
+    // Playback goes on meanwhile and would pull the handle back.
+    art.on("video:timeupdate", () => {
+      if (timelineScrub != null) art.emit("setBar", "played", timelineScrub / (timelineDuration() || 1));
     });
+    strip.addEventListener("mousedown", (event) => {
+      if (event.button !== 0) return;
+      event.stopPropagation();
+      startScrub(timeAt(event));
+    }, { capture: true });
+    // The release already did it. Artplayer learns the player has focus by click.
+    strip.addEventListener("click", (event) => {
+      event.stopPropagation();
+      art.isFocus = true;
+    }, { capture: true });
     // A short grace, so brushing the edge of the bar does not drop the picture.
     progress.addEventListener("pointerleave", (event) => {
       if (timelineDragging || event.pointerType === "touch") return;
@@ -4242,12 +4388,12 @@
     const root = art.template.$player;
     root.addEventListener("pointermove", (event) => {
       const box = root.getBoundingClientRect();
-      if (!framesWanted && event.clientY > box.bottom - Math.min(160, box.height * 0.3)) wantTimelineFrames();
+      wantTimelineFrames(event.clientY > box.bottom - Math.min(160, box.height * 0.3) ? 2 : 1);
     }, { passive: true });
+    root.addEventListener("touchstart", () => wantTimelineFrames(1), { passive: true });
+    window.addEventListener("keydown", () => wantTimelineFrames(1), { passive: true });
     window.addEventListener("pointermove", (event) => {
-      if (!timelineDragging) return;
-      const time = timeAt(event);
-      if (time != null) showTimelinePreview(time);
+      if (timelineDragging && event.pointerType !== "touch") scrubTo(timeAt(event));
     }, { passive: true });
     // Touch drives the preview directly: Chrome cancels a touch's pointer
     // events as soon as it decides the gesture might pan.
@@ -4255,25 +4401,34 @@
       const touch = event.touches?.[0] || event.changedTouches?.[0];
       return touch ? timeAt(touch) : null;
     };
-    progress.addEventListener("touchstart", (event) => {
-      timelineDragging = true;
-      const time = touchTime(event);
-      if (time != null) showTimelinePreview(time);
-    }, { passive: true });
-    progress.addEventListener("touchmove", (event) => {
-      const time = touchTime(event);
-      if (time != null) showTimelinePreview(time);
-    }, { passive: true });
-    const release = () => {
+    strip.addEventListener("touchstart", (event) => {
+      if (event.touches.length !== 1) return;
+      event.stopPropagation();
+      wantTimelineFrames(2);
+      startScrub(touchTime(event));
+    }, { passive: true, capture: true });
+    strip.addEventListener("touchmove", (event) => {
+      event.stopPropagation();
+      if (timelineDragging) scrubTo(touchTime(event));
+    }, { passive: true, capture: true });
+    const release = (commit) => {
       if (!timelineDragging) return;
+      const target = timelineScrub;
       timelineDragging = false;
+      timelineScrub = null;
+      if (commit && target != null) {
+        armSeekRecoveryGrace();
+        if (!retargetRecovery?.(target)) art.seek = target;
+        send("seek", getStatus());
+      }
       window.clearTimeout(timelineHideTimer);
       timelineHideTimer = window.setTimeout(hideTimelinePreview, 500);
     };
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") release(); });
-    window.addEventListener("touchend", release, { passive: true });
-    window.addEventListener("touchcancel", release, { passive: true });
+    window.addEventListener("pointerup", (event) => { if (event.pointerType !== "touch") release(true); });
+    window.addEventListener("pointercancel", (event) => { if (event.pointerType !== "touch") release(false); });
+    window.addEventListener("touchend", () => release(true), { passive: true });
+    window.addEventListener("touchcancel", () => release(false), { passive: true });
+    window.addEventListener("blur", () => release(false));
   }
 
   function showSeekToast(delta) {

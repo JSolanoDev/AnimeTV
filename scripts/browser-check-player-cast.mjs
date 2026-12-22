@@ -198,7 +198,8 @@ check("the first press then puts this episode on the TV", await waitFor(() => wi
 
 check("no page errors", pageErrors.length === 0, pageErrors.slice(0, 3).join(" | "));
 fs.writeFileSync(`${outDir}/results.json`, JSON.stringify(results, null, 2));
-await browser.close();
+// Closing Chrome can hang on Windows; the results are already in.
+await Promise.race([browser.close(), new Promise((resolve) => setTimeout(resolve, 5000))]);
 const failed = results.filter((result) => !result.ok).length;
 console.log(`${results.length - failed}/${results.length} passed`);
 process.exit(failed ? 1 : 0);

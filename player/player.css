@@ -1288,14 +1288,8 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
 }
 
-.ztv-timeline-preview.is-loading .ztv-timeline-thumb,
 .ztv-timeline-preview.has-image .ztv-timeline-thumb {
   display: block;
-}
-
-.ztv-timeline-preview.is-loading .ztv-timeline-thumb {
-  border-color: rgba(139, 92, 246, 0.45);
-  background-color: #10131f;
 }
 
 .ztv-timeline-time {
@@ -1314,6 +1308,17 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
    area covers the whole strip so hover, picture and click always agree. */
 .art-progress-tip {
   display: none !important;
+}
+
+/* A flick along the timeline is a seek, not the browser's swipe-to-go-back. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+.art-progress,
+.art-control-progress {
+  touch-action: none;
 }
 
 .art-control-progress::before {

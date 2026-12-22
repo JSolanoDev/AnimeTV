@@ -2,6 +2,20 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1074 no black pictures, one seek per drag, adult side (December 21, STAGING, not in production)
+
+Owner feedback: one output only, pictures must change while moving and never be black; the adult side needs the same player.
+
+- **Dragging:** Artplayer sought the video on every mouse move, which emptied the buffer and stopped the pictures. Our capture listeners on `.art-progress` now move only the card and the handle; the video is sought once, on release (`scrubTo` / `release`). A cancelled drag seeks nowhere.
+- **Never black:** the empty `is-loading` box is gone. The nearest picture is shown at any distance and replaced by the exact one. Before the first picture there is only the time.
+- **Earlier and denser:** 16 pictures once the viewer reaches for the player (20 s of buffer needed), 48 once on the timeline, up to 4 reads at once. One at a time after a slow answer. A seek or a stall cancels every read (`yieldTimelineFrames`).
+- **Phone:** a quick flick on the timeline triggered Chrome's swipe-back and left the player. That is also in production v1072. Fixed with `touch-action` / `overscroll-behavior`.
+- **Adult side:** same player page, but its hosts serve MPEG-TS, mostly AES-128, which got no pictures. The worker now decrypts standard AES-128 with the playlist's own key (no DRM), and finds picture ends in the stream, not by PES packet, which cut the last bytes off with that encoder.
+- **Throttling hosts:** they allow a burst of about 20 requests, then slow down, so picture reads delayed the next seek. Pictures now come from the pieces playback downloads anyway (`KeepingLoader`, `keepPlayedPiece`), plus at most 6 spaced reads for TS.
+- **Checks:** `browser-check-timeline.mjs` (56; new fixture `aes.m3u8`), `check-adult-player-features.mjs` (new; numbers only, `COMPARE=1`), `measure-timeline-gaps.mjs` (new).
+- **Test trap:** `test-playback-recovery-browser` and `test-mse-player-browser` test `dist/`, which was still v1065 until this release. Run `npm run vercel-build` first, then restore `homepage-bootstrap.json`.
+- **Not verified:** a physical Android TV, Safari.
+
 ## v1073 timeline and Cast button fixes (December 21, STAGING, not in production)
 
 Owner feedback on production v1072: pictures slow, "two bars" so the picture gets lost, no Cast button.

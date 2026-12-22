@@ -7,7 +7,7 @@
 // Fixtures (ffmpeg): concat four 20 s lavfi color sources (640x360, 24 fps) with a
 // sine track into blocks.mp4 (libx264 -g 96 -movflags +faststart); remux with
 // -c copy to blocks-tail.mp4 and to ts.m3u8 (-f hls -hls_time 8 -hls_playlist_type
-// vod); encode av1.m3u8 with libaom-av1 -g 96 and -hls_segment_type fmp4.
+// vod); aes.m3u8 the same with -hls_key_info_file; encode av1.m3u8 with libaom-av1 -g 96 and -hls_segment_type fmp4.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,7 +21,7 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let failed = 0, passed = 0;
 const check = (name, ok, detail = "") => { ok ? passed += 1 : failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail !== "" ? `  (${detail})` : ""}`); };
 const browser = await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
-const TYPES = { ".mp4": "video/mp4", ".m4s": "video/mp4", ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl", ".vtt": "text/vtt", ".jpg": "image/jpeg" };
+const TYPES = { ".mp4": "video/mp4", ".m4s": "video/mp4", ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl", ".vtt": "text/vtt", ".jpg": "image/jpeg", ".key": "application/octet-stream" };
 const COLOURS = { red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255], yellow: [255, 255, 0] };
 
 async function open(file, { context: options = {}, ranges = true, init, query = "" } = {}) {
@@ -103,7 +103,7 @@ async function sweep() {
   for (let s = 2; s <= 78; s += 2) { await pointAt(page, s); await sleep(12); }
   await sleep(800);
   const stats = await debug(page);
-  check("sweeping the whole bar reads only a few frames", stats.made + stats.failed <= 4 && stats.warmed <= 16, `${stats.made} made, ${stats.warmed} prepared`);
+  check("sweeping the whole bar reads only a few frames", stats.made + stats.failed <= 4 && stats.warmed <= 64, `${stats.made} made, ${stats.warmed} prepared`);
   await settled(page); await sleep(60);
   check("and ends on the right one", await colourShown(page) === "yellow");
   await page.context().close();
@@ -131,6 +131,30 @@ async function zone() {
   await page.context().close();
 }
 
+async function drag() {
+  const page = await open("av1.m3u8");
+  await page.mouse.move(600, page.bar.y - 60); await sleep(900);
+  const before = await page.evaluate(() => window.__seeks);
+  await pointAt(page, 10); await page.mouse.down();
+  const empty = [];
+  for (let s = 10; s <= 70; s += 1) {
+    await pointAt(page, s); await sleep(20);
+    if (await page.evaluate(() => { const c = document.querySelector(".ztv-timeline-preview"); return c.hidden || !c.classList.contains("has-image"); })) empty.push(s);
+  }
+  check("dragging never shows an empty picture", !empty.length, empty.join());
+  const mid = await page.evaluate(() => ({ seeks: window.__seeks, t: document.querySelector("video").currentTime, playing: !document.querySelector("video").paused }));
+  check("the video plays on untouched during the drag", mid.seeks === before && mid.playing && mid.t < 20, JSON.stringify(mid));
+  await page.mouse.up(); await sleep(700);
+  const end = await page.evaluate(() => ({ seeks: window.__seeks, t: document.querySelector("video").currentTime }));
+  check("letting go seeks exactly once, to that time", end.seeks === before + 1 && Math.abs(end.t - 70) < 3, JSON.stringify(end));
+  await pointAt(page, 30); await page.mouse.down(); await page.mouse.move(page.bar.x + page.bar.width * 0.25, 250, { steps: 5 }); await page.mouse.up(); await sleep(700);
+  const off = await page.evaluate(() => document.querySelector("video").currentTime);
+  check("letting go away from the bar works too", Math.abs(off - 20) < 3, off.toFixed(1));
+  await page.keyboard.press("ArrowRight"); await sleep(500);
+  check("keys still work after using the timeline", await page.evaluate(() => document.querySelector("video").currentTime) > off + 8);
+  await page.context().close();
+}
+
 async function instant() {
   const page = await open("av1.m3u8");
   await page.mouse.move(600, page.bar.y - 60); await sleep(200); await page.mouse.move(610, page.bar.y - 60);
@@ -152,12 +176,22 @@ async function touch() {
   const at = (s) => [{ x: page.bar.x + page.bar.width * (s / 80), y: page.bar.y + page.bar.height / 2 }];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(15) });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(50) });
+  await colourShown(page); await settled(page); await sleep(60);
   const got = await colourShown(page);
   check("phone: dragging the bar shows the frame under the finger", got === "blue", got);
   const fits = await page.evaluate(() => { const box = document.querySelector(".ztv-timeline-preview").getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && box.top >= 0; });
   check("phone: the card stays on screen", fits);
   await page.screenshot({ path: `${outDir}/phone.png` });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await sleep(700);
+  const landed = await page.evaluate(() => document.querySelector("video").currentTime);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(15) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(60) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await sleep(900);
+  const flick = await page.evaluate(() => document.querySelector("video")?.currentTime ?? -1);
+  check("phone: a quick flick seeks instead of leaving the player", Math.abs(flick - 60) < 3, flick.toFixed(1));
+  check("phone: lifting the finger seeks to that time", Math.abs(landed - 50) < 3, landed.toFixed(1));
   await page.context().close();
 }
 
@@ -213,10 +247,10 @@ async function unreadable() {
 }
 
 const guard = (name, run) => run().catch((error) => check(`${name} completed`, false, String(error.message).split("\n")[0]));
-await Promise.all([guard("mp4", () => format("MP4", "blocks.mp4")), guard("mp4 tail", () => format("MP4 with its index at the end", "blocks-tail.mp4")), guard("ts", () => format("HLS MPEG-TS", "ts.m3u8")), guard("av1", () => format("HLS AV1", "av1.m3u8"))]);
+await Promise.all([guard("mp4", () => format("MP4", "blocks.mp4")), guard("mp4 tail", () => format("MP4 with its index at the end", "blocks-tail.mp4")), guard("ts", () => format("HLS MPEG-TS", "ts.m3u8")), guard("aes", () => format("HLS AES-128", "aes.m3u8")), guard("av1", () => format("HLS AV1", "av1.m3u8"))]);
 await Promise.all([guard("touch", touch), guard("remote", remote), guard("published", published)]);
 await guard("sweep", sweep);
-await Promise.all([guard("zone", zone), guard("instant", instant)]);
+await Promise.all([guard("zone", zone), guard("instant", instant), guard("drag", drag)]);
 await Promise.all([guard("yields", yields), guard("unreadable", unreadable)]);
 await browser.close();
 console.log(`${passed}/${passed + failed} passed`);
