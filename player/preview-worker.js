@@ -5,8 +5,9 @@
 // has no access to the page's <video>, so it cannot seek, pause or stall it.
 // player.js decides when a frame may be made; the size limits live here.
 //
-// Supported: progressive MP4 (H.264), and unencrypted HLS in fragmented MP4
-// (AV1, H.264, HEVC, VP9 where the browser decodes them) or MPEG-TS (H.264).
+// Supported: progressive MP4 (H.264), and HLS in unencrypted fragmented MP4
+// (AV1, H.264, HEVC, VP9 where the browser decodes them) or MPEG-TS (H.264,
+// plain or standard AES-128).
 // Anything else answers { permanent: true } and the card stays timestamp-only.
 //
 // Classic worker. Uses mp4-remux.js for the progressive MP4 index.
@@ -23,8 +24,20 @@ const DECODE_TIMEOUT_MS = 3000;
 
 const inits = new Map();
 const movies = new Map();
+const keys = new Map();
 
 class Unsupported extends Error {}
+
+// Several frames may need the same index at once: read it once, share it, and
+// forget a failed read so the next frame can try again.
+function shared(cache, key, load) {
+  if (!cache.has(key)) {
+    const pending = load();
+    cache.set(key, pending);
+    pending.catch((error) => { if (!(error instanceof Unsupported)) cache.delete(key); });
+  }
+  return cache.get(key);
+}
 
 const kind = (b, at) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
 const view = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -164,12 +177,8 @@ function firstSample(b, track) {
 }
 
 async function hlsFmp4Frame(job, spec) {
-  let track = inits.get(spec.initUrl);
-  if (!track) {
-    const { data } = await read(job, spec.initUrl, spec.initStart || 0, spec.initSize || 64 * 1024);
-    track = parseInit(data);
-    inits.set(spec.initUrl, track);
-  }
+  const track = await shared(inits, `${spec.initUrl}#${spec.initStart || 0}`, async () =>
+    parseInit((await read(job, spec.initUrl, spec.initStart || 0, spec.initSize || 64 * 1024)).data));
   const grow = prefix(job, spec.url, spec.start || 0);
   // Decode as soon as the keyframe itself has arrived.
   let bytes = await grow(FIRST_READ, (part) => {
@@ -187,22 +196,45 @@ async function hlsFmp4Frame(job, spec) {
   throw new Error("keyframe not reached");
 }
 
-// ── MPEG-TS: collect the first H.264 access unit that carries an IDR picture.
+// ── Standard HLS AES-128: the whole segment is encrypted with a key the playlist
+// hands to every player, and this one already used it to play. DRM schemes are
+// not handled and never reach this worker.
+async function decryptPrefix(job, spec, bytes) {
+  const whole = bytes.length - (bytes.length % 16);
+  if (!whole) return new Uint8Array(0);
+  const key = await shared(keys, spec.keyUrl, async () => {
+    const data = spec.keyData || (await read(job, spec.keyUrl, 0, 16)).data;
+    if (data.length !== 16) throw new Error("segment key unavailable");
+    return crypto.subtle.importKey("raw", data, "AES-CBC", false, ["encrypt", "decrypt"]);
+  });
+  // WebCrypto insists on padding at the end. One extra block that decrypts to
+  // exactly that lets it decrypt a prefix.
+  const tail = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-CBC", iv: bytes.slice(whole - 16, whole) }, key, new Uint8Array(0)));
+  const padded = new Uint8Array(whole + 16);
+  padded.set(bytes.subarray(0, whole));
+  padded.set(tail, whole);
+  return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-CBC", iv: spec.iv }, key, padded));
+}
+
+// ── MPEG-TS: collect the first H.264 picture that is an IDR, from its parameter
+// sets to the start of the next picture. Packet groups (PES) are not picture
+// boundaries: some encoders put a picture's last bytes in the following group.
 function tsKeyframe(b) {
-  let pmt = -1, pid = -1, unit = [], started = false;
-  const finish = () => {
-    const size = unit.reduce((n, part) => n + part.length, 0);
-    const data = new Uint8Array(size);
-    let at = 0;
-    for (const part of unit) { data.set(part, at); at += part.length; }
-    let sps = null, idr = false;
-    for (let i = 0; i + 4 < size; i += 1) {
-      if (data[i] || data[i + 1] || data[i + 2] !== 1) continue;
-      const nal = data[i + 3] & 31;
-      if (nal === 7) sps = data.subarray(i + 4, i + 7);
-      if (nal === 5) { idr = true; break; }
+  let pmt = -1, pid = -1, started = false;
+  const stream = new Uint8Array(b.length);
+  let size = 0, scanned = 0, begin = -1, sps = null, idr = false;
+  const scan = () => {
+    for (; scanned + 6 < size; scanned += 1) {
+      const i = scanned;
+      if (stream[i] || stream[i + 1] || stream[i + 2] !== 1) continue;
+      const nal = stream[i + 3] & 31;
+      if (idr && (nal === 9 || nal === 7 || nal === 1)) {
+        return { config: { codec: `avc1.${hex(sps[0])}${hex(sps[1])}${hex(sps[2])}` }, data: stream.slice(begin, i) };
+      }
+      if (nal === 7) { begin = i; sps = stream.slice(i + 4, i + 7); }
+      if (nal === 5 && sps) idr = true;
     }
-    return idr && sps ? { config: { codec: `avc1.${hex(sps[0])}${hex(sps[1])}${hex(sps[2])}` }, data } : null;
+    return null;
   };
   for (let at = 0; at + 188 <= b.length; at += 188) {
     if (b[at] !== 0x47) throw new Unsupported("not a transport stream");
@@ -224,22 +256,31 @@ function tsKeyframe(b) {
       if (pid < 0) throw new Unsupported("no H.264 in the transport stream");
     } else if (id === pid) {
       if (start) {
-        if (started) { const frame = finish(); if (frame) return frame; }
-        unit = [];
         started = true;
         p += 9 + b[p + 8];
       }
-      if (started && p < at + 188) unit.push(b.subarray(p, at + 188));
+      if (started && p < at + 188) {
+        stream.set(b.subarray(p, at + 188), size);
+        size += at + 188 - p;
+        const frame = scan();
+        if (frame) return frame;
+      }
     }
   }
   return null;
 }
 
 async function hlsTsFrame(job, spec) {
+  // The start of a segment playback has already downloaded.
+  if (spec.piece) {
+    const frame = tsKeyframe(spec.keyUrl ? await decryptPrefix(job, spec, spec.piece) : spec.piece);
+    if (frame) return frame;
+    throw new Error("keyframe not in the downloaded piece");
+  }
   const grow = prefix(job, spec.url, spec.start || 0);
   for (let size = FIRST_READ; size <= MAX_FRAME_BYTES; size *= 2) {
-    const bytes = await grow(size);
-    const frame = tsKeyframe(bytes);
+    const bytes = await grow(size, spec.keyUrl ? null : (part) => part.length > 48 * 1024 && Boolean(tsKeyframe(part)));
+    const frame = tsKeyframe(spec.keyUrl ? await decryptPrefix(job, spec, bytes) : bytes);
     if (frame) return frame;
     if (bytes.length < size) break;
   }
@@ -273,11 +314,7 @@ async function loadMovie(job, url) {
 }
 
 async function mp4Frame(job, spec) {
-  let movie = movies.get(spec.url);
-  if (!movie) {
-    movie = await loadMovie(job, spec.url);
-    movies.set(spec.url, movie);
-  }
+  const movie = await shared(movies, spec.url, () => loadMovie(job, spec.url));
   const { video, config } = movie;
   let best = -1;
   for (let i = 0; i < video.count; i += 1) {
@@ -329,8 +366,13 @@ async function decode(frame, softwareOnly) {
   }
 }
 
+const running = new Map();
+
 self.onmessage = async ({ data: message }) => {
+  // Playback needs the connection: drop everything at once.
+  if (message.cancel) { for (const controller of running.values()) controller.abort(); return; }
   const controller = new AbortController();
+  running.set(message.id, controller);
   const job = { signal: controller.signal, bytes: 0 };
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -345,5 +387,6 @@ self.onmessage = async ({ data: message }) => {
     self.postMessage({ id: message.id, error: String(error?.message || error).slice(0, 160), permanent: error instanceof Unsupported, bytes: job.bytes });
   } finally {
     clearTimeout(timer);
+    running.delete(message.id);
   }
 };
