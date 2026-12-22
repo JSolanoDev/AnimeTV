@@ -2,6 +2,25 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1072 native Cast controls + timeline frames (December 21, STAGING, not in production)
+
+Production stays on v1067 until the owner authorizes a release. v1072 replaces the v1068 Cast panel and metadata-only previews described below.
+
+- **Cast:** the bar holds Google's `<google-cast-launcher>`. Device list, controls and Stop are Chrome's own dialog. The custom panel, mini bar and Stop button are gone. The compatibility ladder, receiver codec memory, bounded recovery and next-episode handoff are unchanged.
+  - A session the viewer starts loads the episode. A rejoined session is left alone until the first press on the launcher.
+  - While casting, local progress, time, volume and the centre play button are hidden; they return on an error or when the session ends.
+  - `test-cast-ladder.mjs` 0, 16g, 16k, 16l and 16n-16p described the removed UI and were rewritten for the launcher.
+- **Timeline frames:** published WebVTT/sprite metadata first, then frames already made (memory only), then `player/preview-worker.js`: one keyframe by byte range, decoded with WebCodecs, JPEG 240 px wide. MP4 (H.264), HLS fMP4 (AV1, H.264, HEVC, VP9 where the browser decodes them) and HLS TS (H.264).
+  - Limits: one at a time, 90 ms dwell, 32 MB per episode, stops after 3 failures. Nothing while starting, seeking, casting, hidden or under 10 s of buffer, nor on data saver, 2G/3G or under 1.5 Mbps.
+  - Timestamp only: Safari native HLS, encrypted or live streams, browsers without WebCodecs, hosts without byte ranges.
+- **Preload fix:** the page's own guess was dropped when the episode was still `locked` (no source yet) 1.2 s after opening. It now retries while locked; so do pointed-at rows. Local client on staging's API: 20/20 prepared, before that 3 of 8 missed.
+- **Checks:** `scripts/browser-check-timeline.mjs` (new), `scripts/browser-check-player-cast.mjs` (rewritten), `scripts/browser-check-smart-preload.mjs`.
+- **Not verified:** a physical Chromecast with the new launcher, a physical Android TV, Safari.
+
+## v1069-v1071 predictive preloading (December 21, STAGING, flag off in production)
+
+`js/smart-preload.js` decides, `client.js` (`wireSmartPreload`) runs. On only for the staging host; `?preload=1` / `?preload=0` overrides per tab; `window.SmartPreload.report()` shows counters. One stream at a time, cancelled on a newer intent, 80 s expiry, 30 MB unused ceiling, nothing while playing. Staging v1071 first frame p50/p95: desktop 803/1743 to 226/298 ms, phone 1198/1919 to 248/291 ms. On 3G nothing is prepared and neither arm reached a first frame.
+
 ## v1068 player upgrade: Cast controller + timeline preview (December 21, STAGING CANDIDATE, not in production)
 
 Production stays on v1067 until the owner authorizes v1068.

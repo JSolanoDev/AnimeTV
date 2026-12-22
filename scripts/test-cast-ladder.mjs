@@ -196,16 +196,24 @@ function makeEnv({ receiverBehaviour, candidates, manifest, variantManifest, dea
 
 const FMP4_MANIFEST = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:4,\nseg1.html\n#EXT-X-ENDLIST\n";
 
-/* 0. An auto-joined session is not stoppable until receiver playback is proven. */
+/* 0. The launcher: a session that was merely rejoined is not "casting" until this
+   episode is on the TV. The first press loads it, once; later presses are left
+   to Chrome's own dialog, where Stop lives. */
 {
   const env = makeEnv({ receiverBehaviour: ["play"], manifest: FMP4_MANIFEST });
-  await vm.runInContext("stopConfirmedCast()", env.ctx);
-  check("0. a connected session alone does not expose Stop", env.endedSessions, []);
-  await vm.runInContext("loadCastMedia()", env.ctx);
-  check("0b. receiver progress confirms the Stop action", vm.runInContext("castPlaybackConfirmed", env.ctx), true);
-  await vm.runInContext("stopConfirmedCast()", env.ctx);
-  check("0c. confirmed Stop ends playback on the receiver", env.endedSessions, [true]);
-  check("0d. Stop confirms the action", env.notices[env.notices.length - 1], "Casting stopped");
+  env.ctx.presses = [];
+  const press = () => vm.runInContext(`onCastLauncherClick({
+    preventDefault() {}, stopPropagation() { presses.push("kept from the launcher"); }
+  })`, env.ctx);
+  check("0. a connected session alone is not confirmed playback", vm.runInContext("castPlaybackConfirmed", env.ctx), false);
+  press();
+  press();
+  await vm.runInContext("new Promise((done) => { const t = setInterval(() => { if (castPlaybackConfirmed) { clearInterval(t); done(); } }, 20); })", env.ctx);
+  check("0b. the first press puts this episode on the TV, and a double press loads once", env.loadCount(), 1);
+  check("0c. only that first press is kept from Google's launcher", env.ctx.presses.length, 1);
+  press();
+  check("0d. while playing, a press belongs to Chrome's dialog", [env.ctx.presses.length, env.loadCount()], [1, 1]);
+  check("0e. the page itself never ends the session", env.endedSessions, []);
   env.timers.forEach(clearTimeout);
 }
 
@@ -548,31 +556,27 @@ const TWO = [
   check("16e. Cast context configuration has a singleton guard", /__ZENKAI_CAST_CONTEXT_CONFIGURED__/.test(player), true);
   check("16f. native AirPlay is limited to Safari", /airplay:\s*\/\\bSafari/.test(player), true);
   check("16g. Cast candidates and codec are warmed while the picker is open",
-    /const preparation = Promise\.allSettled[\s\S]*?await ctx\.requestSession\(\)[\s\S]*?await preparation/.test(player), true);
+    /function onCastLauncherClick[\s\S]*?Promise\.allSettled\(\[\s*requestCastCandidates\(\),\s*detectCastVideoCodec/.test(player), true);
   check("16h. declared HLS type reaches extensionless Cast codec detection",
     /detectCastVideoCodec\(candidate\.url, candidate\.contentType\)/.test(player), true);
   check("16i. the official RemotePlayer integration is activated",
     (player.match(/initRemotePlayer\(\)/g) || []).length >= 3, true);
   check("16j. each accepted load is followed by media-session observation",
     /await session\.loadMedia\(request\);\s*observeMediaSession\(candidate\.label\)/.test(player), true);
-  check("16k. an existing CastSession is reused instead of requested again",
-    /let session = castSession\(\);[\s\S]*?if \(!session\) \{[\s\S]*?await ctx\.requestSession\(\)/.test(player), true);
-  check("16l. duplicate chooser clicks are suppressed",
-    /if \(castSessionStarting\)[\s\S]*?castSessionStarting = true/.test(player), true);
+  check("16k. the page never requests a session itself; the official launcher does",
+    /requestSession\(/.test(player), false);
+  check("16l. only a newly started session loads media by itself; a rejoined one is left alone",
+    /name === "SESSION_STARTED"\) void loadCastMedia\(\)/.test(player), true);
   check("16m. playback polling can read the framework RemotePlayer state",
     /media\?\.playerState \|\| remotePlayer\?\.playerState/.test(player), true);
   const castControlStart = player.indexOf('name: "chromecast"');
-  const stopControlStart = player.indexOf('name: "chromecast-stop"', castControlStart);
-  const castControl = player.slice(castControlStart, stopControlStart);
-  const stopControl = player.slice(stopControlStart, player.indexOf("art = new window.Artplayer", stopControlStart));
-  check("16n. the normal Cast button still only starts or reuses a session",
-    /startCastSession\(\)/.test(castControl) && !/stopConfirmedCast\(\)/.test(castControl), true);
-  check("16o. Stop remains a separate control gated by confirmed playback",
-    /stopConfirmedCast\(\)/.test(stopControl) && /castPlaybackConfirmed/.test(player), true);
-  check("16p. Stop is ordered and anchored immediately left of Cast",
-    /name: "chromecast-stop",[\s\S]*?position: "right",[\s\S]*?index: 13/.test(stopControl)
-      && /\.art-controls-right\s*\{[\s\S]*?position:\s*relative/.test(playerCss)
-      && /\.art-control-chromecast-stop\s*\{[\s\S]*?left:\s*-46px;[\s\S]*?right:\s*auto;[\s\S]*?bottom:\s*0;/.test(playerCss), true);
+  const castControl = player.slice(castControlStart, player.indexOf("art = new window.Artplayer", castControlStart));
+  check("16n. the Cast control mounts Google's official launcher",
+    /mounted: mountCastLauncher/.test(castControl) && /createElement\("google-cast-launcher"\)/.test(player), true);
+  check("16o. there is no custom Stop control, Cast panel or mini controller",
+    /chromecast-stop|ztv-cast-panel|ztv-cast-mini|ztv-cast-stop/.test(player + playerCss), false);
+  check("16p. the launcher is reachable by keyboard and remote",
+    /launcher\.tabIndex = 0/.test(player) && /event\.key !== "Enter"/.test(player) && /google-cast-launcher:focus-visible/.test(playerCss), true);
 }
 
 /* 17. The parent keeps Cast on AnimeAV1 before its final JKAnime fallback. */

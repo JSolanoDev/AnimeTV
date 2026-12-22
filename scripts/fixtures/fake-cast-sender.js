@@ -12,7 +12,7 @@
   const IdleReason = { CANCELLED: "CANCELLED", INTERRUPTED: "INTERRUPTED", FINISHED: "FINISHED", ERROR: "ERROR" };
   const log = (window.__fakeCastLog = window.__fakeCastLog || []);
   let session = null;
-  let castState = "NO_SESSION";
+  let castState = "NOT_CONNECTED";
   let sessionState = "NO_SESSION";
 
   function emitContext(type, payload) {
@@ -153,7 +153,23 @@
     }
   };
 
+  // Google's launcher, reduced to its contract: a click opens Chrome's dialog.
+  // Without a session that is the device list; with one it is the native
+  // controls, driven below through __fakeCast.native*.
+  if (!customElements.get("google-cast-launcher")) customElements.define("google-cast-launcher", class extends HTMLElement {
+    connectedCallback() {
+      if (this.shadowRoot) return;
+      this.attachShadow({ mode: "open" }).innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path fill="currentColor" d="M3 3h18v18H3z"/></svg>';
+      this.addEventListener("click", () => {
+        if (session) log.push(["nativeDialog"]);
+        else context.requestSession();
+      });
+    }
+  });
+
   window.__fakeCast = {
+    nativeStop() { endSession(); },
+    nativePlayPause() { const media = session?.media; if (!media) return; media.playerState = media.playerState === PlayerState.PAUSED ? PlayerState.PLAYING : PlayerState.PAUSED; sync(); },
     finish() { const media = session?.media; if (!media) return; media.currentTime = media.media.duration; media.playerState = PlayerState.IDLE; media.idleReason = IdleReason.FINISHED; sync(); },
     error() { const media = session?.media; if (!media) return; media.playerState = PlayerState.IDLE; media.idleReason = IdleReason.ERROR; sync(); },
     drop() { endSession(); },
@@ -163,6 +179,7 @@
 
   setTimeout(() => {
     window.__onGCastApiAvailable?.(true);
+    emitContext("caststatechanged", { castState });
     // Origin-scoped auto-join: a frame opened while a session exists joins it.
     if (sessionStorage.getItem(KEY) === "1") setTimeout(() => startSession(true), 400);
   }, 50);
