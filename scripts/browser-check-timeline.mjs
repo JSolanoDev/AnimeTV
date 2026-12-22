@@ -1,0 +1,180 @@
+// Timeline preview checks in real Chrome with neutral colour-block media:
+// red 0-20 s, green 20-40, blue 40-60, yellow 60-80. Proves that previews show
+// the pointed moment, for MP4 and HLS, by mouse, touch and remote keys, that the
+// playing video is never sought, and that previews yield to playback.
+//   PLAYWRIGHT_MODULE=... CHECK_ORIGIN=http://localhost:4173 \
+//   CHECK_FIXTURES=.cache/v1072-fixtures node scripts/browser-check-timeline.mjs out-dir
+// Fixtures (ffmpeg): concat four 20 s lavfi color sources (640x360, 24 fps) with a
+// sine track into blocks.mp4 (libx264 -g 96 -movflags +faststart); remux with
+// -c copy to blocks-tail.mp4 and to ts.m3u8 (-f hls -hls_time 8 -hls_playlist_type
+// vod); encode av1.m3u8 with libaom-av1 -g 96 and -hls_segment_type fmp4.
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+const { chromium } = await import(pathToFileURL(path.resolve(process.env.PLAYWRIGHT_MODULE)).href);
+const origin = process.env.CHECK_ORIGIN || "http://localhost:4173";
+const fixtures = process.env.CHECK_FIXTURES || ".cache/v1072-fixtures";
+const metadata = process.env.CHECK_METADATA || ".cache/v1068-fixtures";
+const outDir = process.argv[2] || ".cache/v1072-check";
+fs.mkdirSync(outDir, { recursive: true });
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+let failed = 0, passed = 0;
+const check = (name, ok, detail = "") => { ok ? passed += 1 : failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail !== "" ? `  (${detail})` : ""}`); };
+const browser = await chromium.launch({ channel: "chrome", args: ["--autoplay-policy=no-user-gesture-required"] });
+const TYPES = { ".mp4": "video/mp4", ".m4s": "video/mp4", ".ts": "video/mp2t", ".m3u8": "application/vnd.apple.mpegurl", ".vtt": "text/vtt", ".jpg": "image/jpeg" };
+const COLOURS = { red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255], yellow: [255, 255, 0] };
+
+async function open(file, { context: options = {}, ranges = true, init, query = "" } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: "block", ...options });
+  // Chrome's own estimate drops to 3g while several pages load at once.
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, "connection", { configurable: true, get: () => ({ saveData: false, effectiveType: "4g", downlink: 10, addEventListener() {} }) }));
+  if (init) await context.addInitScript(init);
+  await context.addInitScript(() => {
+    window.__seeks = 0;
+    document.addEventListener("seeking", () => { window.__seeks += 1; }, true);
+  });
+  const media = [];
+  await context.route(`${origin}/__fixture/**`, async (route) => {
+    const name = path.basename(new URL(route.request().url()).pathname);
+    const dir = fs.existsSync(path.join(fixtures, name)) ? fixtures : metadata;
+    const body = fs.readFileSync(path.join(dir, name));
+    const contentType = TYPES[path.extname(name)];
+    const range = ranges && /bytes=(\d+)-(\d*)/.exec(route.request().headers().range || "");
+    media.push({ name, range: route.request().headers().range || "", at: Date.now() });
+    if (!range) return route.fulfill({ status: 200, contentType, headers: ranges ? { "accept-ranges": "bytes" } : {}, body });
+    const end = Math.min(range[2] ? Number(range[2]) : body.length - 1, body.length - 1);
+    return route.fulfill({ status: 206, contentType, headers: { "accept-ranges": "bytes", "content-range": `bytes ${range[1]}-${end}/${body.length}` }, body: body.subarray(Number(range[1]), end + 1) });
+  });
+  const page = await context.newPage();
+  page.problems = [];
+  page.media = media;
+  page.on("pageerror", (error) => page.problems.push(error.message));
+  const type = file.endsWith(".m3u8") ? "m3u8" : "mp4";
+  await page.goto(`${origin}/player/player.html?src=${encodeURIComponent(`${origin}/__fixture/${file}`)}&type=${type}&title=Neutral&episode=Fixture${query}`);
+  await page.waitForFunction(() => document.querySelector("video")?.currentTime > 1, null, { timeout: 25000 });
+  await page.evaluate(() => document.querySelector(".art-video-player").classList.add("art-control-show"));
+  page.bar = await page.locator(".art-control-progress").boundingBox();
+  return page;
+}
+const debug = (page) => page.evaluate(() => window.__ZENKAI_PREVIEW_DEBUG__());
+const pointAt = (page, seconds) => page.mouse.move(page.bar.x + page.bar.width * (seconds / 80), page.bar.y + page.bar.height / 2);
+async function colourShown(page, timeout = 6000) {
+  const shown = await page.waitForFunction(() => document.querySelector(".ztv-timeline-preview.has-image:not([hidden])"), null, { timeout }).then(() => true, () => false);
+  if (!shown) return "no image";
+  return page.evaluate(async (colours) => {
+    const url = /url\("([^"]+)"\)/.exec(getComputedStyle(document.querySelector(".ztv-timeline-thumb")).backgroundImage)[1];
+    const image = new Image(); image.src = url; await image.decode();
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
+    const pen = canvas.getContext("2d"); pen.drawImage(image, 0, 0, 1, 1);
+    const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+    return Object.entries(colours).map(([name, c]) => [name, Math.hypot(r - c[0], g - c[1], b - c[2])]).sort((x, y) => x[1] - y[1])[0][0];
+  }, COLOURS);
+}
+
+async function format(label, file) {
+  const page = await open(file);
+  const seeks = await page.evaluate(() => window.__seeks);
+  const seen = [];
+  for (const [seconds, want] of [[70, "yellow"], [50, "blue"], [30, "green"], [10, "red"]]) {
+    await pointAt(page, seconds);
+    await sleep(250);
+    const got = await colourShown(page);
+    seen.push(got === want ? "ok" : `${seconds}s ${got}`);
+  }
+  const stats = await debug(page);
+  check(`${label}: four hovered moments show their own frames`, seen.every((x) => x === "ok"), `${seen.join(", ")}; ${stats.made} made, ${Math.round(stats.bytes / 1024)} KB, last ${stats.lastMs} ms`);
+  const card = await page.evaluate(() => { const box = document.querySelector(".ztv-timeline-thumb").getBoundingClientRect(); return { ratio: box.width / box.height, time: document.querySelector(".ztv-timeline-time").textContent, playing: !document.querySelector("video").paused }; });
+  check(`${label}: 16:9 card with its timestamp`, Math.abs(card.ratio - 16 / 9) < 0.05 && /^0:(09|1[01])$/.test(card.time), JSON.stringify(card));
+  check(`${label}: the card is not dimmed by the control bar`, await page.evaluate(() => Number(getComputedStyle(document.querySelector(".ztv-timeline-preview")).zIndex) > Number(getComputedStyle(document.querySelector(".art-bottom")).zIndex)));
+  check(`${label}: the playing video was never sought or paused`, await page.evaluate(() => window.__seeks) === seeks && card.playing);
+  await pointAt(page, 70); await sleep(300);
+  check(`${label}: a second look reads nothing`, (await debug(page)).made === stats.made && await colourShown(page) === "yellow");
+  await page.screenshot({ path: `${outDir}/${label.replace(/\W+/g, "-")}.png` });
+  check(`${label}: no page errors`, !page.problems.length, page.problems[0] || "");
+  await page.context().close();
+}
+
+async function sweep() {
+  const page = await open("blocks.mp4");
+  for (let s = 2; s <= 78; s += 2) { await pointAt(page, s); await sleep(12); }
+  await sleep(800);
+  const stats = await debug(page);
+  check("sweeping the whole bar reads only a few frames", stats.made + stats.failed <= 4, `${stats.made} made`);
+  check("and ends on the right one", await colourShown(page) === "yellow");
+  await page.context().close();
+}
+
+async function touch() {
+  const page = await open("av1.m3u8", { context: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } });
+  const cdp = await page.context().newCDPSession(page);
+  const at = (s) => [{ x: page.bar.x + page.bar.width * (s / 80), y: page.bar.y + page.bar.height / 2 }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(15) });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(50) });
+  const got = await colourShown(page);
+  check("phone: dragging the bar shows the frame under the finger", got === "blue", got);
+  const fits = await page.evaluate(() => { const box = document.querySelector(".ztv-timeline-preview").getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && box.top >= 0; });
+  check("phone: the card stays on screen", fits);
+  await page.screenshot({ path: `${outDir}/phone.png` });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.context().close();
+}
+
+async function remote() {
+  const page = await open("av1.m3u8", { context: { viewport: { width: 1920, height: 1080 }, userAgent: "Mozilla/5.0 (Linux; Android 12; SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" } });
+  await page.mouse.move(5, 5);
+  for (let i = 0; i < 3; i += 1) { await page.keyboard.press("ArrowRight"); await sleep(120); }
+  const got = await colourShown(page);
+  check("TV remote: holding right shows the target frame", got === "green", got);
+  const at = await page.evaluate(() => document.querySelector("video").currentTime);
+  check("TV remote: the seek itself still lands", at > 29 && at < 40, at.toFixed(1));
+  await page.context().close();
+}
+
+async function published() {
+  const page = await open("blocks.mp4", { query: `&thumbnails=${encodeURIComponent("/__fixture/thumbs.vtt")}` });
+  await pointAt(page, 10);
+  const shown = await page.waitForFunction(() => document.querySelector(".ztv-timeline-preview.has-image:not([hidden])"), null, { timeout: 5000 }).then(() => true, () => false);
+  const stats = await debug(page);
+  check("a published thumbnail track is used first, with no frame extraction", shown && stats.made === 0 && page.media.some((m) => m.name === "sprite.jpg"));
+  await page.context().close();
+}
+
+async function yields() {
+  const cases = [
+    ["data saver", { init: () => Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true, effectiveType: "4g", downlink: 10, addEventListener() {} }) }) }],
+    ["3G", { init: () => Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: false, effectiveType: "3g", downlink: 1.2, addEventListener() {} }) }) }],
+    ["a short playback buffer", { init: () => { const real = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "buffered"); Object.defineProperty(HTMLMediaElement.prototype, "buffered", { get() { const r = real.get.call(this); if (!window.__starve) return r; const now = this.currentTime; return { length: 1, start: () => Math.max(0, now - 1), end: () => now + 4 }; } }); } }]
+  ];
+  await Promise.all(cases.map(async ([name, options]) => {
+    const page = await open("blocks.mp4", options);
+    await page.evaluate(() => { window.__starve = true; });
+    await pointAt(page, 70); await sleep(1500);
+    const stats = await debug(page);
+    const card = await page.evaluate(() => ({ image: document.querySelector(".ztv-timeline-preview").classList.contains("has-image"), time: document.querySelector(".ztv-timeline-time").textContent }));
+    check(`${name}: timestamp only, nothing read`, stats.bytes === 0 && !stats.busy && !card.image && /^1:(09|10)$/.test(card.time), JSON.stringify(card));
+    if (name.startsWith("a short")) {
+      await page.evaluate(() => { window.__starve = false; });
+      check("and the frame arrives once the buffer recovers", await colourShown(page) === "yellow");
+    }
+    await page.context().close();
+  }));
+}
+
+async function unreadable() {
+  const page = await open("blocks-tail.mp4", { ranges: false });
+  await pointAt(page, 70); await sleep(1500);
+  const stats = await debug(page);
+  const card = await page.evaluate(() => { const node = document.querySelector(".ztv-timeline-preview"); return { hidden: node.hidden, cls: node.className, time: node.querySelector(".ztv-timeline-time").textContent }; });
+  check("a host without byte ranges falls back to the timestamp", stats.made === 0 && !card.hidden && !/has-image|is-loading/.test(card.cls) && Boolean(card.time), `${stats.off || "retrying"}, ${Math.round(stats.bytes / 1024)} KB`);
+  check("and playback is unaffected", await page.evaluate(() => { const v = document.querySelector("video"); return !v.paused && !v.error; }));
+  await page.context().close();
+}
+
+const guard = (name, run) => run().catch((error) => check(`${name} completed`, false, String(error.message).split("\n")[0]));
+await Promise.all([guard("mp4", () => format("MP4", "blocks.mp4")), guard("mp4 tail", () => format("MP4 with its index at the end", "blocks-tail.mp4")), guard("ts", () => format("HLS MPEG-TS", "ts.m3u8")), guard("av1", () => format("HLS AV1", "av1.m3u8"))]);
+await Promise.all([guard("touch", touch), guard("remote", remote), guard("published", published)]);
+await guard("sweep", sweep);
+await Promise.all([guard("yields", yields), guard("unreadable", unreadable)]);
+await browser.close();
+console.log(`${passed}/${passed + failed} passed`);
+process.exitCode = failed ? 1 : 0;

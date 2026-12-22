@@ -5201,7 +5201,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1071";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1072";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -24382,10 +24382,15 @@ function smartPreloadEpisodeKey(show, selection) {
   return playbackSelectionKey(show, selection);
 }
 
+// Returns false only when asking again shortly could help: right after a page
+// opens, its episodes are listed but locked until the live catalogue supplies
+// their sources.
 function preloadEpisodeStream(show, selection, priority = 1) {
   const episode = selection?.episode;
-  if (!smartPreloadEnabled() || !show || !episode || episode.locked || episode.unavailable) return;
-  if (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)) return;
+  if (!smartPreloadEnabled() || !show) return true;
+  if (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)) return true;
+  if (!episode || episode.locked) return false;
+  if (episode.unavailable) return true;
   const { seasonNumber } = selectedSeasonIdentity(show, selection, selection.seasonIndex);
   const key = smartPreloadEpisodeKey(show, selection);
   smartPreload.request("stream", {
@@ -24399,7 +24404,11 @@ function preloadEpisodeStream(show, selection, priority = 1) {
       owner: { show, episode, prepared: key }
     }).then((source) => hasFreshVerifiedPlaybackSource(source || {}))
   });
+  return true;
 }
+
+const SMART_LOCKED_RETRY_MS = 600;
+const SMART_LOCKED_RETRIES = 15;
 
 // What this viewer will most plausibly play from a detail page: the episode the
 // page selected, else where their own history left off, else the first one.
@@ -24424,10 +24433,17 @@ let smartOpenTimer = 0;
 function scheduleLikelyEpisodePreload(show, openToken) {
   window.clearTimeout(smartOpenTimer);
   if (!smartPreloadEnabled()) return;
-  smartOpenTimer = window.setTimeout(() => {
-    if (state.activeOpenToken !== openToken || state.activeShow !== show || state.playIntent) return;
-    preloadEpisodeStream(show, likelyEpisodeSelection(show, getDetailSeasons(show)), 0);
-  }, SmartPreload.OPEN_DWELL_MS);
+  // The live catalogue can replace the show object while the page stays open, so
+  // the open token says whether this is still the same page, never the object.
+  let retries = SMART_LOCKED_RETRIES;
+  const guess = () => {
+    if (state.activeOpenToken !== openToken || state.playIntent) return;
+    const current = state.activeShow || show;
+    if (!preloadEpisodeStream(current, likelyEpisodeSelection(current, getDetailSeasons(current)), 0) && retries-- > 0) {
+      smartOpenTimer = window.setTimeout(guess, SMART_LOCKED_RETRY_MS);
+    }
+  };
+  smartOpenTimer = window.setTimeout(guess, SmartPreload.OPEN_DWELL_MS);
 }
 
 function wireSmartPreload() {
@@ -24475,20 +24491,24 @@ function wireSmartPreload() {
     rowKey = "";
   };
   const enterRow = (row) => {
-    const show = state.activeShow;
-    if (!row || !show) { if (rowKey) leaveRow(); return; }
+    if (!row || !state.activeShow) { if (rowKey) leaveRow(); return; }
     const seasonIndex = Number(row.dataset.seasonIndex);
     const episodeIndex = Number(row.dataset.episodeIndex);
     const key = `${state.activeOpenToken}:${seasonIndex}:${episodeIndex}`;
     if (key === rowKey) return;
     leaveRow();
     rowKey = key;
-    rowTimer = window.setTimeout(() => {
-      if (rowKey !== key || state.activeShow !== show || state.playIntent) return;
+    let retries = SMART_LOCKED_RETRIES;
+    const prepare = () => {
+      const show = state.activeShow;
+      if (rowKey !== key || !show || state.playIntent || !key.startsWith(`${state.activeOpenToken}:`)) return;
       const season = getDetailSeasons(show)[seasonIndex];
       const episode = season?.episodes?.[episodeIndex];
-      if (episode) preloadEpisodeStream(show, { season, episode, seasonIndex, episodeIndex }, 1);
-    }, SmartPreload.ROW_DWELL_MS);
+      if (!preloadEpisodeStream(show, { season, episode, seasonIndex, episodeIndex }, 1) && retries-- > 0) {
+        rowTimer = window.setTimeout(prepare, SMART_LOCKED_RETRY_MS);
+      }
+    };
+    rowTimer = window.setTimeout(prepare, SmartPreload.ROW_DWELL_MS);
   };
   const rowFrom = (event) => event.target?.closest?.("#episodeList [data-season-index][data-episode-index]") || null;
   document.addEventListener("pointermove", (event) => {
@@ -25496,7 +25516,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1071");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1072");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

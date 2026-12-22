@@ -1,5 +1,7 @@
 (function () {
   "use strict";
+  // Same ?v= as this script, so the preview worker is never a stale copy.
+  const PLAYER_ASSET_QUERY = (() => { try { return new URL(document.currentScript.src).search; } catch (error) { return ""; } })();
 
   if (window.Artplayer) window.Artplayer.LOG_VERSION = false;
 
@@ -501,7 +503,6 @@
   let castAttempts = [];
   let castCandidatesCache = null;
   let castLadderRunning = false;
-  let castSessionStarting = false;
   let castSessionStopping = false;
   let castPlaybackConfirmed = false;
 
@@ -539,6 +540,45 @@
     catch (error) { return "UNKNOWN"; }
   }
 
+  castHooks = {
+    state(event) {
+      const name = enumName(window.cast.framework.CastState, event.castState);
+      castLog("state:", name);
+      syncCastControl(name);
+    },
+    session(event) {
+      const name = enumName(window.cast.framework.SessionState, event.sessionState);
+      castLog("session:", name);
+      if (name === "SESSION_STARTED" || name === "SESSION_RESUMED") {
+        castSessionStopping = false;
+        initRemotePlayer();
+        window.setTimeout(() => {
+          captureReceiverStatus();
+          syncCastControl(castStateNow());
+          if (castHandoffPending) continueCastHandoff();
+          // The launcher only opens the session; what plays on it is ours. A
+          // session that was merely rejoined keeps whatever the TV is showing.
+          else if (name === "SESSION_STARTED") void loadCastMedia();
+        }, 0);
+      } else if (name === "SESSION_ENDING") {
+        castSessionStopping = true;
+      } else if (name === "SESSION_ENDED") {
+        // Cancel any in-flight media watcher without disconnecting a newer
+        // session that may already be starting.
+        const wasPlaying = castPlaybackConfirmed;
+        castSessionStopping = false;
+        castPlaybackConfirmed = false;
+        castAttemptSeq++;
+        castLadderRunning = false;
+        lastReceiverIdleReason = null;
+        lastReceiverMediaError = null;
+        mediaSessionSeenAt = null;
+        syncCastControl(castStateNow());
+        keepPositionAfterCast(wasPlaying);
+      }
+    }
+  };
+
   // Loaded ONCE, and __onGCastApiAvailable is defined BEFORE the script tag is
   // added - that is the contract the sender SDK documents, and doing it the other
   // way round (which the plugin did, on click) means the callback can be missed
@@ -569,50 +609,17 @@
             receiverApplicationId: castReceiverAppId,
             autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
           });
-          ctx.addEventListener(window.cast.framework.CastContextEventType.CAST_STATE_CHANGED, (event) => {
-            const name = enumName(window.cast.framework.CastState, event.castState);
-            castLog("state:", name);
-            syncCastControl(name);
-            syncCastStopControl();
-          });
-          ctx.addEventListener(window.cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (event) => {
-            const name = enumName(window.cast.framework.SessionState, event.sessionState);
-            castLog("session:", name);
-            if (name === "SESSION_STARTED" || name === "SESSION_RESUMED") {
-              castSessionStopping = false;
-              initRemotePlayer();
-              window.setTimeout(() => {
-                captureReceiverStatus();
-                syncCastControl(castStateNow());
-                syncCastStopControl();
-                continueCastHandoff();
-              }, 0);
-            } else if (name === "SESSION_ENDING") {
-              castSessionStopping = true;
-              syncCastStopControl();
-            } else if (name === "SESSION_ENDED") {
-              // Cancel any in-flight media watcher without disconnecting a newer
-              // session that may already be starting.
-              const wasPlaying = castPlaybackConfirmed;
-              castSessionStopping = false;
-              castPlaybackConfirmed = false;
-              castAttemptSeq++;
-              castLadderRunning = false;
-              lastReceiverIdleReason = null;
-              lastReceiverMediaError = null;
-              mediaSessionSeenAt = null;
-              syncCastControl(castStateNow());
-              syncCastStopControl();
-              keepPositionAfterCast(wasPlaying);
-            }
-          });
+          // Registered once per document, but initPlayer() can run again: the hooks
+          // always belong to the player that is on screen.
+          ctx.addEventListener(window.cast.framework.CastContextEventType.CAST_STATE_CHANGED, (event) => castHooks?.state(event));
+          ctx.addEventListener(window.cast.framework.CastContextEventType.SESSION_STATE_CHANGED, (event) => castHooks?.session(event));
           window.__ZENKAI_CAST_CONTEXT_CONFIGURED__ = true;
         }
         initRemotePlayer();
         castInitState = "ready";
         castLog("initialization complete", { receiverApplicationId: castReceiverAppId, castState: castStateNow() });
         syncCastControl(castStateNow());
-        syncCastStopControl();
+        syncCastView();
         // A frame opened for the next episode while the TV was playing: an
         // already-joined session can take it straight away.
         continueCastHandoff();
@@ -657,141 +664,46 @@
     document.head.appendChild(script);
   }
 
-  // Reflects availability on the button instead of pretending a device is there.
+  // Google's launcher shows, hides and animates itself. Its slot in the bar
+  // follows it, so no gap is left where there is no receiver to offer.
   function syncCastControl(stateName) {
     const control = art?.template?.$player?.querySelector?.(".art-control-chromecast");
     if (!control) return;
-    control.classList.toggle("is-cast-connected", stateName === "CONNECTED");
-    control.classList.toggle("is-cast-connecting", stateName === "CONNECTING");
-    control.classList.toggle("is-cast-unavailable", stateName === "NO_DEVICES_AVAILABLE");
+    control.classList.toggle("is-cast-available", ["NOT_CONNECTED", "CONNECTING", "CONNECTED"].includes(stateName));
   }
 
-  function syncCastStopControl() {
-    const control = art?.template?.$player?.querySelector?.(".art-control-chromecast-stop");
-    if (!control) return;
-    const visible = castPlaybackConfirmed && Boolean(castSession());
-    control.classList.toggle("is-visible", visible);
-    control.classList.toggle("is-stopping", visible && castSessionStopping);
-    control.setAttribute("aria-hidden", visible ? "false" : "true");
-    renderCastPanel();
+  // <google-cast-launcher> opens Chrome's own Cast dialog: device list, playback
+  // controls and Stop all live there. This runs just before it handles a click.
+  function onCastLauncherClick(event) {
+    // Resolve the ladder and inspect the selected manifest while the dialog is
+    // open, so choosing a TV is not followed by seconds of a blank screen.
+    void Promise.allSettled([
+      requestCastCandidates(),
+      detectCastVideoCodec(castMediaUrl(), castContentType())
+    ]);
+    // Rejoined a session that is showing something else: the first press puts
+    // THIS episode on the TV. After that the launcher is entirely Chrome's.
+    if (castSession() && !castPlaybackConfirmed && !castLadderRunning && !castLoadCalled) {
+      event.stopPropagation();
+      event.preventDefault();
+      castLog("reusing current session");
+      void loadCastMedia();
+    }
   }
 
-  async function stopConfirmedCast() {
-    // A connected origin-scoped session is not proof that this episode is on the
-    // TV. Only watchCastPlayback() may enable this action after real progress.
-    if (!castPlaybackConfirmed || castSessionStopping) return;
-    const ctx = castContext();
-    if (!ctx || !castSession()) {
-      castPlaybackConfirmed = false;
-      syncCastStopControl();
-      return;
-    }
-
-    castSessionStopping = true;
-    castAttemptSeq++;
-    castLadderRunning = false;
-    syncCastStopControl();
-    try {
-      await Promise.resolve(ctx.endCurrentSession(true));
-      castPlaybackConfirmed = false;
-      syncCastStopControl();
-      if (art) art.notice.show = "Casting stopped";
-    } catch (error) {
-      castSessionStopping = false;
-      console.error("[Cast] could not stop the confirmed session", error);
-      syncCastStopControl();
-      if (art) art.notice.show = "Could not stop casting - try again";
-      return;
-    }
-
-    // SESSION_ENDED normally clears the transition. If a receiver disappears
-    // without the final event, recover the button from the live media session.
-    window.setTimeout(() => {
-      if (!castSessionStopping) return;
-      castSessionStopping = false;
-      castPlaybackConfirmed = Boolean(castSession() && castMedia());
-      syncCastStopControl();
-    }, 3000);
-  }
-
-  // Stage 2 of three. Discovery (stage 1) is Chrome's job, and media delivery
-  // (stage 3) happens on the receiver - each gets its own message rather than one
-  // catch-all about the network.
-  async function startCastSession() {
-    const ctx = castContext();
-    if (!ctx) {
-      console.error("[Cast] requestSession skipped - no CastContext", { castInitState });
-      if (art) art.notice.show = castInitState === "loading-sdk"
-        ? "Cast is still starting up - try again in a moment"
-        : "Casting is unavailable in this browser";
-      return;
-    }
-    if (castSessionStopping) return;
-    if (castSessionStarting) {
-      castLog("session request already in progress - ignoring duplicate click");
-      return;
-    }
-    castSessionStarting = true;
-    try {
-      const before = { castState: castStateNow(), sessionState: sessionStateNow() };
-      let session = castSession();
-      castLog(session ? "reusing current session" : "requestSession from click", before);
-      // Discovery found nothing. That is NOT a session failure, and saying so sends
-      // people to debug their Wi-Fi when the SDK simply has no receiver to offer.
-      if (!session && before.castState === "NO_DEVICES_AVAILABLE") {
-        console.error("[Cast] no devices available", { ...before, receiverApplicationId: castReceiverAppId });
-        if (art) art.notice.show = "No Chromecast devices found";
-        return;
-      }
-      // Resolve the Cast ladder and inspect the selected manifest while Chrome's
-      // device picker is open. Both operations were previously started only after
-      // a TV was chosen, adding several seconds of a blank receiver screen.
-      const preparation = Promise.allSettled([
-        requestCastCandidates(),
-        detectCastVideoCodec(castMediaUrl(), castContentType())
-      ]);
-      if (!session) {
-        try {
-          await ctx.requestSession();
-        } catch (error) {
-          // The exact SDK value, not a guess. chrome.cast.ErrorCode members are strings
-          // like "cancel" / "receiver_unavailable" / "session_error"; requestSession can
-          // also reject with a bare string.
-          const code = String(error?.code ?? error?.description ?? error ?? "");
-          console.error("[Cast] requestSession failed", {
-            error,
-            code,
-            message: error?.message ?? error?.description,
-            castState: castStateNow(),
-            sessionState: sessionStateNow(),
-            receiverApplicationId: castReceiverAppId
-          });
-          if (!art) return;
-          const lower = code.toLowerCase();
-          if (lower.includes("cancel")) { art.notice.show = ""; return; }
-          if (lower.includes("receiver_unavailable") || lower.includes("unavailable")) {
-            art.notice.show = "No Chromecast devices found";
-            return;
-          }
-          if (lower.includes("timeout")) { art.notice.show = "The Chromecast did not respond - try again"; return; }
-          if (lower.includes("extension")) { art.notice.show = "Chrome cannot reach its Cast support"; return; }
-          art.notice.show = `Couldn't start the Cast session (${code || "unknown"})`;
-          return;
-        }
-        session = castSession();
-      }
-      await preparation;
-      if (!session) {
-        console.error("[Cast] requestSession resolved without a current CastSession");
-        if (art) art.notice.show = "The Chromecast session did not finish connecting";
-        return;
-      }
-      initRemotePlayer();
-      castLog("session established", { castState: castStateNow(), sessionState: sessionStateNow() });
-      await loadCastMedia();
-    } finally {
-      castSessionStarting = false;
-    }
+  function mountCastLauncher(control) {
+    const launcher = document.createElement("google-cast-launcher");
+    launcher.tabIndex = 0;
+    launcher.setAttribute("role", "button");
+    launcher.setAttribute("aria-label", "Cast to a device");
+    control.addEventListener("click", onCastLauncherClick, { capture: true });
+    launcher.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      launcher.click();
+    });
+    control.append(launcher);
   }
 
   // Stage 3. A failure here is about the MEDIA, never about discovery.
@@ -1065,8 +977,8 @@
         if (remotePlayer.isMediaLoaded && !mediaSessionSeenAt) mediaSessionSeenAt = "remote player reported loaded";
         captureReceiverStatus();
       };
-      // High-frequency changes only refresh the controller; they are not logged.
-      const follow = () => { noteRemoteProgress(); renderCastPanel(); };
+      // High-frequency changes only refresh progress; they are not logged.
+      const follow = () => { noteRemoteProgress(); syncCastView(); };
       for (const key of ["CURRENT_TIME_CHANGED", "IS_PAUSED_CHANGED", "VOLUME_LEVEL_CHANGED", "IS_MUTED_CHANGED"]) {
         if (E?.[key]) remoteController.addEventListener(E[key], follow);
       }
@@ -1086,7 +998,7 @@
     if (!media) {
       if (remotePlayer && !remotePlayer.isMediaLoaded) {
         castPlaybackConfirmed = false;
-        syncCastStopControl();
+        syncCastView();
       }
       return;
     }
@@ -1112,8 +1024,10 @@
       // failed attempts and abandons them itself.
       if (wasPlaying && !castLadderRunning && idle === "FINISHED") handleCastFinished();
       else if (wasPlaying && !castLadderRunning && idle === "ERROR") scheduleCastRecovery("receiver error");
+      // Stopped from Chrome's own controls while the session stays open.
+      else if (wasPlaying && !castLadderRunning && idle === "CANCELLED") keepPositionAfterCast(true);
     }
-    syncCastStopControl();
+    syncCastView();
   }
 
   // Diagnostic only - getMediaSession() does not necessarily appear synchronously,
@@ -1463,11 +1377,9 @@
   let castRecoveries = [];
   let castRecoveryTimer = 0;
   let castFinishedHandled = false;
-  let castPanel = null;
-  let castPanelExpanded = true;
-  let castPanelMessage = "";
-  let castPanelMode = "";
+  let castMode = "";
   let castStatusSentAt = 0;
+  let castStatusPaused = false;
   let castHandoffPending = false;
   let castHandoffMutedLocal = false;
   // Set once the TV has confirmed playback, consumed when the session ends.
@@ -1572,7 +1484,7 @@
   function prepareCastHandoff() {
     if (!takeCastHandoff()) return;
     castHandoffPending = true;
-    castPanelMode = "handoff";
+    castMode = "handoff";
     try {
       if (art?.video && !art.video.muted) {
         art.video.muted = true;
@@ -1580,15 +1492,15 @@
       }
       art?.video?.pause?.();
     } catch (error) { /* video not ready yet */ }
-    renderCastPanel();
+    syncCastView();
     window.setTimeout(() => {
       if (!castHandoffPending) return;
       // No session came back: this device plays the episode itself.
       castHandoffPending = false;
-      castPanelMode = "";
+      castMode = "";
       clearCastHandoff();
       restoreHandoffAudio();
-      renderCastPanel();
+      syncCastView();
     }, CAST_HANDOFF_SESSION_WAIT_MS);
   }
 
@@ -1616,8 +1528,11 @@
     if (Number.isFinite(time) && time >= 0) castLastRemoteTime = time;
     if (Number.isFinite(duration) && duration > 0) castLastRemoteDuration = duration;
     const now = Date.now();
-    if (now - castStatusSentAt >= CAST_STATUS_INTERVAL_MS) {
+    // A pause or resume is reported at once: nothing else follows a pause.
+    const paused = Boolean(remotePlayer.isPaused);
+    if (paused !== castStatusPaused || now - castStatusSentAt >= CAST_STATUS_INTERVAL_MS) {
       castStatusSentAt = now;
+      castStatusPaused = paused;
       send("time", getStatus());
     }
   }
@@ -1631,9 +1546,9 @@
     castPositionOwed = false;
     const duration = castLastRemoteDuration || Number(remotePlayer?.duration) || 0;
     if (duration > 0) castLastRemoteTime = duration;
-    castPanelMode = "finished";
+    castMode = "finished";
     if (hasNextEpisode) writeCastHandoff();
-    renderCastPanel();
+    syncCastView();
     send("time", getStatus());
     send("complete", getStatus());
   }
@@ -1645,16 +1560,16 @@
     const now = Date.now();
     castRecoveries = castRecoveries.filter((at) => now - at < CAST_RECOVERY_WINDOW_MS);
     if (castRecoveries.length >= CAST_RECOVERY_LIMIT) {
-      castPanelMode = "error";
-      castPanelMessage = "The TV keeps dropping this stream. Try another source, or stop casting to keep watching here.";
-      renderCastPanel();
+      castMode = "error";
+      if (art) art.notice.show = "The TV keeps dropping this stream. Try another source, or stop casting to keep watching here.";
+      syncCastView();
       return;
     }
     castRecoveries.push(now);
-    castPanelMode = "recovering";
+    castMode = "recovering";
     castResumeAt = castLastRemoteTime > 1 ? castLastRemoteTime : null;
     castLog("receiver dropped the media - reloading", { reason, attempt: castRecoveries.length });
-    renderCastPanel();
+    syncCastView();
     castRecoveryTimer = window.setTimeout(() => {
       castRecoveryTimer = 0;
       if (!castSession()) return;
@@ -1670,9 +1585,8 @@
     const owed = wasPlaying || castPositionOwed;
     castPositionOwed = false;
     const at = castLastRemoteTime;
-    castPanelMode = "";
-    castPanelMessage = "";
-    renderCastPanel();
+    castMode = "";
+    syncCastView();
     const video = art?.video;
     castLog("session ended", { positionOwed: owed, tvPosition: Math.round(at), localReady: video?.readyState ?? null });
     if (!owed || !(at > 1) || !video) return;
@@ -1697,237 +1611,14 @@
     return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   }
 
-  function castTracks(type) {
-    const media = castMedia();
-    const list = media?.media?.tracks;
-    if (!Array.isArray(list)) return [];
-    const wanted = window.chrome?.cast?.media?.TrackType?.[type] || type;
-    return list.filter((track) => track && (track.type === wanted || String(track.type).toUpperCase() === type));
-  }
-
-  function setCastTracks(type, trackId) {
-    const media = castMedia();
-    const Request = window.chrome?.cast?.media?.EditTracksInfoRequest;
-    if (!media || !Request) return;
-    const otherType = type === "TEXT" ? "AUDIO" : "TEXT";
-    const keep = castTracks(otherType).map((track) => track.trackId).filter((id) => (media.activeTrackIds || []).includes(id));
-    const ids = trackId === "" || trackId == null ? keep : [...keep, Number(trackId)];
-    try {
-      media.editTracksInfo(new Request(ids), () => renderCastPanel(), (error) => {
-        console.warn("[Cast] track change refused", error);
-        if (art) art.notice.show = type === "TEXT" ? "The TV could not switch subtitles" : "The TV could not switch audio";
-      });
-    } catch (error) {
-      console.warn("[Cast] track change threw", error);
-    }
-  }
-
-  function castPanelVisible() {
-    if (!castSession() && castPanelMode !== "handoff") return false;
-    return castPanelMode === "handoff" || castLadderRunning || castPlaybackConfirmed
-      || castPanelMode === "error" || castPanelMode === "recovering" || castPanelMode === "finished";
-  }
-
-  function ensureCastPanel() {
-    const root = art?.template?.$player;
-    if (!root || !root.ownerDocument) return null;
-    if (castPanel && castPanel.isConnected) return castPanel;
-    const doc = root.ownerDocument;
-    const panel = doc.createElement("section");
-    panel.className = "ztv-cast-panel";
-    panel.setAttribute("aria-label", "Casting controls");
-    panel.hidden = true;
-    panel.innerHTML = `
-      <div class="ztv-cast-head">
-        <span class="ztv-cast-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 18v3h3a3 3 0 0 0-3-3Zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7Zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 3 10Zm18-7H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/></svg></span>
-        <span class="ztv-cast-heading">
-          <span class="ztv-cast-device" data-cast="device"></span>
-          <span class="ztv-cast-state" data-cast="state" aria-live="polite"></span>
-        </span>
-        <button type="button" class="ztv-cast-btn ztv-cast-mini-play" data-cast-act="play" aria-label="Pause on TV"></button>
-        <button type="button" class="ztv-cast-btn ztv-cast-toggle" data-cast-act="toggle" aria-expanded="true" aria-label="Collapse casting controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
-      </div>
-      <div class="ztv-cast-mini-bar" aria-hidden="true"><span data-cast="mini-fill"></span></div>
-      <div class="ztv-cast-body">
-        <p class="ztv-cast-message" data-cast="message" hidden></p>
-        <div class="ztv-cast-timeline">
-          <span class="ztv-cast-time" data-cast="current">0:00</span>
-          <input type="range" class="ztv-cast-seek" data-cast="seek" min="0" max="0" step="1" value="0" aria-label="Position on TV">
-          <span class="ztv-cast-time" data-cast="duration">0:00</span>
-        </div>
-        <div class="ztv-cast-row">
-          <button type="button" class="ztv-cast-btn" data-cast-act="back" aria-label="Back 10 seconds">-10</button>
-          <button type="button" class="ztv-cast-btn ztv-cast-main" data-cast-act="play" aria-label="Pause on TV"></button>
-          <button type="button" class="ztv-cast-btn" data-cast-act="forward" aria-label="Forward 10 seconds">+10</button>
-          <span class="ztv-cast-volume">
-            <button type="button" class="ztv-cast-btn" data-cast-act="mute" aria-label="Mute TV"></button>
-            <input type="range" class="ztv-cast-volume-range" data-cast="volume" min="0" max="100" step="5" value="100" aria-label="TV volume">
-          </span>
-          <select class="ztv-cast-select" data-cast="text" aria-label="Subtitles on TV" hidden></select>
-          <select class="ztv-cast-select" data-cast="audio" aria-label="Audio on TV" hidden></select>
-          <button type="button" class="ztv-cast-btn ztv-cast-end" data-cast-act="end">Stop casting</button>
-        </div>
-      </div>`;
-    const stopEvent = (event) => event.stopPropagation();
-    for (const type of ["pointerdown", "pointerup", "click", "dblclick", "touchstart", "keydown"]) {
-      panel.addEventListener(type, stopEvent);
-    }
-    panel.addEventListener("click", (event) => {
-      const action = event.target?.closest?.("[data-cast-act]")?.dataset?.castAct;
-      if (action) runCastPanelAction(action);
-    });
-    const seek = panel.querySelector('[data-cast="seek"]');
-    seek.addEventListener("input", () => {
-      panel.dataset.scrubbing = "1";
-      panel.querySelector('[data-cast="current"]').textContent = formatClock(seek.value);
-    });
-    seek.addEventListener("change", () => {
-      delete panel.dataset.scrubbing;
-      seekTo(Number(seek.value));
-    });
-    // Arrow keys on the slider must not also reach the page-level +/-10 handler.
-    seek.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      event.preventDefault();
-      seekBy(event.key === "ArrowRight" ? 10 : -10);
-    });
-    const volume = panel.querySelector('[data-cast="volume"]');
-    volume.addEventListener("change", () => {
-      if (!remotePlayer || !remoteController) return;
-      remotePlayer.volumeLevel = Math.max(0, Math.min(1, Number(volume.value) / 100));
-      try { remoteController.setVolumeLevel(); } catch (error) { console.warn("[Cast] volume change failed", error); }
-    });
-    panel.querySelector('[data-cast="text"]').addEventListener("change", (event) => setCastTracks("TEXT", event.target.value));
-    panel.querySelector('[data-cast="audio"]').addEventListener("change", (event) => setCastTracks("AUDIO", event.target.value));
-    root.appendChild(panel);
-    castPanel = panel;
-    return panel;
-  }
-
-  function runCastPanelAction(action) {
-    if (action === "toggle") {
-      castPanelExpanded = !castPanelExpanded;
-      renderCastPanel();
-      return;
-    }
-    if (action === "back" || action === "forward") {
-      seekBy(action === "forward" ? 10 : -10);
-      return;
-    }
-    if (action === "play") {
-      try { remoteController?.playOrPause(); } catch (error) { console.warn("[Cast] play/pause failed", error); }
-      return;
-    }
-    if (action === "mute") {
-      try { remoteController?.muteOrUnmute(); } catch (error) { console.warn("[Cast] mute failed", error); }
-      return;
-    }
-    if (action === "end") {
-      if (castPlaybackConfirmed) {
-        stopConfirmedCast();
-        return;
-      }
-      // Nothing is confirmed on the TV (a failed load, a recovery that gave
-      // up): disconnecting is still the viewer's call, and nothing else ends it.
-      const ctx = castContext();
-      castAttemptSeq++;
-      castPanelMode = "";
-      castPanelMessage = "";
-      try { Promise.resolve(ctx?.endCurrentSession?.(true)).catch(() => {}); } catch (error) { /* already gone */ }
-      renderCastPanel();
-    }
-  }
-
-  function castStateLabel() {
-    const name = castReceiverName();
-    if (castPanelMode === "handoff") return "Continuing on your TV…";
-    if (castPanelMode === "recovering") return "Reconnecting to the TV…";
-    if (castPanelMode === "error") return "Can't play on the TV";
-    if (castPanelMode === "finished") return hasNextEpisode ? "Episode finished — next one starting…" : "Episode finished";
-    if (castStateNow() === "CONNECTING") return `Connecting to ${name}…`;
-    if (castLadderRunning && !castPlaybackConfirmed) return `Starting on ${name}…`;
-    const state = enumName(window.chrome?.cast?.media?.PlayerState, remotePlayer?.playerState || castMedia()?.playerState || "");
-    if (state === "BUFFERING") return `Buffering on ${name}…`;
-    if (state === "PAUSED" || remotePlayer?.isPaused) return `Paused on ${name}`;
-    if (state === "PLAYING") return `Playing on ${name}`;
-    return `Connected to ${name}`;
-  }
-
-  function fillTrackSelect(select, type, offLabel) {
-    const tracks = castTracks(type);
-    const usable = type === "TEXT" ? tracks.length > 0 : tracks.length > 1;
-    select.hidden = !usable;
-    if (!usable) return;
-    const active = castMedia()?.activeTrackIds || [];
-    const signature = tracks.map((track) => `${track.trackId}:${track.name || track.language || ""}`).join("|");
-    if (select.dataset.signature !== signature) {
-      select.dataset.signature = signature;
-      select.replaceChildren();
-      if (offLabel) select.append(new Option(offLabel, ""));
-      tracks.forEach((track, index) => {
-        const label = String(track.name || track.language || `${type === "TEXT" ? "Subtitles" : "Audio"} ${index + 1}`);
-        select.append(new Option(label, String(track.trackId)));
-      });
-    }
-    const current = tracks.find((track) => active.includes(track.trackId));
-    select.value = current ? String(current.trackId) : (offLabel ? "" : String(tracks[0]?.trackId ?? ""));
-  }
-
-  function renderCastPanel() {
-    const panel = ensureCastPanel();
-    if (!panel) return;
-    const visible = castPanelVisible();
-    panel.hidden = !visible;
-    art?.template?.$player?.classList?.toggle?.("ztv-is-casting", visible);
-    if (!visible) return;
-    panel.classList.toggle("is-collapsed", !castPanelExpanded);
-    panel.dataset.mode = castPanelMode || (castPlaybackConfirmed ? "playing" : "starting");
-    const toggle = panel.querySelector('[data-cast-act="toggle"]');
-    toggle.setAttribute("aria-expanded", castPanelExpanded ? "true" : "false");
-    toggle.setAttribute("aria-label", castPanelExpanded ? "Collapse casting controls" : "Expand casting controls");
-    panel.querySelector('[data-cast="device"]').textContent = castReceiverName();
-    panel.querySelector('[data-cast="state"]').textContent = castStateLabel();
-    const message = panel.querySelector('[data-cast="message"]');
-    message.hidden = !castPanelMessage;
-    message.textContent = castPanelMessage;
-
-    const live = castPlaybackConfirmed && Boolean(remotePlayer?.isMediaLoaded);
-    const duration = live ? (Number(remotePlayer.duration) || castLastRemoteDuration) : castLastRemoteDuration;
-    const time = live ? (Number(remotePlayer.currentTime) || 0) : castLastRemoteTime;
-    const seek = panel.querySelector('[data-cast="seek"]');
-    seek.disabled = !live || !(duration > 0);
-    if (!panel.dataset.scrubbing) {
-      seek.max = String(Math.max(0, Math.floor(duration || 0)));
-      seek.value = String(Math.floor(time || 0));
-      panel.querySelector('[data-cast="current"]').textContent = formatClock(time);
-    }
-    panel.querySelector('[data-cast="duration"]').textContent = formatClock(duration);
-    panel.querySelector('[data-cast="mini-fill"]').style.width = duration > 0 ? `${Math.min(100, (time / duration) * 100)}%` : "0%";
-
-    const paused = Boolean(remotePlayer?.isPaused);
-    for (const button of panel.querySelectorAll('[data-cast-act="play"]')) {
-      button.disabled = !live;
-      button.innerHTML = paused
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zm6 0h4v14h-4z"/></svg>';
-      button.setAttribute("aria-label", paused ? "Play on TV" : "Pause on TV");
-    }
-    for (const button of panel.querySelectorAll('[data-cast-act="back"], [data-cast-act="forward"]')) button.disabled = !live;
-    const muted = Boolean(remotePlayer?.isMuted);
-    const mute = panel.querySelector('[data-cast-act="mute"]');
-    mute.disabled = !live;
-    mute.setAttribute("aria-label", muted ? "Unmute TV" : "Mute TV");
-    mute.innerHTML = muted
-      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm12.6 3 2.7-2.7-1.4-1.4-2.7 2.7-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>'
-      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zm11.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zm-2.5-8.7v2.1a7 7 0 0 1 0 13.2v2.1a9 9 0 0 0 0-17.4z"/></svg>';
-    const volume = panel.querySelector('[data-cast="volume"]');
-    volume.disabled = !live;
-    if (document.activeElement !== volume) volume.value = String(Math.round((Number(remotePlayer?.volumeLevel ?? 1)) * 100));
-    fillTrackSelect(panel.querySelector('[data-cast="text"]'), "TEXT", "Subtitles off");
-    fillTrackSelect(panel.querySelector('[data-cast="audio"]'), "AUDIO", "");
-    const end = panel.querySelector('[data-cast-act="end"]');
-    end.textContent = castPlaybackConfirmed ? "Stop casting" : "Disconnect TV";
-    end.disabled = castSessionStopping;
+  // While the TV has the episode, the local copy is paused: hide the controls
+  // that would only drive that copy. +/-10 and next episode act on the TV, and
+  // everything else is in Chrome's Cast dialog. On an error they come back, so
+  // the viewer can keep watching here.
+  function syncCastView() {
+    const active = castMode === "handoff" || (Boolean(castSession())
+      && (castLadderRunning || castPlaybackConfirmed || castMode === "recovering" || castMode === "finished"));
+    art?.template?.$player?.classList?.toggle?.("ztv-is-casting", active);
   }
 
   // Subtitles the local player can show are offered to the receiver too, when
@@ -1958,7 +1649,7 @@
 
   castBridge = {
     remoteStatus(video) {
-      if (!castPlaybackConfirmed && castPanelMode !== "finished") return null;
+      if (!castPlaybackConfirmed && castMode !== "finished") return null;
       const live = Boolean(remotePlayer?.isMediaLoaded);
       return {
         position: (live && Number(remotePlayer.currentTime)) || castLastRemoteTime,
@@ -1979,15 +1670,14 @@
   async function loadCastMedia() {
     const session = castSession();
     castPlaybackConfirmed = false;
-    syncCastStopControl();
+    syncCastView();
     castLoadCalled = false;
     castLoadResult = "not-called";
     castLoadError = null;
     castBlockedForCodec = false;
     castCodecResult = "not-run";
     castFinishedHandled = false;
-    if (castPanelMode !== "recovering") castPanelMode = "";
-    castPanelMessage = "";
+    if (castMode !== "recovering") castMode = "";
     if (!session) {
       castLoadResult = "no-session";
       console.error("[Cast] loadMedia skipped - no current session after connect");
@@ -2013,7 +1703,7 @@
         castLastContentType = candidate.contentType;
         castLoadCalled = true;
         castLoadResult = "pending";
-        renderCastPanel();
+        syncCastView();
         if (index < ladder.length - 1) {
           const known = await detectCastVideoCodec(candidate.url, candidate.contentType);
           if (token !== castAttemptSeq) return;
@@ -2063,10 +1753,10 @@
           castPlaybackConfirmed = true;
           castPositionOwed = true;
           castResumeAt = null;
-          castPanelMode = "";
+          castMode = "";
           castLastRemoteTime = Number(result.lastTime) || castLastRemoteTime;
           restoreHandoffAudio();
-          syncCastStopControl();
+          syncCastView();
           castLog("playing on the receiver", { candidate: candidate.label, waitedMs: result.waitedMs });
           if (art) art.notice.show = "Casting";
           try { art?.video?.pause?.(); } catch (error) { /* already stopped */ }
@@ -2097,12 +1787,7 @@
       }
       // Every rung failed. Say so plainly rather than leaving the TV spinning.
       castResumeAt = null;
-      castPanelMode = "error";
-      castPanelMessage = castAttempts.some((attempt) => attempt.outcome === "skipped")
-        ? "This TV could not decode this episode's video format before, and no other source would play. Keep watching on this device, or try another server."
-        : ladder.length > 1
-          ? "None of this episode\u2019s sources would play on your TV. Keep watching on this device, or try another server."
-          : "Your TV could not play this source, and this episode has no other.";
+      castMode = "error";
       if (art) {
         art.notice.show = ladder.length > 1
           ? "None of this episode\u2019s sources would play on your TV."
@@ -2111,7 +1796,7 @@
       console.error("[Cast] every candidate failed", JSON.stringify({ attempts: castAttempts }));
     } finally {
       castLadderRunning = false;
-      renderCastPanel();
+      syncCastView();
     }
   }
 
@@ -2211,33 +1896,17 @@
       && Boolean(window.chrome)
       && !/\b(?:Firefox|OPR)\//i.test(navigator.userAgent);
     if (castSupported) {
-      // Replaces the plugin entirely. The control name is kept so the existing
-      // .art-control-chromecast styling still applies unchanged.
+      // Google's official launcher, mounted in the player's own control bar.
       playerOptions.controls = playerOptions.controls || [];
       playerOptions.controls.push({
         name: "chromecast",
         position: "right",
         index: 14,
-        html: '<i class="art-icon art-icon-cast"><svg height="20" width="20" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path d="M512 96H64v99c-13-2-26.4-3-40-3H0V96C0 60.7 28.7 32 64 32H512c35.3 0 64 28.7 64 64V416c0 35.3-28.7 64-64 64H288V456c0-13.6-1-27-3-40H512V96zM24 224c128.1 0 232 103.9 232 232c0 13.3-10.7 24-24 24s-24-10.7-24-24c0-101.6-82.4-184-184-184c-13.3 0-24-10.7-24-24s10.7-24 24-24zm8 192a32 32 0 1 1 0 64 32 32 0 1 1 0-64zM0 344c0-13.3 10.7-24 24-24c75.1 0 136 60.9 136 136c0 13.3-10.7 24-24 24s-24-10.7-24-24c0-48.6-39.4-88-88-88c-13.3 0-24-10.7-24-24z"/></svg></i>',
-        tooltip: "Cast to a device",
-        click: (_component, event) => {
-          event.stopPropagation();
-          // Straight off the user gesture: the Cast chooser is gated on user
-          // activation, and awaiting anything first can spend it.
-          startCastSession();
-        }
-      });
-      playerOptions.controls.push({
-        name: "chromecast-stop",
-        position: "right",
-        index: 13,
-        html: '<button class="ztv-cast-stop-button" type="button" aria-label="Stop casting"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>',
-        tooltip: "Stop casting",
-        mounted: (control) => control.setAttribute("aria-hidden", "true"),
-        click: (_component, event) => {
-          event.stopPropagation();
-          stopConfirmedCast();
-        }
+        html: "",
+        mounted: mountCastLauncher,
+        // The launcher has already handled it; keep the player from also
+        // treating it as a tap on the picture.
+        click: (_component, event) => event.stopPropagation()
       });
     }
 
@@ -4055,12 +3724,13 @@
   }
 
   // ── Timeline preview ────────────────────────────────────────────────────
-  // Thumbnails come ONLY from metadata a source already publishes: a WebVTT
+  // First choice is metadata a source already publishes: a WebVTT
   // thumbnail track (?thumbnails=<url>) whose cues point at images with
   // #xywh= regions, or one sprite sheet described by ?sprite=<url>&spriteCols=
   // &spriteRows=&spriteInterval=&spriteWidth=&spriteHeight=. Without either,
-  // the card is the timestamp alone. The active video is never sought, no
-  // media is downloaded to make a frame, and nothing runs on a server.
+  // preview-worker.js decodes one keyframe near the pointed time (see "Preview
+  // frames" below). Failing that, the card is the timestamp alone. The active
+  // video is never sought and nothing is rendered on a server.
   const TIMELINE_VTT_MAX_BYTES = 512 * 1024;
   const TIMELINE_VTT_TIMEOUT_MS = 4000;
   const TIMELINE_CARD_WIDTH = 176;
@@ -4197,15 +3867,182 @@
     return sheet;
   }
 
-  // While the TV plays, the controller's own timeline is the one that matters
-  // (the local bar is hidden then), so previews anchor there.
   function timelineProgressElement() {
-    const root = art?.template?.$player;
-    return root?.querySelector?.(".ztv-cast-panel:not([hidden]):not(.is-collapsed) .ztv-cast-seek")
-      || root?.querySelector?.(".ztv-cast-panel:not([hidden]).is-collapsed .ztv-cast-mini-bar")
-      || root?.querySelector?.(".art-control-progress")
-      || null;
+    return art?.template?.$player?.querySelector?.(".art-control-progress") || null;
   }
+
+  // ── Preview frames
+  // Only for a time the viewer is pointing at, one at a time, newest first.
+  // Playback always comes first: nothing is read while the episode is starting,
+  // seeking or short of buffer, or on a slow or data-saving connection.
+  // Frames are kept in memory only, so no trace of what was watched is stored.
+  const FRAME_DWELL_MS = 90;
+  const FRAME_RETRY_MS = 350;
+  const FRAME_MIN_BUFFER_SECONDS = 10;
+  const FRAME_CACHE_LIMIT = 120;
+  const FRAME_BUDGET_BYTES = 32 * 1024 * 1024;
+  const FRAME_MAX_FAILURES = 3;
+  const timelineFrames = new Map();
+  const timelineFrameStats = { made: 0, failed: 0, bytes: 0, lastMs: 0, off: "" };
+  let frameWorker = null;
+  let frameJob = null;
+  let frameTimer = 0;
+  let frameQueuedAt = 0;
+  let frameQueuedKey = "";
+  let frameFailures = 0;
+  let frameJobSeq = 0;
+
+  function framesAvailable() {
+    if (timelineFrameStats.off) return false;
+    const connection = navigator.connection;
+    if (typeof window.Worker !== "function" || typeof window.VideoDecoder !== "function") timelineFrameStats.off = "unsupported browser";
+    else if (timelineFrameStats.bytes >= FRAME_BUDGET_BYTES) timelineFrameStats.off = "budget used";
+    else if (frameFailures >= FRAME_MAX_FAILURES) timelineFrameStats.off = "source not readable";
+    // The connection can improve, so this one is not remembered.
+    else return !(connection?.saveData || /(^|-)[23]g$/.test(connection?.effectiveType || "") || Number(connection?.downlink || 10) < 1.5);
+    return false;
+  }
+
+  function playbackCanSpare(video) {
+    if (!video || !playbackHasStarted || video.seeking || video.readyState < 3 || document.hidden || isCasting()) return false;
+    if (video.paused) return true;
+    const now = video.currentTime;
+    const left = Number.isFinite(video.duration) ? video.duration - now - 1 : Infinity;
+    for (let i = 0; i < video.buffered.length; i += 1) {
+      if (video.buffered.start(i) <= now + 0.1 && video.buffered.end(i) > now) {
+        return video.buffered.end(i) - now >= Math.min(FRAME_MIN_BUFFER_SECONDS, left);
+      }
+    }
+    return false;
+  }
+
+  // The media address and keyframe slot for a time, or null when this source
+  // cannot provide one (live, encrypted, native HLS, no playlist yet).
+  function timelineFrameSpec(time) {
+    if (hls) {
+      const levels = hls.levels || [];
+      const details = levels[hls.currentLevel]?.details || levels.find((level) => level.details)?.details;
+      if (!details || details.live) return null;
+      let low = 0;
+      let high = details.fragments.length - 1;
+      while (low < high) {
+        const mid = (low + high + 1) >> 1;
+        if (details.fragments[mid].start <= time) low = mid; else high = mid - 1;
+      }
+      const frag = details.fragments[low];
+      if (!frag?.url || frag.encrypted || (frag.decryptdata?.method && frag.decryptdata.method !== "NONE")) return null;
+      const init = frag.initSegment;
+      return {
+        key: `h${Math.round(frag.start)}`,
+        spec: {
+          kind: "hls", url: frag.url, start: frag.byteRange?.length ? frag.byteRangeStartOffset : 0,
+          initUrl: init?.url || "",
+          initStart: init?.byteRange?.length ? init.byteRangeStartOffset : 0,
+          initSize: init?.byteRange?.length ? init.byteRangeEndOffset - init.byteRangeStartOffset : 0
+        }
+      };
+    }
+    if (sourceIsHls) return null;
+    // The same address playback was given, or its same-origin relay when that
+    // host would not let a page read its bytes.
+    const url = [sourceUrl, castSourceUrl].map((value) => timelineUrl(value)).find((value) => value.startsWith(window.location.origin + "/")) || timelineUrl(sourceUrl);
+    if (!url) return null;
+    const step = Math.min(15, Math.max(4, timelineDuration() / 150));
+    const slot = Math.floor(time / step);
+    return { key: `m${slot}`, spec: { kind: "mp4", url, time: slot * step } };
+  }
+
+  function timelineFrameCue(time) {
+    const wanted = timelineFrameSpec(time);
+    if (!wanted) return { wanted: null, cue: null };
+    const url = timelineFrames.get(wanted.key);
+    if (url) {
+      timelineFrames.delete(wanted.key);
+      timelineFrames.set(wanted.key, url);
+    }
+    return { wanted, cue: url ? { url, x: 0, y: 0, w: 0, h: 0 } : null };
+  }
+
+  // Waits for the pointer to settle on one slot, so sweeping along the bar does
+  // not read a frame for every slot it crosses. A slow drag still gets one.
+  function queueTimelineFrame(key, delay = FRAME_DWELL_MS) {
+    const now = Date.now();
+    if (frameTimer) {
+      if (key === frameQueuedKey || now - frameQueuedAt > FRAME_RETRY_MS) return;
+    } else frameQueuedAt = now;
+    frameQueuedKey = key;
+    window.clearTimeout(frameTimer);
+    frameTimer = window.setTimeout(pumpTimelineFrame, delay);
+  }
+
+  function pumpTimelineFrame() {
+    frameTimer = 0;
+    if (!timelinePending || frameJob || !framesAvailable()) return;
+    const { wanted, cue } = timelineFrameCue(timelinePending.time);
+    if (!wanted || cue) return;
+    if (!playbackCanSpare(art?.video)) { queueTimelineFrame(wanted.key, FRAME_RETRY_MS); return; }
+    if (!frameWorker) {
+      try {
+        frameWorker = new Worker(`/player/preview-worker.js${PLAYER_ASSET_QUERY}`);
+      } catch (error) {
+        timelineFrameStats.off = "worker blocked";
+        return;
+      }
+      frameWorker.onmessage = (event) => finishTimelineFrame(event.data || {});
+      frameWorker.onerror = (event) => {
+        event.preventDefault?.();
+        timelineFrameStats.off = "worker failed";
+        dropTimelineFrames(false);
+        if (timelinePending) renderTimelinePreview();
+      };
+      playerCleanups.push(() => dropTimelineFrames(true));
+    }
+    frameJob = { id: (frameJobSeq += 1), key: wanted.key, at: performance.now() };
+    // Android TV boxes often have one hardware decoder, and the episode has it.
+    const softwareOnly = /Android/i.test(navigator.userAgent) && !/Mobile/i.test(navigator.userAgent);
+    frameWorker.postMessage({ id: frameJob.id, spec: wanted.spec, softwareOnly });
+  }
+
+  function finishTimelineFrame(result) {
+    if (!frameJob || result.id !== frameJob.id) return;
+    const job = frameJob;
+    frameJob = null;
+    timelineFrameStats.bytes += Number(result.bytes) || 0;
+    if (result.blob) {
+      frameFailures = 0;
+      timelineFrameStats.made += 1;
+      timelineFrameStats.lastMs = Math.round(performance.now() - job.at);
+      timelineFrames.set(job.key, URL.createObjectURL(result.blob));
+      if (timelineFrames.size > FRAME_CACHE_LIMIT) {
+        const [oldest, url] = timelineFrames.entries().next().value;
+        timelineFrames.delete(oldest);
+        timelineSheets.delete(url);
+        URL.revokeObjectURL(url);
+      }
+    } else {
+      timelineFrameStats.failed += 1;
+      frameFailures = result.permanent ? FRAME_MAX_FAILURES : frameFailures + 1;
+      console.warn("[ZenkaiPlayer] preview frame unavailable", result.error);
+    }
+    if (!timelinePending) return;
+    renderTimelinePreview();
+  }
+
+  function dropTimelineFrames(forget) {
+    window.clearTimeout(frameTimer);
+    frameTimer = 0;
+    frameWorker?.terminate();
+    frameWorker = null;
+    frameJob = null;
+    if (!forget) return;
+    for (const url of timelineFrames.values()) { timelineSheets.delete(url); URL.revokeObjectURL(url); }
+    timelineFrames.clear();
+    frameFailures = 0;
+    timelineFrameStats.off = "";
+  }
+
+  // Counters only, for DevTools and the browser checks.
+  window.__ZENKAI_PREVIEW_DEBUG__ = () => ({ ...timelineFrameStats, cached: timelineFrames.size, busy: Boolean(frameJob) });
 
   function ensureTimelineCard() {
     const root = art?.template?.$player;
@@ -4256,11 +4093,21 @@
     const bar = progress.getBoundingClientRect();
     const frame = root.getBoundingClientRect();
     if (!bar.width) return;
-    const cue = timelineCueAt(pending.time);
+    let cue = timelineCueAt(pending.time);
+    let waiting = false;
+    // A published track that is still loading gets its chance first.
+    if (!cue && !(timelinePreviewSpec?.kind === "vtt" && !timelineCues)) {
+      const frameCue = timelineFrameCue(pending.time);
+      cue = frameCue.cue;
+      waiting = !cue && Boolean(frameCue.wanted) && framesAvailable();
+      if (waiting && !frameJob) queueTimelineFrame(frameCue.wanted.key);
+    }
     const sheet = cue ? timelineSheet(cue.url) : null;
     const thumb = card.firstElementChild;
     const hasImage = Boolean(cue && sheet?.ready && !sheet.failed);
     card.classList.toggle("has-image", hasImage);
+    // Keeps the card's size while a frame is on its way, so it does not jump.
+    card.classList.toggle("is-loading", !hasImage && (waiting || Boolean(cue && !sheet?.failed)));
     if (hasImage) {
       const tileWidth = cue.w || sheet.width;
       const tileHeight = cue.h || sheet.height;
@@ -4271,11 +4118,12 @@
       thumb.style.aspectRatio = `${tileWidth} / ${tileHeight}`;
     } else {
       thumb.style.backgroundImage = "";
+      thumb.style.aspectRatio = "";
     }
     card.lastElementChild.textContent = formatPreviewClock(pending.time, pending.duration);
     card.hidden = false;
     root.classList.add("ztv-timeline-active");
-    const cardWidth = card.offsetWidth || (hasImage ? TIMELINE_CARD_WIDTH : 64);
+    const cardWidth = card.offsetWidth || (hasImage || waiting ? TIMELINE_CARD_WIDTH : 64);
     const fraction = pending.time / pending.duration;
     const center = bar.left - frame.left + fraction * bar.width;
     const left = Math.max(8, Math.min(frame.width - cardWidth - 8, center - cardWidth / 2));
@@ -4696,6 +4544,7 @@
   // Same reason as castCandidatesResolve: getStatus() and requestNextEpisode()
   // live out here, the Cast controller's state lives inside initPlayer().
   let castBridge = null;
+  let castHooks = null;
 
   // Content type for an ARBITRARY url, so every rung of the Cast ladder is
   // described from its own address rather than from the one source this frame

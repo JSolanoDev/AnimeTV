@@ -402,121 +402,30 @@ body.fit-fill .art-video {
   min-width: 40px;
 }
 
-/* The Chromecast plugin ships its own 20x20 icon inside an <i>, which sits on the
-   text baseline and renders a little larger than the rest of the bar. Centre it and
-   match the others. The plugin sets the icon's COLOUR inline to signal session
-   state (white idle, orange connecting, red connected), so colour is left alone
-   deliberately - that feedback is the only indication casting is live. */
+/* Google's launcher decides when there is a receiver to offer; its slot is only
+   laid out then. The glyph and its states are Google's, the colours are ours. */
 .art-control-chromecast {
+  display: none !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.art-control-chromecast.is-cast-available {
   display: flex !important;
-  align-items: center;
-  justify-content: center;
 }
 
-.art-control-chromecast .art-icon-cast {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 0;
-}
-
-.art-control-chromecast .art-icon-cast svg {
-  width: 19px;
-  height: 19px;
-}
-
-/* The plugin used to set the icon colour inline to signal session state (white
-   idle, orange connecting, red connected). We render the icon ourselves now, so
-   the same three states are classes toggled by syncCastControl(). Colour only -
-   the glyph, its size and its position are unchanged. */
-.art-control-chromecast.is-cast-connecting .art-icon-cast svg {
-  color: #f7a13a;
-  fill: currentColor;
-}
-
-.art-control-chromecast.is-cast-connected .art-icon-cast svg {
-  color: #ff5252;
-  fill: currentColor;
-}
-
-/* Discovery found nothing: dim it rather than hide it, so the control does not
-   appear and disappear from the bar and shift every other button. */
-.art-control-chromecast.is-cast-unavailable {
-  opacity: 0.45;
-}
-
-/* Stop stays out of the flex row so it cannot crowd phone controls, but is anchored
-   immediately to the left of Cast. It appears only after the receiver has advanced
-   through real playback, so an auto-joined session cannot expose it early. */
-.art-controls-right {
-  position: relative;
-}
-
-.art-control-chromecast-stop {
-  position: absolute !important;
-  left: -46px;
-  right: auto;
-  bottom: 0;
-  z-index: 3;
-  display: flex !important;
-  width: 46px !important;
-  min-width: 46px !important;
-  height: 46px;
-  padding: 0 !important;
-  align-items: center;
-  justify-content: center;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(4px);
-  transition: opacity 140ms ease, transform 140ms ease, visibility 140ms;
-}
-
-.art-control-chromecast-stop.is-visible {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-  transform: translateY(0);
-}
-
-.art-control-chromecast-stop.is-stopping {
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.ztv-cast-stop-button {
-  display: flex;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  color: #ff6262;
-  background: rgba(10, 12, 22, 0.9);
-  border: 1px solid rgba(255, 98, 98, 0.58);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+google-cast-launcher {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   cursor: pointer;
+  --connected-color: #a78bfa;
+  --disconnected-color: #fff;
 }
 
-.ztv-cast-stop-button:hover,
-.ztv-cast-stop-button:focus-visible {
-  color: #fff;
-  background: rgba(180, 40, 48, 0.94);
-  outline: 2px solid rgba(255, 255, 255, 0.88);
-  outline-offset: 2px;
-}
-
-.ztv-cast-stop-button svg {
-  width: 17px;
-  height: 17px;
-  fill: currentColor;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .art-control-chromecast-stop {
-    transition: none;
-  }
+google-cast-launcher:focus-visible {
+  outline: 3px solid var(--ztv-purple);
+  outline-offset: 5px;
 }
 
 .art-control-rewind-10,
@@ -1336,40 +1245,11 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   }
 }
 
-/* ── Cast controller ─────────────────────────────────────────────────────
-   Shown while an episode plays on the TV. Expanded is a centred card over the
-   (paused) picture; collapsed is a mini bar that stays out of the way of the
-   control bar. Both live inside the Artplayer element, so fullscreen keeps them. */
-.ztv-cast-panel {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 40;
-  width: min(520px, calc(100% - 32px));
-  transform: translate(-50%, -54%);
-  padding: 16px 18px 18px;
-  border: 1px solid rgba(139, 92, 246, 0.45);
-  border-radius: 18px;
-  background: var(--ztv-panel-strong);
-  color: var(--ztv-text);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
-  font-size: 14px;
-}
-
-.ztv-cast-panel[hidden] {
-  display: none;
-}
-
-/* The local copy is paused while the TV plays. Artplayer's centre play button
-   would cover the controller and start a second copy here, over the TV. */
+/* ── Casting ──────────────────────────────────────────────────────────────
+   The local copy is paused while the TV plays. Its centre play button would
+   start a second copy here, and its clock and volume are not the TV's. */
 .ztv-is-casting .art-mask,
-.ztv-is-casting .art-loading {
-  display: none !important;
-}
-
-/* Local-only controls would show the paused copy's clock and volume next to
-   the TV's. The controller carries those; +/-10, next episode, Stop and Cast
-   stay, because they already act on the TV. */
+.ztv-is-casting .art-loading,
 .ztv-is-casting .art-control-progress,
 .ztv-is-casting .art-control-playAndPause,
 .ztv-is-casting .art-control-time,
@@ -1377,262 +1257,11 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   display: none !important;
 }
 
-.ztv-cast-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.ztv-cast-icon {
-  display: grid;
-  flex: none;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border-radius: 12px;
-  background: rgba(139, 92, 246, 0.2);
-  color: #c4b5fd;
-}
-
-.ztv-cast-icon svg,
-.ztv-cast-btn svg {
-  width: 20px;
-  height: 20px;
-  fill: currentColor;
-}
-
-.ztv-cast-heading {
-  display: grid;
-  min-width: 0;
-  flex: 1;
-  gap: 2px;
-}
-
-.ztv-cast-device {
-  overflow: hidden;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ztv-cast-state {
-  color: var(--ztv-muted);
-  font-size: 13px;
-}
-
-.ztv-cast-panel[data-mode="error"] .ztv-cast-state {
-  color: #fca5a5;
-}
-
-.ztv-cast-panel[data-mode="starting"] .ztv-cast-icon,
-.ztv-cast-panel[data-mode="handoff"] .ztv-cast-icon,
-.ztv-cast-panel[data-mode="recovering"] .ztv-cast-icon {
-  animation: ztv-cast-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes ztv-cast-pulse {
-  50% { background: rgba(139, 92, 246, 0.42); }
-}
-
-.ztv-cast-btn {
-  display: inline-grid;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 10px;
-  place-items: center;
-  border: 1px solid var(--ztv-border);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ztv-text);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ztv-cast-btn:hover:not(:disabled) {
-  border-color: rgba(139, 92, 246, 0.7);
-  background: rgba(139, 92, 246, 0.22);
-}
-
-.ztv-cast-btn:focus-visible,
-.ztv-cast-select:focus-visible,
-.ztv-cast-seek:focus-visible,
-.ztv-cast-volume-range:focus-visible {
-  outline: 3px solid var(--ztv-purple);
-  outline-offset: 2px;
-}
-
-.ztv-cast-btn:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.ztv-cast-main {
-  min-width: 52px;
-  height: 48px;
-  border-color: transparent;
-  background: var(--ztv-purple);
-}
-
-.ztv-cast-main:hover:not(:disabled) {
-  background: #7c3aed;
-}
-
-.ztv-cast-toggle svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  transition: transform 160ms ease;
-}
-
-.ztv-cast-panel.is-collapsed .ztv-cast-toggle svg {
-  transform: rotate(180deg);
-}
-
-.ztv-cast-mini-play {
-  display: none;
-}
-
-.ztv-cast-body {
-  display: grid;
-  gap: 14px;
-  margin-top: 14px;
-}
-
-.ztv-cast-message {
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: rgba(248, 113, 113, 0.12);
-  color: #fecaca;
-  line-height: 1.4;
-}
-
-.ztv-cast-message[hidden] {
-  display: none;
-}
-
-.ztv-cast-timeline {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-}
-
-.ztv-cast-time {
-  color: var(--ztv-muted);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-}
-
-.ztv-cast-seek,
-.ztv-cast-volume-range {
-  width: 100%;
-  accent-color: var(--ztv-purple);
-}
-
-.ztv-cast-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.ztv-cast-volume {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.ztv-cast-volume-range {
-  width: 84px;
-}
-
-.ztv-cast-select {
-  height: 40px;
-  max-width: 150px;
-  padding: 0 8px;
-  border: 1px solid var(--ztv-border);
-  border-radius: 12px;
-  background: rgba(17, 20, 34, 0.96);
-  color: var(--ztv-text);
-  font: inherit;
-}
-
-.ztv-cast-select[hidden] {
-  display: none;
-}
-
-.ztv-cast-end {
-  border-color: rgba(248, 113, 113, 0.4);
-  color: #fecaca;
-}
-
-.ztv-cast-mini-bar {
-  display: none;
-  height: 3px;
-  margin-top: 10px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.ztv-cast-mini-bar span {
-  display: block;
-  height: 100%;
-  background: var(--ztv-purple);
-}
-
-/* Mini controller: one compact bar above the control bar. */
-.ztv-cast-panel.is-collapsed {
-  top: auto;
-  bottom: 74px;
-  left: 16px;
-  width: min(380px, calc(100% - 32px));
-  padding: 10px 12px;
-  transform: none;
-}
-
-.ztv-cast-panel.is-collapsed .ztv-cast-body {
-  display: none;
-}
-
-.ztv-cast-panel.is-collapsed .ztv-cast-mini-bar,
-.ztv-cast-panel.is-collapsed .ztv-cast-mini-play {
-  display: block;
-}
-
-.ztv-cast-panel.is-collapsed .ztv-cast-mini-play {
-  display: inline-grid;
-}
-
-@media (max-width: 560px) {
-  .ztv-cast-panel {
-    padding: 12px;
-    border-radius: 14px;
-  }
-
-  .ztv-cast-body {
-    gap: 10px;
-    margin-top: 10px;
-  }
-
-  .ztv-cast-volume-range {
-    display: none;
-  }
-
-  .ztv-cast-panel.is-collapsed {
-    bottom: 58px;
-    left: 8px;
-    width: calc(100% - 16px);
-  }
-}
-
 /* ── Timeline preview ────────────────────────────────────────────────────── */
 .ztv-timeline-preview {
   position: absolute;
-  z-index: 45;
+  /* Above .art-bottom, whose gradient would otherwise darken the picture. */
+  z-index: 61;
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -1654,8 +1283,14 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
 }
 
+.ztv-timeline-preview.is-loading .ztv-timeline-thumb,
 .ztv-timeline-preview.has-image .ztv-timeline-thumb {
   display: block;
+}
+
+.ztv-timeline-preview.is-loading .ztv-timeline-thumb {
+  border-color: rgba(139, 92, 246, 0.45);
+  background-color: #10131f;
 }
 
 .ztv-timeline-time {
