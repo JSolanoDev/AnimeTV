@@ -534,8 +534,10 @@ await check("buffering stays bounded over a long run and the session closes", as
   assert.equal(open, 0, "reads left open after leaving the player");
 });
 
-await browser.close();
+// Closing Chrome can hang on Windows once every case is done.
+await Promise.race([browser.close(), wait(5000)]);
 for (const s of sockets) s.destroy();
 server.close();
 rmSync(dir, { recursive: true, force: true });
 for (const [name, outcome] of results) console.log(outcome.padEnd(6), name);
+process.exit(process.exitCode || 0);
