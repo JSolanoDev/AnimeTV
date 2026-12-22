@@ -3976,6 +3976,8 @@
   }
 
   function playbackCanSpare(video, seconds = FRAME_MIN_BUFFER_SECONDS) {
+    // A source that just failed is being left alone until the player reconnects.
+    if (video?.error || pendingRelayTarget?.() != null) return false;
     if (!video || !playbackHasStarted || video.seeking || video.readyState < 3 || document.hidden || isCasting()) return false;
     if (video.paused) return true;
     const now = video.currentTime;
@@ -4364,6 +4366,7 @@
     };
     art.on("video:seeking", yieldTimelineFrames);
     art.on("video:waiting", yieldTimelineFrames);
+    art.on("video:error", yieldTimelineFrames);
     // Playback goes on meanwhile and would pull the handle back.
     art.on("video:timeupdate", () => {
       if (timelineScrub != null) art.emit("setBar", "played", timelineScrub / (timelineDuration() || 1));
