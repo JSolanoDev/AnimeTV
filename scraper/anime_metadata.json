@@ -6760,8 +6760,8 @@
       "score": 69,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kikansha-no-mahou-wa-tokubetsu-desu-2nd-season",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-23T12:51:50.884172+00:00",
       "episodes": [
         {
@@ -7141,16 +7141,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-23T12:59:02.759Z",
-      "lastEpisodeAt": "2026-12-16T17:54:07.924Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-23T18:09:29.022Z",
+      "lastEpisodeAt": "2026-12-23T17:45:29.001Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-juuou-mujin-dandivine",
@@ -7173,8 +7175,8 @@
       "score": 53,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/juuou-mujin-dandivine",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-23T12:51:50.885034+00:00",
       "episodes": [
         {
@@ -7554,16 +7556,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-23T12:59:02.759Z",
-      "lastEpisodeAt": "2026-12-16T16:54:07.925Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-23T18:09:29.022Z",
+      "lastEpisodeAt": "2026-12-23T17:45:29.001Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-magic-knight-rayearth-2026",
@@ -7968,8 +7972,8 @@
       "score": 71,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/sekai-saikyou-no-majo-hajimemashita",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-23T12:51:50.886854+00:00",
       "episodes": [
         {
@@ -8349,16 +8353,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-23T12:59:02.759Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-12-02T13:22:38.038Z"
+      "sourceInventoryCheckedAt": "2026-12-23T18:09:29.022Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-23T13:09:29.001Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-zombie-sagashitemasu",
@@ -193374,8 +193380,8 @@
       "score": 66,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen",
-      "totalEpisodes": 12,
-      "episode": 12,
+      "totalEpisodes": 13,
+      "episode": 13,
       "lastScrapedAt": "2026-12-23T12:55:41.714080+00:00",
       "episodes": [
         {
@@ -193436,16 +193442,18 @@
         9,
         10,
         11,
-        12
+        12,
+        13
       ],
-      "sourceEpisodeCount": 12,
-      "sourcePlayableEpisodeCount": 12,
+      "sourceEpisodeCount": 13,
+      "sourcePlayableEpisodeCount": 13,
       "sourceDeclaredEpisodeCount": 12,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-23T12:59:02.759Z",
+      "sourceInventoryCheckedAt": "2026-12-23T18:09:29.022Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 8,
-      "lastEpisodeAt": "2026-11-18T16:16:35.940Z"
+      "latestAiredEp": 13,
+      "lastEpisodeAt": "2026-12-23T17:45:29.001Z",
+      "sourceInventoryRetainedEpisodeCount": 12
     },
     {
       "id": "animeav1-shiguang-dailiren-iii",
@@ -221014,8 +221022,8 @@
       "score": 72,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/sasaki-to-pii-chan-season-2",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-23T12:56:14.345129+00:00",
       "episodes": [
         {
@@ -221299,16 +221307,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-23T12:59:02.759Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-12-02T13:05:38.038Z"
+      "sourceInventoryCheckedAt": "2026-12-23T18:09:29.022Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-23T13:09:29.001Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-tensei-goblin-dakedo-shitsumon-aru",
@@ -237882,8 +237892,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tantei-wa-mou-shindeiru-season-2",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-23T12:56:34.011321+00:00",
       "episodes": [
         {
@@ -238071,16 +238081,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-23T12:59:02.759Z",
-      "latestAiredEp": 9,
-      "lastEpisodeAt": "2026-12-02T13:41:38.038Z"
+      "sourceInventoryCheckedAt": "2026-12-23T18:09:29.022Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-23T13:09:29.001Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-uchi-no-otouto-domo-ga-sumimasen",
