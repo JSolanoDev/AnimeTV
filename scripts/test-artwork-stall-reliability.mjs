@@ -67,6 +67,16 @@ test("a genuine banner-only fallback retains its existing aspect validation", ()
   assert.deepEqual(h.roles, ["banner"]);
   assert.equal(h.nodes.watchBackdrop.dataset.backdropUrl, h.art);
 });
+test("a direct TMDB file is never probed in a mode its cached copy would fail", () => {
+  const h = backdropHarness();
+  h.c.applyWatchBackdrop(h.show, h.seasons[0]);
+  assert.equal(h.images[0].src, h.art);
+  assert.equal(h.images[0].crossOrigin, undefined);
+  const other = backdropHarness();
+  other.c.cinematicBackdropUrl = value => `/api/image?src=${value}`;
+  other.c.applyWatchBackdrop(other.show, other.seasons[0]);
+  assert.equal(other.images[0].crossOrigin, "anonymous", "everything else keeps the readable probe");
+});
 test("late image callbacks cannot paint a different season or title", () => {
   for (const event of ["onload", "onerror"]) {
     const h = backdropHarness();
