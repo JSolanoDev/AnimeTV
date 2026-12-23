@@ -238,6 +238,20 @@ async function yields() {
   }));
 }
 
+// Chrome's estimate can read low while the episode loads far faster than it plays.
+async function lowEstimate() {
+  const page = await open("blocks.mp4", { init: () => Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: false, effectiveType: "4g", downlink: 1.2, addEventListener() {} }) }) });
+  await page.evaluate(() => { const post = Worker.prototype.postMessage; window.__busiest = 0; let open = 0; const seen = new WeakSet(); Worker.prototype.postMessage = function (m, ...rest) { if (!seen.has(this)) { seen.add(this); this.addEventListener("message", () => { open -= 1; }); } if (m?.id) { open += 1; setTimeout(() => { window.__busiest = Math.max(window.__busiest, open); }); } return post.call(this, m, ...rest); }; });
+  await pointAt(page, 70);
+  await page.waitForFunction(() => window.__ZENKAI_PREVIEW_DEBUG__().made > 0, null, { timeout: 2500, polling: 50 }).catch(() => {});
+  await sleep(100);
+  check("a low speed estimate with a healthy buffer still shows the frame", await colourShown(page) === "yellow");
+  await sleep(1500);
+  const busiest = await page.evaluate(() => window.__busiest);
+  check("and reads one picture at a time", busiest === 1, busiest);
+  await page.context().close();
+}
+
 async function unreadable() {
   const page = await open("blocks-tail.mp4", { ranges: false });
   await pointAt(page, 70); await sleep(1500);
@@ -253,7 +267,7 @@ await Promise.all([guard("mp4", () => format("MP4", "blocks.mp4")), guard("mp4 t
 await Promise.all([guard("touch", touch), guard("remote", remote), guard("published", published)]);
 await guard("sweep", sweep);
 await Promise.all([guard("zone", zone), guard("instant", instant), guard("drag", drag)]);
-await Promise.all([guard("yields", yields), guard("unreadable", unreadable)]);
+await Promise.all([guard("yields", yields), guard("low estimate", lowEstimate), guard("unreadable", unreadable)]);
 await browser.close();
 console.log(`${passed}/${passed + failed} passed`);
 process.exitCode = failed ? 1 : 0;

@@ -2,7 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1076 no black pictures, one seek per drag, adult side (December 21, STAGING, not in production)
+## v1077 timeline pictures despite a low speed estimate (December 22, staging)
+
+Owner report: timeline pictures not working (device and title not given). Live v1076 showed pictures on 5 regular and 5 adult titles on desktop, and as an emulated phone. One cause of no pictures at all was reproduced: `navigator.connection.downlink` under 1.5, which Chrome often misreports, switched every read off. Now a low number alone means one read at a time, coarse grid only, with 20 s of buffer. 2G/3G and Data Saver still show the time only.
+
+## v1076 no black pictures, one seek per drag, adult side (December 21, IN PRODUCTION)
+
+Released on the owner's authorization ("Deploy v1076"): main `3ffbe02f`, deploy run 50984767292. Rollback point: main `a7e6d4bf` (v1072). Files identical to staging. Live: timeline 56/56, Cast 26/26 (modelled receiver), no black time on two real titles, adult titles show pictures throughout. The v1073 changes below are included.
+
+**TV listed twice on the owner's Android phone (open):** Chrome for Android draws that list from the phone's own routes and takes only a receiver id from the page. Production makes one `PresentationRequest` for one receiver (`CC1AD845`), and Remote Playback is off, so no page-side cause was found and nothing was changed. Next: compare with Google's own sample page in Chrome on that phone.
 
 Owner feedback: one output only, pictures must change while moving and never be black; the adult side needs the same player.
 
@@ -18,7 +26,7 @@ Owner feedback: one output only, pictures must change while moving and never be 
 - **Test trap:** `test-playback-recovery-browser` and `test-mse-player-browser` test `dist/`, which was still v1065 until this release. Both also hung closing Chrome after the last case; they now exit. Run `npm run vercel-build` first, then restore `homepage-bootstrap.json`.
 - **Not verified:** a physical Android TV, Safari.
 
-## v1073 timeline and Cast button fixes (December 21, STAGING, not in production)
+## v1073 timeline and Cast button fixes (December 21, in production with v1076)
 
 Owner feedback on production v1072: pictures slow, "two bars" so the picture gets lost, no Cast button.
 

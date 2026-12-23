@@ -3964,6 +3964,11 @@
     return null;
   }
 
+  // Chrome's speed estimate often reads low on a good connection, so a low number
+  // alone does not turn pictures off: they are read one at a time, and only while
+  // the episode itself proves the connection by staying well ahead.
+  const slowEstimate = () => Number(navigator.connection?.downlink || 10) < 1.5;
+
   function framesAvailable() {
     if (timelineFrameStats.off) return false;
     const connection = navigator.connection;
@@ -3971,7 +3976,7 @@
     else if (timelineFrameStats.bytes >= FRAME_BUDGET_BYTES) timelineFrameStats.off = "budget used";
     else if (frameFailures >= FRAME_MAX_FAILURES) timelineFrameStats.off = "source not readable";
     // The connection can improve, so this one is not remembered.
-    else return !(connection?.saveData || /(^|-)[23]g$/.test(connection?.effectiveType || "") || Number(connection?.downlink || 10) < 1.5);
+    else return !(connection?.saveData || /(^|-)[23]g$/.test(connection?.effectiveType || ""));
     return false;
   }
 
@@ -4073,7 +4078,7 @@
     };
     const reversed = ({ i }) => ((i & 1) << 3) | ((i & 2) << 1) | ((i & 4) >> 1) | ((i & 8) >> 3);
     const coarse = missing(FRAME_GRID).sort((a, b) => reversed(a) - reversed(b))[0];
-    if (coarse || framesWanted < 2 || isTransportStream(timelineFrameSpec(0)?.spec)) return coarse || null;
+    if (coarse || framesWanted < 2 || slowEstimate() || isTransportStream(timelineFrameSpec(0)?.spec)) return coarse || null;
     const near = timelinePending?.time ?? currentPlaybackTime();
     return missing(FRAME_FINE_GRID).sort((a, b) => Math.abs(a.time - near) - Math.abs(b.time - near))[0] || null;
   }
@@ -4095,13 +4100,15 @@
       return;
     }
     if (navigator.connection?.type === "cellular") return;
-    // Chrome's speed estimate moves about, so ask again rather than give up.
+    // The connection can improve, so ask again rather than give up.
     if (!framesAvailable()) {
       if (!timelineFrameStats.off) frameGridTimer = window.setTimeout(fillFrameGrid, 3000);
       return;
     }
+    // With a single lane, the picture being pointed at goes first.
+    if (slowEstimate() && frameTimer) { frameGridTimer = window.setTimeout(fillFrameGrid, 500); return; }
     // One slot always stays free for the time being pointed at.
-    if (frameJobs.size >= Math.max(1, frameLanes - (timelinePending ? 1 : 0))) return;
+    if (frameJobs.size >= (slowEstimate() ? 1 : Math.max(1, frameLanes - (timelinePending ? 1 : 0)))) return;
     // Not started yet: look again rather than lose the request.
     const next = nextGridFrame();
     if (!next && timelineDuration() && playbackHasStarted) return;
@@ -4132,10 +4139,10 @@
     frameTimer = 0;
     if (!timelinePending || timelineFrameStats.off) return;
     const { wanted, cue } = timelineFrameCue(timelinePending.time);
-    if (!wanted || cue || frameBusy(wanted.key) || frameJobs.size >= Math.max(2, frameLanes)) return;
+    if (!wanted || cue || frameBusy(wanted.key) || frameJobs.size >= (slowEstimate() ? 1 : Math.max(2, frameLanes))) return;
     if (!playedPieces.has(wanted.spec.url)) {
       if (!framesAvailable()) return;
-      if (!playbackCanSpare(art?.video)) { queueTimelineFrame(wanted.key, FRAME_RETRY_MS); return; }
+      if (!playbackCanSpare(art?.video, slowEstimate() ? FRAME_WARM_BUFFER_SECONDS : FRAME_MIN_BUFFER_SECONDS)) { queueTimelineFrame(wanted.key, FRAME_RETRY_MS); return; }
     }
     startFrameJob(wanted, timelinePending.time, false);
   }
