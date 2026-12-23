@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T13:52:14.460Z",
+  "generatedAt": "2026-12-23T13:32:59.698Z",
   "count": 6697,
   "entries": {
     "animeav1-one-piece": {
@@ -370,7 +370,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -378,6 +378,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -3151,7 +3162,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -3159,6 +3170,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ],
       "sourceEpisodeCount": 24,
@@ -5877,7 +5899,7 @@
           "anilistId": 202282,
           "title": "Disney Twisted-Wonderland: THE ANIMATION - Season 2: EPISODE of SAVANACLAW",
           "format": "ONA",
-          "status": "NOT_YET_RELEASED",
+          "status": "RELEASING",
           "episodes": 8,
           "season": "WINTER",
           "seasonYear": 2027,
@@ -6178,7 +6200,7 @@
           "anilistId": 198727,
           "title": "Chitose-kun wa Ramune Bin no Naka Part 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
@@ -16926,7 +16948,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -16934,6 +16956,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -18723,7 +18756,7 @@
           "anilistId": 176314,
           "title": "Sasaki to Pii-chan Season 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -19269,7 +19302,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -19277,6 +19310,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -29630,7 +29674,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -29638,6 +29682,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -33438,7 +33493,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -33446,6 +33501,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -35567,7 +35633,7 @@
           "anilistId": 198727,
           "title": "Chitose-kun wa Ramune Bin no Naka Part 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
@@ -35579,7 +35645,7 @@
     },
     "anilist-198727": {
       "anilistId": 198727,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
@@ -35601,7 +35667,7 @@
           "anilistId": 198727,
           "title": "Chitose-kun wa Ramune Bin no Naka Part 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
@@ -44683,7 +44749,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -44691,6 +44757,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -44782,7 +44859,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -44790,6 +44867,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -44881,7 +44969,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -44889,6 +44977,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ],
       "sourceEpisodeCount": 24,
@@ -49846,7 +49945,7 @@
           "anilistId": 176314,
           "title": "Sasaki to Pii-chan Season 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -49879,7 +49978,7 @@
           "anilistId": 176314,
           "title": "Sasaki to Pii-chan Season 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -49887,8 +49986,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-16T13:46:25.177Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-23T13:15:56.403Z"
     },
     "anilist-162780": {
       "anilistId": 162780,
@@ -130307,7 +130406,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -130315,6 +130414,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -130955,7 +131065,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -130963,6 +131073,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -166908,8 +167029,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1798029000000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798633800000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -172332,11 +172453,11 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 23,
-      "nextAiringAt": 1797949800000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1799159400000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-15T14:48:28.749Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-22T14:46:30.648Z"
     },
     "animeav1-kashita-maryoku-wa-revo-barai-de-kyousei-choushuu": {
       "anilistId": 202250,
@@ -173247,7 +173368,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -173255,6 +173376,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -173346,7 +173478,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -173354,6 +173486,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -173445,7 +173588,7 @@
         },
         {
           "anilistId": 217331,
-          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3",
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -173453,6 +173596,17 @@
           "seasonYear": 2027,
           "startedAt": 1814400000000,
           "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
         }
       ]
     },
@@ -181371,7 +181525,7 @@
           "anilistId": 202282,
           "title": "Disney Twisted-Wonderland: THE ANIMATION - Season 2: EPISODE of SAVANACLAW",
           "format": "ONA",
-          "status": "NOT_YET_RELEASED",
+          "status": "RELEASING",
           "episodes": 8,
           "season": "WINTER",
           "seasonYear": 2027,
@@ -181383,12 +181537,12 @@
     },
     "anilist-202282": {
       "anilistId": 202282,
-      "airingStatus": "NOT_YET_RELEASED",
+      "airingStatus": "RELEASING",
       "season": "WINTER",
       "seasonYear": 2027,
       "anilistEpisodeCount": 8,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "nextAiringAt": 1798556400000,
+      "nextAiringEpisodeNumber": 2,
       "franchiseSeasons": [
         {
           "anilistId": 140291,
@@ -181405,7 +181559,7 @@
           "anilistId": 202282,
           "title": "Disney Twisted-Wonderland: THE ANIMATION - Season 2: EPISODE of SAVANACLAW",
           "format": "ONA",
-          "status": "NOT_YET_RELEASED",
+          "status": "RELEASING",
           "episodes": 8,
           "season": "WINTER",
           "seasonYear": 2027,
@@ -241470,7 +241624,7 @@
     },
     "animeav1-choujun-choujou-senpai": {
       "anilistId": 200294,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -241482,7 +241636,7 @@
     },
     "animeav1-shiotaiou-no-satou-san-ga-ore-ni-dake-amai": {
       "anilistId": 209502,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -241498,15 +241652,15 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 25,
-      "nextAiringAt": 1798547100000,
+      "nextAiringAt": 1799151900000,
       "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-15T14:26:24.582Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-22T14:40:58.180Z"
     },
     "animeav1-tsuihou-sareta-cheat-fuyo-majutsushi-wa-kimama-na-second-life-wo-ouka-suru-ore-wa-buki-dake-ja-naku-arayuru-mono-ni-kyouka-point-wo-fuyo-dekiru-shi-ore-no-ishi-de-itsudemo-kouka-wo-kaijo-dekiru-kedo-nokotta-hitotachi-daijoubu": {
       "anilistId": 207329,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -241859,7 +242013,7 @@
           "anilistId": 176314,
           "title": "Sasaki to Pii-chan Season 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -241867,8 +242021,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-16T13:46:25.177Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-23T13:15:56.403Z"
     },
     "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season": {
       "anilistId": 172192,
@@ -241926,8 +242080,8 @@
       "nextAiringAt": 1798030800000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-16T13:45:47.623Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-23T13:16:51.412Z"
     },
     "animeav1-tantei-wa-mou-shindeiru-season-2": {
       "anilistId": 152677,
@@ -241935,8 +242089,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
-      "nextAiringAt": 1798029000000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798633800000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 128712,
@@ -242497,7 +242651,7 @@
     },
     "animeav1-dark-machine-the-animation": {
       "anilistId": 179876,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
@@ -242509,7 +242663,7 @@
     },
     "animeav1-chitose-kun-wa-ramune-bin-no-naka-part-2": {
       "anilistId": 198727,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
@@ -242531,7 +242685,7 @@
           "anilistId": 198727,
           "title": "Chitose-kun wa Ramune Bin no Naka Part 2",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 11,
           "season": "FALL",
           "seasonYear": 2026,
@@ -243887,8 +244041,8 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 10,
-      "lastEpisodeAt": "2026-12-15T14:48:14.193Z"
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-22T14:46:55.557Z"
     },
     "animeav1-juuou-mujin-dandivine": {
       "anilistId": null,
@@ -245825,7 +245979,7 @@
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/118371-4WMnMw6FUakk.jpg"
     },
     "anilist-206298": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx206298-q8wPQWpcT4WV.png",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx206298-34NCp0hH3E1L.png",
       "anilistBanner": ""
     },
     "anilist-190143": {
@@ -252905,7 +253059,7 @@
       "anilistBanner": ""
     },
     "anilist-217330": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx217330-sk1dvlFIsM2O.png",
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx217330-myGLhUCRbyfm.jpg",
       "anilistBanner": ""
     },
     "anilist-108353": {
@@ -264136,6 +264290,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx171070-twqXnTo0dM84.jpg",
       "anilistBanner": ""
     },
+    "anilist-221470": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221470-5j7kEeQWcsZE.jpg",
+      "anilistBanner": ""
+    },
     "anilist-449": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx449-B9HGKZFh0wUC.jpg",
       "anilistBanner": ""
@@ -274034,7 +274192,7 @@
     },
     "anilist-58091": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx58091-XhC5tsFkZImw.png",
-      "anilistBanner": ""
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/58091-93WLI2gEsjdT.jpg"
     },
     "anilist-20600": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20600-d7QD2EDRe20U.png",
@@ -277552,6 +277710,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20543.jpg",
       "anilistBanner": ""
     },
+    "anilist-221468": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221468-qluT8riRpiJL.png",
+      "anilistBanner": ""
+    },
     "anilist-156289": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx156289-IShQd1NSFCPa.jpg",
       "anilistBanner": ""
@@ -278070,7 +278232,7 @@
     },
     "anilist-207329": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b207329-6VPeZIDfF4Sr.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/207329-9IqRSKIsM3TC.jpg"
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/207329-LxklpeDTlJew.jpg"
     },
     "anilist-207330": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx207330-FqMfiXzEIhoI.jpg",
@@ -278078,6 +278240,10 @@
     },
     "anilist-161741": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx161741-zWPEykzuwjO0.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-221443": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221443-xIRCWnfAhKsQ.jpg",
       "anilistBanner": ""
     },
     "anilist-209219": {
