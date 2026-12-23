@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-21T14:29:00.318Z",
-  "count": 6696,
+  "generatedAt": "2026-12-22T13:52:14.460Z",
+  "count": 6697,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -101987,39 +101987,6 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
-    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -104412,7 +104379,7 @@
           "anilistId": 160803,
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -136363,6 +136330,420 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
+    "animeav1-working-s2": {
+      "anilistId": 10521,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2011,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 6956,
+          "title": "WORKING!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2010,
+          "startedAt": 1270339200000,
+          "order": 1
+        },
+        {
+          "anilistId": 10521,
+          "title": "WORKING'!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1317427200000,
+          "order": 2
+        },
+        {
+          "anilistId": 20819,
+          "title": "WORKING!!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2015,
+          "startedAt": 1436054400000,
+          "order": 3
+        }
+      ]
+    },
+    "animeav1-working-s1": {
+      "anilistId": 6956,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2010,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 6956,
+          "title": "WORKING!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2010,
+          "startedAt": 1270339200000,
+          "order": 1
+        },
+        {
+          "anilistId": 10521,
+          "title": "WORKING'!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1317427200000,
+          "order": 2
+        },
+        {
+          "anilistId": 20819,
+          "title": "WORKING!!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2015,
+          "startedAt": 1436054400000,
+          "order": 3
+        }
+      ]
+    },
+    "animeav1-white-album": {
+      "anilistId": 4720,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2009,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 4720,
+          "title": "WHITE ALBUM",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2009,
+          "startedAt": 1231027200000,
+          "order": 1
+        },
+        {
+          "anilistId": 6165,
+          "title": "WHITE ALBUM 2nd Season",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2009,
+          "startedAt": 1254528000000,
+          "order": 2
+        }
+      ]
+    },
+    "animeav1-witchblade": {
+      "anilistId": 935,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2006,
+      "anilistEpisodeCount": 24,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
+    "animeav1-wolfs-rain-ova": {
+      "anilistId": 1023,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2004,
+      "anilistEpisodeCount": 4,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 202,
+          "title": "Wolf's Rain",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2003,
+          "startedAt": 1041897600000,
+          "order": 1
+        },
+        {
+          "anilistId": 1023,
+          "title": "Wolf's Rain OVA",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 4,
+          "season": "WINTER",
+          "seasonYear": 2004,
+          "startedAt": 1074816000000,
+          "order": 2
+        }
+      ]
+    },
+    "animeav1-wolfs-rain": {
+      "anilistId": 202,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2003,
+      "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 202,
+          "title": "Wolf's Rain",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2003,
+          "startedAt": 1041897600000,
+          "order": 1
+        },
+        {
+          "anilistId": 1023,
+          "title": "Wolf's Rain OVA",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 4,
+          "season": "WINTER",
+          "seasonYear": 2004,
+          "startedAt": 1074816000000,
+          "order": 2
+        }
+      ]
+    },
+    "animeav1-whistle": {
+      "anilistId": 183,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2002,
+      "anilistEpisodeCount": 39,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
+    "animeav1-wxiii-kidou-keisatsu-patlabor": {
+      "anilistId": 1290,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2002,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
+    "animeav1-waga-seishun-no-arcadia": {
+      "anilistId": 2202,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 1982,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 2202,
+          "title": "Waga Seishun no Arcadia",
+          "format": "MOVIE",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "SUMMER",
+          "seasonYear": 1982,
+          "startedAt": 396662400000,
+          "order": 1
+        },
+        {
+          "anilistId": 2203,
+          "title": "Waga Seishun no Arcadia: Mugen Kidou SSX",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 22,
+          "season": "FALL",
+          "seasonYear": 1982,
+          "startedAt": 403315200000,
+          "order": 2
+        }
+      ]
+    },
+    "animeav1-xian-wang-de-richang-shenghuo-2": {
+      "anilistId": 126357,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114121,
+          "title": "Xian Wang De Richang Shenghuo",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 15,
+          "season": "WINTER",
+          "seasonYear": 2020,
+          "startedAt": 1579305600000,
+          "order": 1
+        },
+        {
+          "anilistId": 126357,
+          "title": "Xian Wang De Richang Shenghuo 2",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1635552000000,
+          "order": 2
+        },
+        {
+          "anilistId": 141852,
+          "title": "Xian Wang De Richang Shenghuo 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2022,
+          "startedAt": 1664496000000,
+          "order": 3
+        },
+        {
+          "anilistId": 156110,
+          "title": "Xian Wang De Richang Shenghuo 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1702771200000,
+          "order": 4
+        },
+        {
+          "anilistId": 185857,
+          "title": "Xian Wang de Richang Shenghuo 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1765670400000,
+          "order": 5
+        },
+        {
+          "anilistId": 220180,
+          "title": "Xian Wang de Richang Shenghuo 6",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 6
+        }
+      ]
+    },
+    "animeav1-xian-wang-de-richang-shenghuo": {
+      "anilistId": 114121,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 15,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114121,
+          "title": "Xian Wang De Richang Shenghuo",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 15,
+          "season": "WINTER",
+          "seasonYear": 2020,
+          "startedAt": 1579305600000,
+          "order": 1
+        },
+        {
+          "anilistId": 126357,
+          "title": "Xian Wang De Richang Shenghuo 2",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1635552000000,
+          "order": 2
+        },
+        {
+          "anilistId": 141852,
+          "title": "Xian Wang De Richang Shenghuo 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2022,
+          "startedAt": 1664496000000,
+          "order": 3
+        },
+        {
+          "anilistId": 156110,
+          "title": "Xian Wang De Richang Shenghuo 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1702771200000,
+          "order": 4
+        },
+        {
+          "anilistId": 185857,
+          "title": "Xian Wang de Richang Shenghuo 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1765670400000,
+          "order": 5
+        },
+        {
+          "anilistId": 220180,
+          "title": "Xian Wang de Richang Shenghuo 6",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 6
+        }
+      ]
+    },
+    "animeav1-yuukoku-no-moriarty-ova": {
+      "anilistId": 138700,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2022,
+      "anilistEpisodeCount": 2,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
     "animeav1-yuusha-yamemasu": {
       "anilistId": 140457,
       "airingStatus": "FINISHED",
@@ -136372,6 +136753,896 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
+    },
+    "animeav1-yami-shibai-10": {
+      "anilistId": 142826,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2022,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
+        }
+      ]
+    },
+    "animeav1-yuuki-yuuna-wa-yuusha-de-aru-dai-mankai-no-shou": {
+      "anilistId": 122292,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 20800,
+          "title": "Yuuki Yuuna wa Yuusha de Aru",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2014,
+          "startedAt": 1413504000000,
+          "order": 1
+        },
+        {
+          "anilistId": 100791,
+          "title": "Yuuki Yuuna wa Yuusha de Aru: Washio Sumi no Shou",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 6,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1507334400000,
+          "order": 2
+        },
+        {
+          "anilistId": 97769,
+          "title": "Yuuki Yuuna wa Yuusha de Aru: Yuusha no Shou",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 6,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1511568000000,
+          "order": 3
+        },
+        {
+          "anilistId": 122292,
+          "title": "Yuuki Yuuna wa Yuusha de Aru: Dai-Mankai no Shou",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1633132800000,
+          "order": 4
+        }
+      ]
+    },
+    "animeav1-yi-ren-zhi-xia-4": {
+      "anilistId": 122631,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 21840,
+          "title": "Yi Ren Zhi Xia",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2016,
+          "startedAt": 1467936000000,
+          "order": 1
+        },
+        {
+          "anilistId": 98574,
+          "title": "Yi Ren Zhi Xia 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1509062400000,
+          "order": 2
+        },
+        {
+          "anilistId": 105401,
+          "title": "Yi Ren Zhi Xia 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 8,
+          "season": "SPRING",
+          "seasonYear": 2020,
+          "startedAt": 1587686400000,
+          "order": 3
+        },
+        {
+          "anilistId": 122631,
+          "title": "Yi Ren Zhi Xia 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1632441600000,
+          "order": 4
+        },
+        {
+          "anilistId": 142298,
+          "title": "Yi Ren Zhi Xia 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2023,
+          "startedAt": 1670544000000,
+          "order": 5
+        },
+        {
+          "anilistId": 198749,
+          "title": "Yi Ren Zhi Xia 6",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1767312000000,
+          "order": 6
+        }
+      ]
+    },
+    "animeav1-yami-shibai-furuido": {
+      "anilistId": 139588,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
+    "animeav1-yami-shibai-9": {
+      "anilistId": 135108,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
+        }
+      ]
+    },
+    "animeav1-youjo-senki-sabaku-no-pasta-daisakusen": {
+      "anilistId": 135866,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 21613,
+          "title": "Youjo Senki",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1483660800000,
+          "order": 1
+        },
+        {
+          "anilistId": 100878,
+          "title": "Youjo Senki Movie",
+          "format": "MOVIE",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "WINTER",
+          "seasonYear": 2019,
+          "startedAt": 1549584000000,
+          "order": 2
+        },
+        {
+          "anilistId": 135866,
+          "title": "Youjo Senki: Sabaku no Pasta Daisakusen",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1624060800000,
+          "order": 3
+        },
+        {
+          "anilistId": 135865,
+          "title": "Youjo Senki II",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783468800000,
+          "order": 4
+        }
+      ]
+    },
+    "animeav1-yuukoku-no-moriarty-part-2": {
+      "anilistId": 124858,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114124,
+          "title": "Yuukoku no Moriarty",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "FALL",
+          "seasonYear": 2020,
+          "startedAt": 1602374400000,
+          "order": 1
+        },
+        {
+          "anilistId": 124858,
+          "title": "Yuukoku no Moriarty Part 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2021,
+          "startedAt": 1617494400000,
+          "order": 2
+        }
+      ]
+    },
+    "animeav1-yami-shibai-8": {
+      "anilistId": 126678,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
+        }
+      ]
+    },
+    "animeav1-yakusoku-no-neverland-2nd-season": {
+      "anilistId": 108725,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 11,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 101759,
+          "title": "Yakusoku no Neverland",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2019,
+          "startedAt": 1547078400000,
+          "order": 1
+        },
+        {
+          "anilistId": 108725,
+          "title": "Yakusoku no Neverland 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610064000000,
+          "order": 2
+        }
+      ]
     },
     "animeav1-yuru-camp-season-2": {
       "anilistId": 104459,
@@ -136436,6 +137707,181 @@
           "seasonYear": 2027,
           "startedAt": 1806537600000,
           "order": 5
+        }
+      ]
+    },
+    "animeav1-yes-ka-no-ka-hanbun-ka": {
+      "anilistId": 112930,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": []
+    },
+    "animeav1-yuukoku-no-moriarty": {
+      "anilistId": 114124,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 11,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114124,
+          "title": "Yuukoku no Moriarty",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "FALL",
+          "seasonYear": 2020,
+          "startedAt": 1602374400000,
+          "order": 1
+        },
+        {
+          "anilistId": 124858,
+          "title": "Yuukoku no Moriarty Part 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2021,
+          "startedAt": 1617494400000,
+          "order": 2
+        }
+      ]
+    },
+    "animeav1-yahari-ore-no-seishun-love-comedy-wa-machigatteiru-kan": {
+      "anilistId": 108489,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 14813,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru.",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2013,
+          "startedAt": 1365120000000,
+          "order": 1
+        },
+        {
+          "anilistId": 20698,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Zoku",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2015,
+          "startedAt": 1428019200000,
+          "order": 2
+        },
+        {
+          "anilistId": 108489,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2020,
+          "startedAt": 1594339200000,
+          "order": 3
+        },
+        {
+          "anilistId": 128643,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan: Dakara, Shishunki wa Owarazu ni, Seishun wa Tsuzuiteiku.",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "SPRING",
+          "seasonYear": 2023,
+          "startedAt": 1682553600000,
+          "order": 4
+        }
+      ]
+    },
+    "animeav1-yi-ren-zhi-xia-3-rushi-pian": {
+      "anilistId": 105401,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 8,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 21840,
+          "title": "Yi Ren Zhi Xia",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2016,
+          "startedAt": 1467936000000,
+          "order": 1
+        },
+        {
+          "anilistId": 98574,
+          "title": "Yi Ren Zhi Xia 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1509062400000,
+          "order": 2
+        },
+        {
+          "anilistId": 105401,
+          "title": "Yi Ren Zhi Xia 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 8,
+          "season": "SPRING",
+          "seasonYear": 2020,
+          "startedAt": 1587686400000,
+          "order": 3
+        },
+        {
+          "anilistId": 122631,
+          "title": "Yi Ren Zhi Xia 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1632441600000,
+          "order": 4
+        },
+        {
+          "anilistId": 142298,
+          "title": "Yi Ren Zhi Xia 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2023,
+          "startedAt": 1670544000000,
+          "order": 5
+        },
+        {
+          "anilistId": 198749,
+          "title": "Yi Ren Zhi Xia 6",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1767312000000,
+          "order": 6
         }
       ]
     },
@@ -166635,6 +168081,94 @@
         }
       ]
     },
+    "anilist-6956": {
+      "anilistId": 6956,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2010,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 6956,
+          "title": "WORKING!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2010,
+          "startedAt": 1270339200000,
+          "order": 1
+        },
+        {
+          "anilistId": 10521,
+          "title": "WORKING'!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1317427200000,
+          "order": 2
+        },
+        {
+          "anilistId": 20819,
+          "title": "WORKING!!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2015,
+          "startedAt": 1436054400000,
+          "order": 3
+        }
+      ]
+    },
+    "anilist-10521": {
+      "anilistId": 10521,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2011,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 6956,
+          "title": "WORKING!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2010,
+          "startedAt": 1270339200000,
+          "order": 1
+        },
+        {
+          "anilistId": 10521,
+          "title": "WORKING'!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1317427200000,
+          "order": 2
+        },
+        {
+          "anilistId": 20819,
+          "title": "WORKING!!!",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2015,
+          "startedAt": 1436054400000,
+          "order": 3
+        }
+      ]
+    },
     "anilist-20819": {
       "anilistId": 20819,
       "airingStatus": "FINISHED",
@@ -166679,12 +168213,111 @@
         }
       ]
     },
+    "anilist-114124": {
+      "anilistId": 114124,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 11,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114124,
+          "title": "Yuukoku no Moriarty",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "FALL",
+          "seasonYear": 2020,
+          "startedAt": 1602374400000,
+          "order": 1
+        },
+        {
+          "anilistId": 124858,
+          "title": "Yuukoku no Moriarty Part 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2021,
+          "startedAt": 1617494400000,
+          "order": 2
+        }
+      ]
+    },
+    "anilist-124858": {
+      "anilistId": 124858,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114124,
+          "title": "Yuukoku no Moriarty",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "FALL",
+          "seasonYear": 2020,
+          "startedAt": 1602374400000,
+          "order": 1
+        },
+        {
+          "anilistId": 124858,
+          "title": "Yuukoku no Moriarty Part 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2021,
+          "startedAt": 1617494400000,
+          "order": 2
+        }
+      ]
+    },
     "anilist-101759": {
       "anilistId": 101759,
       "airingStatus": "FINISHED",
       "season": "WINTER",
       "seasonYear": 2019,
       "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 101759,
+          "title": "Yakusoku no Neverland",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2019,
+          "startedAt": 1547078400000,
+          "order": 1
+        },
+        {
+          "anilistId": 108725,
+          "title": "Yakusoku no Neverland 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 11,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610064000000,
+          "order": 2
+        }
+      ]
+    },
+    "anilist-108725": {
+      "anilistId": 108725,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 11,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [
@@ -172058,6 +173691,61 @@
         }
       ]
     },
+    "anilist-135866": {
+      "anilistId": 135866,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 21613,
+          "title": "Youjo Senki",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1483660800000,
+          "order": 1
+        },
+        {
+          "anilistId": 100878,
+          "title": "Youjo Senki Movie",
+          "format": "MOVIE",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "WINTER",
+          "seasonYear": 2019,
+          "startedAt": 1549584000000,
+          "order": 2
+        },
+        {
+          "anilistId": 135866,
+          "title": "Youjo Senki: Sabaku no Pasta Daisakusen",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1624060800000,
+          "order": 3
+        },
+        {
+          "anilistId": 135865,
+          "title": "Youjo Senki II",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783468800000,
+          "order": 4
+        }
+      ]
+    },
     "anilist-135865": {
       "anilistId": 135865,
       "airingStatus": "FINISHED",
@@ -175280,6 +176968,633 @@
         }
       ]
     },
+    "anilist-126678": {
+      "anilistId": 126678,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
+        }
+      ]
+    },
+    "anilist-135108": {
+      "anilistId": 135108,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
+        }
+      ]
+    },
+    "anilist-142826": {
+      "anilistId": 142826,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2022,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 19383,
+          "title": "Yami Shibai",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2013,
+          "startedAt": 1373846400000,
+          "order": 1
+        },
+        {
+          "anilistId": 20669,
+          "title": "Yami Shibai 2",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2014,
+          "startedAt": 1404691200000,
+          "order": 2
+        },
+        {
+          "anilistId": 21473,
+          "title": "Yami Shibai 3",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2016,
+          "startedAt": 1452470400000,
+          "order": 3
+        },
+        {
+          "anilistId": 97890,
+          "title": "Yami Shibai 4",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2017,
+          "startedAt": 1484524800000,
+          "order": 4
+        },
+        {
+          "anilistId": 98978,
+          "title": "Yami Shibai 5",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2017,
+          "startedAt": 1499040000000,
+          "order": 5
+        },
+        {
+          "anilistId": 101743,
+          "title": "Yami Shibai 6",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2018,
+          "startedAt": 1530835200000,
+          "order": 6
+        },
+        {
+          "anilistId": 109603,
+          "title": "Yami Shibai 7",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2019,
+          "startedAt": 1562544000000,
+          "order": 7
+        },
+        {
+          "anilistId": 126678,
+          "title": "Yami Shibai 8",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610323200000,
+          "order": 8
+        },
+        {
+          "anilistId": 135108,
+          "title": "Yami Shibai 9",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1626048000000,
+          "order": 9
+        },
+        {
+          "anilistId": 142826,
+          "title": "Yami Shibai 10",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2022,
+          "startedAt": 1641772800000,
+          "order": 10
+        },
+        {
+          "anilistId": 166829,
+          "title": "Yami Shibai 11",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2023,
+          "startedAt": 1688947200000,
+          "order": 11
+        },
+        {
+          "anilistId": 170953,
+          "title": "Yami Shibai 12",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1705276800000,
+          "order": 12
+        },
+        {
+          "anilistId": 177922,
+          "title": "Yami Shibai 13",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2024,
+          "startedAt": 1721001600000,
+          "order": 13
+        },
+        {
+          "anilistId": 185088,
+          "title": "Yami Shibai 14",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2025,
+          "startedAt": 1736121600000,
+          "order": 14
+        },
+        {
+          "anilistId": 194088,
+          "title": "Yami Shibai 15",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2025,
+          "startedAt": 1752451200000,
+          "order": 15
+        },
+        {
+          "anilistId": 203939,
+          "title": "Yami Shibai 16",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1768176000000,
+          "order": 16
+        },
+        {
+          "anilistId": 213359,
+          "title": "Yami Shibai 17",
+          "format": "TV_SHORT",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SUMMER",
+          "seasonYear": 2026,
+          "startedAt": 1783900800000,
+          "order": 17
+        },
+        {
+          "anilistId": 220875,
+          "title": "Yami Shibai 18",
+          "format": "TV_SHORT",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "WINTER",
+          "seasonYear": 2027,
+          "startedAt": 1799539200000,
+          "order": 18
+        }
+      ]
+    },
     "anilist-166829": {
       "anilistId": 166829,
       "airingStatus": "FINISHED",
@@ -178138,6 +180453,160 @@
         }
       ]
     },
+    "anilist-105401": {
+      "anilistId": 105401,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 8,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 21840,
+          "title": "Yi Ren Zhi Xia",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2016,
+          "startedAt": 1467936000000,
+          "order": 1
+        },
+        {
+          "anilistId": 98574,
+          "title": "Yi Ren Zhi Xia 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1509062400000,
+          "order": 2
+        },
+        {
+          "anilistId": 105401,
+          "title": "Yi Ren Zhi Xia 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 8,
+          "season": "SPRING",
+          "seasonYear": 2020,
+          "startedAt": 1587686400000,
+          "order": 3
+        },
+        {
+          "anilistId": 122631,
+          "title": "Yi Ren Zhi Xia 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1632441600000,
+          "order": 4
+        },
+        {
+          "anilistId": 142298,
+          "title": "Yi Ren Zhi Xia 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2023,
+          "startedAt": 1670544000000,
+          "order": 5
+        },
+        {
+          "anilistId": 198749,
+          "title": "Yi Ren Zhi Xia 6",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1767312000000,
+          "order": 6
+        }
+      ]
+    },
+    "anilist-122631": {
+      "anilistId": 122631,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 21840,
+          "title": "Yi Ren Zhi Xia",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2016,
+          "startedAt": 1467936000000,
+          "order": 1
+        },
+        {
+          "anilistId": 98574,
+          "title": "Yi Ren Zhi Xia 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1509062400000,
+          "order": 2
+        },
+        {
+          "anilistId": 105401,
+          "title": "Yi Ren Zhi Xia 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 8,
+          "season": "SPRING",
+          "seasonYear": 2020,
+          "startedAt": 1587686400000,
+          "order": 3
+        },
+        {
+          "anilistId": 122631,
+          "title": "Yi Ren Zhi Xia 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1632441600000,
+          "order": 4
+        },
+        {
+          "anilistId": 142298,
+          "title": "Yi Ren Zhi Xia 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2023,
+          "startedAt": 1670544000000,
+          "order": 5
+        },
+        {
+          "anilistId": 198749,
+          "title": "Yi Ren Zhi Xia 6",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1767312000000,
+          "order": 6
+        }
+      ]
+    },
     "anilist-142298": {
       "anilistId": 142298,
       "airingStatus": "FINISHED",
@@ -178422,6 +180891,160 @@
           "seasonYear": null,
           "startedAt": 1830297600000,
           "order": 3
+        }
+      ]
+    },
+    "anilist-114121": {
+      "anilistId": 114121,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 15,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114121,
+          "title": "Xian Wang De Richang Shenghuo",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 15,
+          "season": "WINTER",
+          "seasonYear": 2020,
+          "startedAt": 1579305600000,
+          "order": 1
+        },
+        {
+          "anilistId": 126357,
+          "title": "Xian Wang De Richang Shenghuo 2",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1635552000000,
+          "order": 2
+        },
+        {
+          "anilistId": 141852,
+          "title": "Xian Wang De Richang Shenghuo 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2022,
+          "startedAt": 1664496000000,
+          "order": 3
+        },
+        {
+          "anilistId": 156110,
+          "title": "Xian Wang De Richang Shenghuo 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1702771200000,
+          "order": 4
+        },
+        {
+          "anilistId": 185857,
+          "title": "Xian Wang de Richang Shenghuo 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1765670400000,
+          "order": 5
+        },
+        {
+          "anilistId": 220180,
+          "title": "Xian Wang de Richang Shenghuo 6",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 6
+        }
+      ]
+    },
+    "anilist-126357": {
+      "anilistId": 126357,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 114121,
+          "title": "Xian Wang De Richang Shenghuo",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 15,
+          "season": "WINTER",
+          "seasonYear": 2020,
+          "startedAt": 1579305600000,
+          "order": 1
+        },
+        {
+          "anilistId": 126357,
+          "title": "Xian Wang De Richang Shenghuo 2",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1635552000000,
+          "order": 2
+        },
+        {
+          "anilistId": 141852,
+          "title": "Xian Wang De Richang Shenghuo 3",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2022,
+          "startedAt": 1664496000000,
+          "order": 3
+        },
+        {
+          "anilistId": 156110,
+          "title": "Xian Wang De Richang Shenghuo 4",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2024,
+          "startedAt": 1702771200000,
+          "order": 4
+        },
+        {
+          "anilistId": 185857,
+          "title": "Xian Wang de Richang Shenghuo 5",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1765670400000,
+          "order": 5
+        },
+        {
+          "anilistId": 220180,
+          "title": "Xian Wang de Richang Shenghuo 6",
+          "format": "ONA",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 6
         }
       ]
     },
@@ -190608,6 +193231,61 @@
           "seasonYear": 2023,
           "startedAt": 1683849600000,
           "order": 3
+        }
+      ]
+    },
+    "anilist-108489": {
+      "anilistId": 108489,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 2020,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 14813,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru.",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2013,
+          "startedAt": 1365120000000,
+          "order": 1
+        },
+        {
+          "anilistId": 20698,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Zoku",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "SPRING",
+          "seasonYear": 2015,
+          "startedAt": 1428019200000,
+          "order": 2
+        },
+        {
+          "anilistId": 108489,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2020,
+          "startedAt": 1594339200000,
+          "order": 3
+        },
+        {
+          "anilistId": 128643,
+          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan: Dakara, Shishunki wa Owarazu ni, Seishun wa Tsuzuiteiku.",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "SPRING",
+          "seasonYear": 2023,
+          "startedAt": 1682553600000,
+          "order": 4
         }
       ]
     },
@@ -219972,7 +222650,7 @@
           "anilistId": 160803,
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -219983,7 +222661,7 @@
     },
     "anilist-160803": {
       "anilistId": 160803,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -220005,7 +222683,7 @@
           "anilistId": 160803,
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -233557,6 +236235,39 @@
         }
       ]
     },
+    "anilist-4720": {
+      "anilistId": 4720,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2009,
+      "anilistEpisodeCount": 13,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 4720,
+          "title": "WHITE ALBUM",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "WINTER",
+          "seasonYear": 2009,
+          "startedAt": 1231027200000,
+          "order": 1
+        },
+        {
+          "anilistId": 6165,
+          "title": "WHITE ALBUM 2nd Season",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2009,
+          "startedAt": 1254528000000,
+          "order": 2
+        }
+      ]
+    },
     "anilist-6165": {
       "anilistId": 6165,
       "airingStatus": "FINISHED",
@@ -233586,6 +236297,105 @@
           "season": "FALL",
           "seasonYear": 2009,
           "startedAt": 1254528000000,
+          "order": 2
+        }
+      ]
+    },
+    "anilist-202": {
+      "anilistId": 202,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2003,
+      "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 202,
+          "title": "Wolf's Rain",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2003,
+          "startedAt": 1041897600000,
+          "order": 1
+        },
+        {
+          "anilistId": 1023,
+          "title": "Wolf's Rain OVA",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 4,
+          "season": "WINTER",
+          "seasonYear": 2004,
+          "startedAt": 1074816000000,
+          "order": 2
+        }
+      ]
+    },
+    "anilist-1023": {
+      "anilistId": 1023,
+      "airingStatus": "FINISHED",
+      "season": "WINTER",
+      "seasonYear": 2004,
+      "anilistEpisodeCount": 4,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 202,
+          "title": "Wolf's Rain",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "WINTER",
+          "seasonYear": 2003,
+          "startedAt": 1041897600000,
+          "order": 1
+        },
+        {
+          "anilistId": 1023,
+          "title": "Wolf's Rain OVA",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 4,
+          "season": "WINTER",
+          "seasonYear": 2004,
+          "startedAt": 1074816000000,
+          "order": 2
+        }
+      ]
+    },
+    "anilist-2202": {
+      "anilistId": 2202,
+      "airingStatus": "FINISHED",
+      "season": "SUMMER",
+      "seasonYear": 1982,
+      "anilistEpisodeCount": 1,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 2202,
+          "title": "Waga Seishun no Arcadia",
+          "format": "MOVIE",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "SUMMER",
+          "seasonYear": 1982,
+          "startedAt": 396662400000,
+          "order": 1
+        },
+        {
+          "anilistId": 2203,
+          "title": "Waga Seishun no Arcadia: Mugen Kidou SSX",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 22,
+          "season": "FALL",
+          "seasonYear": 1982,
+          "startedAt": 403315200000,
           "order": 2
         }
       ]
@@ -233739,6 +236549,61 @@
       "season": "FALL",
       "seasonYear": 2017,
       "anilistEpisodeCount": 6,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 20800,
+          "title": "Yuuki Yuuna wa Yuusha de Aru",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2014,
+          "startedAt": 1413504000000,
+          "order": 1
+        },
+        {
+          "anilistId": 100791,
+          "title": "Yuuki Yuuna wa Yuusha de Aru: Washio Sumi no Shou",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 6,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1507334400000,
+          "order": 2
+        },
+        {
+          "anilistId": 97769,
+          "title": "Yuuki Yuuna wa Yuusha de Aru: Yuusha no Shou",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 6,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1511568000000,
+          "order": 3
+        },
+        {
+          "anilistId": 122292,
+          "title": "Yuuki Yuuna wa Yuusha de Aru: Dai-Mankai no Shou",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2021,
+          "startedAt": 1633132800000,
+          "order": 4
+        }
+      ]
+    },
+    "anilist-122292": {
+      "anilistId": 122292,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2021,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": [
@@ -237877,12 +240742,12 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 10,
       "nextAiringAt": 1798466400000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-12-14T14:44:41.368Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-21T14:39:22.897Z"
     },
     "animeav1-doumo-suki-na-hito-ni-horegusuri-wo-irai-sareta-majo-desu": {
       "anilistId": 207191,
@@ -237910,7 +240775,7 @@
     },
     "animeav1-mahou-shoujo-ikusei-keikaku-restart": {
       "anilistId": 160803,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -237932,7 +240797,7 @@
           "anilistId": 160803,
           "title": "Mahou Shoujo Ikusei Keikaku: restart",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
@@ -238624,8 +241489,8 @@
       "nextAiringAt": 1797944400000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-15T13:49:30.996Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-22T13:37:40.000Z"
     },
     "animeav1-kyouran-reijou-nia-liston-byoujaku-reijou-ni-tensei-shita-kamigoroshi-no-bujin-no-karei-naru-musouroku": {
       "anilistId": 206949,
@@ -238633,8 +241498,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 25,
-      "nextAiringAt": 1797942300000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798547100000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 11,
       "lastEpisodeAt": "2026-12-15T14:26:24.582Z"
@@ -239057,7 +241922,7 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1798030800000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [],
@@ -240945,6 +243810,74 @@
         }
       ]
     },
+    "anilist-209499": {
+      "anilistId": 209499,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2026,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1797775200000,
+      "nextAiringEpisodeNumber": 12,
+      "franchiseSeasons": [
+        {
+          "anilistId": 209499,
+          "title": "TANK CHAIR: Sensha Isu",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1791072000000,
+          "order": 1
+        },
+        {
+          "anilistId": 221356,
+          "title": "TANK CHAIR: Sensha Isu Season 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 2
+        }
+      ],
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-13T15:06:41.640Z"
+    },
+    "anilist-221356": {
+      "anilistId": 221356,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "",
+      "seasonYear": null,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 209499,
+          "title": "TANK CHAIR: Sensha Isu",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1791072000000,
+          "order": 1
+        },
+        {
+          "anilistId": 221356,
+          "title": "TANK CHAIR: Sensha Isu Season 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 2
+        }
+      ]
+    },
     "animeav1-battle-spirits-re-zekkai-no-kuu": {
       "anilistId": null,
       "airingStatus": "RELEASING",
@@ -241014,2904 +243947,6 @@
       ],
       "sourceEpisodeCount": 12,
       "lastEpisodeAt": "2026-09-13T14:10:55.131Z"
-    },
-    "animeav1-working-s2": {
-      "anilistId": 10521,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2011,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 6956,
-          "title": "WORKING!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2010,
-          "startedAt": 1270339200000,
-          "order": 1
-        },
-        {
-          "anilistId": 10521,
-          "title": "WORKING'!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1317427200000,
-          "order": 2
-        },
-        {
-          "anilistId": 20819,
-          "title": "WORKING!!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2015,
-          "startedAt": 1436054400000,
-          "order": 3
-        }
-      ]
-    },
-    "animeav1-working-s1": {
-      "anilistId": 6956,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2010,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 6956,
-          "title": "WORKING!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2010,
-          "startedAt": 1270339200000,
-          "order": 1
-        },
-        {
-          "anilistId": 10521,
-          "title": "WORKING'!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1317427200000,
-          "order": 2
-        },
-        {
-          "anilistId": 20819,
-          "title": "WORKING!!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2015,
-          "startedAt": 1436054400000,
-          "order": 3
-        }
-      ]
-    },
-    "animeav1-white-album": {
-      "anilistId": 4720,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2009,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 4720,
-          "title": "WHITE ALBUM",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2009,
-          "startedAt": 1231027200000,
-          "order": 1
-        },
-        {
-          "anilistId": 6165,
-          "title": "WHITE ALBUM 2nd Season",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "FALL",
-          "seasonYear": 2009,
-          "startedAt": 1254528000000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-witchblade": {
-      "anilistId": 935,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2006,
-      "anilistEpisodeCount": 24,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": []
-    },
-    "animeav1-wolfs-rain-ova": {
-      "anilistId": 1023,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2004,
-      "anilistEpisodeCount": 4,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 202,
-          "title": "Wolf's Rain",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2003,
-          "startedAt": 1041897600000,
-          "order": 1
-        },
-        {
-          "anilistId": 1023,
-          "title": "Wolf's Rain OVA",
-          "format": "OVA",
-          "status": "FINISHED",
-          "episodes": 4,
-          "season": "WINTER",
-          "seasonYear": 2004,
-          "startedAt": 1074816000000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-wolfs-rain": {
-      "anilistId": 202,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 202,
-          "title": "Wolf's Rain",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2003,
-          "startedAt": 1041897600000,
-          "order": 1
-        },
-        {
-          "anilistId": 1023,
-          "title": "Wolf's Rain OVA",
-          "format": "OVA",
-          "status": "FINISHED",
-          "episodes": 4,
-          "season": "WINTER",
-          "seasonYear": 2004,
-          "startedAt": 1074816000000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-whistle": {
-      "anilistId": 183,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2002,
-      "anilistEpisodeCount": 39,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": []
-    },
-    "animeav1-wxiii-kidou-keisatsu-patlabor": {
-      "anilistId": 1290,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2002,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": []
-    },
-    "animeav1-waga-seishun-no-arcadia": {
-      "anilistId": 2202,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 1982,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 2202,
-          "title": "Waga Seishun no Arcadia",
-          "format": "MOVIE",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "SUMMER",
-          "seasonYear": 1982,
-          "startedAt": 396662400000,
-          "order": 1
-        },
-        {
-          "anilistId": 2203,
-          "title": "Waga Seishun no Arcadia: Mugen Kidou SSX",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 22,
-          "season": "FALL",
-          "seasonYear": 1982,
-          "startedAt": 403315200000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-xian-wang-de-richang-shenghuo-2": {
-      "anilistId": 126357,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114121,
-          "title": "Xian Wang De Richang Shenghuo",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 15,
-          "season": "WINTER",
-          "seasonYear": 2020,
-          "startedAt": 1579305600000,
-          "order": 1
-        },
-        {
-          "anilistId": 126357,
-          "title": "Xian Wang De Richang Shenghuo 2",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1635552000000,
-          "order": 2
-        },
-        {
-          "anilistId": 141852,
-          "title": "Xian Wang De Richang Shenghuo 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2022,
-          "startedAt": 1664496000000,
-          "order": 3
-        },
-        {
-          "anilistId": 156110,
-          "title": "Xian Wang De Richang Shenghuo 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1702771200000,
-          "order": 4
-        },
-        {
-          "anilistId": 185857,
-          "title": "Xian Wang de Richang Shenghuo 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1765670400000,
-          "order": 5
-        },
-        {
-          "anilistId": 220180,
-          "title": "Xian Wang de Richang Shenghuo 6",
-          "format": "ONA",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
-          "order": 6
-        }
-      ]
-    },
-    "animeav1-xian-wang-de-richang-shenghuo": {
-      "anilistId": 114121,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 15,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114121,
-          "title": "Xian Wang De Richang Shenghuo",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 15,
-          "season": "WINTER",
-          "seasonYear": 2020,
-          "startedAt": 1579305600000,
-          "order": 1
-        },
-        {
-          "anilistId": 126357,
-          "title": "Xian Wang De Richang Shenghuo 2",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1635552000000,
-          "order": 2
-        },
-        {
-          "anilistId": 141852,
-          "title": "Xian Wang De Richang Shenghuo 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2022,
-          "startedAt": 1664496000000,
-          "order": 3
-        },
-        {
-          "anilistId": 156110,
-          "title": "Xian Wang De Richang Shenghuo 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1702771200000,
-          "order": 4
-        },
-        {
-          "anilistId": 185857,
-          "title": "Xian Wang de Richang Shenghuo 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1765670400000,
-          "order": 5
-        },
-        {
-          "anilistId": 220180,
-          "title": "Xian Wang de Richang Shenghuo 6",
-          "format": "ONA",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
-          "order": 6
-        }
-      ]
-    },
-    "animeav1-yuukoku-no-moriarty-ova": {
-      "anilistId": 138700,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2022,
-      "anilistEpisodeCount": 2,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": []
-    },
-    "animeav1-yami-shibai-10": {
-      "anilistId": 142826,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2022,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 19383,
-          "title": "Yami Shibai",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2013,
-          "startedAt": 1373846400000,
-          "order": 1
-        },
-        {
-          "anilistId": 20669,
-          "title": "Yami Shibai 2",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2014,
-          "startedAt": 1404691200000,
-          "order": 2
-        },
-        {
-          "anilistId": 21473,
-          "title": "Yami Shibai 3",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2016,
-          "startedAt": 1452470400000,
-          "order": 3
-        },
-        {
-          "anilistId": 97890,
-          "title": "Yami Shibai 4",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1484524800000,
-          "order": 4
-        },
-        {
-          "anilistId": 98978,
-          "title": "Yami Shibai 5",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2017,
-          "startedAt": 1499040000000,
-          "order": 5
-        },
-        {
-          "anilistId": 101743,
-          "title": "Yami Shibai 6",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2018,
-          "startedAt": 1530835200000,
-          "order": 6
-        },
-        {
-          "anilistId": 109603,
-          "title": "Yami Shibai 7",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2019,
-          "startedAt": 1562544000000,
-          "order": 7
-        },
-        {
-          "anilistId": 126678,
-          "title": "Yami Shibai 8",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610323200000,
-          "order": 8
-        },
-        {
-          "anilistId": 135108,
-          "title": "Yami Shibai 9",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1626048000000,
-          "order": 9
-        },
-        {
-          "anilistId": 142826,
-          "title": "Yami Shibai 10",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2022,
-          "startedAt": 1641772800000,
-          "order": 10
-        },
-        {
-          "anilistId": 166829,
-          "title": "Yami Shibai 11",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2023,
-          "startedAt": 1688947200000,
-          "order": 11
-        },
-        {
-          "anilistId": 170953,
-          "title": "Yami Shibai 12",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1705276800000,
-          "order": 12
-        },
-        {
-          "anilistId": 177922,
-          "title": "Yami Shibai 13",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2024,
-          "startedAt": 1721001600000,
-          "order": 13
-        },
-        {
-          "anilistId": 185088,
-          "title": "Yami Shibai 14",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2025,
-          "startedAt": 1736121600000,
-          "order": 14
-        },
-        {
-          "anilistId": 194088,
-          "title": "Yami Shibai 15",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2025,
-          "startedAt": 1752451200000,
-          "order": 15
-        },
-        {
-          "anilistId": 203939,
-          "title": "Yami Shibai 16",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1768176000000,
-          "order": 16
-        },
-        {
-          "anilistId": 213359,
-          "title": "Yami Shibai 17",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783900800000,
-          "order": 17
-        },
-        {
-          "anilistId": 220875,
-          "title": "Yami Shibai 18",
-          "format": "TV_SHORT",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "WINTER",
-          "seasonYear": 2027,
-          "startedAt": 1799539200000,
-          "order": 18
-        }
-      ]
-    },
-    "animeav1-yuuki-yuuna-wa-yuusha-de-aru-dai-mankai-no-shou": {
-      "anilistId": 122292,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 20800,
-          "title": "Yuuki Yuuna wa Yuusha de Aru",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2014,
-          "startedAt": 1413504000000,
-          "order": 1
-        },
-        {
-          "anilistId": 100791,
-          "title": "Yuuki Yuuna wa Yuusha de Aru: Washio Sumi no Shou",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 6,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1507334400000,
-          "order": 2
-        },
-        {
-          "anilistId": 97769,
-          "title": "Yuuki Yuuna wa Yuusha de Aru: Yuusha no Shou",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 6,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1511568000000,
-          "order": 3
-        },
-        {
-          "anilistId": 122292,
-          "title": "Yuuki Yuuna wa Yuusha de Aru: Dai-Mankai no Shou",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1633132800000,
-          "order": 4
-        }
-      ]
-    },
-    "animeav1-yi-ren-zhi-xia-4": {
-      "anilistId": 122631,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 21840,
-          "title": "Yi Ren Zhi Xia",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2016,
-          "startedAt": 1467936000000,
-          "order": 1
-        },
-        {
-          "anilistId": 98574,
-          "title": "Yi Ren Zhi Xia 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 24,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1509062400000,
-          "order": 2
-        },
-        {
-          "anilistId": 105401,
-          "title": "Yi Ren Zhi Xia 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 8,
-          "season": "SPRING",
-          "seasonYear": 2020,
-          "startedAt": 1587686400000,
-          "order": 3
-        },
-        {
-          "anilistId": 122631,
-          "title": "Yi Ren Zhi Xia 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1632441600000,
-          "order": 4
-        },
-        {
-          "anilistId": 142298,
-          "title": "Yi Ren Zhi Xia 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2023,
-          "startedAt": 1670544000000,
-          "order": 5
-        },
-        {
-          "anilistId": 198749,
-          "title": "Yi Ren Zhi Xia 6",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1767312000000,
-          "order": 6
-        }
-      ]
-    },
-    "animeav1-yami-shibai-furuido": {
-      "anilistId": 139588,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": []
-    },
-    "animeav1-yami-shibai-9": {
-      "anilistId": 135108,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 19383,
-          "title": "Yami Shibai",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2013,
-          "startedAt": 1373846400000,
-          "order": 1
-        },
-        {
-          "anilistId": 20669,
-          "title": "Yami Shibai 2",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2014,
-          "startedAt": 1404691200000,
-          "order": 2
-        },
-        {
-          "anilistId": 21473,
-          "title": "Yami Shibai 3",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2016,
-          "startedAt": 1452470400000,
-          "order": 3
-        },
-        {
-          "anilistId": 97890,
-          "title": "Yami Shibai 4",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1484524800000,
-          "order": 4
-        },
-        {
-          "anilistId": 98978,
-          "title": "Yami Shibai 5",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2017,
-          "startedAt": 1499040000000,
-          "order": 5
-        },
-        {
-          "anilistId": 101743,
-          "title": "Yami Shibai 6",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2018,
-          "startedAt": 1530835200000,
-          "order": 6
-        },
-        {
-          "anilistId": 109603,
-          "title": "Yami Shibai 7",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2019,
-          "startedAt": 1562544000000,
-          "order": 7
-        },
-        {
-          "anilistId": 126678,
-          "title": "Yami Shibai 8",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610323200000,
-          "order": 8
-        },
-        {
-          "anilistId": 135108,
-          "title": "Yami Shibai 9",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1626048000000,
-          "order": 9
-        },
-        {
-          "anilistId": 142826,
-          "title": "Yami Shibai 10",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2022,
-          "startedAt": 1641772800000,
-          "order": 10
-        },
-        {
-          "anilistId": 166829,
-          "title": "Yami Shibai 11",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2023,
-          "startedAt": 1688947200000,
-          "order": 11
-        },
-        {
-          "anilistId": 170953,
-          "title": "Yami Shibai 12",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1705276800000,
-          "order": 12
-        },
-        {
-          "anilistId": 177922,
-          "title": "Yami Shibai 13",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2024,
-          "startedAt": 1721001600000,
-          "order": 13
-        },
-        {
-          "anilistId": 185088,
-          "title": "Yami Shibai 14",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2025,
-          "startedAt": 1736121600000,
-          "order": 14
-        },
-        {
-          "anilistId": 194088,
-          "title": "Yami Shibai 15",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2025,
-          "startedAt": 1752451200000,
-          "order": 15
-        },
-        {
-          "anilistId": 203939,
-          "title": "Yami Shibai 16",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1768176000000,
-          "order": 16
-        },
-        {
-          "anilistId": 213359,
-          "title": "Yami Shibai 17",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783900800000,
-          "order": 17
-        },
-        {
-          "anilistId": 220875,
-          "title": "Yami Shibai 18",
-          "format": "TV_SHORT",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "WINTER",
-          "seasonYear": 2027,
-          "startedAt": 1799539200000,
-          "order": 18
-        }
-      ]
-    },
-    "animeav1-youjo-senki-sabaku-no-pasta-daisakusen": {
-      "anilistId": 135866,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 21613,
-          "title": "Youjo Senki",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1483660800000,
-          "order": 1
-        },
-        {
-          "anilistId": 100878,
-          "title": "Youjo Senki Movie",
-          "format": "MOVIE",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "WINTER",
-          "seasonYear": 2019,
-          "startedAt": 1549584000000,
-          "order": 2
-        },
-        {
-          "anilistId": 135866,
-          "title": "Youjo Senki: Sabaku no Pasta Daisakusen",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1624060800000,
-          "order": 3
-        },
-        {
-          "anilistId": 135865,
-          "title": "Youjo Senki II",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783468800000,
-          "order": 4
-        }
-      ]
-    },
-    "animeav1-yuukoku-no-moriarty-part-2": {
-      "anilistId": 124858,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114124,
-          "title": "Yuukoku no Moriarty",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 11,
-          "season": "FALL",
-          "seasonYear": 2020,
-          "startedAt": 1602374400000,
-          "order": 1
-        },
-        {
-          "anilistId": 124858,
-          "title": "Yuukoku no Moriarty Part 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2021,
-          "startedAt": 1617494400000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-yami-shibai-8": {
-      "anilistId": 126678,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 19383,
-          "title": "Yami Shibai",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2013,
-          "startedAt": 1373846400000,
-          "order": 1
-        },
-        {
-          "anilistId": 20669,
-          "title": "Yami Shibai 2",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2014,
-          "startedAt": 1404691200000,
-          "order": 2
-        },
-        {
-          "anilistId": 21473,
-          "title": "Yami Shibai 3",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2016,
-          "startedAt": 1452470400000,
-          "order": 3
-        },
-        {
-          "anilistId": 97890,
-          "title": "Yami Shibai 4",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1484524800000,
-          "order": 4
-        },
-        {
-          "anilistId": 98978,
-          "title": "Yami Shibai 5",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2017,
-          "startedAt": 1499040000000,
-          "order": 5
-        },
-        {
-          "anilistId": 101743,
-          "title": "Yami Shibai 6",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2018,
-          "startedAt": 1530835200000,
-          "order": 6
-        },
-        {
-          "anilistId": 109603,
-          "title": "Yami Shibai 7",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2019,
-          "startedAt": 1562544000000,
-          "order": 7
-        },
-        {
-          "anilistId": 126678,
-          "title": "Yami Shibai 8",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610323200000,
-          "order": 8
-        },
-        {
-          "anilistId": 135108,
-          "title": "Yami Shibai 9",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1626048000000,
-          "order": 9
-        },
-        {
-          "anilistId": 142826,
-          "title": "Yami Shibai 10",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2022,
-          "startedAt": 1641772800000,
-          "order": 10
-        },
-        {
-          "anilistId": 166829,
-          "title": "Yami Shibai 11",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2023,
-          "startedAt": 1688947200000,
-          "order": 11
-        },
-        {
-          "anilistId": 170953,
-          "title": "Yami Shibai 12",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1705276800000,
-          "order": 12
-        },
-        {
-          "anilistId": 177922,
-          "title": "Yami Shibai 13",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2024,
-          "startedAt": 1721001600000,
-          "order": 13
-        },
-        {
-          "anilistId": 185088,
-          "title": "Yami Shibai 14",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2025,
-          "startedAt": 1736121600000,
-          "order": 14
-        },
-        {
-          "anilistId": 194088,
-          "title": "Yami Shibai 15",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2025,
-          "startedAt": 1752451200000,
-          "order": 15
-        },
-        {
-          "anilistId": 203939,
-          "title": "Yami Shibai 16",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1768176000000,
-          "order": 16
-        },
-        {
-          "anilistId": 213359,
-          "title": "Yami Shibai 17",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783900800000,
-          "order": 17
-        },
-        {
-          "anilistId": 220875,
-          "title": "Yami Shibai 18",
-          "format": "TV_SHORT",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "WINTER",
-          "seasonYear": 2027,
-          "startedAt": 1799539200000,
-          "order": 18
-        }
-      ]
-    },
-    "animeav1-yakusoku-no-neverland-2nd-season": {
-      "anilistId": 108725,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 11,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 101759,
-          "title": "Yakusoku no Neverland",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2019,
-          "startedAt": 1547078400000,
-          "order": 1
-        },
-        {
-          "anilistId": 108725,
-          "title": "Yakusoku no Neverland 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 11,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610064000000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-yes-ka-no-ka-hanbun-ka": {
-      "anilistId": 112930,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": []
-    },
-    "animeav1-yuukoku-no-moriarty": {
-      "anilistId": 114124,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 11,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114124,
-          "title": "Yuukoku no Moriarty",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 11,
-          "season": "FALL",
-          "seasonYear": 2020,
-          "startedAt": 1602374400000,
-          "order": 1
-        },
-        {
-          "anilistId": 124858,
-          "title": "Yuukoku no Moriarty Part 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2021,
-          "startedAt": 1617494400000,
-          "order": 2
-        }
-      ]
-    },
-    "animeav1-yahari-ore-no-seishun-love-comedy-wa-machigatteiru-kan": {
-      "anilistId": 108489,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 14813,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru.",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2013,
-          "startedAt": 1365120000000,
-          "order": 1
-        },
-        {
-          "anilistId": 20698,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Zoku",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2015,
-          "startedAt": 1428019200000,
-          "order": 2
-        },
-        {
-          "anilistId": 108489,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2020,
-          "startedAt": 1594339200000,
-          "order": 3
-        },
-        {
-          "anilistId": 128643,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan: Dakara, Shishunki wa Owarazu ni, Seishun wa Tsuzuiteiku.",
-          "format": "OVA",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "SPRING",
-          "seasonYear": 2023,
-          "startedAt": 1682553600000,
-          "order": 4
-        }
-      ]
-    },
-    "animeav1-yi-ren-zhi-xia-3-rushi-pian": {
-      "anilistId": 105401,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 8,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 21840,
-          "title": "Yi Ren Zhi Xia",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2016,
-          "startedAt": 1467936000000,
-          "order": 1
-        },
-        {
-          "anilistId": 98574,
-          "title": "Yi Ren Zhi Xia 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 24,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1509062400000,
-          "order": 2
-        },
-        {
-          "anilistId": 105401,
-          "title": "Yi Ren Zhi Xia 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 8,
-          "season": "SPRING",
-          "seasonYear": 2020,
-          "startedAt": 1587686400000,
-          "order": 3
-        },
-        {
-          "anilistId": 122631,
-          "title": "Yi Ren Zhi Xia 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1632441600000,
-          "order": 4
-        },
-        {
-          "anilistId": 142298,
-          "title": "Yi Ren Zhi Xia 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2023,
-          "startedAt": 1670544000000,
-          "order": 5
-        },
-        {
-          "anilistId": 198749,
-          "title": "Yi Ren Zhi Xia 6",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1767312000000,
-          "order": 6
-        }
-      ]
-    },
-    "anilist-6956": {
-      "anilistId": 6956,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2010,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 6956,
-          "title": "WORKING!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2010,
-          "startedAt": 1270339200000,
-          "order": 1
-        },
-        {
-          "anilistId": 10521,
-          "title": "WORKING'!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1317427200000,
-          "order": 2
-        },
-        {
-          "anilistId": 20819,
-          "title": "WORKING!!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2015,
-          "startedAt": 1436054400000,
-          "order": 3
-        }
-      ]
-    },
-    "anilist-10521": {
-      "anilistId": 10521,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2011,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 6956,
-          "title": "WORKING!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2010,
-          "startedAt": 1270339200000,
-          "order": 1
-        },
-        {
-          "anilistId": 10521,
-          "title": "WORKING'!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1317427200000,
-          "order": 2
-        },
-        {
-          "anilistId": 20819,
-          "title": "WORKING!!!",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2015,
-          "startedAt": 1436054400000,
-          "order": 3
-        }
-      ]
-    },
-    "anilist-114124": {
-      "anilistId": 114124,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 11,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114124,
-          "title": "Yuukoku no Moriarty",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 11,
-          "season": "FALL",
-          "seasonYear": 2020,
-          "startedAt": 1602374400000,
-          "order": 1
-        },
-        {
-          "anilistId": 124858,
-          "title": "Yuukoku no Moriarty Part 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2021,
-          "startedAt": 1617494400000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-124858": {
-      "anilistId": 124858,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114124,
-          "title": "Yuukoku no Moriarty",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 11,
-          "season": "FALL",
-          "seasonYear": 2020,
-          "startedAt": 1602374400000,
-          "order": 1
-        },
-        {
-          "anilistId": 124858,
-          "title": "Yuukoku no Moriarty Part 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2021,
-          "startedAt": 1617494400000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-108725": {
-      "anilistId": 108725,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 11,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 101759,
-          "title": "Yakusoku no Neverland",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2019,
-          "startedAt": 1547078400000,
-          "order": 1
-        },
-        {
-          "anilistId": 108725,
-          "title": "Yakusoku no Neverland 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 11,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610064000000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-135866": {
-      "anilistId": 135866,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 21613,
-          "title": "Youjo Senki",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1483660800000,
-          "order": 1
-        },
-        {
-          "anilistId": 100878,
-          "title": "Youjo Senki Movie",
-          "format": "MOVIE",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "WINTER",
-          "seasonYear": 2019,
-          "startedAt": 1549584000000,
-          "order": 2
-        },
-        {
-          "anilistId": 135866,
-          "title": "Youjo Senki: Sabaku no Pasta Daisakusen",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1624060800000,
-          "order": 3
-        },
-        {
-          "anilistId": 135865,
-          "title": "Youjo Senki II",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783468800000,
-          "order": 4
-        }
-      ]
-    },
-    "anilist-126678": {
-      "anilistId": 126678,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 19383,
-          "title": "Yami Shibai",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2013,
-          "startedAt": 1373846400000,
-          "order": 1
-        },
-        {
-          "anilistId": 20669,
-          "title": "Yami Shibai 2",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2014,
-          "startedAt": 1404691200000,
-          "order": 2
-        },
-        {
-          "anilistId": 21473,
-          "title": "Yami Shibai 3",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2016,
-          "startedAt": 1452470400000,
-          "order": 3
-        },
-        {
-          "anilistId": 97890,
-          "title": "Yami Shibai 4",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1484524800000,
-          "order": 4
-        },
-        {
-          "anilistId": 98978,
-          "title": "Yami Shibai 5",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2017,
-          "startedAt": 1499040000000,
-          "order": 5
-        },
-        {
-          "anilistId": 101743,
-          "title": "Yami Shibai 6",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2018,
-          "startedAt": 1530835200000,
-          "order": 6
-        },
-        {
-          "anilistId": 109603,
-          "title": "Yami Shibai 7",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2019,
-          "startedAt": 1562544000000,
-          "order": 7
-        },
-        {
-          "anilistId": 126678,
-          "title": "Yami Shibai 8",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610323200000,
-          "order": 8
-        },
-        {
-          "anilistId": 135108,
-          "title": "Yami Shibai 9",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1626048000000,
-          "order": 9
-        },
-        {
-          "anilistId": 142826,
-          "title": "Yami Shibai 10",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2022,
-          "startedAt": 1641772800000,
-          "order": 10
-        },
-        {
-          "anilistId": 166829,
-          "title": "Yami Shibai 11",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2023,
-          "startedAt": 1688947200000,
-          "order": 11
-        },
-        {
-          "anilistId": 170953,
-          "title": "Yami Shibai 12",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1705276800000,
-          "order": 12
-        },
-        {
-          "anilistId": 177922,
-          "title": "Yami Shibai 13",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2024,
-          "startedAt": 1721001600000,
-          "order": 13
-        },
-        {
-          "anilistId": 185088,
-          "title": "Yami Shibai 14",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2025,
-          "startedAt": 1736121600000,
-          "order": 14
-        },
-        {
-          "anilistId": 194088,
-          "title": "Yami Shibai 15",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2025,
-          "startedAt": 1752451200000,
-          "order": 15
-        },
-        {
-          "anilistId": 203939,
-          "title": "Yami Shibai 16",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1768176000000,
-          "order": 16
-        },
-        {
-          "anilistId": 213359,
-          "title": "Yami Shibai 17",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783900800000,
-          "order": 17
-        },
-        {
-          "anilistId": 220875,
-          "title": "Yami Shibai 18",
-          "format": "TV_SHORT",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "WINTER",
-          "seasonYear": 2027,
-          "startedAt": 1799539200000,
-          "order": 18
-        }
-      ]
-    },
-    "anilist-135108": {
-      "anilistId": 135108,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 19383,
-          "title": "Yami Shibai",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2013,
-          "startedAt": 1373846400000,
-          "order": 1
-        },
-        {
-          "anilistId": 20669,
-          "title": "Yami Shibai 2",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2014,
-          "startedAt": 1404691200000,
-          "order": 2
-        },
-        {
-          "anilistId": 21473,
-          "title": "Yami Shibai 3",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2016,
-          "startedAt": 1452470400000,
-          "order": 3
-        },
-        {
-          "anilistId": 97890,
-          "title": "Yami Shibai 4",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1484524800000,
-          "order": 4
-        },
-        {
-          "anilistId": 98978,
-          "title": "Yami Shibai 5",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2017,
-          "startedAt": 1499040000000,
-          "order": 5
-        },
-        {
-          "anilistId": 101743,
-          "title": "Yami Shibai 6",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2018,
-          "startedAt": 1530835200000,
-          "order": 6
-        },
-        {
-          "anilistId": 109603,
-          "title": "Yami Shibai 7",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2019,
-          "startedAt": 1562544000000,
-          "order": 7
-        },
-        {
-          "anilistId": 126678,
-          "title": "Yami Shibai 8",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610323200000,
-          "order": 8
-        },
-        {
-          "anilistId": 135108,
-          "title": "Yami Shibai 9",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1626048000000,
-          "order": 9
-        },
-        {
-          "anilistId": 142826,
-          "title": "Yami Shibai 10",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2022,
-          "startedAt": 1641772800000,
-          "order": 10
-        },
-        {
-          "anilistId": 166829,
-          "title": "Yami Shibai 11",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2023,
-          "startedAt": 1688947200000,
-          "order": 11
-        },
-        {
-          "anilistId": 170953,
-          "title": "Yami Shibai 12",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1705276800000,
-          "order": 12
-        },
-        {
-          "anilistId": 177922,
-          "title": "Yami Shibai 13",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2024,
-          "startedAt": 1721001600000,
-          "order": 13
-        },
-        {
-          "anilistId": 185088,
-          "title": "Yami Shibai 14",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2025,
-          "startedAt": 1736121600000,
-          "order": 14
-        },
-        {
-          "anilistId": 194088,
-          "title": "Yami Shibai 15",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2025,
-          "startedAt": 1752451200000,
-          "order": 15
-        },
-        {
-          "anilistId": 203939,
-          "title": "Yami Shibai 16",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1768176000000,
-          "order": 16
-        },
-        {
-          "anilistId": 213359,
-          "title": "Yami Shibai 17",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783900800000,
-          "order": 17
-        },
-        {
-          "anilistId": 220875,
-          "title": "Yami Shibai 18",
-          "format": "TV_SHORT",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "WINTER",
-          "seasonYear": 2027,
-          "startedAt": 1799539200000,
-          "order": 18
-        }
-      ]
-    },
-    "anilist-142826": {
-      "anilistId": 142826,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2022,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 19383,
-          "title": "Yami Shibai",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2013,
-          "startedAt": 1373846400000,
-          "order": 1
-        },
-        {
-          "anilistId": 20669,
-          "title": "Yami Shibai 2",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2014,
-          "startedAt": 1404691200000,
-          "order": 2
-        },
-        {
-          "anilistId": 21473,
-          "title": "Yami Shibai 3",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2016,
-          "startedAt": 1452470400000,
-          "order": 3
-        },
-        {
-          "anilistId": 97890,
-          "title": "Yami Shibai 4",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2017,
-          "startedAt": 1484524800000,
-          "order": 4
-        },
-        {
-          "anilistId": 98978,
-          "title": "Yami Shibai 5",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2017,
-          "startedAt": 1499040000000,
-          "order": 5
-        },
-        {
-          "anilistId": 101743,
-          "title": "Yami Shibai 6",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2018,
-          "startedAt": 1530835200000,
-          "order": 6
-        },
-        {
-          "anilistId": 109603,
-          "title": "Yami Shibai 7",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2019,
-          "startedAt": 1562544000000,
-          "order": 7
-        },
-        {
-          "anilistId": 126678,
-          "title": "Yami Shibai 8",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2021,
-          "startedAt": 1610323200000,
-          "order": 8
-        },
-        {
-          "anilistId": 135108,
-          "title": "Yami Shibai 9",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2021,
-          "startedAt": 1626048000000,
-          "order": 9
-        },
-        {
-          "anilistId": 142826,
-          "title": "Yami Shibai 10",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2022,
-          "startedAt": 1641772800000,
-          "order": 10
-        },
-        {
-          "anilistId": 166829,
-          "title": "Yami Shibai 11",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2023,
-          "startedAt": 1688947200000,
-          "order": 11
-        },
-        {
-          "anilistId": 170953,
-          "title": "Yami Shibai 12",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1705276800000,
-          "order": 12
-        },
-        {
-          "anilistId": 177922,
-          "title": "Yami Shibai 13",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2024,
-          "startedAt": 1721001600000,
-          "order": 13
-        },
-        {
-          "anilistId": 185088,
-          "title": "Yami Shibai 14",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2025,
-          "startedAt": 1736121600000,
-          "order": 14
-        },
-        {
-          "anilistId": 194088,
-          "title": "Yami Shibai 15",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2025,
-          "startedAt": 1752451200000,
-          "order": 15
-        },
-        {
-          "anilistId": 203939,
-          "title": "Yami Shibai 16",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1768176000000,
-          "order": 16
-        },
-        {
-          "anilistId": 213359,
-          "title": "Yami Shibai 17",
-          "format": "TV_SHORT",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SUMMER",
-          "seasonYear": 2026,
-          "startedAt": 1783900800000,
-          "order": 17
-        },
-        {
-          "anilistId": 220875,
-          "title": "Yami Shibai 18",
-          "format": "TV_SHORT",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "WINTER",
-          "seasonYear": 2027,
-          "startedAt": 1799539200000,
-          "order": 18
-        }
-      ]
-    },
-    "anilist-105401": {
-      "anilistId": 105401,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 8,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 21840,
-          "title": "Yi Ren Zhi Xia",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2016,
-          "startedAt": 1467936000000,
-          "order": 1
-        },
-        {
-          "anilistId": 98574,
-          "title": "Yi Ren Zhi Xia 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 24,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1509062400000,
-          "order": 2
-        },
-        {
-          "anilistId": 105401,
-          "title": "Yi Ren Zhi Xia 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 8,
-          "season": "SPRING",
-          "seasonYear": 2020,
-          "startedAt": 1587686400000,
-          "order": 3
-        },
-        {
-          "anilistId": 122631,
-          "title": "Yi Ren Zhi Xia 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1632441600000,
-          "order": 4
-        },
-        {
-          "anilistId": 142298,
-          "title": "Yi Ren Zhi Xia 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2023,
-          "startedAt": 1670544000000,
-          "order": 5
-        },
-        {
-          "anilistId": 198749,
-          "title": "Yi Ren Zhi Xia 6",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1767312000000,
-          "order": 6
-        }
-      ]
-    },
-    "anilist-122631": {
-      "anilistId": 122631,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 21840,
-          "title": "Yi Ren Zhi Xia",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2016,
-          "startedAt": 1467936000000,
-          "order": 1
-        },
-        {
-          "anilistId": 98574,
-          "title": "Yi Ren Zhi Xia 2",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 24,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1509062400000,
-          "order": 2
-        },
-        {
-          "anilistId": 105401,
-          "title": "Yi Ren Zhi Xia 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 8,
-          "season": "SPRING",
-          "seasonYear": 2020,
-          "startedAt": 1587686400000,
-          "order": 3
-        },
-        {
-          "anilistId": 122631,
-          "title": "Yi Ren Zhi Xia 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1632441600000,
-          "order": 4
-        },
-        {
-          "anilistId": 142298,
-          "title": "Yi Ren Zhi Xia 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2023,
-          "startedAt": 1670544000000,
-          "order": 5
-        },
-        {
-          "anilistId": 198749,
-          "title": "Yi Ren Zhi Xia 6",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1767312000000,
-          "order": 6
-        }
-      ]
-    },
-    "anilist-114121": {
-      "anilistId": 114121,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 15,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114121,
-          "title": "Xian Wang De Richang Shenghuo",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 15,
-          "season": "WINTER",
-          "seasonYear": 2020,
-          "startedAt": 1579305600000,
-          "order": 1
-        },
-        {
-          "anilistId": 126357,
-          "title": "Xian Wang De Richang Shenghuo 2",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1635552000000,
-          "order": 2
-        },
-        {
-          "anilistId": 141852,
-          "title": "Xian Wang De Richang Shenghuo 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2022,
-          "startedAt": 1664496000000,
-          "order": 3
-        },
-        {
-          "anilistId": 156110,
-          "title": "Xian Wang De Richang Shenghuo 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1702771200000,
-          "order": 4
-        },
-        {
-          "anilistId": 185857,
-          "title": "Xian Wang de Richang Shenghuo 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1765670400000,
-          "order": 5
-        },
-        {
-          "anilistId": 220180,
-          "title": "Xian Wang de Richang Shenghuo 6",
-          "format": "ONA",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
-          "order": 6
-        }
-      ]
-    },
-    "anilist-126357": {
-      "anilistId": 126357,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 114121,
-          "title": "Xian Wang De Richang Shenghuo",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 15,
-          "season": "WINTER",
-          "seasonYear": 2020,
-          "startedAt": 1579305600000,
-          "order": 1
-        },
-        {
-          "anilistId": 126357,
-          "title": "Xian Wang De Richang Shenghuo 2",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1635552000000,
-          "order": 2
-        },
-        {
-          "anilistId": 141852,
-          "title": "Xian Wang De Richang Shenghuo 3",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2022,
-          "startedAt": 1664496000000,
-          "order": 3
-        },
-        {
-          "anilistId": 156110,
-          "title": "Xian Wang De Richang Shenghuo 4",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2024,
-          "startedAt": 1702771200000,
-          "order": 4
-        },
-        {
-          "anilistId": 185857,
-          "title": "Xian Wang de Richang Shenghuo 5",
-          "format": "ONA",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "WINTER",
-          "seasonYear": 2026,
-          "startedAt": 1765670400000,
-          "order": 5
-        },
-        {
-          "anilistId": 220180,
-          "title": "Xian Wang de Richang Shenghuo 6",
-          "format": "ONA",
-          "status": "NOT_YET_RELEASED",
-          "episodes": null,
-          "season": "",
-          "seasonYear": null,
-          "startedAt": 1798761600000,
-          "order": 6
-        }
-      ]
-    },
-    "anilist-108489": {
-      "anilistId": 108489,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 2020,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 14813,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru.",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2013,
-          "startedAt": 1365120000000,
-          "order": 1
-        },
-        {
-          "anilistId": 20698,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Zoku",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "SPRING",
-          "seasonYear": 2015,
-          "startedAt": 1428019200000,
-          "order": 2
-        },
-        {
-          "anilistId": 108489,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "SUMMER",
-          "seasonYear": 2020,
-          "startedAt": 1594339200000,
-          "order": 3
-        },
-        {
-          "anilistId": 128643,
-          "title": "Yahari Ore no Seishun Love Come wa Machigatteiru. Kan: Dakara, Shishunki wa Owarazu ni, Seishun wa Tsuzuiteiku.",
-          "format": "OVA",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "SPRING",
-          "seasonYear": 2023,
-          "startedAt": 1682553600000,
-          "order": 4
-        }
-      ]
-    },
-    "anilist-4720": {
-      "anilistId": 4720,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2009,
-      "anilistEpisodeCount": 13,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 4720,
-          "title": "WHITE ALBUM",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "WINTER",
-          "seasonYear": 2009,
-          "startedAt": 1231027200000,
-          "order": 1
-        },
-        {
-          "anilistId": 6165,
-          "title": "WHITE ALBUM 2nd Season",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 13,
-          "season": "FALL",
-          "seasonYear": 2009,
-          "startedAt": 1254528000000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-202": {
-      "anilistId": 202,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 202,
-          "title": "Wolf's Rain",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2003,
-          "startedAt": 1041897600000,
-          "order": 1
-        },
-        {
-          "anilistId": 1023,
-          "title": "Wolf's Rain OVA",
-          "format": "OVA",
-          "status": "FINISHED",
-          "episodes": 4,
-          "season": "WINTER",
-          "seasonYear": 2004,
-          "startedAt": 1074816000000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-1023": {
-      "anilistId": 1023,
-      "airingStatus": "FINISHED",
-      "season": "WINTER",
-      "seasonYear": 2004,
-      "anilistEpisodeCount": 4,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 202,
-          "title": "Wolf's Rain",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "WINTER",
-          "seasonYear": 2003,
-          "startedAt": 1041897600000,
-          "order": 1
-        },
-        {
-          "anilistId": 1023,
-          "title": "Wolf's Rain OVA",
-          "format": "OVA",
-          "status": "FINISHED",
-          "episodes": 4,
-          "season": "WINTER",
-          "seasonYear": 2004,
-          "startedAt": 1074816000000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-2202": {
-      "anilistId": 2202,
-      "airingStatus": "FINISHED",
-      "season": "SUMMER",
-      "seasonYear": 1982,
-      "anilistEpisodeCount": 1,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 2202,
-          "title": "Waga Seishun no Arcadia",
-          "format": "MOVIE",
-          "status": "FINISHED",
-          "episodes": 1,
-          "season": "SUMMER",
-          "seasonYear": 1982,
-          "startedAt": 396662400000,
-          "order": 1
-        },
-        {
-          "anilistId": 2203,
-          "title": "Waga Seishun no Arcadia: Mugen Kidou SSX",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 22,
-          "season": "FALL",
-          "seasonYear": 1982,
-          "startedAt": 403315200000,
-          "order": 2
-        }
-      ]
-    },
-    "anilist-122292": {
-      "anilistId": 122292,
-      "airingStatus": "FINISHED",
-      "season": "FALL",
-      "seasonYear": 2021,
-      "anilistEpisodeCount": 12,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 20800,
-          "title": "Yuuki Yuuna wa Yuusha de Aru",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2014,
-          "startedAt": 1413504000000,
-          "order": 1
-        },
-        {
-          "anilistId": 100791,
-          "title": "Yuuki Yuuna wa Yuusha de Aru: Washio Sumi no Shou",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 6,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1507334400000,
-          "order": 2
-        },
-        {
-          "anilistId": 97769,
-          "title": "Yuuki Yuuna wa Yuusha de Aru: Yuusha no Shou",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 6,
-          "season": "FALL",
-          "seasonYear": 2017,
-          "startedAt": 1511568000000,
-          "order": 3
-        },
-        {
-          "anilistId": 122292,
-          "title": "Yuuki Yuuna wa Yuusha de Aru: Dai-Mankai no Shou",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 12,
-          "season": "FALL",
-          "seasonYear": 2021,
-          "startedAt": 1633132800000,
-          "order": 4
-        }
-      ]
     },
     "animeav1-bastard-ankoku-no-hakaishin-part-2-ona": {
       "anilistId": "mal-51366",
@@ -244804,6 +244839,10 @@
     "anilist-69883": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx69883-zDt4DUXkQS5N.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/69883-BikwnPOqa0uL.jpg"
+    },
+    "anilist-21678": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21678-wD5U0J6wHyJX.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21678-HRhRWI3qctsh.jpg"
     },
     "anilist-122693": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx122693-hWjxoiHSpY1j.jpg",
@@ -247543,7 +247582,7 @@
     },
     "anilist-141203": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx141203-72Vyq3cpLZRP.jpg",
-      "anilistBanner": ""
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/141203-s65M89dPoiD8.jpg"
     },
     "anilist-185070": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx185070-VKzUA4B9kmaX.jpg",
@@ -253309,10 +253348,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195457-aPAOYhTGWhVw.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/195457-b3ItZ3qppFv8.jpg"
     },
-    "anilist-21303": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b21303-CTioSWEf0cqn.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21303-HFHbP9ZwYHgY.jpg"
-    },
     "anilist-21864": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21864-bFjoUkaADLzr.jpg",
       "anilistBanner": ""
@@ -253328,6 +253363,10 @@
     "anilist-19759": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b19759-rmrZRS3hv6Tr.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/19759-WAXcnT7UQopf.jpg"
+    },
+    "anilist-21303": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/b21303-CTioSWEf0cqn.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21303-HFHbP9ZwYHgY.jpg"
     },
     "anilist-85135": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx85135-11OOnyaqV71k.png",
@@ -254100,10 +254139,6 @@
     "anilist-21416": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21416-IwCJBh54K3iw.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21416-Nli2DtW04Y2X.jpg"
-    },
-    "anilist-21678": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21678-wD5U0J6wHyJX.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21678-HRhRWI3qctsh.jpg"
     },
     "anilist-1050": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1050-qQAPEPu1kNKP.jpg",
@@ -260341,12 +260376,12 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx154758-3GkN9dAHvcgX.jpg",
       "anilistBanner": ""
     },
-    "anilist-63125": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx63125-fYZmEVk3IjxE.jpg",
-      "anilistBanner": ""
-    },
     "anilist-14875": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/14875.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-63125": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx63125-fYZmEVk3IjxE.jpg",
       "anilistBanner": ""
     },
     "anilist-14073": {
@@ -267057,10 +267092,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -267309,6 +267340,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -267400,18 +267447,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -271545,6 +271580,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx51479-ufMREP6e1UkT.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/51479-rSGTfYTJfLfA.jpg"
     },
+    "anilist-97362": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx97362-NTuKkPbJD2BT.jpg",
+      "anilistBanner": ""
+    },
     "anilist-75757": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx75757-5H35Qy1zGRHI.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/45757-nS4MXq0NXxHT.jpg"
@@ -271767,10 +271806,6 @@
     },
     "anilist-118707": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx118707-ozbnFKkusV2u.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-97362": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx97362-NTuKkPbJD2BT.jpg",
       "anilistBanner": ""
     },
     "anilist-100451": {
@@ -275315,7 +275350,7 @@
     },
     "anilist-33044": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx33044-LMTD1o9jcPSD.png",
-      "anilistBanner": ""
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/33044-xRePqc4p1ykT.jpg"
     },
     "anilist-21686": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx21686-N3dWHyKnzoKk.jpg",
@@ -275381,6 +275416,78 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx107138-pwlT0xFz3syy.jpg",
       "anilistBanner": ""
     },
+    "anilist-183": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/183.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-30052": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30052-PY5fSW77alKP.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30052-BsVQb7crJ4Mm.jpg"
+    },
+    "anilist-30357": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b30357-qZe4tSHENTeE.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30357-fU5wGi1gmw9u.jpg"
+    },
+    "anilist-935": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx935-nzFM4wRfrbmt.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/935-1Vrepo3s2AiL.jpg"
+    },
+    "anilist-54038": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b54038-sgxMhZO1Wp0V.png",
+      "anilistBanner": ""
+    },
+    "anilist-31899": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx31899-sLdqCormfPLY.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-39134": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/9134.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-87423": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87423-gPNtu8QbGped.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/n87423-n5n0LZu9Gs5H.jpg"
+    },
+    "anilist-112930": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx112930-G15f7gmpXPs3.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/112930-o6ueLjrreBRo.jpg"
+    },
+    "anilist-112949": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx112949-DZyrLFzH4rbM.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/112949-FWtMRIlxQi5R.jpg"
+    },
+    "anilist-183639": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx183639-NurKsxMohfof.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-114109": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx114109-IAZ7tdbxIL5g.png",
+      "anilistBanner": ""
+    },
+    "anilist-141151": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx141151-MNYqGdrFEHEn.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-98544": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx98544-UzMzrwxRii6p.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/98544-NE7ZFTbsBu6L.jpg"
+    },
+    "anilist-100676": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx100676-5NrKy232eXzY.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/100676-TX6zPKtX3MXE.jpg"
+    },
+    "anilist-99559": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx99559-8uAOkOwpbe6I.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/99559-z75LlnWLCYE3.jpg"
+    },
+    "anilist-138700": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx138700-fQTEeNFjiCgp.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-139588": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx139588-ZXAvUYIjUAdA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/139588-OYgxwBPcOGmq.jpg"
+    },
     "anilist-107875": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx107875-MLHS9ZS2J6F9.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/107875-RujdKryhJRYm.jpg"
@@ -275404,10 +275511,6 @@
     "anilist-104764": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx104764-SRRaAQpN6h94.jpg",
       "anilistBanner": ""
-    },
-    "anilist-100676": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/nx100676-5NrKy232eXzY.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/100676-TX6zPKtX3MXE.jpg"
     },
     "anilist-97917": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx97917-bHtHhWkIsdR5.jpg",
@@ -275516,10 +275619,6 @@
     "anilist-86218": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx86218-sIl9tnqHZQyh.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/86218-haluRJRutcif.jpg"
-    },
-    "anilist-87423": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx87423-gPNtu8QbGped.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/n87423-n5n0LZu9Gs5H.jpg"
     },
     "anilist-184876": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx184876-akOriJHIpHfF.jpg",
@@ -277789,16 +277888,8 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30923-jNYRWiCeTitU.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30923-4bJxHf5OuaQg.jpg"
     },
-    "anilist-209499": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx209499-S0sWFrCpft85.jpg",
-      "anilistBanner": ""
-    },
     "anilist-157808": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx157808-AozfgfGmJdkG.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-221356": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221356-cThtMTNLO97h.jpg",
       "anilistBanner": ""
     },
     "anilist-3069": {
