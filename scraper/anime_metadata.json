@@ -5934,8 +5934,8 @@
       "score": 64,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/hyouken-no-majutsushi-ga-sekai-wo-suberu-ii",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-24T12:56:21.711762+00:00",
       "episodes": [
         {
@@ -6315,16 +6315,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-24T13:04:06.135Z",
-      "lastEpisodeAt": "2026-12-17T17:27:56.000Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-24T19:11:16.140Z",
+      "lastEpisodeAt": "2026-12-24T18:11:16.093Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-tetsuryou-meet-with-tetsudou-musume",
@@ -6347,8 +6349,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tetsuryou-meet-with-tetsudou-musume",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-24T12:56:21.712913+00:00",
       "episodes": [
         {
@@ -6728,16 +6730,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-24T13:04:06.135Z",
-      "lastEpisodeAt": "2026-12-17T17:27:55.999Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-24T19:11:16.140Z",
+      "lastEpisodeAt": "2026-12-24T18:11:16.093Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season",
@@ -115363,8 +115367,8 @@
       "score": 84,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/koori-no-jouheki-2nd-season",
-      "totalEpisodes": 12,
-      "episode": 12,
+      "totalEpisodes": 13,
+      "episode": 13,
       "lastScrapedAt": "2026-12-24T12:58:42.947552+00:00",
       "episodes": [
         {
@@ -115425,16 +115429,18 @@
         9,
         10,
         11,
-        12
+        12,
+        13
       ],
-      "sourceEpisodeCount": 12,
-      "sourcePlayableEpisodeCount": 12,
+      "sourceEpisodeCount": 13,
+      "sourcePlayableEpisodeCount": 13,
       "sourceDeclaredEpisodeCount": 12,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-24T13:04:06.135Z",
+      "sourceInventoryCheckedAt": "2026-12-24T19:11:16.140Z",
       "sourceInventoryPartial": false,
-      "latestAiredEp": 12,
-      "lastEpisodeAt": "2026-12-17T15:52:58.181Z"
+      "latestAiredEp": 13,
+      "lastEpisodeAt": "2026-12-24T16:11:16.094Z",
+      "sourceInventoryRetainedEpisodeCount": 12
     },
     {
       "id": "animeav1-kaijuu-8-gou-narumi-no-heijitsu",
@@ -222987,8 +222993,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/tsuihou-sareta-tensei-juukishi-wa-game-chishiki-de-musou-suru",
-      "totalEpisodes": 25,
-      "episode": 25,
+      "totalEpisodes": 26,
+      "episode": 26,
       "lastScrapedAt": "2026-12-24T13:01:08.429359+00:00",
       "episodes": [],
       "seasons": [],
@@ -223022,16 +223028,18 @@
         22,
         23,
         24,
-        25
+        25,
+        26
       ],
-      "sourceEpisodeCount": 25,
-      "sourcePlayableEpisodeCount": 25,
+      "sourceEpisodeCount": 26,
+      "sourcePlayableEpisodeCount": 26,
       "sourceInventoryChecked": true,
-      "sourceInventoryCheckedAt": "2026-12-24T13:04:06.135Z",
+      "sourceInventoryCheckedAt": "2026-12-24T19:11:16.140Z",
       "sourceDeclaredEpisodeCount": 25,
       "sourceInventoryPartial": false,
-      "latestAiredEp": 25,
-      "lastEpisodeAt": "2026-12-17T16:16:58.181Z"
+      "latestAiredEp": 26,
+      "lastEpisodeAt": "2026-12-24T16:11:16.094Z",
+      "sourceInventoryRetainedEpisodeCount": 25
     },
     {
       "id": "animeav1-tsue-to-tsurugi-no-wistoria-season-2",
