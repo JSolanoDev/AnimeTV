@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-23T13:32:59.698Z",
-  "count": 6697,
+  "generatedAt": "2026-12-24T13:39:09.675Z",
+  "count": 6699,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -2724,7 +2724,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -9013,10 +9013,10 @@
           "title": "Guimi Zhi Zhu: Wu Mian Ren Pian",
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
-          "episodes": null,
+          "episodes": 14,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1800057600000,
           "order": 2
         }
       ]
@@ -13401,7 +13401,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -19725,12 +19725,23 @@
           "anilistId": 172192,
           "title": "Kikansha no Mahou wa Tokubetsu desu 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791417600000,
           "order": 2
+        },
+        {
+          "anilistId": 221500,
+          "title": "Kikansha no Mahou wa Tokubetsu desu 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ]
     },
@@ -26460,6 +26471,17 @@
           "seasonYear": 2026,
           "startedAt": 1790812800000,
           "order": 2
+        },
+        {
+          "anilistId": 221501,
+          "title": "Tensei Shitara Ken Deshita 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ]
     },
@@ -27928,7 +27950,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -39710,18 +39732,29 @@
           "anilistId": 172192,
           "title": "Kikansha no Mahou wa Tokubetsu desu 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791417600000,
           "order": 2
+        },
+        {
+          "anilistId": 221500,
+          "title": "Kikansha no Mahou wa Tokubetsu desu 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ]
     },
     "anilist-172192": {
       "anilistId": 172192,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -39743,12 +39776,23 @@
           "anilistId": 172192,
           "title": "Kikansha no Mahou wa Tokubetsu desu 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791417600000,
           "order": 2
+        },
+        {
+          "anilistId": 221500,
+          "title": "Kikansha no Mahou wa Tokubetsu desu 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -41536,6 +41580,17 @@
           "seasonYear": 2026,
           "startedAt": 1790812800000,
           "order": 2
+        },
+        {
+          "anilistId": 221501,
+          "title": "Tensei Shitara Ken Deshita 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ]
     },
@@ -41569,6 +41624,17 @@
           "seasonYear": 2026,
           "startedAt": 1790812800000,
           "order": 2
+        },
+        {
+          "anilistId": 221501,
+          "title": "Tensei Shitara Ken Deshita 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -44029,7 +44095,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -44043,7 +44109,7 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1798360200000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
@@ -44096,7 +44162,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -49956,7 +50022,7 @@
     },
     "anilist-176314": {
       "anilistId": 176314,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -68315,7 +68381,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -69567,7 +69633,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -70131,7 +70197,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -102086,6 +102152,39 @@
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
     },
+    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
+      "anilistId": 97,
+      "airingStatus": "FINISHED",
+      "season": "SPRING",
+      "seasonYear": 2003,
+      "anilistEpisodeCount": 26,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 97,
+          "title": "Last Exile",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 26,
+          "season": "SPRING",
+          "seasonYear": 2003,
+          "startedAt": 1049673600000,
+          "order": 1
+        },
+        {
+          "anilistId": 10336,
+          "title": "Last Exile: Ginyoku no Fam",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 21,
+          "season": "FALL",
+          "seasonYear": 2011,
+          "startedAt": 1318636800000,
+          "order": 2
+        }
+      ]
+    },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
       "airingStatus": "FINISHED",
@@ -110235,7 +110334,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -111042,7 +111141,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -145310,7 +145409,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 3
         }
       ]
@@ -145354,7 +145453,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 3
         }
       ]
@@ -167055,8 +167154,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-16T13:46:57.638Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-23T13:38:21.415Z"
     },
     "anilist-120120": {
       "anilistId": 120120,
@@ -170727,7 +170826,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 3
         }
       ]
@@ -170771,7 +170870,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 3
         }
       ]
@@ -172221,7 +172320,7 @@
     },
     "animeav1-shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen": {
       "anilistId": 199068,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -172287,7 +172386,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -172328,6 +172427,17 @@
           "seasonYear": 2026,
           "startedAt": 1790812800000,
           "order": 2
+        },
+        {
+          "anilistId": 221501,
+          "title": "Tensei Shitara Ken Deshita 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -174909,7 +175019,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -174975,7 +175085,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -175041,7 +175151,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -183430,10 +183540,10 @@
           "title": "Guimi Zhi Zhu: Wu Mian Ren Pian",
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
-          "episodes": null,
+          "episodes": 14,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1800057600000,
           "order": 2
         }
       ]
@@ -183443,9 +183553,9 @@
       "airingStatus": "NOT_YET_RELEASED",
       "season": "WINTER",
       "seasonYear": 2027,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
+      "anilistEpisodeCount": 14,
+      "nextAiringAt": 1800064800000,
+      "nextAiringEpisodeNumber": 1,
       "franchiseSeasons": [
         {
           "anilistId": 137667,
@@ -183463,10 +183573,10 @@
           "title": "Guimi Zhi Zhu: Wu Mian Ren Pian",
           "format": "ONA",
           "status": "NOT_YET_RELEASED",
-          "episodes": null,
+          "episodes": 14,
           "season": "WINTER",
           "seasonYear": 2027,
-          "startedAt": 1798761600000,
+          "startedAt": 1800057600000,
           "order": 2
         }
       ]
@@ -187930,7 +188040,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -188007,7 +188117,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -188084,7 +188194,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -188161,7 +188271,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -188238,7 +188348,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -188249,7 +188359,7 @@
     },
     "anilist-199068": {
       "anilistId": 199068,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -188315,7 +188425,7 @@
           "anilistId": 199068,
           "title": "Shin Tennis no Ouji-sama: U-17 WORLD CUP Kesshou Member Ketteisen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -237869,7 +237979,7 @@
           "episodes": null,
           "season": "",
           "seasonYear": null,
-          "startedAt": 0,
+          "startedAt": 1798761600000,
           "order": 3
         }
       ]
@@ -241991,7 +242101,7 @@
     },
     "animeav1-sasaki-to-pii-chan-season-2": {
       "anilistId": 176314,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -242026,7 +242136,7 @@
     },
     "animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season": {
       "anilistId": 172192,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -242048,12 +242158,23 @@
           "anilistId": 172192,
           "title": "Kikansha no Mahou wa Tokubetsu desu 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791417600000,
           "order": 2
+        },
+        {
+          "anilistId": 221500,
+          "title": "Kikansha no Mahou wa Tokubetsu desu 3rd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
         }
       ],
       "sourceEpisodeCount": 11,
@@ -242073,7 +242194,7 @@
     },
     "animeav1-sekai-saikyou-no-majo-hajimemashita": {
       "anilistId": 211778,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -242115,8 +242236,8 @@
           "order": 2
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-16T13:46:57.638Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-23T13:38:21.415Z"
     },
     "animeav1-tetsuryou-meet-with-tetsudou-musume": {
       "anilistId": 199594,
@@ -242306,7 +242427,7 @@
       "airingStatus": "RELEASING",
       "season": "FALL",
       "seasonYear": 2026,
-      "anilistEpisodeCount": null,
+      "anilistEpisodeCount": 12,
       "nextAiringAt": 1798360200000,
       "nextAiringEpisodeNumber": 12,
       "franchiseSeasons": [
@@ -242359,7 +242480,7 @@
           "title": "Diamond no Ace act II: Second Season Part 2",
           "format": "TV",
           "status": "RELEASING",
-          "episodes": null,
+          "episodes": 12,
           "season": "FALL",
           "seasonYear": 2026,
           "startedAt": 1791676800000,
@@ -244032,6 +244153,116 @@
         }
       ]
     },
+    "anilist-221468": {
+      "anilistId": 221468,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "SPRING",
+      "seasonYear": 2028,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 101280,
+          "title": "Tensei Shitara Slime Datta Ken",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "FALL",
+          "seasonYear": 2018,
+          "startedAt": 1538438400000,
+          "order": 1
+        },
+        {
+          "anilistId": 108511,
+          "title": "Tensei Shitara Slime Datta Ken 2nd Season",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "WINTER",
+          "seasonYear": 2021,
+          "startedAt": 1610409600000,
+          "order": 2
+        },
+        {
+          "anilistId": 116742,
+          "title": "Tensei Shitara Slime Datta Ken 2nd Season Part 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "SUMMER",
+          "seasonYear": 2021,
+          "startedAt": 1625529600000,
+          "order": 3
+        },
+        {
+          "anilistId": 161802,
+          "title": "Tensei Shitara Slime Datta Ken: Coleus no Yume",
+          "format": "OVA",
+          "status": "FINISHED",
+          "episodes": 3,
+          "season": "FALL",
+          "seasonYear": 2023,
+          "startedAt": 1698796800000,
+          "order": 4
+        },
+        {
+          "anilistId": 156822,
+          "title": "Tensei Shitara Slime Datta Ken 3rd Season",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "SPRING",
+          "seasonYear": 2024,
+          "startedAt": 1712275200000,
+          "order": 5
+        },
+        {
+          "anilistId": 182206,
+          "title": "Tensei Shitara Slime Datta Ken: Soukai no Namida-hen",
+          "format": "MOVIE",
+          "status": "FINISHED",
+          "episodes": 1,
+          "season": "WINTER",
+          "seasonYear": 2026,
+          "startedAt": 1772150400000,
+          "order": 6
+        },
+        {
+          "anilistId": 182205,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 1 & 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 24,
+          "season": "SPRING",
+          "seasonYear": 2026,
+          "startedAt": 1775174400000,
+          "order": 7
+        },
+        {
+          "anilistId": 217331,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 3 & Part 4",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SUMMER",
+          "seasonYear": 2027,
+          "startedAt": 1814400000000,
+          "order": 8
+        },
+        {
+          "anilistId": 221468,
+          "title": "Tensei Shitara Slime Datta Ken 4th Season Part 5",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2028,
+          "startedAt": 1838160000000,
+          "order": 9
+        }
+      ]
+    },
     "animeav1-battle-spirits-re-zekkai-no-kuu": {
       "anilistId": null,
       "airingStatus": "RELEASING",
@@ -244043,18 +244274,6 @@
       "franchiseSeasons": [],
       "sourceEpisodeCount": 11,
       "lastEpisodeAt": "2026-12-22T14:46:55.557Z"
-    },
-    "animeav1-juuou-mujin-dandivine": {
-      "anilistId": null,
-      "airingStatus": "RELEASING",
-      "season": "",
-      "seasonYear": null,
-      "anilistEpisodeCount": null,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-16T17:13:03.220Z"
     },
     "animeav1-kimi-no-koto-ga-daidaidaidaidaisuki-na-100-nin-no-kanojo-3rd-season": {
       "anilistId": "mal-62811",
@@ -244101,6 +244320,18 @@
       ],
       "sourceEpisodeCount": 12,
       "lastEpisodeAt": "2026-09-13T14:10:55.131Z"
+    },
+    "animeav1-juuou-mujin-dandivine": {
+      "anilistId": null,
+      "airingStatus": "RELEASING",
+      "season": "",
+      "seasonYear": null,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [],
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-16T17:13:03.220Z"
     },
     "animeav1-bastard-ankoku-no-hakaishin-part-2-ona": {
       "anilistId": "mal-51366",
@@ -248174,6 +248405,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx219631-3C1bLLsUdboh.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/219631-zPX7mUKlU9Wh.jpg"
     },
+    "anilist-221491": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221491-BP9ZAsJJPCCJ.png",
+      "anilistBanner": ""
+    },
     "anilist-179965": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx179965-EwqzG3xSyxwc.jpg",
       "anilistBanner": ""
@@ -248828,7 +249063,7 @@
     },
     "anilist-118721": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx118721-2Nokkx3dM6gI.jpg",
-      "anilistBanner": ""
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/118721-ygoIxzllIjG4.jpg"
     },
     "anilist-169315": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx169315-NtbOlSyDtSCZ.png",
@@ -254580,6 +254815,14 @@
     },
     "anilist-165285": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx165285-SCoaQqIQ7WLf.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-221501": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221501-RMXCO4PX6BSX.jpg",
+      "anilistBanner": ""
+    },
+    "anilist-221500": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221500-P4FOSCsBPmgi.jpg",
       "anilistBanner": ""
     },
     "anilist-21510": {
@@ -267250,6 +267493,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -267498,22 +267745,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
-    },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -267605,6 +267836,18 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
+    },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -277708,10 +277951,6 @@
     },
     "anilist-20543": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/20543.jpg",
-      "anilistBanner": ""
-    },
-    "anilist-221468": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221468-qluT8riRpiJL.png",
       "anilistBanner": ""
     },
     "anilist-156289": {
