@@ -4360,8 +4360,8 @@
       "score": 55,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/kyoufu-collector",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-26T12:05:14.424969+00:00",
       "episodes": [
         {
@@ -4741,16 +4741,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-26T12:13:05.206Z",
-      "lastEpisodeAt": "2026-12-19T18:41:42.492Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-26T20:20:24.042Z",
+      "lastEpisodeAt": "2026-12-26T17:20:24.010Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-shuiro-no-kamen",
@@ -193151,8 +193153,8 @@
       "score": 78,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/seitokai-ni-mo-ana-wa-aru",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-26T12:09:27.738382+00:00",
       "episodes": [
         {
@@ -193212,16 +193214,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-26T12:13:05.206Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-19T19:29:31.280Z"
+      "sourceInventoryCheckedAt": "2026-12-26T20:20:24.042Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-26T18:20:24.009Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen",
