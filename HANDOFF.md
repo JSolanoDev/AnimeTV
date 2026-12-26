@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1079 no darkening with the controls, no pictures on arrow keys (December 25, staging)
+
+Owner request. `.art-bottom` covers the whole video, so its gradient dimmed the entire picture whenever the controls showed (white 255 dropped to 85-183); it and the title bar's gradient are gone, and icons, text and the bar carry a dark outline instead. Arrow keys, TV remote and the 10 s buttons still seek and move the bar, but show no preview card, close one the mouse left open, and read no pictures. Mouse and touch previews unchanged. NOT in production.
+
 ## v1078 background artwork repair (December 23, IN PRODUCTION)
 
 Released on the owner's authorization ("Si publica"): main `e4247120`, deploy run 51295685806, CI 51295685810. Rollback point: main `8af89079` (v1077). Files identical to staging; all four backgrounds checked live.

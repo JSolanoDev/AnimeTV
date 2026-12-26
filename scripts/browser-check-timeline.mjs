@@ -1,6 +1,6 @@
 // Timeline preview checks in real Chrome with neutral colour-block media:
 // red 0-20 s, green 20-40, blue 40-60, yellow 60-80. Proves that previews show
-// the pointed moment, for MP4 and HLS, by mouse, touch and remote keys, that the
+// the pointed moment, for MP4 and HLS, by mouse and touch but not by arrow keys, that the
 // playing video is never sought, and that previews yield to playback.
 //   PLAYWRIGHT_MODULE=... CHECK_ORIGIN=http://localhost:4173 \
 //   CHECK_FIXTURES=.cache/v1072-fixtures node scripts/browser-check-timeline.mjs out-dir
@@ -198,13 +198,25 @@ async function touch() {
 async function remote() {
   const page = await open("av1.m3u8", { context: { viewport: { width: 1920, height: 1080 }, userAgent: "Mozilla/5.0 (Linux; Android 12; SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36" } });
   await page.mouse.move(5, 5);
+  await page.evaluate(() => {
+    window.__cardShown = 0;
+    const look = () => { const c = document.querySelector(".ztv-timeline-preview"); if (c && !c.hidden) window.__cardShown += 1; requestAnimationFrame(look); };
+    look();
+  });
   for (let i = 0; i < 3; i += 1) { await page.keyboard.press("ArrowRight"); await sleep(120); }
-  // A nearby picture may show first; the exact one must replace it while the card is up.
-  let got = await colourShown(page);
-  for (let i = 0; i < 6 && got !== "green"; i += 1) { await sleep(100); got = await colourShown(page); }
-  check("TV remote: holding right shows the target frame", got === "green", got);
+  await sleep(1500);
+  const quiet = await page.evaluate(() => ({ shown: window.__cardShown, made: window.__ZENKAI_PREVIEW_DEBUG__().made }));
+  check("TV remote / arrow keys: no picture card, and none is read", quiet.shown === 0 && quiet.made === 0, JSON.stringify(quiet));
   const at = await page.evaluate(() => document.querySelector("video").currentTime);
   check("TV remote: the seek itself still lands", at > 29 && at < 40, at.toFixed(1));
+  await pointAt(page, 70);
+  const hover = await colourShown(page);
+  check("the mouse still shows pictures after the arrow keys", hover !== "no image", hover);
+  await page.keyboard.press("ArrowRight"); await sleep(150);
+  check("an arrow key puts away a card the mouse left open", await page.evaluate(() => document.querySelector(".ztv-timeline-preview").hidden));
+  // The controls are up: nothing they bring may shade the picture.
+  const shade = await page.evaluate(() => [".art-bottom", ".ztv-player-topbar"].map((q) => { const c = getComputedStyle(document.querySelector(q)); return `${c.backgroundImage} ${c.backgroundColor}`; }));
+  check("the controls do not darken the picture", shade.every((x) => x === "none rgba(0, 0, 0, 0)"), shade.join(" | "));
   await page.context().close();
 }
 
