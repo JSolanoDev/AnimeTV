@@ -697,12 +697,42 @@ const ImageResolver = (function () {
   // assemble the resolved-match record. Shared by the fuzzy-match path and the
   // curated-override path. `searchResult` supplies fallback poster/backdrop paths
   // from a search hit for when the /tv detail fetch fails.
+  // The open page waits on two answers in a row: the show, then its season. The
+  // season number is nearly always known, so ask for both at once.
+  function requestLikelySeason(anime, tmdbId) {
+    const open = typeof state !== "undefined" ? state.activeShow : null;
+    if (!open || open.id !== anime.id) return null;
+    const parsed = typeof SeasonNormalization !== "undefined"
+      ? SeasonNormalization.parseTitle(anime.romajiTitle || anime.title || "").seasonNumber : 0;
+    const number = Number(anime.canonicalSeasonNumber || anime.seasonNumber || parsed || 1) || 1;
+    const url = `/api/tmdb/season?id=${encodeURIComponent(tmdbId)}&season=${encodeURIComponent(number)}`;
+    return { number, payload: fetchMetadataJson(url, 12000).catch(() => null) };
+  }
+
+  // hydrateTmdbImages and ensureSeasonStills need the same season. The second one
+  // takes over the first one's answer, once, unless a picture in it is still missing.
+  const _seasonHandover = new Map();
+  function handOverSeason(tmdbId, seasonNumber, payload) {
+    const today = Date.now();
+    const aired = (payload?.season?.episodes || []).filter((episode) => !(Date.parse(episode.air_date || "") > today));
+    if (!aired.length || !aired.every((episode) => episode.still_path)) return;
+    if (_seasonHandover.size > 20) _seasonHandover.clear();
+    _seasonHandover.set(`${tmdbId}:${seasonNumber}`, { payload, at: today, count: payload.season.episodes.length });
+  }
+  function takeSeason(tmdbId, seasonNumber, knownCount) {
+    const key = `${tmdbId}:${seasonNumber}`;
+    const held = _seasonHandover.get(key);
+    _seasonHandover.delete(key);
+    return held && Date.now() - held.at < 30000 && held.count >= knownCount ? held.payload : null;
+  }
+
   async function buildResolvedFromTmdbId(anime, tmdbId, confidence, searchResult = {}) {
     if (/movie|film/i.test(String(anime.format || anime.type || searchResult.media_type || ""))) {
       return { tmdbId, confidence, showPoster: tmdbPosterUrl(searchResult.poster_path), showBackdrop: tmdbBackdropUrl(searchResult.backdrop_path), episodeStills: {}, episodesByNum: {}, seasons: [] };
     }
     const idLabel = anime.anilistId || anime.id;
     let show = null;
+    const likelySeason = requestLikelySeason(anime, tmdbId);
     try {
       const payload = await fetchMetadataJson(`/api/tmdb/tv?id=${encodeURIComponent(tmdbId)}`, 12000);
       show = payload?.show || null;
@@ -726,10 +756,12 @@ const ImageResolver = (function () {
         seasonPoster = identityScope?.posterUrl || tmdbPosterUrl(season.poster_path);
         debug(`season mapping for ${idLabel}: TMDB S${season.season_number} (${reason})`);
         try {
-          const payload = await fetchMetadataJson(
+          const early = likelySeason?.number === Number(season.season_number) ? await likelySeason.payload : null;
+          const payload = early?.season ? early : await fetchMetadataJson(
             `/api/tmdb/season?id=${encodeURIComponent(tmdbId)}&season=${encodeURIComponent(season.season_number)}`,
             12000
           );
+          handOverSeason(tmdbId, season.season_number, payload);
           if (payload?.season) fetchedSeasonPayloads.set(Number(season.season_number), payload);
           const episodeScope = episodeMetadataScope(anime);
           const tmdbEpisodes = episodeScope
@@ -1413,9 +1445,11 @@ const ImageResolver = (function () {
       const requestAnimeId = String(anime.id || "");
       const requestAniListId = String(anime.anilistId || "");
       const requestTmdbId = String(anime.tmdbId || "");
+      let discarded = false;
       try {
         const url = `/api/tmdb/season?id=${encodeURIComponent(anime.tmdbId)}&season=${encodeURIComponent(tmdbSeasonNumber)}`;
-        const payload = await fetchMetadataJson(url, 12000, { refresh: true });
+        const payload = takeSeason(anime.tmdbId, tmdbSeasonNumber, knownCount)
+          || await fetchMetadataJson(url, 12000, { refresh: true });
         const eps = payload?.season?.episodes || [];
         if (!eps.length) return anime;
 
@@ -1484,11 +1518,18 @@ const ImageResolver = (function () {
         // in flight. Recompute the mapping before applying it so an old response
         // cannot paint another title or another season into the selected route.
         const currentTmdbSeasonNumber = mapAppSeasonToTmdb(anime, sNum, appSeasonMeta);
-        const sameIdentity = (!requestAnimeId || String(anime.id || "") === requestAnimeId)
-          && (!requestAniListId || String(anime.anilistId || "") === requestAniListId)
+        // The full catalog replaces the bootstrap row's id while this is in flight;
+        // with an AniList id to compare, that is still the same season.
+        const sameIdentity = (requestAniListId
+          ? String(anime.anilistId || "") === requestAniListId
+          : !requestAnimeId || String(anime.id || "") === requestAnimeId)
           && (!requestTmdbId || String(anime.tmdbId || "") === requestTmdbId);
         if (!sameIdentity || Number(currentTmdbSeasonNumber) !== Number(tmdbSeasonNumber)
-          || episodeMetadataScope(anime, appSeasonMeta)?.key !== episodeScope?.key) return anime;
+          || episodeMetadataScope(anime, appSeasonMeta)?.key !== episodeScope?.key) {
+          // Not this title's answer, so this title has not been tried yet.
+          discarded = true;
+          return anime;
+        }
 
         const data = {
           stills,
@@ -1517,7 +1558,7 @@ const ImageResolver = (function () {
         debug(`season-aware fetch failed: ${err && err.message}`);
         return anime;
       } finally {
-        triedSeasons.add(sNum);
+        if (!discarded) triedSeasons.add(sNum);
         _seasonStillsFetching.delete(key);
       }
     })();
