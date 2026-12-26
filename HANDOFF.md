@@ -2,11 +2,17 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## Background artwork repair (December 22, staging)
+## v1079 no darkening with the controls, no pictures on arrow keys (December 25, staging)
 
-Causes: Oji-san wa Kawaii Mono's saved TMDB background was only 1351x760 and got enlarged; Black Clover's was deleted at TMDB (403), so the 1900x400 AniList banner was stretched. `scripts/repair-backgrounds.mjs` replaces a background only when it is deleted or under 1440 px wide, with the one TMDB lists today for the same id and name, measured at 1920x1080 or more. The hourly artwork job runs it on a rotating slice of titles released in the last 14 days, and it writes nothing when all is well. Changed: Oji-san (3840x2160), Black Clover seasons 1 and 2 (1920x1080). Hotel Inhumans and Shinja Zero are untouched. v1078 also stops the detail page dropping good art while the image proxy is cold: the direct TMDB file was probed with CORS after a non-CORS preview had cached it, Chrome blocked it, and the art was marked broken. About 430 older titles still have ~1280x720 originals; left alone on purpose. The data files are single-line JSON: on a merge conflict take main's and rerun the script with `--ids`.
+Owner request. `.art-bottom` covers the whole video, so its gradient dimmed the entire picture whenever the controls showed (white 255 dropped to 85-183); it and the title bar's gradient are gone, and icons, text and the bar carry a dark outline instead. Arrow keys, TV remote and the 10 s buttons still seek and move the bar, but show no preview card, close one the mouse left open, and read no pictures. Mouse and touch previews unchanged. NOT in production.
 
-## v1077 timeline pictures despite a low speed estimate (December 22, IN PRODUCTION)
+## v1078 background artwork repair (December 23, IN PRODUCTION)
+
+Released on the owner's authorization ("Si publica"): main `e4247120`, deploy run 51295685806, CI 51295685810. Rollback point: main `8af89079` (v1077). Files identical to staging; all four backgrounds checked live.
+
+Causes: Oji-san wa Kawaii Mono's saved TMDB background was only 1351x760 and got enlarged; Black Clover's was deleted at TMDB (403), so the 1900x400 AniList banner was stretched. `scripts/repair-backgrounds.mjs` replaces a background only when it is deleted or under 1440 px wide, with the one TMDB lists today for the same id and name, measured at 1920x1080 or more. The scheduled artwork job (hourly cron; GitHub really runs it every 4-5 h; no run with this step yet at release) runs it on a rotating slice of titles released in the last 14 days, and it writes nothing when all is well. Changed: Oji-san (3840x2160), Black Clover seasons 1 and 2 (1920x1080). Hotel Inhumans and Shinja Zero are untouched. v1078 also stops the detail page dropping good art while the image proxy is cold: the direct TMDB file was probed with CORS after a non-CORS preview had cached it, Chrome blocked it, and the art was marked broken. About 430 older titles still have ~1280x720 originals; left alone on purpose. The data files are single-line JSON: on a merge conflict take main's and rerun the script with `--ids`.
+
+## v1077 timeline pictures despite a low speed estimate (December 22, in production until v1078)
 
 Released on the owner's authorization ("Publica v1077"): main `8af89079`, deploy run 51246486011. Rollback point: main `d806741f` (v1076). Files identical to staging; live timeline 58/58.
 

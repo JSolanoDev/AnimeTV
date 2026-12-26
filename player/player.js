@@ -3725,10 +3725,10 @@
     const position = currentPlaybackTime();
     const nextTime = Math.max(0, Math.min(duration, position + delta));
     if (nextTime === position) return;
-    // Keyboard and TV-remote seeks get the same preview card as the mouse,
-    // anchored at the target on the progress bar.
+    // Pictures are for the pointer only: arrow keys and the 10 s buttons move the
+    // bar and the clock, and put away a card the mouse left open.
     showPlayerControls();
-    showTimelinePreview(nextTime, { transient: true });
+    if (!timelineDragging) hideTimelinePreview();
     if (isCasting()) {
       castSeek(nextTime);
       showSeekToast(delta);
@@ -4258,10 +4258,10 @@
     return Number.isFinite(duration) && duration > 0 ? duration : 0;
   }
 
-  function showTimelinePreview(time, options = {}) {
+  function showTimelinePreview(time) {
     const duration = timelineDuration();
     if (!duration) return;
-    timelinePending = { time: Math.max(0, Math.min(duration, Number(time) || 0)), duration, transient: Boolean(options.transient) };
+    timelinePending = { time: Math.max(0, Math.min(duration, Number(time) || 0)), duration };
     loadTimelineMetadata();
     wantTimelineFrames(2);
     if (!timelineFrame) {
@@ -4271,7 +4271,6 @@
       });
     }
     window.clearTimeout(timelineHideTimer);
-    if (options.transient) timelineHideTimer = window.setTimeout(hideTimelinePreview, 1400);
   }
 
   function hideTimelinePreview() {
@@ -4340,8 +4339,7 @@
   }
 
   // Mouse hover, touch scrubbing and pen all arrive as pointer events on the
-  // progress bar. Keyboard and TV-remote seeks call showTimelinePreview from
-  // seekBy with the target time.
+  // progress bar. Keyboard and TV-remote seeks show no card (see seekBy).
   function wireTimelinePreview() {
     const progress = timelineProgressElement();
     if (!progress || progress.dataset.timelinePreview === "1") return;
@@ -4401,7 +4399,6 @@
       wantTimelineFrames(event.clientY > box.bottom - Math.min(160, box.height * 0.3) ? 2 : 1);
     }, { passive: true });
     root.addEventListener("touchstart", () => wantTimelineFrames(1), { passive: true });
-    window.addEventListener("keydown", () => wantTimelineFrames(1), { passive: true });
     window.addEventListener("pointermove", (event) => {
       if (timelineDragging && event.pointerType !== "touch") scrubTo(timeAt(event));
     }, { passive: true });

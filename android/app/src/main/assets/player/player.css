@@ -57,12 +57,9 @@ button {
   pointer-events: none;
 }
 
-/* Overlaid on the picture, not stacked above it. It used to be a solid black
-   row in the page grid, which meant the video was shrunk by the height of the
-   bar and the bar itself read as a foreign strip bolted to the top. Absolute +
-   a gradient that fades to nothing downward matches what the player already does
-   at the bottom (.art-bottom uses the same ramp, mirrored), and the video keeps
-   the full page either way.
+/* Overlaid on the picture, not stacked above it, so the video keeps the full
+   page. No shading behind it: the picture must not darken when the controls
+   appear. The text and icons carry their own shadow instead (see .art-bottom).
    pointer-events are off for the bar so its transparent lower half never eats a
    click meant for the picture; the things you can actually press turn them back
    on individually. */
@@ -87,12 +84,6 @@ button {
     calc(66px + env(safe-area-inset-right))
     34px
     calc(66px + env(safe-area-inset-left));
-  background: linear-gradient(
-    180deg,
-    rgba(2, 3, 10, 0.86) 0%,
-    rgba(2, 3, 10, 0.45) 52%,
-    rgba(2, 3, 10, 0) 100%
-  );
   pointer-events: none;
   opacity: 1;
   transition: opacity 180ms ease;
@@ -104,7 +95,7 @@ button {
   pointer-events: auto;
 }
 
-/* Collapsed: the gradient and the big title go, the corner buttons stay put. */
+/* Collapsed: the big title goes, the corner buttons stay put. */
 body.ztv-chrome-hidden .ztv-player-topbar {
   opacity: 0;
   pointer-events: none;
@@ -499,15 +490,27 @@ google-cast-launcher:focus-visible {
   cursor: default;
 }
 
-/* Let the controls sit over the picture without covering it with an opaque bar. */
+/* The controls sit straight on the picture. .art-bottom covers the WHOLE video,
+   so any background here (Artplayer's own included) darkens the picture every
+   time the controls appear. Shadows on the icons, text and bar keep them
+   readable over a bright scene. */
 .art-bottom {
   padding-bottom: env(safe-area-inset-bottom);
-  background: linear-gradient(
-    to top,
-    rgba(2, 3, 10, 0.82) 0%,
-    rgba(2, 3, 10, 0.42) 48%,
-    rgba(2, 3, 10, 0) 100%
-  ) !important;
+  background: none !important;
+}
+
+.art-bottom .art-control svg,
+.art-bottom .art-control img {
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+}
+
+.art-bottom .art-control,
+.ztv-player-topbar {
+  text-shadow: 0 0 1px #000, 0 0 2px #000, 0 0 3px #000, 0 1px 5px rgba(0, 0, 0, 0.9);
+}
+
+.art-bottom .art-control-progress-inner {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 4px rgba(0, 0, 0, 0.7);
 }
 
 /* Artplayer supplies the interaction; these rules give its volume panel the
@@ -1265,7 +1268,7 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
 /* ── Timeline preview ────────────────────────────────────────────────────── */
 .ztv-timeline-preview {
   position: absolute;
-  /* Above .art-bottom, whose gradient would otherwise darken the picture. */
+  /* Above .art-bottom, so no control is drawn over the picture. */
   z-index: 61;
   display: grid;
   justify-items: center;
