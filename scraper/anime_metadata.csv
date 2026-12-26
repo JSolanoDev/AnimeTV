@@ -1,9 +1,9 @@
 id,title,type,status,year,season,genre,rating,totalEpisodes,source,siteUrl
 animeav1-one-piece,One Piece,TV,,1999,,action,87,1180,AnimeAV1,https://animeav1.com/media/one-piece
 animeav1-sousou-no-frieren-2nd-season,Sousou no Frieren 2nd Season,TV,,2026,,anime,89,10,AnimeAV1,https://animeav1.com/media/sousou-no-frieren-2nd-season
-animeav1-grotesqqque,Grotesqqque,Movie,,,,anime,,,AnimeAV1,https://animeav1.com/media/grotesqqque
+animeav1-grotesqqque,Grotesqqque,Movie,,2026,,anime,73,3,AnimeAV1,https://animeav1.com/media/grotesqqque
 animeav1-fool-night,Fool Night,ONA,,2026,,anime,83,12,AnimeAV1,https://animeav1.com/media/fool-night
-animeav1-demons-crest,Demons' Crest,ONA,,2026,,anime,62,8,AnimeAV1,https://animeav1.com/media/demons-crest
+animeav1-demons-crest,Demons' Crest,ONA,,2026,,anime,62,9,AnimeAV1,https://animeav1.com/media/demons-crest
 animeav1-watashi-no-shiawase-na-kekkon-special,Watashi no Shiawase na Kekkon Special,SPECIAL,,2026,,anime,76,3,AnimeAV1,https://animeav1.com/media/watashi-no-shiawase-na-kekkon-special
 animeav1-cyberpunk-edgerunners-2,Cyberpunk: Edgerunners 2,ONA,,2026,,anime,77,10,AnimeAV1,https://animeav1.com/media/cyberpunk-edgerunners-2
 animeav1-dark-machine-the-animation,Dark Machine: The Animation,TV,,2026,,anime,55,11,AnimeAV1,https://animeav1.com/media/dark-machine-the-animation
@@ -14,8 +14,8 @@ animeav1-diamond-no-ace-act-ii-second-season-part-2,Diamond no Ace: Act II Secon
 animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2,Yozakura-san Chi no Daisakusen 2nd Season Part 2,TV,,2026,,anime,75,11,AnimeAV1,https://animeav1.com/media/yozakura-san-chi-no-daisakusen-2nd-season-part-2
 animeav1-kyoufu-collector,Kyoufu Collector,TV,,2026,,anime,55,11,AnimeAV1,https://animeav1.com/media/kyoufu-collector
 animeav1-shuiro-no-kamen,Shuiro no Kamen,TV,,2026,,anime,68,11,AnimeAV1,https://animeav1.com/media/shuiro-no-kamen
-animeav1-hotaru-no-yomeiri,Hotaru no Yomeiri,TV,,2026,,anime,77,11,AnimeAV1,https://animeav1.com/media/hotaru-no-yomeiri
-animeav1-toaru-anbu-no-item,Toaru Anbu no Item,TV,,2026,,anime,74,10,AnimeAV1,https://animeav1.com/media/toaru-anbu-no-item
+animeav1-hotaru-no-yomeiri,Hotaru no Yomeiri,TV,,2026,,anime,77,12,AnimeAV1,https://animeav1.com/media/hotaru-no-yomeiri
+animeav1-toaru-anbu-no-item,Toaru Anbu no Item,TV,,2026,,anime,74,11,AnimeAV1,https://animeav1.com/media/toaru-anbu-no-item
 animeav1-hyouken-no-majutsushi-ga-sekai-wo-suberu-ii,Hyouken no Majutsushi ga Sekai wo Suberu II,TV,,2026,,anime,64,12,AnimeAV1,https://animeav1.com/media/hyouken-no-majutsushi-ga-sekai-wo-suberu-ii
 animeav1-tetsuryou-meet-with-tetsudou-musume,Tetsuryou! Meet with Tetsudou Musume,TV,,2026,,anime,65,12,AnimeAV1,https://animeav1.com/media/tetsuryou-meet-with-tetsudou-musume
 animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season,Kikansha no Mahou wa Tokubetsu desu 2nd Season,TV,,2026,,anime,69,12,AnimeAV1,https://animeav1.com/media/kikansha-no-mahou-wa-tokubetsu-desu-2nd-season
@@ -3857,7 +3857,7 @@ animeav1-tensei-goblin-dakedo-shitsumon-aru,Tensei Goblin dakedo Shitsumon Aru?,
 animeav1-tank-chair,Tank Chair,TV,,2026,,anime,63,12,AnimeAV1,https://animeav1.com/media/tank-chair
 animeav1-tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu,"Tensei shita Daiseijo wa, Seijo de Aru Koto wo Hitakakusu",TV,,2026,,anime,70,13,AnimeAV1,https://animeav1.com/media/tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu
 animeav1-tougen-anki-nikko-kegon-no-taki-hen,Tougen Anki: Nikko Kegon no Taki-hen,TV,,2026,,anime,73,12,AnimeAV1,https://animeav1.com/media/tougen-anki-nikko-kegon-no-taki-hen
-animeav1-tokyo-revengers-santen-sensou-hen,Tokyo Revengers: Santen Sensou-hen,TV,,2026,,anime,78,12,AnimeAV1,https://animeav1.com/media/tokyo-revengers-santen-sensou-hen
+animeav1-tokyo-revengers-santen-sensou-hen,Tokyo Revengers: Santen Sensou-hen,TV,,2026,,anime,78,13,AnimeAV1,https://animeav1.com/media/tokyo-revengers-santen-sensou-hen
 animeav1-tensei-shitara-ken-deshita-ii,Tensei shitara Ken deshita II,TV,,2026,,anime,75,12,AnimeAV1,https://animeav1.com/media/tensei-shitara-ken-deshita-ii
 animeav1-tensei-kizoku-kantei-skill-de-nariagaru-3rd-season,"Tensei Kizoku, Kantei Skill de Nariagaru 3rd Season",TV,RELEASING,2026,,anime,69,12,AnimeAV1,https://animeav1.com/media/tensei-kizoku-kantei-skill-de-nariagaru-3rd-season
 animeav1-tempal-item-no-chikara,Tempal: Item no Chikara,TV,RELEASING,2026,,anime,72,12,AnimeAV1,https://animeav1.com/media/tempal-item-no-chikara

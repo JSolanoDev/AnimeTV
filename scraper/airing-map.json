@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T13:31:34.825Z",
+  "generatedAt": "2026-12-26T12:48:13.753Z",
   "count": 6701,
   "entries": {
     "animeav1-one-piece": {
@@ -8,7 +8,7 @@
       "season": "FALL",
       "seasonYear": 1999,
       "anilistEpisodeCount": 1168,
-      "nextAiringAt": 1798985760000,
+      "nextAiringAt": 1806840000000,
       "nextAiringEpisodeNumber": 1181,
       "franchiseSeasons": [
         {
@@ -20421,7 +20421,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -25005,7 +25005,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -31985,8 +31985,8 @@
       "season": "WINTER",
       "seasonYear": 1996,
       "anilistEpisodeCount": 1205,
-      "nextAiringAt": 1798275600000,
-      "nextAiringEpisodeNumber": 1225,
+      "nextAiringAt": 1798880400000,
+      "nextAiringEpisodeNumber": 1226,
       "franchiseSeasons": [],
       "broadcastDay": "Saturdays",
       "broadcastTime": "18:00",
@@ -130345,7 +130345,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -130687,7 +130687,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -132638,7 +132638,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -133053,7 +133053,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -167170,7 +167170,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -167225,7 +167225,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -172183,7 +172183,7 @@
     },
     "animeav1-tokyo-revengers-santen-sensou-hen": {
       "anilistId": 178083,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -172227,7 +172227,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -172659,8 +172659,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 20,
-      "nextAiringAt": 1798277100000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1798881900000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 11,
       "lastEpisodeAt": "2026-12-19T18:37:42.212Z"
@@ -172742,7 +172742,7 @@
       "season": "FALL",
       "seasonYear": 1999,
       "anilistEpisodeCount": 1168,
-      "nextAiringAt": 1798985760000,
+      "nextAiringAt": 1806840000000,
       "nextAiringEpisodeNumber": 1181,
       "franchiseSeasons": [
         {
@@ -192926,7 +192926,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -192937,7 +192937,7 @@
     },
     "anilist-178083": {
       "anilistId": 178083,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -192981,7 +192981,7 @@
           "anilistId": 178083,
           "title": "Tokyo Revengers: Santen Sensou-hen",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -234684,7 +234684,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -234739,7 +234739,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -234794,7 +234794,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -234849,7 +234849,7 @@
         },
         {
           "anilistId": 186743,
-          "title": "Toaru Kagaku no Railgun 4th Season",
+          "title": "Toaru Kagaku no Railgun F",
           "format": "TV",
           "status": "NOT_YET_RELEASED",
           "episodes": null,
@@ -242208,7 +242208,7 @@
     },
     "animeav1-tetsuryou-meet-with-tetsudou-musume": {
       "anilistId": 199594,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -242255,19 +242255,42 @@
     },
     "animeav1-hotaru-no-yomeiri": {
       "anilistId": 205909,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
       "nextAiringAt": 1798209000000,
       "nextAiringEpisodeNumber": 12,
-      "franchiseSeasons": [],
+      "franchiseSeasons": [
+        {
+          "anilistId": 205909,
+          "title": "Hotaru no Yomeiri",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1791504000000,
+          "order": 1
+        },
+        {
+          "anilistId": 221606,
+          "title": "Hotaru no Yomeiri 2nd Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 1798761600000,
+          "order": 2
+        }
+      ],
       "sourceEpisodeCount": 11,
       "lastEpisodeAt": "2026-12-18T16:13:55.571Z"
     },
     "animeav1-toaru-anbu-no-item": {
       "anilistId": 186742,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 11,
@@ -242367,7 +242390,7 @@
     },
     "animeav1-shuiro-no-kamen": {
       "anilistId": 195571,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -243025,8 +243048,8 @@
       "nextAiringAt": 1798804800000,
       "nextAiringEpisodeNumber": 10,
       "franchiseSeasons": [],
-      "sourceEpisodeCount": 8,
-      "lastEpisodeAt": "2026-12-18T12:39:59.209Z"
+      "sourceEpisodeCount": 9,
+      "lastEpisodeAt": "2026-12-25T14:22:26.195Z"
     },
     "anilist-195515": {
       "anilistId": 195515,
@@ -278508,6 +278531,10 @@
     },
     "anilist-218938": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx218938-i29Q90gbQcZQ.png",
+      "anilistBanner": ""
+    },
+    "anilist-221606": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221606-xl8u6aowvC0d.jpg",
       "anilistBanner": ""
     },
     "anilist-206949": {
