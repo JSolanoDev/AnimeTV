@@ -5201,7 +5201,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1079";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1080";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5956,6 +5956,7 @@ function markArtworkReady(img) {
     }
     return;
   }
+  if (img._startFade) return img._startFade();
   img.classList.add("img-ready");
   img.closest(".thumb-art, .ep-thumb, .release-poster")?.classList.add("img-ready");
 }
@@ -13053,6 +13054,120 @@ function bindEpisodeRowWarmup(button, isEligible, warm) {
   return cancel;
 }
 
+// The real stills come from TMDB a moment after the page opens. Showing the
+// poster, then the backdrop, then the still made every row jump twice, so rows
+// with nothing of their own wait on a quiet tile for a short, bounded time.
+const EPISODE_ART_WAIT_MS = 4000;
+const EPISODE_FADE_MS = 450;
+let episodeArtWait = { key: "", since: 0, timer: 0 };
+
+function episodeArtworkPending(show, seasonNumber) {
+  if (Object.keys(show.tmdbStillsBySeason?.[seasonNumber] || {}).length) return false;
+  if (show._tmdbResolved && (!show.tmdbId || show._seasonStillsTried?.has?.(seasonNumber))) return false;
+  const key = `${state.activeOpenToken}:${seasonNumber}`;
+  if (episodeArtWait.key !== key) {
+    window.clearTimeout(episodeArtWait.timer);
+    episodeArtWait = { key, since: Date.now(), timer: 0 };
+    episodeArtWait.timer = window.setTimeout(() => {
+      if (episodeArtWait.key !== key || !state.activeShow || overlay?.hidden) return;
+      // Nothing came: show the fallback picture. Never over the source picker.
+      if (episodeList?.querySelector(".ep-thumb.is-awaiting")) renderEpisodeList(state.activeShow, { hydrateExtras: false });
+    }, EPISODE_ART_WAIT_MS + 20);
+  }
+  return Date.now() - episodeArtWait.since < EPISODE_ART_WAIT_MS;
+}
+
+// The same picture can arrive directly or through the image proxy.
+function sameArtwork(a, b) {
+  const [first, second] = [a, b].map((img) => {
+    const url = new URL(img.getAttribute("src") || "", location.href);
+    return comparableImageUrl(url.pathname === "/api/image" ? url.searchParams.get("src") : url.href);
+  });
+  return first === second;
+}
+
+function snapshotEpisodeRows() {
+  const rows = new Map();
+  episodeList.querySelectorAll("#epRows .ep-row").forEach((row) => {
+    rows.set(`${row.dataset.seasonIndex}:${row.dataset.episodeIndex}`, row);
+  });
+  return rows;
+}
+
+// The list is redrawn whole each time metadata lands. Pictures that did not
+// change keep their own element, so they never reload or blink; the ones that
+// did fade in over what the row was showing.
+function carryEpisodeRows(previous) {
+  const now = performance.now();
+  const still = document.body.classList.contains("reduce-motion");
+  let step = 0;
+  episodeList.querySelectorAll("#epRows .ep-row").forEach((row) => {
+    const old = previous.get(`${row.dataset.seasonIndex}:${row.dataset.episodeIndex}`);
+    if (!old) return;
+    let changed = false;
+    for (const selector of [".ep-row-title", ".ep-row-meta"]) {
+      const line = row.querySelector(selector);
+      const oldLine = old.querySelector(selector);
+      if (!line || !oldLine) continue;
+      if (line.textContent !== oldLine.textContent) {
+        line.classList.add("is-new-text");
+        line._fadeAt = now;
+        changed = true;
+      } else if (now - oldLine._fadeAt < EPISODE_FADE_MS) {
+        // Redrawn mid-fade: go on from where it was.
+        line.classList.add("is-new-text");
+        line._fadeAt = oldLine._fadeAt;
+        line.style.animationDelay = `${oldLine._fadeAt - now}ms`;
+      }
+    }
+    const thumb = row.querySelector(".ep-thumb");
+    const oldThumb = old.querySelector(".ep-thumb");
+    const img = thumb?.querySelector(".ep-thumb-img");
+    const oldImg = oldThumb?.querySelector(".ep-thumb-img");
+    const oldGhost = oldThumb?.querySelector(".ep-thumb-ghost");
+    if (img && oldThumb) {
+      if (oldImg && !oldImg.dataset.imgFallback && sameArtwork(oldImg, img)) {
+        img.replaceWith(oldImg);
+        if (oldGhost) oldImg.before(oldGhost);
+        if (oldImg.classList.contains("img-ready")) {
+          thumb.classList.add("img-ready");
+          // Moving an element ends its transition, so finish the fade by hand.
+          if (now - oldImg._fadeAt < EPISODE_FADE_MS && !still && oldImg.animate) {
+            oldImg.animate([{ opacity: 0, offset: 0 }], { duration: EPISODE_FADE_MS, easing: "ease" }).startTime = oldImg._fadeAt;
+          }
+        }
+      } else {
+        let ghost = oldGhost;
+        if (!ghost || oldImg?.classList.contains("img-ready")) {
+          oldGhost?.remove();
+          if (oldImg && !oldImg.classList.contains("img-ready")) oldImg.remove();
+          ghost = oldThumb;
+          ghost.querySelectorAll(".ep-thumb-num, .ep-thumb-play, .ep-progress, .art-sheen").forEach((node) => node.remove());
+          ghost.querySelectorAll(".ep-thumb-img").forEach((node) => { node.className = "ep-thumb-ghost-img"; });
+          ghost.classList.add("ep-thumb-ghost");
+          ghost.setAttribute("aria-hidden", "true");
+        }
+        img.before(ghost);
+        // Fade once the page is painting again: the redraws after an open keep the
+        // browser busy, and a fade started in the middle of them is never seen.
+        img._startFade = () => {
+          img._startFade = () => {};
+          window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+            img._startFade = null;
+            img._fadeAt = performance.now();
+            img.classList.add("img-ready");
+            img.closest(".ep-thumb")?.classList.add("img-ready");
+            window.setTimeout(() => ghost.remove(), 1100);
+          }));
+        };
+        changed = true;
+      }
+    }
+    // A light cascade down the list instead of every row at the same instant.
+    if (changed) row.style.setProperty("--row-delay", `${Math.min(step++, 8) * 35}ms`);
+  });
+}
+
 function renderEpisodeList(show, options = {}) {
   if (!episodeList || !show) return;
   if (deferredEpisodeListRender) {
@@ -13127,6 +13242,9 @@ function renderEpisodeList(show, options = {}) {
   const repeatedImages = repeatedEpisodeArtwork(episodes, show, activeSeasonNum);
   const repeatedTmdbImages = repeatedTmdbStillSet(episodes, show, activeSeasonNum);
   const isAdultDetailShow = show.adultSource || (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show));
+  const awaitingArtwork = !isAdultDetailShow
+    && !/^(movie|film|special)$/i.test(String(show.format || show.type || activeSeason?.format || ""))
+    && episodeArtworkPending(show, activeSeasonNum);
   const tab = isAdultDetailShow
     ? (state.activeDetailTab === "gallery" ? "gallery" : "episodes")
     : (state.activeDetailTab === "seasons" ? "seasons" : "episodes");
@@ -13180,6 +13298,7 @@ function renderEpisodeList(show, options = {}) {
   // Keyed by the opened page, not the show id: live catalog data replaces the
   // bootstrap id while the page is open.
   const focusContext = `${state.activeOpenToken}:${scrollContext.slice(scrollContext.lastIndexOf(":s"))}`;
+  const previousEpisodeRows = episodeList.dataset.focusContext === focusContext ? snapshotEpisodeRows() : null;
   const focusedRow = episodeList.dataset.focusContext === focusContext
     ? document.activeElement?.closest?.("#episodeList [data-season-index][data-episode-index]") : null;
   const focusedRowKey = focusedRow ? [focusedRow.dataset.seasonIndex, focusedRow.dataset.episodeIndex] : null;
@@ -13320,7 +13439,11 @@ function renderEpisodeList(show, options = {}) {
           const deliveredEpFallbacks = [...new Set(epFallbacks
             .map((url) => imageDeliveryUrl(url, 360, 88))
             .filter(Boolean))];
+          const awaiting = awaitingArtwork && (isFallback || !deliveredEpFallbacks.length);
+          if (awaiting) deliveredEpFallbacks.length = 0;
           const finalEpImgSrc = deliveredEpFallbacks[0] || "";
+          // Some series only number their episodes: "4. Episode 4" says it twice.
+          const rowTitle = /^(?:episode|episodio)\s*\d+(?:\.\d+)?$/i.test(title) ? title : `${num}. ${title}`;
           const eagerThumb = chunkLocalIndex < 10;
           const priorityThumb = chunkLocalIndex < 4;
 
@@ -13348,15 +13471,15 @@ function renderEpisodeList(show, options = {}) {
           <button class="ep-row focusable ${locked ? "is-locked" : ""} ${selected ? "is-selected" : ""} ${watchCls}"
                   data-season-index="${state.activeSeasonIndex}" data-episode-index="${episodeIndex}"
                   data-ep-search="${escapeHtml(search)}">
-            <span class="ep-thumb ${finalEpImgSrc ? "has-image" : "is-placeholder"}${isFallback ? " is-fallback" : ""}" style="--episode-hue:${fallbackHue}" data-artwork-title="${escapeHtml(title)}" data-artwork-kicker="Episode ${escapeHtml(String(num))}">
+            <span class="ep-thumb ${finalEpImgSrc ? "has-image" : "is-placeholder"}${awaiting ? " is-awaiting" : isFallback ? " is-fallback" : ""}" style="--episode-hue:${fallbackHue}" data-artwork-title="${escapeHtml(title)}" data-artwork-kicker="Episode ${escapeHtml(String(num))}">
               ${finalEpImgSrc ? `<span class="art-sheen" aria-hidden="true"></span><img referrerpolicy="no-referrer" class="ep-thumb-img" src="${escapeHtml(finalEpImgSrc)}" alt="" width="360" height="203" loading="${eagerThumb ? "eager" : "lazy"}" fetchpriority="${priorityThumb ? "high" : "auto"}" decoding="async"${epFallbackData}>` : ""}
-              ${finalEpImgSrc ? "" : `<span class="ep-thumb-empty" aria-hidden="true"><span class="ep-thumb-empty-kicker">Episode ${escapeHtml(String(num))}</span><span class="ep-thumb-empty-copy">${escapeHtml(title)}</span></span>`}
+              ${finalEpImgSrc || awaiting ? "" : `<span class="ep-thumb-empty" aria-hidden="true"><span class="ep-thumb-empty-kicker">Episode ${escapeHtml(String(num))}</span><span class="ep-thumb-empty-copy">${escapeHtml(title)}</span></span>`}
               <span class="ep-thumb-num">${escapeHtml(String(num))}</span>
               <span class="ep-thumb-play" aria-hidden="true">▶</span>
               ${progressBar}
             </span>
             <span class="ep-row-body">
-              <strong class="ep-row-title">${escapeHtml(String(num))}. ${escapeHtml(title)}</strong>
+              <strong class="ep-row-title">${escapeHtml(rowTitle)}</strong>
               <small class="ep-row-meta">${escapeHtml(metaLine)}</small>
             </span>
             ${badge}
@@ -13435,6 +13558,7 @@ function renderEpisodeList(show, options = {}) {
   }
   revealLatestSelectedEpisode();
   observeLatestEpisodeRows();
+  if (previousEpisodeRows?.size) carryEpisodeRows(previousEpisodeRows);
   syncCompletedArtwork(episodeList);
 
   if (isAdultDetailShow && adultEpisodeGalleryGroups.length) {
@@ -25520,7 +25644,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1079");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1080");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
