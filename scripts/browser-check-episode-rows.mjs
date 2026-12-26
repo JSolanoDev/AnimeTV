@@ -29,6 +29,7 @@ async function open(slug, { season = 0, options = {} } = {}) {
       if (row) {
         const thumb = row.querySelector(".ep-thumb"), img = thumb.querySelector(".ep-thumb-img");
         window.__frames.push({
+          at: performance.now(),
           title: row.querySelector(".ep-row-title").textContent,
           waiting: thumb.classList.contains("is-awaiting"), fallback: thumb.classList.contains("is-fallback"),
           opacity: img ? Number(getComputedStyle(img).opacity) : null, ghost: Boolean(thumb.querySelector(".ep-thumb-ghost"))
@@ -47,11 +48,14 @@ async function named() {
   const page = await open("hotel-inhumans-2nd-season", { season: 700 });
   const done = await settled(page); await sleep(1500);
   const frames = await page.evaluate(() => window.__frames);
-  check("rows wait on a quiet tile, not on a repeated picture", frames.some((f) => f.waiting) && !frames.some((f) => f.fallback));
+  // The wait is bounded at 4 s: past it, a slow server's viewer gets the fallback.
+  const early = frames.find((f) => f.fallback);
+  const waited = early ? early.at - frames[0].at : null;
+  check("rows wait on a quiet tile, not on a repeated picture", frames.some((f) => f.waiting) && (!early || waited > 3700), early ? `slow server: fallback after ${Math.round(waited)} ms` : "stills came first");
   check("the still and the real name arrive", done && /^2\. (?!Episode)/.test(frames.at(-1).title), frames.at(-1).title);
   const shown = frames.filter((f) => f.opacity != null);
   check("the still fades in", shown.some((f) => f.opacity > 0.05 && f.opacity < 0.95));
-  const first = shown.findIndex((f) => f.opacity > 0.95);
+  const first = shown.findIndex((f) => !f.fallback && f.opacity > 0.95);
   check("once shown it never blinks", first >= 0 && shown.slice(first).every((f) => f.opacity > 0.9));
   // A redraw keeps the very same picture elements and the focused row.
   const kept = await page.evaluate(() => {
