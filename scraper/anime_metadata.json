@@ -8244,8 +8244,8 @@
       "score": 66,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/zombie-sagashitemasu",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-26T12:05:15.862513+00:00",
       "episodes": [
         {
@@ -8625,16 +8625,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-26T12:13:05.206Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-19T18:29:42.492Z"
+      "sourceInventoryCheckedAt": "2026-12-26T15:51:23.944Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-26T15:26:23.912Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-kimi-wo-aisuru-ki-wa-nai-to-itta-jiki-koushaku-sama-ga-nazeka-dekiai-shitekimasu",
@@ -26124,8 +26126,8 @@
       "score": 89,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/black-clover-2nd-season",
-      "totalEpisodes": 12,
-      "episode": 12,
+      "totalEpisodes": 13,
+      "episode": 13,
       "lastScrapedAt": "2026-12-26T12:05:39.030495+00:00",
       "episodes": [
         {
@@ -26186,16 +26188,18 @@
         9,
         10,
         11,
-        12
+        12,
+        13
       ],
-      "sourceEpisodeCount": 12,
-      "sourcePlayableEpisodeCount": 12,
+      "sourceEpisodeCount": 13,
+      "sourcePlayableEpisodeCount": 13,
       "sourceDeclaredEpisodeCount": 12,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-26T12:13:05.206Z",
-      "latestAiredEp": 12,
-      "lastEpisodeAt": "2026-12-19T18:28:42.492Z"
+      "sourceInventoryCheckedAt": "2026-12-26T15:51:23.944Z",
+      "latestAiredEp": 13,
+      "lastEpisodeAt": "2026-12-26T15:38:23.911Z",
+      "sourceInventoryRetainedEpisodeCount": 12
     },
     {
       "id": "animeav1-boku-no-hero-academia-i-am-a-hero-too",
@@ -146276,8 +146280,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/marronnier-oukoku-no-shichinin-no-kishi",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-26T12:08:22.018213+00:00",
       "episodes": [
         {
@@ -146337,16 +146341,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-26T12:13:05.206Z",
-      "latestAiredEp": 11,
-      "lastEpisodeAt": "2026-12-19T18:38:42.492Z"
+      "sourceInventoryCheckedAt": "2026-12-26T15:51:23.944Z",
+      "latestAiredEp": 12,
+      "lastEpisodeAt": "2026-12-26T15:34:23.912Z",
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-magicalexplorer",
