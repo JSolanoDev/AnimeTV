@@ -558,6 +558,26 @@ checkNoThrow("undefined show resolves", () => ensure(undefined, 1));
   check("already-rendered season artwork does not repaint again", renders, 0);
 }
 
+// The bootstrap row is replaced by the full catalog row while its season is on the
+// way. Same AniList id: same season, keep the answer. Another one: drop it, and
+// leave the new title free to ask for its own.
+{
+  const season = { ok: true, json: async () => ({ season: { episodes: [{ episode_number: 1, name: "Real Name", air_date: "2026-10-04", still_path: "/swap.jpg" }] } }) };
+  const row = (over) => ({ id: "source-homepage-bootstrap-x", anilistId: 990001, tmdbId: 880001, title: "Swap Title", year: 2026, totalEpisodes: 1,
+    tmdbSeasons: [{ season_number: 1, episode_count: 1, name: "Season 1", air_date: "2026-10-04" }], ...over });
+  const swapDuring = async (anime, change) => {
+    ctx.fetch = async () => { Object.assign(anime, change); return season; };
+    await ensure(anime, 1, { season: 1, year: 2026, episodeCount: 1 });
+  };
+  const same = row();
+  await swapDuring(same, { id: "source-animetv-api-x" });
+  check("a catalog swap mid-request keeps the season's names", same.tmdbEpisodesBySeasonNum?.[1]?.[1]?.title, "Real Name");
+  const other = row({ anilistId: 990002, tmdbId: 880002 });
+  await swapDuring(other, { anilistId: 990003 });
+  check("another title's answer is dropped", other.tmdbEpisodesBySeasonNum?.[1]?.[1]?.title, undefined);
+  check("and the new title may still ask for its own", other._seasonStillsTried.has(1), false);
+}
+
 console.log(rows.join("\n"));
 const failed = rows.filter((r) => r.startsWith("FAIL")).length;
 console.log(failed ? `\n${failed} FAILED` : "\nall season-stills checks passed");

@@ -2,9 +2,9 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1080 episode rows fade in; nameless episodes (December 25, staging)
+## v1081 episode rows fade in; nameless episodes (December 25, staging)
 
-Owner request (TANK CHAIR has no episode names). The series itself has none: TMDB, MAL, Kitsu and the official site only number the episodes, so none are invented; rows now read "Episode 4" instead of "4. Episode 4", and a real name appears by itself if TMDB adds one. Rows used to be rebuilt on every metadata redraw, jumping poster -> backdrop -> still. Now, in `renderEpisodeList`: rows with only a fallback picture wait on a quiet tile for up to 4 s (`episodeArtworkPending`), `carryEpisodeRows` keeps unchanged `<img>` elements across redraws and fades changed ones over the old picture. Check: `scripts/browser-check-episode-rows.mjs`. NOT in production.
+Owner request (TANK CHAIR has no episode names). The series itself has none: TMDB, MAL, Kitsu and the official site only number the episodes, so none are invented; rows now read "Episode 4" instead of "4. Episode 4", and a real name appears by itself if TMDB adds one. Rows used to be rebuilt on every metadata redraw, jumping poster -> backdrop -> still. Now, in `renderEpisodeList`: rows with only a fallback picture wait on a quiet tile for up to 4 s (`episodeArtworkPending`), `carryEpisodeRows` keeps unchanged `<img>` elements across redraws and fades changed ones over the old picture. Slow staging exposed two older bugs, fixed in `js/image-resolver.js`: a season answer that arrived while the full catalog replaced the bootstrap row was thrown away for good (no names, no stills), and the season was requested after the show and then a second time; it is now asked for in parallel on the open page and reused. Check: `scripts/browser-check-episode-rows.mjs`. NOT in production.
 
 ## v1079 no darkening with the controls, no pictures on arrow keys (December 25, IN PRODUCTION)
 
