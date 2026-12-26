@@ -10007,8 +10007,8 @@ body.has-embedded-player .watch-side {
 .ep-thumb.is-fallback .ep-thumb-img {
   filter: brightness(0.65) saturate(1.05);
   transform: scale(1.02);
-  opacity: 0.85;
 }
+.ep-thumb.is-fallback .ep-thumb-img.img-ready { opacity: 0.85; }
 /* Keep unloaded episode art calm and stable while the real season still is
    prefetched. Movement here made a season change read as a flashing reload. */
 .ep-thumb.is-placeholder::before {
@@ -10077,7 +10077,25 @@ body.has-embedded-player .watch-side {
   background: linear-gradient(135deg, rgba(138, 92, 255, 0.88), rgba(0, 210, 255, 0.68));
   box-shadow: 0 0 1.1rem rgba(0, 210, 255, 0.22);
 }
-.ep-thumb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ep-thumb-img,
+.ep-thumb-ghost-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ep-thumb-img { transition-delay: var(--row-delay, 0ms); }
+/* Quieter than a missing picture: this one is on its way. */
+.ep-thumb.is-awaiting::before { opacity: 0.4; }
+/* What the row showed before, kept underneath while the new picture fades in. */
+.ep-thumb-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  isolation: isolate;
+  box-shadow: none;
+  pointer-events: none;
+}
+.ep-thumb-ghost.is-fallback .ep-thumb-ghost-img { filter: brightness(0.65) saturate(1.05); transform: scale(1.02); opacity: 0.85; }
+.is-new-text { animation: ep-text-in 420ms ease var(--row-delay, 0ms) backwards; }
+@keyframes ep-text-in {
+  from { opacity: 0; transform: translateY(0.25rem); }
+}
 .ep-thumb-num {
   position: absolute;
   left: 0.3rem;
