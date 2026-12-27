@@ -2922,8 +2922,8 @@
       "score": 81,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/dragon-ball-super-beerus",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-27T12:19:34.136265+00:00",
       "episodes": [
         {
@@ -3303,16 +3303,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-27T12:26:55.384Z",
-      "lastEpisodeAt": "2026-12-20T15:46:23.540Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-27T19:04:42.913Z",
+      "lastEpisodeAt": "2026-12-27T16:04:42.874Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku",
@@ -3337,8 +3339,8 @@
       "score": 65,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku",
-      "totalEpisodes": 11,
-      "episode": 11,
+      "totalEpisodes": 12,
+      "episode": 12,
       "lastScrapedAt": "2026-12-27T12:19:34.137392+00:00",
       "episodes": [
         {
@@ -3718,16 +3720,18 @@
         8,
         9,
         10,
-        11
+        11,
+        12
       ],
-      "sourceEpisodeCount": 11,
-      "sourcePlayableEpisodeCount": 11,
+      "sourceEpisodeCount": 12,
+      "sourcePlayableEpisodeCount": 12,
       "sourceDeclaredEpisodeCount": 11,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-27T12:26:55.384Z",
-      "lastEpisodeAt": "2026-12-20T14:46:23.540Z",
-      "latestAiredEp": 11
+      "sourceInventoryCheckedAt": "2026-12-27T19:04:42.913Z",
+      "lastEpisodeAt": "2026-12-27T15:04:42.874Z",
+      "latestAiredEp": 12,
+      "sourceInventoryRetainedEpisodeCount": 11
     },
     {
       "id": "animeav1-diamond-no-ace-act-ii-second-season-part-2",
@@ -91369,8 +91373,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/hotel-inhumans-2nd-season",
-      "totalEpisodes": 12,
-      "episode": 12,
+      "totalEpisodes": 13,
+      "episode": 13,
       "lastScrapedAt": "2026-12-27T12:21:18.561809+00:00",
       "episodes": [
         {
@@ -91431,16 +91435,18 @@
         9,
         10,
         11,
-        12
+        12,
+        13
       ],
-      "sourceEpisodeCount": 12,
-      "sourcePlayableEpisodeCount": 12,
+      "sourceEpisodeCount": 13,
+      "sourcePlayableEpisodeCount": 13,
       "sourceDeclaredEpisodeCount": 12,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-27T12:26:55.384Z",
-      "latestAiredEp": 12,
-      "lastEpisodeAt": "2026-12-20T15:46:23.540Z"
+      "sourceInventoryCheckedAt": "2026-12-27T19:04:42.913Z",
+      "latestAiredEp": 13,
+      "lastEpisodeAt": "2026-12-27T16:04:42.873Z",
+      "sourceInventoryRetainedEpisodeCount": 12
     },
     {
       "id": "animeav1-hanaori-san-wa-tensei-shitemo-kenka-ga-shitai",
@@ -146150,8 +146156,8 @@
       "score": 68,
       "source": "AnimeAV1",
       "siteUrl": "https://animeav1.com/media/mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai",
-      "totalEpisodes": 12,
-      "episode": 12,
+      "totalEpisodes": 13,
+      "episode": 13,
       "lastScrapedAt": "2026-12-27T12:22:30.570088+00:00",
       "episodes": [
         {
@@ -146212,16 +146218,18 @@
         9,
         10,
         11,
-        12
+        12,
+        13
       ],
-      "sourceEpisodeCount": 12,
-      "sourcePlayableEpisodeCount": 12,
+      "sourceEpisodeCount": 13,
+      "sourcePlayableEpisodeCount": 13,
       "sourceDeclaredEpisodeCount": 12,
       "sourceInventoryChecked": true,
       "sourceInventoryPartial": false,
-      "sourceInventoryCheckedAt": "2026-12-27T12:26:55.384Z",
-      "latestAiredEp": 12,
-      "lastEpisodeAt": "2026-12-20T13:46:23.540Z"
+      "sourceInventoryCheckedAt": "2026-12-27T19:04:42.913Z",
+      "latestAiredEp": 13,
+      "lastEpisodeAt": "2026-12-27T15:04:42.874Z",
+      "sourceInventoryRetainedEpisodeCount": 12
     },
     {
       "id": "animeav1-marronnier-oukoku-no-shichinin-no-kishi",
