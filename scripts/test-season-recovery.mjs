@@ -1197,6 +1197,40 @@ test("TMDB absolute numbering is not offset twice across arcs", async () => {
   assert.equal(show.tmdbEpisodesByNum[160], undefined);
 });
 
+test("two copies of a title looked up at once both get their episode names, from one lookup", async () => {
+  const requests = [];
+  const c = context(async url => {
+    requests.push(url);
+    const body = url.includes("/search") ? { ok: true, configured: true, results: [] }
+      : url.includes("/tv?") ? { show: { number_of_episodes: 2, backdrop_path: "/wide.jpg", poster_path: "/tall.jpg",
+        seasons: [{ season_number: 1, name: "Season 1", episode_count: 2 }] } }
+      : { season: { episodes: [1, 2].map(n => ({ episode_number: n, name: `Neutral Title ${n}`, air_date: "2020-01-01", still_path: `/still-${n}.jpg` })) } };
+    return { ok: true, json: async () => body };
+  });
+  const row = { id: "fixture", anilistId: 777, title: "Neutral Show", year: 2020, format: "TV", tmdbId: 42 };
+  const card = { ...row }, opened = { ...row };
+  const [first, second] = await Promise.all([c.resolver.hydrateTmdbImages(card), c.resolver.hydrateTmdbImages(opened)]);
+  assert.equal(first, card);
+  assert.equal(second, opened);
+  for (const copy of [card, opened]) {
+    assert.equal(copy._tmdbResolved, true);
+    assert.equal(copy.tmdbSeasons.length, 1);
+    assert.deepEqual([1, 2].map(n => copy.tmdbEpisodesByNum[n].title), ["Neutral Title 1", "Neutral Title 2"]);
+    assert.match(copy.tmdbBackdrop, /wide\.jpg/);
+  }
+  assert.equal(requests.filter(url => url.includes("/tv?")).length, 1);
+  assert.equal(requests.filter(url => url.includes("/season?")).length, 1);
+
+  // No match: nothing is invented for either copy, and nobody asks twice.
+  requests.length = 0;
+  const unknown = { id: "unknown", anilistId: 778, title: "Neutral Unknown", format: "TV" };
+  const pair = [{ ...unknown }, { ...unknown }];
+  const asked = pair.map(copy => c.resolver.hydrateTmdbImages(copy));
+  assert.deepEqual(await Promise.all(asked), [pair[0], pair[0]]);
+  assert.equal(pair[1].tmdbSeasons, undefined);
+  assert.equal(new Set(requests).size, requests.length);
+});
+
 test("TMDB refreshes a fresh cache that is missing the newest playable episode", async () => {
   const calls = [];
   const c = context(async url => {

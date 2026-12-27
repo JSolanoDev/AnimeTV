@@ -1933,6 +1933,31 @@ test("catalog gzip is negotiated, coalesced, and preserves every JSON field", as
   assert.notEqual(recheck({ sourceEpisodeIds: [1, 2, 3] }), etag, "a new episode changes it");
 });
 
+test("reading the same feed later keeps the catalog tag; a new episode or release day changes it", () => {
+  let now = Date.UTC(2026, 11, 27, 15);
+  const c = vm.createContext({
+    crypto: nodeCrypto, Map, Set, WeakMap,
+    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } },
+    decodeHtmlEntities: String, cleanAnimeAv1Slug: String, animeAv1SlugOf: (item) => item.animeAv1Slug
+  });
+  vm.runInContext(section(server, "function animeAv1RelativeReleaseAt(", "async function fetchAnimeAv1LatestEpisodes("), c);
+  vm.runInContext(section(server, "function applyAnimeAv1LatestInventory(", "function enrichLatestCatalogItemFromArtwork("), c);
+  vm.runInContext(section(server, "const catalogGzipCache =", "async function handleCatalog("), c);
+  const rebuild = (episode, age = "3 horas") => {
+    const items = c.applyAnimeAv1LatestInventory([{ animeAv1Slug: "fixture", sourceEpisodeIds: [1, 2] }], c.parseAnimeAv1Latest(
+      `<article><a href="/media/fixture/${episode}"><span class="sr-only">Ver Fixture ${episode}</span></a><span>hace ${age}</span></article>`));
+    return { tag: c.catalogEtag({ items }), released: items[0].lastEpisodeAt };
+  };
+  const first = rebuild(2);
+  assert.equal(first.released, "2026-12-27T12:00:00.000Z");
+  now += 10 * 60000;
+  const again = rebuild(2);
+  assert.notEqual(again.released, first.released, "the same label reads as a later time");
+  assert.equal(again.tag, first.tag);
+  assert.notEqual(rebuild(3).tag, first.tag);
+  assert.notEqual(rebuild(2, "2 días").tag, first.tag);
+});
+
 test("concurrent cold callers recover once when the health endpoint reports startup", async () => {
   let checks = 0;
   const h = startupHarness(url => url === "/api/health" && ++checks === 1

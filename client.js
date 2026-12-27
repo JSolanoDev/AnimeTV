@@ -5216,7 +5216,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1082";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1083";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -6013,7 +6013,8 @@ function restartCarouselTimer() {
   // Longer dwell so each slide can show its cover, then play a chunk of the
   // trailer before auto-advancing to the next anime.
   carouselTimer = window.setInterval(() => {
-    if (!overlay.hidden) return;
+    // Nor in a background tab, where every slide would download unseen.
+    if (!overlay.hidden || document.hidden) return;
     if (state.route !== "home") return;
     moveCarousel(1);
   }, CAROUSEL_ADVANCE_MS);
@@ -7248,7 +7249,10 @@ function cardTemplate(show, index = 0) {
     : "";
   // A 1x laptop draws this card at ~150px: w185 covers it for under half of w342,
   // and the hero strip already downloads that same file for the same titles.
-  if (/^https:\/\/image\.tmdb\.org\/t\/p\/w342\/\S+ 342w,/.test(posterSrcSet)) {
+  // A denser screen needs more pixels than that, and older Chromium versions
+  // would still settle for w185 there if it were offered.
+  if ((window.devicePixelRatio || 1) <= 1
+    && /^https:\/\/image\.tmdb\.org\/t\/p\/w342\/\S+ 342w,/.test(posterSrcSet)) {
     posterSrcSet = `${posterSrcSet.split(" ")[0].replace("/w342/", "/w185/")} 185w, ${posterSrcSet}`;
   }
   const srcsetAttr = posterSrcSet
@@ -18575,9 +18579,12 @@ function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_
             show._metadataPreloadStarted = false;
             return;
           }
+          // refresh: false - this only fills in a card. With it on, every warmed
+          // title also downloaded its season and episode pictures, unseen unless
+          // the title is opened, and opening it warms them anyway.
           await Promise.allSettled([
             fetchAniListShowExtras(show),
-            enrichTmdbImages(show)
+            enrichTmdbImages(show, { refresh: false })
           ]);
           if (generation !== visibleMetadataWarmGeneration) {
             show._metadataPreloadStarted = false;
@@ -25672,7 +25679,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1082");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1083");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
