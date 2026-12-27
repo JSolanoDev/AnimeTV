@@ -528,10 +528,12 @@ const ImageResolver = (function () {
   }
 
   const _inFlight = new Map();
+  const _appliedMatch = new WeakMap();
   let _tmdbConfigured = null; // null=unknown, true/false once a route has answered
 
   function applyResolvedMatch(anime, data) {
     if (!anime || !data) return;
+    _appliedMatch.set(anime, data);
     const sameIdentity = !anime.tmdbId || Number(anime.tmdbId) === Number(data.tmdbId);
     if (!sameIdentity) delete anime._paintedCarouselArtwork;
     anime.tmdbId = data.tmdbId ?? anime.tmdbId ?? null;
@@ -883,7 +885,18 @@ const ImageResolver = (function () {
     if (!anilistId) return anime;
     if (_tmdbConfigured === false) return anime; // server already told us there's no key
     const flightKey = String(anilistId);
-    if (_inFlight.has(flightKey)) return _inFlight.get(flightKey);
+    if (_inFlight.has(flightKey)) {
+      // The answer lands on whichever copy of the title asked first (a release
+      // card is a fresh copy of its catalog row). This copy needs it as well:
+      // without it, a title opened meanwhile kept "Episode 1, 2..." and one
+      // repeated picture until the page was reloaded.
+      const answered = await _inFlight.get(flightKey);
+      const match = answered !== anime && _appliedMatch.get(answered);
+      if (!match) return answered;
+      applyResolvedMatch(anime, match);
+      anime._tmdbResolved = true;
+      return anime;
+    }
 
     const request = Promise.resolve().then(async () => {
       try {
