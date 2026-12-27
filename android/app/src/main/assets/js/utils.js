@@ -836,14 +836,17 @@ function canGroupAsSeason(parent, candidate) {
 // else (separators, AM/PM wording) while pinning the 12-hour clock.
 function formatAiringClock(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
-  // Built once: constructing a formatter costs far more than using it, and the
-  // catalog formats thousands of times when it arrives.
-  formatAiringClock.format ||= new Intl.DateTimeFormat(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true
-  });
-  return formatAiringClock.format.format(date);
+  return airingFormatter("clock", { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
+}
+
+// Built once per clock offset: constructing a formatter costs far more than
+// using it, and the catalog formats thousands of times when it arrives. It also
+// keeps the time zone it was built in, so a device that changes zone while the
+// app is open needs a new one.
+function airingFormatter(kind, options) {
+  const key = `${kind}${new Date().getTimezoneOffset()}`;
+  const built = airingFormatter.built ||= {};
+  return built[key] ||= new Intl.DateTimeFormat(undefined, options);
 }
 
 // The weekday comes from the SAME Date instance as the clock time, so both are
@@ -906,9 +909,7 @@ function nextWeeklyAiringFrom(lastAiredMs, now = Date.now()) {
 
 function formatAiringWeekday(date, weekday = "short") {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
-  const formats = formatAiringWeekday.formats ||= {};
-  formats[weekday] ||= new Intl.DateTimeFormat(undefined, { weekday });
-  return formats[weekday].format(date);
+  return airingFormatter(weekday, { weekday }).format(date);
 }
 
 // Admission proof is baked by the updater from the original image, not inferred

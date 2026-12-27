@@ -81,6 +81,28 @@ for (const [label, value] of [["undefined", undefined], ["null", null], ["a stri
   check("clock for 00:30 is 12:30 AM", isEnglish ? norm(formatAiringClock(satEarly)) : "12:30 AM", "12:30 AM");
 }
 
+/* -- a device that changes time zone with the app open --------------------- */
+{
+  let zone = "America/Denver", offset = 420, built = 0;
+  const travel = vm.createContext({ Number, String, Math,
+    Date: class extends Date { getTimezoneOffset() { return offset; } },
+    Intl: { DateTimeFormat: function (_locale, options) {
+      built += 1;
+      return new Intl.DateTimeFormat("en-US", { ...options, timeZone: zone });
+    } } });
+  vm.runInContext(src.slice(start, end), travel);
+  const read = () => vm.runInContext(`(() => { const d = new Date(Date.UTC(2026, 11, 28, 5, 30));
+    return formatAiringWeekday(d) + " " + formatAiringClock(d); })()`, travel);
+  check("shown in the first zone", norm(read()), "SUN 10:30 PM");
+  read();
+  check("formatters are built once per zone", built, 2);
+  zone = "Asia/Tokyo"; offset = -540;
+  check("follows the device to a new zone", norm(read()), "MON 2:30 PM");
+  zone = "America/Denver"; offset = 420;
+  check("and back", norm(read()), "SUN 10:30 PM");
+  check("without building any again", built, 4);
+}
+
 /* -- the broadcast slot is the only airing data left ------------------------
    AniList is gone, so nextAiringEpisode is gone with it, and the Weekly
    Schedule rendered seven empty columns while the carousel put every show in

@@ -2,13 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1082 smaller, revalidated catalog; close-page crash (December 27, staging)
+## v1083 smaller, revalidated catalog; close-page crash (December 27, staging; includes v1082)
 
 - Crash `Cannot convert a Symbol value to a string` in `renderEpisodeList`: closing a detail page set `activeOpenToken` to a Symbol, and a redraw queued by the catalog arriving put it in a string. It is a string now.
 - `/api/catalog`: chain synopses are cut to the same 320-character preview as the rows, except for seasons that have no row of their own (nothing else can supply theirs). 3.0 -> 2.5 MB compressed.
-- `/api/catalog` has a content ETag (`catalogEtag`, ignores `sourceInventoryCheckedAt`). The gateway answers a matching If-None-Match with 304 from its shared copy; only tags in our own format qualify, other validators stay private.
+- `/api/catalog` has a content ETag (`catalogEtag`, ignores `sourceInventoryCheckedAt` and the time of day in `lastEpisodeAt`, which is worked out from labels like "hace 3 horas" and moved at every rebuild). The gateway answers a matching If-None-Match with 304 from its shared copy; only tags in our own format qualify, other validators stay private.
 - The `main-catalog` localStorage copy of the full catalog is gone: ~21 MB never fitted the 5 MB quota.
-- `formatAiringClock`/`formatAiringWeekday` build their Intl formatter once.
+- `formatAiringClock`/`formatAiringWeekday` build their Intl formatter once per time zone (`airingFormatter`).
 - The other console lines in the owner's report come from browser extensions (contentscript.js, Grammarly, "message channel closed").
 
 ### Lighthouse work in v1082 (December 27, staging)
@@ -18,6 +18,12 @@ Read this first; update it before stopping. Rules live in AGENTS.md.
 - **Idle CPU** (270 -> 0 ms per second here): the logo glow animated `box-shadow` every frame of the visit. It is now an opacity layer on `.brand::before`; the hero wait rail and the hidden splash no longer animate unseen.
 - `/.well-known/*` with no real file answers 404 instead of the home page (`run_worker_first` in all three wrangler files).
 - Left alone on purpose: CSP nonces/Trusted Types (inline handlers), splitting the global JS/CSS, own Brotli for the catalog (the edge already sends zstd), Cloudflare's challenge-script deprecations.
+
+### Independent review of v1082, fixed in v1083
+- Fixed, caused by v1082: the ETag changed at every 10-minute rebuild (on the real feed, 754 of 864 rebuilds with no new episode; now 0), times kept the old zone after travelling, `w185` is offered on 1x screens only (older Chromium would settle for it on dense ones), up to 32 px of extra space under Continue Watching with a small browser font at 761-1024 px.
+- Fixed, older: warming the first home cards also downloaded their season and episode pictures (`refresh: false` now; opening the title still warms them), the hero kept changing and downloading in a background tab, unused preconnects to AniList and jsDelivr (now one to image.tmdb.org, plus a jsDelivr dns-prefetch for the player).
+- Not changed: the small blurred copy of each hero slide looked unused, but on a device 6 times slower it is on screen for ~200 ms. On Settings, `adultHighlightPulse`, `footer-line-flow` and `footer-aurora` repaint for as long as the page is open (~10% CPU on the owner's PC); stopping them changes the look, so the owner decides.
+- Known limit: a container that has just woken builds its first catalog before it has read the release feed, so that one has another tag and is downloaded in full.
 
 ## v1081 episode rows fade in; nameless episodes (December 25, IN PRODUCTION)
 

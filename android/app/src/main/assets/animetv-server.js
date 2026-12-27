@@ -2257,8 +2257,11 @@ const catalogGzipCache = new WeakMap();
 
 // Names the content, not the response: a rebuild that finds nothing new keeps
 // its tag, so a returning browser is told "unchanged" instead of re-downloading.
+// Release times come from labels like "3 hours ago" and move with every reading,
+// so only their day counts. A new episode always changes the numbers beside them.
 function catalogEtag(payload) {
-  const items = (payload.items || []).map(({ sourceInventoryCheckedAt, ...item }) => item);
+  const items = (payload.items || []).map(({ sourceInventoryCheckedAt, lastEpisodeAt, ...item }) =>
+    ({ ...item, lastEpisodeDay: String(lastEpisodeAt || "").slice(0, 10) }));
   return `W/"${crypto.createHash("sha1").update(JSON.stringify(items)).digest("base64url")}"`;
 }
 

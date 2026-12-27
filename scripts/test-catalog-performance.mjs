@@ -1540,11 +1540,27 @@ test("Continue Watching holds its place before the first render, and only when i
   assert.equal(held({ a: { ...started, animeId: "adult-1" } }), "", "the regular row stays hidden");
   assert.equal(held({ a: { ...started, animeId: "adult-1" } }, true), "adult");
   assert.equal(held({ a: started }, true), "", "the adult row stays hidden");
+  // The held space is real, and the first render hands over to the row itself.
+  assert.match(html, /:root\[data-continue="regular"\] body\[data-route="home"\] #continueWatching\.is-hidden,:root\[data-continue="adult"\] body\[data-route="home"\] #continueWatchingAdult\.is-hidden\{display:block;visibility:hidden;min-height:var\(--continue-height\)\}/);
+  const removed = [];
+  const c = vm.createContext({ state: { route: "home", shows: [] }, getContinueWatchingList: () => [], document: {
+    documentElement: { removeAttribute: (name) => removed.push(name) }, querySelector: () => null } });
+  vm.runInContext(section(client, "function renderContinueWatching(", "\n}\n") + "\n}", c);
+  c.renderContinueWatching();
+  assert.deepEqual(removed, ["data-continue"]);
 });
 
 test("poster sizes match the drawn card, and the hidden Schedule never names a larger copy", () => {
   const card = section(client, "function cardTemplate(", "function renderCards(");
   assert.match(card, /\.replace\("\/w342\/", "\/w185\/"\)\} 185w, \$\{posterSrcSet\}/);
+  const sizing = section(card, "let posterSrcSet", "const srcsetAttr");
+  const smallest = (devicePixelRatio, art) => vm.runInNewContext(`${sizing}; posterSrcSet`, {
+    window: { devicePixelRatio }, posterCandidates: [art], directAnimeAv1Cover: false, leadingPosterOptions: null,
+    imageDeliverySrcSet: () => `${art} 342w, ${art.replace("w342", "w500")} 500w` }).split(", ")[0];
+  const poster = "https://image.tmdb.org/t/p/w342/fixture.jpg";
+  assert.equal(smallest(1, poster), "https://image.tmdb.org/t/p/w185/fixture.jpg 185w");
+  for (const dense of [1.25, 1.5, 2, 3]) assert.equal(smallest(dense, poster), `${poster} 342w`, "a dense screen is never offered w185");
+  assert.equal(smallest(1, "/api/image?src=fixture&w=280"), "/api/image?src=fixture&w=280 342w");
   assert.match(card, /sizes="\(max-width: 760px\) 46vw, \(max-width: 900px\) 17\.5vw, \(max-width: 1024px\) 21vw, \(max-width: 1440px\) 11\.5vw, 14vw"/);
   const enrich = section(client, "async function enrichCatalogAiringData(", "function scheduleExternalSourcesLoad(");
   assert.match(enrich, /if \(state\.route === "schedule" && typeof renderSchedule === "function"\)/);
@@ -1557,4 +1573,36 @@ test("animations that never stop use only compositor properties", () => {
     const properties = [...body.matchAll(/([a-z-]+)\s*:/g)].map((match) => match[1]);
     assert.ok(properties.length && properties.every((property) => property === "opacity" || property === "transform"), name);
   }
+  // The rail moves only while a slide loads, and the closed splash not at all.
+  assert.deepEqual(css.match(/[^\r\n]*\{\s*animation: carousel-wait-sweep/g).map((rule) => rule.split(" {")[0]),
+    [".carousel-stage:is(.is-loading, .is-backdrop-loading) .carousel-wait-track::after"]);
+  assert.match(css, /\.app-loader\.is-hidden \*::after \{\s*animation-play-state: paused !important;/);
+});
+
+test("nothing is fetched or stored that nobody will see", () => {
+  // The hero waits while the tab is in the background or a detail page covers it.
+  let advance, moves = 0;
+  const c = vm.createContext({ carouselTimer: null, CAROUSEL_ADVANCE_MS: 7000, overlay: { hidden: true }, document: { hidden: false },
+    state: { route: "home", uiPreferences: { autoplayHero: true } }, moveCarousel: () => { moves += 1; },
+    window: { clearInterval() {}, setInterval: (fn) => { advance = fn; } } });
+  vm.runInContext(section(client, "function restartCarouselTimer(", "// ── Hero trailer playback"), c);
+  c.restartCarouselTimer();
+  advance();
+  assert.equal(moves, 1);
+  c.document.hidden = true;
+  advance();
+  assert.equal(moves, 1, "no slide loads in a background tab");
+  c.document.hidden = false;
+  c.overlay.hidden = false;
+  advance();
+  assert.equal(moves, 1);
+  c.overlay.hidden = true;
+  advance();
+  assert.equal(moves, 2, "it carries on when the tab is back");
+
+  const warm = section(client, "function warmVisibleShowMetadata(", "// Defer the visible-metadata warm");
+  assert.match(warm, /enrichTmdbImages\(show, \{ refresh: false \}\)/, "warming a card must not load its episode pictures");
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.deepEqual([...html.matchAll(/rel="preconnect" href="([^"]+)"([^>]*)/g)].map((match) => match[1] + match[2]), ["https://image.tmdb.org"]);
+  assert.doesNotMatch(section(client, "function applyServerCatalog(", "function scheduleDeferredServerCatalogRefresh("), /writeResponseCache\(/);
 });
