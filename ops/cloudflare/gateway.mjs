@@ -23,6 +23,11 @@ const PUBLIC_CACHE_TTLS = new Map([
 // on every service-worker image fetch, so treating it as "private" made every
 // hero a container request - and, with the container cold, a blank background.
 const COOKIE_INDEPENDENT_PATHS = new Set(["/api/image"]);
+// The catalog is megabytes and rarely changes between visits. A browser that
+// already holds the current one is answered 304 from the shared copy. Only tags
+// in the form catalogEtag() issues qualify; any other validator is still private.
+const REVALIDATED_PATHS = new Set(["/api/catalog"]);
+const CATALOG_ETAG = /^W\/"[\w-]{27}"$/;
 const METADATA_CACHE_PATHS = new Set(["/api/tmdb/search", "/api/tmdb/tv", "/api/tmdb/season",
   "/api/anilist/airing", "/api/animeav1/latest"]);
 const CACHE_POLICY_HEADER = "X-Zenkai-Cache-Policy";
@@ -46,6 +51,17 @@ function errorResponse(status, error, extraHeaders = {}) {
   });
 }
 
+function answerRevalidation(request, url, response) {
+  if (!REVALIDATED_PATHS.has(url.pathname) || response.status !== 200) return response;
+  const held = request.headers.get("if-none-match");
+  if (!held || held !== response.headers.get("etag")) return response;
+  // Never awaited: a cloned stream's cancel waits for the copy being cached.
+  void response.body?.cancel().catch(() => {});
+  const headers = new Headers(response.headers);
+  for (const name of ["content-length", "content-encoding", "content-type"]) headers.delete(name);
+  return new Response(null, { status: 304, headers });
+}
+
 export function isScannerPath(pathname) {
   let decoded;
   try { decoded = decodeURIComponent(pathname); } catch { return true; }
@@ -64,7 +80,9 @@ function backendOrigin(env, incoming) {
 function publicCacheRequest(request, url) {
   return request.method === "GET" && PUBLIC_CACHE_TTLS.has(url.pathname)
     && !["authorization", "cookie", "range", "if-none-match", "if-modified-since"]
-      .some((key) => request.headers.has(key) && !(key === "cookie" && COOKIE_INDEPENDENT_PATHS.has(url.pathname)))
+      .some((key) => request.headers.has(key) && !(key === "cookie" && COOKIE_INDEPENDENT_PATHS.has(url.pathname))
+        && !(key === "if-none-match" && REVALIDATED_PATHS.has(url.pathname)
+          && CATALOG_ETAG.test(request.headers.get(key))))
     && !/\b(?:no-cache|no-store|max-age\s*=\s*0)\b/i.test(request.headers.get("cache-control") || "")
     && !/\bno-cache\b/i.test(request.headers.get("pragma") || "")
     && ![...url.searchParams.keys()].some((key) => /^(?:refresh|force|nocache|no-cache|bypass)$/i.test(key));
@@ -134,7 +152,14 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
     return errorResponse(503, "This configuration is staging-only");
   }
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
-    return secureResponse(await env.ASSETS.fetch(request));
+    const asset = await env.ASSETS.fetch(request);
+    // Machine-readable discovery files: the single-page fallback would answer a
+    // missing one with the home page, which clients then report as malformed.
+    if (url.pathname.startsWith("/.well-known/") && (asset.headers.get("content-type") || "").includes("text/html")) {
+      void asset.body?.cancel().catch(() => {});
+      return errorResponse(404, "Not found");
+    }
+    return secureResponse(asset);
   }
   let backend;
   try { backend = backendOrigin(env, url); } catch { return errorResponse(503, "Staging backend is not configured safely"); }
@@ -170,9 +195,9 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
         const expiresAt = Number(hit.headers.get(CACHE_EXPIRY_HEADER));
         if (policy && storedAt > 0 && expiresAt > Date.now()) {
           // Zone Browser TTL can rewrite cached Cache-Control. Keep origin policy and hard expiry separate.
-          return secureResponse(hit, { "X-Zenkai-Gateway-Cache": "HIT", "Cache-Control": policy,
+          return answerRevalidation(request, url, secureResponse(hit, { "X-Zenkai-Gateway-Cache": "HIT", "Cache-Control": policy,
             Age: String(Math.max(Number(hit.headers.get("age")) || 0,
-              Math.floor((Date.now() - storedAt) / 1000))) }, "manual");
+              Math.floor((Date.now() - storedAt) / 1000))) }, "manual"));
         }
         // A cloned stream's cancel promise can wait for other consumers. Do not delay the fresh fetch.
         void hit.body?.cancel().catch(() => {});
@@ -192,6 +217,8 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
   const mediaId = containerMedia && url.pathname === "/api/source" ? crypto.randomUUID() : "";
   const outbound = forwardHeaders(request, production);
   outbound.delete("x-zenkai-media-id");
+  // The shared copy needs the whole body even when this visitor does not.
+  if (cacheable) outbound.delete("if-none-match");
   // A shared cache entry must not be built from one visitor's cookies.
   if (COOKIE_INDEPENDENT_PATHS.has(url.pathname)) outbound.delete("cookie");
   if (mediaId) outbound.set("x-zenkai-media-id", mediaId);
@@ -285,7 +312,7 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
       else await cached.body?.cancel();
     })().catch(() => {}));
   }
-  return response;
+  return cacheable ? answerRevalidation(request, url, response) : response;
 }
 
 export default { fetch: handleGateway };

@@ -84,6 +84,43 @@ test("cache hits preserve origin browser policy, validators and age despite a zo
   for (const name of ["policy", "stored-at", "expires-at"]) assert.equal(hit.headers.has("x-zenkai-cache-" + name), false);
 });
 
+test("a browser that already holds the current catalog gets 304 from the shared copy", async () => {
+  const fixture = cacheFixture();
+  const seen = [];
+  const [v0, v1] = ["0", "1"].map((n) => `W/"${n.repeat(27)}"`);
+  const opts = { cache: fixture.cache, fetchImpl: async (url, init) => { seen.push(init.headers.has("if-none-match")); return json(200, { ETag: v1 }); } };
+  const ask = (tag, path = "/api/catalog") => handleGateway(request(path, { headers: { "If-None-Match": tag } }), ENV, fixture.ctx, opts);
+  const miss = await ask(v1);
+  assert.equal(miss.status, 304);
+  assert.equal(miss.headers.get("x-zenkai-gateway-cache"), "MISS");
+  await fixture.flush();
+  const hit = await ask(v1);
+  assert.equal(hit.status, 304);
+  assert.equal(hit.headers.get("x-zenkai-gateway-cache"), "HIT");
+  assert.equal(hit.headers.get("etag"), v1);
+  const changed = await ask(v0);
+  assert.equal(changed.status, 200);
+  assert.ok((await changed.text()).length > 0, "the 304 did not empty the shared copy");
+  assert.deepEqual(seen, [false], "the backend is asked once, for the whole body");
+  assert.equal((await ask(v1, "/api/tmdb/tv?id=1")).status, 200, "other routes are unchanged");
+});
+
+test("a missing discovery file is a real 404, while an existing one is served", async () => {
+  const asset = (body, type) => ({ BACKEND_ORIGIN: "https://backend.test",
+    ASSETS: { fetch: async () => new Response(body, { headers: { "Content-Type": type } }) } });
+  const ask = (path, env) => handleGateway(new Request("https://preview.test" + path), env, null, { fetchImpl: () => assert.fail("no origin work") });
+  const page = asset("<!doctype html>", "text/html; charset=utf-8");
+  const missing = await ask("/.well-known/ai-catalog.json", page);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("cache-control"), "no-store");
+  assert.equal((await ask("/anime/neutral-series", page)).status, 200, "app routes keep the single-page fallback");
+  const present = await ask("/.well-known/neutral.json", asset("{}", "application/json"));
+  assert.equal(await present.text(), "{}");
+  for (const file of ["wrangler.production.json", "wrangler.staging.json", "wrangler.container-staging.json"]) {
+    assert.ok(JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8")).assets.run_worker_first.includes("/.well-known/*"), file);
+  }
+});
+
 test("explicit expiry rejects stale entries even if zone settings keep them in cache", async () => {
   const fixture = cacheFixture();
   let count = 0;

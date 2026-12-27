@@ -238,6 +238,15 @@ button {
   pointer-events: none;
 }
 
+/* It stays in the page after hiding; its animations need not. */
+.app-loader.is-hidden,
+.app-loader.is-hidden *,
+.app-loader.is-hidden::after,
+.app-loader.is-hidden *::before,
+.app-loader.is-hidden *::after {
+  animation-play-state: paused !important;
+}
+
 /* ── ZenkaiTV app loader ──────────────────────────────────────────────────── */
 .loader-mark {
   position: relative;
@@ -380,6 +389,25 @@ button {
   overflow: hidden;
   transition: transform 180ms ease, box-shadow 180ms ease,
               width 360ms cubic-bezier(0.22, 1, 0.36, 1), height 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The glow that breathes around the mark. Only this layer's opacity moves, which
+   the compositor does for free; animating the shadow itself repainted the mark
+   on every frame of the visit, playback included. The mark clips its own
+   children, so the layer sits on the link, in the same grid spot. */
+.brand::before {
+  content: "";
+  position: absolute;
+  justify-self: center;
+  align-self: start;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1.35rem;
+  box-shadow:
+    0 1.1rem 2.1rem rgba(59, 130, 246, 0.18),
+    0 0 1.7rem rgba(59, 130, 246, 0.2);
+  opacity: 0;
+  pointer-events: none;
   animation: logo-breathe 3.6s ease-in-out infinite;
 }
 
@@ -419,18 +447,8 @@ button {
 }
 
 @keyframes logo-breathe {
-  0%, 100% {
-    box-shadow:
-      0 1rem 1.8rem rgba(59, 130, 246, 0.20),
-      0 0 1rem rgba(59, 130, 246, 0.14),
-      inset 0 0 0 0.08rem rgba(92, 155, 255, 0.22);
-  }
-  50% {
-    box-shadow:
-      0 1.1rem 2.1rem rgba(59, 130, 246, 0.34),
-      0 0 1.7rem rgba(59, 130, 246, 0.30),
-      inset 0 0 0 0.08rem rgba(92, 155, 255, 0.34);
-  }
+  0%, 100% { opacity: 0; }
+  50%      { opacity: 1; }
 }
 
 @keyframes logo-breathe-halo {
@@ -1450,7 +1468,8 @@ body:not([data-route="home"]) .content-band {
    rails render empty until the catalog resolves the resume positions. */
 :root[data-has-history] body[data-route="home"] #continueWatching:not(.is-hidden),
 :root[data-has-history] body[data-route="home"] #continueWatchingAdult:not(.is-hidden) {
-  min-height: 17rem;
+  /* The row's real height at each width; defined in index.html's critical CSS. */
+  min-height: var(--continue-height, 17rem);
 }
 
 .section-heading {
@@ -7143,10 +7162,27 @@ body.reduce-motion .install-recommendation {
   height: 0.16rem;
   overflow: hidden;
   border-radius: 0;
-  background:
-    linear-gradient(90deg, transparent, #8a5cff 44%, #30cde8 56%, transparent) 0 0 / 28% 100% no-repeat,
-    rgba(255, 255, 255, 0.055);
-  animation: calm-loader-track 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+/* Moved with a transform so the compositor can run it without repainting, and
+   only while the hero is actually waiting: it used to run unseen all visit. */
+.carousel-wait-track::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28%;
+  background: linear-gradient(90deg, transparent, #8a5cff 44%, #30cde8 56%, transparent);
+  transform: translateX(-154%);
+}
+
+.carousel-stage:is(.is-loading, .is-backdrop-loading) .carousel-wait-track::after {
+  animation: carousel-wait-sweep 1.15s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes carousel-wait-sweep {
+  from { transform: translateX(-154%); }
+  to { transform: translateX(411%); }
 }
 
 /* A blurred PREVIEW of the slide while its full-resolution backdrop loads - the
@@ -10760,6 +10796,11 @@ body.adult-mode .brand-mark {
     0 0 1.1rem rgba(225, 29, 72, 0.22),
     inset 0 0 0 0.08rem rgba(225, 29, 72, 0.34);
 }
+body.adult-mode .brand::before {
+  box-shadow:
+    0 1.1rem 2.1rem rgba(225, 29, 72, 0.18),
+    0 0 1.7rem rgba(225, 29, 72, 0.2);
+}
 body.adult-mode .brand-mark::before {
   background: radial-gradient(circle at 50% 50%, rgba(225, 29, 72, 0.62), rgba(122, 43, 214, 0.34) 55%, transparent 72%);
 }
@@ -12667,8 +12708,11 @@ body.adult-mode .app-loader {
     #0a0306;
 }
 
+body.adult-mode .carousel-wait-track::after {
+  background: linear-gradient(90deg, transparent, #e11d48 46%, #7a2bd6 54%, transparent);
+}
+
 body.adult-mode .app-loader::after,
-body.adult-mode .carousel-wait-track,
 body.adult-mode .art-sheen,
 body.adult-mode .skeleton-card .thumb-art::after,
 body.adult-mode .carousel-poster-skeleton::after,
@@ -12727,7 +12771,7 @@ body.adult-mode .poster-placeholder-mark {
 @media (prefers-reduced-motion: reduce) {
   .app-loader::after,
   .loader-mark::before,
-  .carousel-wait-track,
+  .carousel-wait-track::after,
   .art-sheen,
   .art-sheen::after,
   .skeleton-card .thumb-art::after,
@@ -12742,6 +12786,7 @@ body.adult-mode .poster-placeholder-mark {
   }
 }
 
+body.reduce-motion .carousel-wait-track::after,
 body.reduce-motion .carousel-wait-track {
   animation: none !important;
 }

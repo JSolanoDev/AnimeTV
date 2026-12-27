@@ -1079,7 +1079,9 @@ function applyServerCatalog(serverCatalog = [], label = "ZenkaiTV API") {
   resetCarouselIndexForFreshCatalog();
   state.apiStatus.metadata = "Online";
   state.apiStatus.direct = "Standby";
-  writeResponseCache("main-catalog", regularCatalogSnapshot());
+  // Not copied to localStorage: at ~21 MB it never fitted the 5 MB quota, so
+  // every load serialized it only to fail. The browser's HTTP cache keeps the
+  // response, and its ETag makes an unchanged catalog a 304.
   setSourceStatus(catalogStatusLabel(label, state.shows));
   render();
   scheduleVisibleMetadataWarm();
@@ -1382,10 +1384,10 @@ async function enrichCatalogAiringData(attempt = 0) {
       // by its own renderer rather than by render(), so it kept whatever it drew
       // BEFORE the merge landed - measured in production: an empty week cached
       // under signature "6|" while 40 shows with a real broadcast day sat in the
-      // catalogue. Refresh it explicitly. renderSchedule() has its own signature
-      // guard and returns immediately when nothing changed, so this is cheap and
-      // safe to call from whichever route happens to be active.
-      if (typeof renderSchedule === "function") { try { renderSchedule(); } catch { /* one bad row must not break the merge */ } }
+      // catalogue. Refresh it explicitly, but only on screen: the data revision
+      // bumped above makes the route repaint when it is opened, while drawing it
+      // unseen named large posters that Chrome then downloaded for the home row.
+      if (state.route === "schedule" && typeof renderSchedule === "function") { try { renderSchedule(); } catch { /* one bad row must not break the merge */ } }
     }
   } catch {
     // The initial catalog may still be installing; retry a few times.
@@ -1521,7 +1523,20 @@ async function fetchLocalMetadataCatalog(priority = "auto") {
     ? payload
     : payload.items || payload.results || payload.anime || payload.catalog || payload.data || [];
   const source = { id: "animetv-api", name: payload.source || "ZenkaiTV API" };
-  return rawItems.map((item, index) => normalizeExternalShow(item, source, index)).filter(Boolean);
+  const shows = [];
+  let sliceStart = Date.now();
+  for (let index = 0; index < rawItems.length; index += 1) {
+    const show = normalizeExternalShow(rawItems[index], source, index);
+    if (show) shows.push(show);
+    // Thousands of rows in one go froze scrolling and clicks. Hand the page back
+    // between slices; browsers without scheduler.yield keep the single pass,
+    // because timers would be throttled to a crawl in a background tab.
+    if (Date.now() - sliceStart > 12 && typeof scheduler !== "undefined" && typeof scheduler.yield === "function") {
+      await scheduler.yield();
+      sliceStart = Date.now();
+    }
+  }
+  return shows;
 }
 
 async function fetchExternalCatalog(source) {
@@ -5201,7 +5216,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1081";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1082";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5737,7 +5752,9 @@ function artworkIntrinsicPixels(img) {
   // Anything unmatched falls through to the raw naturalWidth exactly as before.
   const src = img.currentSrc || "";
   const picked = /[?&]w=(\d{2,4})(?:&|$)/.exec(src) || /\/t\/p\/w(\d{2,4})\//.exec(src);
-  const real = picked ? Number(picked[1]) : 0;
+  // w185 is only ever offered beside the w342 of the same picture, so judge that
+  // picture by the size the gates were written for, not by its small copy.
+  const real = picked ? (picked[0] === "/t/p/w185/" ? 342 : Number(picked[1])) : 0;
   // Only ever correct upward, and only when we can read the candidate width.
   if (!real || real <= width) return { width, height };
   return { width: real, height: Math.round(height * (real / width)) };
@@ -7226,14 +7243,20 @@ function cardTemplate(show, index = 0) {
   // screen while mobile downloads far fewer bytes.
   const directAnimeAv1Cover = /^https:\/\/cdn\.animeav1\.com\/covers\//i.test(String(posterCandidates[0] || ""));
   const leadingPosterOptions = adultPosterOptions(posterCandidates[0]);
-  const posterSrcSet = posterCandidates.length && !directAnimeAv1Cover
+  let posterSrcSet = posterCandidates.length && !directAnimeAv1Cover
     ? imageDeliverySrcSet(posterCandidates[0], [200, 280, 360, 400, 480], 90, leadingPosterOptions || {})
     : "";
+  // A 1x laptop draws this card at ~150px: w185 covers it for under half of w342,
+  // and the hero strip already downloads that same file for the same titles.
+  if (/^https:\/\/image\.tmdb\.org\/t\/p\/w342\/\S+ 342w,/.test(posterSrcSet)) {
+    posterSrcSet = `${posterSrcSet.split(" ")[0].replace("/w342/", "/w185/")} 185w, ${posterSrcSet}`;
+  }
   const srcsetAttr = posterSrcSet
     // 30vw described the 120px home-rail card only. The Library/Favorites phone
     // grid is 2 columns of ~46vw, and under-hinting there picks a 280w file for a
     // 340px slot, which looks soft. The home rails step up one rung in exchange.
-    ? ` srcset="${escapeHtml(posterSrcSet)}" sizes="(max-width: 760px) 46vw, 14vw"`
+    // The wider bands follow the grid's own column steps.
+    ? ` sizes="(max-width: 760px) 46vw, (max-width: 900px) 17.5vw, (max-width: 1024px) 21vw, (max-width: 1440px) 11.5vw, 14vw" srcset="${escapeHtml(posterSrcSet)}"`
     : "";
   const fallbackData = deliveredCandidates.length
     ? ` data-image-fallbacks="${escapeHtml(encodeURIComponent(JSON.stringify(deliveredCandidates)))}" data-image-fallback-index="0"`
@@ -11379,7 +11402,10 @@ function closeShow(options = {}) {
     updateRouteMeta(state.currentRouteInfo || {});
   }
   // Invalidate pending detail work and any older animated close immediately.
-  const closeToken = Symbol("watch-close");
+  // A string, not a Symbol: redraws still pending while the page closes build
+  // their row keys from this token, and a Symbol cannot be put into a string.
+  closeShow.count = (closeShow.count || 0) + 1;
+  const closeToken = `watch-close:${closeShow.count}`;
   state.activeOpenToken = closeToken;
   state.playIntent = false;
   if (typeof smartPreload !== "undefined") {
@@ -17469,6 +17495,8 @@ function scheduleContinueWatchingRefresh() {
 
 function renderContinueWatching() {
   if (state.route !== "home") return;
+  // From here the row's own visibility decides; drop the pre-paint placeholder.
+  document.documentElement?.removeAttribute?.("data-continue");
   const isAdultModeOn = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
   const allEntries = getContinueWatchingList(20);
   const regularEntries = isAdultModeOn ? [] : allEntries.filter(e => !isEntryAdult(e));
@@ -25644,7 +25672,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1081");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1082");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

@@ -1170,6 +1170,29 @@ test("catalog omits scrape timestamps but keeps playback inventory", () => {
   assert.equal(item.lastScrapedAt, "2026-09-17T00:00:00Z");
 });
 
+test("franchise chains carry short synopses only for seasons with their own row", () => {
+  const c = vm.createContext({});
+  vm.runInContext(section(server, "function catalogDescriptionPreview(", "function findArtworkDescription("), c);
+  const long = "word ".repeat(200).trim();
+  const chain = [{ anilistId: 1, description: long }, { malId: 2, description: long }, { anilistId: 9, malId: null, description: long }, { anilistId: 1, description: "Short" }];
+  const items = [{ id: "a", anilistId: 1, description: long, franchiseSeasons: chain }, { id: "b", malId: "2" }];
+  const [row, plain] = c.compactCatalogPayload({ items }).items;
+  assert.ok(row.description.length <= 321 && row.description.endsWith("…"));
+  const texts = Array.from(row.franchiseSeasons, (entry) => entry.description);
+  assert.equal(texts[0], row.description);
+  assert.equal(texts[1], row.description);
+  assert.equal(texts[2], long, "nothing else can supply this one");
+  assert.equal(texts[3], "Short");
+  assert.equal(plain.description, undefined);
+  assert.equal(chain[0].description, long, "the source rows are not modified");
+});
+
+test("closing a detail page leaves a token that pending redraws can put in a string", () => {
+  const body = section(client, "function closeShow(", "state.playIntent = false;");
+  assert.doesNotMatch(body, /Symbol\(/);
+  assert.match(body, /const closeToken = `watch-close:\$\{closeShow\.count\}`/);
+});
+
 test("baked schedule enrichment cannot downgrade a newly persisted provider release", () => {
   const item = { id: "animeav1-neutral", title: "Neutral", source: "AnimeAV1",
     sourceInventoryChecked: true, sourceEpisodeIds: [1, 2, 3, 4], sourceEpisodeCount: 4,
@@ -1477,4 +1500,61 @@ test("adult episode list builds screenshot groups only when Gallery is opened", 
   assert.equal(visited, 0);
   assert.equal(count("gallery"), 192);
   assert.equal(visited, 24);
+});
+
+test("the full catalog is prepared in slices, keeps its order, and still works without scheduler.yield", async () => {
+  const source = section(client, "async function fetchLocalMetadataCatalog(", "async function fetchExternalCatalog(");
+  const items = Array.from({ length: 40 }, (_, id) => ({ id, skip: id === 7 }));
+  const run = async (scheduler) => {
+    let now = 0;
+    const c = vm.createContext({ ...(scheduler ? { scheduler } : {}), Date: { now: () => now },
+      location: { protocol: "https:" }, LOCAL_METADATA_ENDPOINT: "/api/catalog",
+      fetchWithTimeout: async () => Response.json({ items }),
+      normalizeExternalShow: (item, _source, index) => { now += 5; return item.skip ? null : { id: item.id, index }; } });
+    vm.runInContext(source, c);
+    return Array.from(await c.fetchLocalMetadataCatalog(), (show) => [show.id, show.index]);
+  };
+  const expected = items.filter((item) => !item.skip).map((item) => [item.id, item.id]);
+  let yields = 0;
+  assert.deepEqual(await run({ yield: async () => { yields += 1; } }), expected);
+  assert.equal(yields, 13);
+  assert.deepEqual(await run(null), expected);
+});
+
+test("Continue Watching holds its place before the first render, and only when it will appear", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const inline = html.match(/<script>(\(function\(\)\{try\{var p=localStorage\.getItem\("animetv-resume-positions"\).*?)<\/script>/)[1];
+  const held = (map, adult = false) => {
+    const attributes = {};
+    vm.runInNewContext(inline, { document: { documentElement: { setAttribute: (k, v) => { attributes[k] = v; } } },
+      localStorage: { getItem: (key) => key === "animetv-resume-positions" ? (map && JSON.stringify(map))
+        : key === "zenkaitv:adult-mode:v1" && adult ? "1" : null } });
+    return attributes["data-continue"] || "";
+  };
+  const started = { animeId: "a", progress: 20 };
+  assert.equal(held({ a: started }), "regular");
+  assert.equal(held({ a: { position: 12 } }), "regular");
+  assert.equal(held(null), "");
+  assert.equal(held({}), "");
+  assert.equal(held({ a: { ...started, watched: true }, b: { progress: 95 }, c: { progress: 0 }, d: null }), "");
+  assert.equal(held({ a: { ...started, animeId: "adult-1" } }), "", "the regular row stays hidden");
+  assert.equal(held({ a: { ...started, animeId: "adult-1" } }, true), "adult");
+  assert.equal(held({ a: started }, true), "", "the adult row stays hidden");
+});
+
+test("poster sizes match the drawn card, and the hidden Schedule never names a larger copy", () => {
+  const card = section(client, "function cardTemplate(", "function renderCards(");
+  assert.match(card, /\.replace\("\/w342\/", "\/w185\/"\)\} 185w, \$\{posterSrcSet\}/);
+  assert.match(card, /sizes="\(max-width: 760px\) 46vw, \(max-width: 900px\) 17\.5vw, \(max-width: 1024px\) 21vw, \(max-width: 1440px\) 11\.5vw, 14vw"/);
+  const enrich = section(client, "async function enrichCatalogAiringData(", "function scheduleExternalSourcesLoad(");
+  assert.match(enrich, /if \(state\.route === "schedule" && typeof renderSchedule === "function"\)/);
+});
+
+test("animations that never stop use only compositor properties", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  for (const name of ["logo-breathe", "logo-breathe-halo", "logo-shimmer", "section-dot-glow", "skeleton-sheen", "carousel-wait-sweep"]) {
+    const body = css.match(new RegExp("@keyframes " + name + " \\{([\\s\\S]*?)\\r?\\n\\}"))[1];
+    const properties = [...body.matchAll(/([a-z-]+)\s*:/g)].map((match) => match[1]);
+    assert.ok(properties.length && properties.every((property) => property === "opacity" || property === "transform"), name);
+  }
 });
