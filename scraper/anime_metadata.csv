@@ -1,9 +1,10 @@
 id,title,type,status,year,season,genre,rating,totalEpisodes,source,siteUrl
 animeav1-one-piece,One Piece,TV,,1999,,action,87,1180,AnimeAV1,https://animeav1.com/media/one-piece
 animeav1-sousou-no-frieren-2nd-season,Sousou no Frieren 2nd Season,TV,,2026,,anime,89,10,AnimeAV1,https://animeav1.com/media/sousou-no-frieren-2nd-season
-animeav1-grotesqqque,Grotesqqque,Movie,,,,anime,,,AnimeAV1,https://animeav1.com/media/grotesqqque
+animeav1-spirit-circle,Spirit Circle,TV,,,,anime,,,AnimeAV1,https://animeav1.com/media/spirit-circle
+animeav1-grotesqqque,Grotesqqque,Movie,,2026,,anime,73,3,AnimeAV1,https://animeav1.com/media/grotesqqque
 animeav1-fool-night,Fool Night,ONA,,2026,,anime,83,12,AnimeAV1,https://animeav1.com/media/fool-night
-animeav1-demons-crest,Demons' Crest,ONA,,2026,,anime,62,8,AnimeAV1,https://animeav1.com/media/demons-crest
+animeav1-demons-crest,Demons' Crest,ONA,,2026,,anime,62,9,AnimeAV1,https://animeav1.com/media/demons-crest
 animeav1-watashi-no-shiawase-na-kekkon-special,Watashi no Shiawase na Kekkon Special,SPECIAL,,2026,,anime,76,3,AnimeAV1,https://animeav1.com/media/watashi-no-shiawase-na-kekkon-special
 animeav1-cyberpunk-edgerunners-2,Cyberpunk: Edgerunners 2,ONA,,2026,,anime,77,10,AnimeAV1,https://animeav1.com/media/cyberpunk-edgerunners-2
 animeav1-dark-machine-the-animation,Dark Machine: The Animation,TV,,2026,,anime,55,11,AnimeAV1,https://animeav1.com/media/dark-machine-the-animation
@@ -12,16 +13,15 @@ animeav1-dragon-ball-super-beerus,Dragon Ball Super: Beerus,TV,,2026,,anime,81,1
 animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku,Shinja Zero no Megami-sama to Hajimeru Isekai Kouryaku,TV,,2026,,fantasy,65,11,AnimeAV1,https://animeav1.com/media/shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku
 animeav1-diamond-no-ace-act-ii-second-season-part-2,Diamond no Ace: Act II Second Season Part 2,TV,,2026,,anime,80,11,AnimeAV1,https://animeav1.com/media/diamond-no-ace-act-ii-second-season-part-2
 animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2,Yozakura-san Chi no Daisakusen 2nd Season Part 2,TV,,2026,,anime,75,11,AnimeAV1,https://animeav1.com/media/yozakura-san-chi-no-daisakusen-2nd-season-part-2
-animeav1-kyoufu-collector,Kyoufu Collector,TV,,2026,,anime,55,11,AnimeAV1,https://animeav1.com/media/kyoufu-collector
-animeav1-shuiro-no-kamen,Shuiro no Kamen,TV,,2026,,anime,68,11,AnimeAV1,https://animeav1.com/media/shuiro-no-kamen
-animeav1-hotaru-no-yomeiri,Hotaru no Yomeiri,TV,,2026,,anime,77,11,AnimeAV1,https://animeav1.com/media/hotaru-no-yomeiri
-animeav1-toaru-anbu-no-item,Toaru Anbu no Item,TV,,2026,,anime,74,10,AnimeAV1,https://animeav1.com/media/toaru-anbu-no-item
+animeav1-kyoufu-collector,Kyoufu Collector,TV,,2026,,anime,55,12,AnimeAV1,https://animeav1.com/media/kyoufu-collector
+animeav1-shuiro-no-kamen,Shuiro no Kamen,TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/shuiro-no-kamen
+animeav1-hotaru-no-yomeiri,Hotaru no Yomeiri,TV,,2026,,anime,77,12,AnimeAV1,https://animeav1.com/media/hotaru-no-yomeiri
+animeav1-toaru-anbu-no-item,Toaru Anbu no Item,TV,,2026,,anime,74,11,AnimeAV1,https://animeav1.com/media/toaru-anbu-no-item
 animeav1-hyouken-no-majutsushi-ga-sekai-wo-suberu-ii,Hyouken no Majutsushi ga Sekai wo Suberu II,TV,,2026,,anime,64,12,AnimeAV1,https://animeav1.com/media/hyouken-no-majutsushi-ga-sekai-wo-suberu-ii
 animeav1-tetsuryou-meet-with-tetsudou-musume,Tetsuryou! Meet with Tetsudou Musume,TV,,2026,,anime,65,12,AnimeAV1,https://animeav1.com/media/tetsuryou-meet-with-tetsudou-musume
 animeav1-kikansha-no-mahou-wa-tokubetsu-desu-2nd-season,Kikansha no Mahou wa Tokubetsu desu 2nd Season,TV,,2026,,anime,69,12,AnimeAV1,https://animeav1.com/media/kikansha-no-mahou-wa-tokubetsu-desu-2nd-season
 animeav1-juuou-mujin-dandivine,Juuou Mujin Dandivine,TV,,2026,,anime,53,12,AnimeAV1,https://animeav1.com/media/juuou-mujin-dandivine
-animeav1-magic-knight-rayearth-2026,Magic Knight Rayearth (2026),TV,,2026,,fantasy,71,10,AnimeAV1,https://animeav1.com/media/magic-knight-rayearth-2026
-animeav1-zombie-sagashitemasu,#Zombie Sagashitemasu,TV,,2026,,anime,66,11,AnimeAV1,https://animeav1.com/media/zombie-sagashitemasu
+animeav1-zombie-sagashitemasu,#Zombie Sagashitemasu,TV,,2026,,anime,66,12,AnimeAV1,https://animeav1.com/media/zombie-sagashitemasu
 animeav1-kimi-wo-aisuru-ki-wa-nai-to-itta-jiki-koushaku-sama-ga-nazeka-dekiai-shitekimasu,"""Kimi wo Aisuru Ki wa Nai"" to Itta Jiki Koushaku-sama ga Nazeka Dekiai shitekimasu",TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/kimi-wo-aisuru-ki-wa-nai-to-itta-jiki-koushaku-sama-ga-nazeka-dekiai-shitekimasu
 animeav1-oshi-no-ko-3rd-season,[Oshi no Ko] 3rd Season,TV,,2026,,anime,87,11,AnimeAV1,https://animeav1.com/media/oshi-no-ko-3rd-season
 animeav1-omae-gotoki-ga-maou-ni-kateru-to-omouna-to-yuusha-party-wo-tsuihou-sareta-node-outo-de-kimama-ni-kurashitai,"""Omae Gotoki ga Maou ni Kateru to Omouna"" to Yuusha Party wo Tsuihou sareta node, Outo de Kimama ni Kurashitai",TV,,2026,,anime,62,12,AnimeAV1,https://animeav1.com/media/omae-gotoki-ga-maou-ni-kateru-to-omouna-to-yuusha-party-wo-tsuihou-sareta-node-outo-de-kimama-ni-kurashitai
@@ -329,7 +329,7 @@ animeav1-akage-no-anne,Akage no Anne,TV,,1979,,anime,79,50,AnimeAV1,https://anim
 animeav1-ace-wo-nerae,Ace wo Nerae!,TV,,1973,,anime,72,26,AnimeAV1,https://animeav1.com/media/ace-wo-nerae
 animeav1-ashita-no-joe,Ashita no Joe,TV,,1970,,anime,84,79,AnimeAV1,https://animeav1.com/media/ashita-no-joe
 animeav1-battle-spirits-re-zekkai-no-kuu,Battle Spirits [Re]: Zekkai no Kuu,TV,,2026,,anime,55,11,AnimeAV1,https://animeav1.com/media/battle-spirits-re-zekkai-no-kuu
-animeav1-black-clover-2nd-season,Black Clover 2nd Season,TV,,2026,,anime,89,12,AnimeAV1,https://animeav1.com/media/black-clover-2nd-season
+animeav1-black-clover-2nd-season,Black Clover 2nd Season,TV,,2026,,anime,89,13,AnimeAV1,https://animeav1.com/media/black-clover-2nd-season
 animeav1-boku-no-hero-academia-i-am-a-hero-too,Boku no Hero Academia: I Am a Hero Too,ONA,,2026,,anime,74,1,AnimeAV1,https://animeav1.com/media/boku-no-hero-academia-i-am-a-hero-too
 animeav1-bleach-sennen-kessen-hen-kashin-tan,Bleach: Sennen Kessen-hen - Kashin-tan,TV,,2026,,anime,91,10,AnimeAV1,https://animeav1.com/media/bleach-sennen-kessen-hen-kashin-tan
 animeav1-buchigire-reijou-wa-houfuku-wo-chikaimashita-madousho-no-chikara-de-sokoku-wo-tatakitsubushimasu,Buchigire Reijou wa Houfuku wo Chikaimashita. Madousho no Chikara de Sokoku wo Tatakitsubushimasu,TV,,2026,,anime,69,12,AnimeAV1,https://animeav1.com/media/buchigire-reijou-wa-houfuku-wo-chikaimashita-madousho-no-chikara-de-sokoku-wo-tatakitsubushimasu
@@ -2490,7 +2490,7 @@ animeav1-lupin-iii-pilot-film,Lupin III: Pilot Film,Movie,,1969,,anime,64,1,Anim
 animeav1-mahou-shoujo-ikusei-keikaku-restart,Mahou Shoujo Ikusei Keikaku: Restart,TV,,2026,,romance,66,12,AnimeAV1,https://animeav1.com/media/mahou-shoujo-ikusei-keikaku-restart
 animeav1-mouse-cursor-de-genjitsu-wo-sousa-dekiru-you-ni-natta-node-onna-no-ko-wo-ippai-click-shimaasu,"Mouse Cursor de Genjitsu wo Sousa Dekiru You ni Natta node, Onna no Ko wo Ippai Click Shimaasu",ONA,,2026,,anime,57,8,AnimeAV1,https://animeav1.com/media/mouse-cursor-de-genjitsu-wo-sousa-dekiru-you-ni-natta-node-onna-no-ko-wo-ippai-click-shimaasu
 animeav1-mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai,"Mezametara Saikyou Soubi to Uchuusenmochi Datta node, Ikkodate Mezashite Youhei toshite Jiyuu ni Ikitai",TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai
-animeav1-marronnier-oukoku-no-shichinin-no-kishi,Marronnier Oukoku no Shichinin no Kishi,TV,,2026,,anime,65,11,AnimeAV1,https://animeav1.com/media/marronnier-oukoku-no-shichinin-no-kishi
+animeav1-marronnier-oukoku-no-shichinin-no-kishi,Marronnier Oukoku no Shichinin no Kishi,TV,,2026,,anime,65,12,AnimeAV1,https://animeav1.com/media/marronnier-oukoku-no-shichinin-no-kishi
 animeav1-magicalexplorer,Magical★Explorer,TV,,2026,,anime,68,13,AnimeAV1,https://animeav1.com/media/magicalexplorer
 animeav1-mebius-dust,Mebius Dust,TV,,2026,,anime,53,12,AnimeAV1,https://animeav1.com/media/mebius-dust
 animeav1-mushoku-tensei-iii-isekai-ittara-honki-dasu,Mushoku Tensei III: Isekai Ittara Honki Dasu,TV,,2026,,fantasy,86,14,AnimeAV1,https://animeav1.com/media/mushoku-tensei-iii-isekai-ittara-honki-dasu
@@ -2803,6 +2803,7 @@ animeav1-maison-ikkoku,Maison Ikkoku,TV,,1986,,anime,82,96,AnimeAV1,https://anim
 animeav1-macross-do-you-remember-love,Macross: Do You Remember Love?,Movie,,1984,,anime,80,1,AnimeAV1,https://animeav1.com/media/macross-do-you-remember-love
 animeav1-macross,Macross,TV,,1982,,anime,79,36,AnimeAV1,https://animeav1.com/media/macross
 animeav1-mazinger-z,Mazinger Z,TV,,1972,,anime,73,92,AnimeAV1,https://animeav1.com/media/mazinger-z
+animeav1-magic-knight-rayearth-2026,Magic Knight Rayearth (2026),TV,,2026,,fantasy,71,10,AnimeAV1,https://animeav1.com/media/magic-knight-rayearth-2026
 animeav1-nige-jouzu-no-wakagimi-2nd-season,Nige Jouzu no Wakagimi 2nd Season,TV,,2026,,anime,76,12,AnimeAV1,https://animeav1.com/media/nige-jouzu-no-wakagimi-2nd-season
 animeav1-nijusseiki-denki-mokuroku-eureka-evrika,Nijusseiki Denki Mokuroku: Eureka Evrika,TV,,2026,,anime,76,13,AnimeAV1,https://animeav1.com/media/nijusseiki-denki-mokuroku-eureka-evrika
 animeav1-neko-to-ryuu,Neko to Ryuu,TV,,2026,,anime,77,12,AnimeAV1,https://animeav1.com/media/neko-to-ryuu
@@ -3348,7 +3349,7 @@ animeav1-ranma,Ranma ½,TV,,1989,,anime,78,161,AnimeAV1,https://animeav1.com/med
 animeav1-riding-bean,Riding Bean,OVA,,1989,,anime,71,1,AnimeAV1,https://animeav1.com/media/riding-bean
 animeav1-rezero-kara-hajimeru-isekai-seikatsu-shin-henshuu-ban,Re:Zero kara Hajimeru Isekai Seikatsu: Shin Henshuu-ban,TV,,,,fantasy,,13,AnimeAV1,https://animeav1.com/media/rezero-kara-hajimeru-isekai-seikatsu-shin-henshuu-ban
 animeav1-shiotaiou-no-satou-san-ga-ore-ni-dake-amai,Shiotaiou no Satou-san ga Ore ni dake Amai,TV,,2026,,anime,65,12,AnimeAV1,https://animeav1.com/media/shiotaiou-no-satou-san-ga-ore-ni-dake-amai
-animeav1-seitokai-ni-mo-ana-wa-aru,Seitokai ni mo Ana wa Aru!,TV,,2026,,anime,78,11,AnimeAV1,https://animeav1.com/media/seitokai-ni-mo-ana-wa-aru
+animeav1-seitokai-ni-mo-ana-wa-aru,Seitokai ni mo Ana wa Aru!,TV,,2026,,anime,78,12,AnimeAV1,https://animeav1.com/media/seitokai-ni-mo-ana-wa-aru
 animeav1-shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen,Shin Tennis no Oujisama: U-17 World Cup Kesshou Member Ketteisen,TV,,2026,,anime,66,13,AnimeAV1,https://animeav1.com/media/shin-tennis-no-oujisama-u-17-world-cup-kesshou-member-ketteisen
 animeav1-shiguang-dailiren-iii,Shiguang Dailiren III,ONA,,2026,,anime,86,12,AnimeAV1,https://animeav1.com/media/shiguang-dailiren-iii
 animeav1-super-no-ura-de-yani-suu-futari,Super no Ura de Yani Suu Futari,TV,,2026,,anime,83,12,AnimeAV1,https://animeav1.com/media/super-no-ura-de-yani-suu-futari
@@ -3857,7 +3858,7 @@ animeav1-tensei-goblin-dakedo-shitsumon-aru,Tensei Goblin dakedo Shitsumon Aru?,
 animeav1-tank-chair,Tank Chair,TV,,2026,,anime,63,12,AnimeAV1,https://animeav1.com/media/tank-chair
 animeav1-tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu,"Tensei shita Daiseijo wa, Seijo de Aru Koto wo Hitakakusu",TV,,2026,,anime,70,13,AnimeAV1,https://animeav1.com/media/tensei-shita-daiseijo-wa-seijo-de-aru-koto-wo-hitakakusu
 animeav1-tougen-anki-nikko-kegon-no-taki-hen,Tougen Anki: Nikko Kegon no Taki-hen,TV,,2026,,anime,73,12,AnimeAV1,https://animeav1.com/media/tougen-anki-nikko-kegon-no-taki-hen
-animeav1-tokyo-revengers-santen-sensou-hen,Tokyo Revengers: Santen Sensou-hen,TV,,2026,,anime,78,12,AnimeAV1,https://animeav1.com/media/tokyo-revengers-santen-sensou-hen
+animeav1-tokyo-revengers-santen-sensou-hen,Tokyo Revengers: Santen Sensou-hen,TV,,2026,,anime,78,13,AnimeAV1,https://animeav1.com/media/tokyo-revengers-santen-sensou-hen
 animeav1-tensei-shitara-ken-deshita-ii,Tensei shitara Ken deshita II,TV,,2026,,anime,75,12,AnimeAV1,https://animeav1.com/media/tensei-shitara-ken-deshita-ii
 animeav1-tensei-kizoku-kantei-skill-de-nariagaru-3rd-season,"Tensei Kizoku, Kantei Skill de Nariagaru 3rd Season",TV,RELEASING,2026,,anime,69,12,AnimeAV1,https://animeav1.com/media/tensei-kizoku-kantei-skill-de-nariagaru-3rd-season
 animeav1-tempal-item-no-chikara,Tempal: Item no Chikara,TV,RELEASING,2026,,anime,72,12,AnimeAV1,https://animeav1.com/media/tempal-item-no-chikara
