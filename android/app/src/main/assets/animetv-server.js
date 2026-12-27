@@ -2255,6 +2255,13 @@ async function buildCatalogPayload() {
 
 const catalogGzipCache = new WeakMap();
 
+// Names the content, not the response: a rebuild that finds nothing new keeps
+// its tag, so a returning browser is told "unchanged" instead of re-downloading.
+function catalogEtag(payload) {
+  const items = (payload.items || []).map(({ sourceInventoryCheckedAt, ...item }) => item);
+  return `W/"${crypto.createHash("sha1").update(JSON.stringify(items)).digest("base64url")}"`;
+}
+
 function acceptsCatalogGzip(request) {
   const encodings = String(request?.headers?.["accept-encoding"] || "")
     .toLowerCase().split(",").map((value) => value.trim().split(";"));
@@ -2276,6 +2283,12 @@ async function sendCatalogJson(response, payload, request) {
     variants = new Map();
     catalogGzipCache.set(snapshot, variants);
   }
+  let etag = variants.get("etag");
+  if (!etag) variants.set("etag", etag = catalogEtag(snapshot));
+  if (String(request.headers["if-none-match"] || "").split(",").some((tag) => tag.trim() === etag)) {
+    sendJson(response, null, 304, { ...CATALOG_RESPONSE_CACHE_HEADERS, ETag: etag }, "");
+    return;
+  }
   const key = payload.stale ? "stale" : payload.cached ? "cached" : "fresh";
   let pending = variants.get(key);
   if (!pending) {
@@ -2291,6 +2304,7 @@ async function sendCatalogJson(response, payload, request) {
     const body = await pending;
     sendJson(response, payload, 200, {
       ...CATALOG_RESPONSE_CACHE_HEADERS,
+      ETag: etag,
       "Content-Encoding": "gzip",
       "Content-Length": String(body.length)
     }, body);
@@ -3115,19 +3129,36 @@ async function handleSourceProxy(request, url, response) {
   }
 }
 
+function catalogDescriptionPreview(value) {
+  const description = String(value || "");
+  if (description.length <= 320) return description;
+  const cutoff = description.slice(0, 320);
+  const lastSpace = cutoff.lastIndexOf(" ");
+  return `${(lastSpace > 160 ? cutoff.slice(0, lastSpace) : cutoff).trimEnd()}…`;
+}
+
 function compactCatalogPayload(payload) {
+  const items = payload.items || [];
+  const aniListRows = new Set(items.map((item) => String(item.anilistId || "")).filter(Boolean));
+  const malRows = new Set(items.map((item) => String(item.malId || "")).filter(Boolean));
+  // Every member of a franchise repeats the whole chain, synopses included: a
+  // quarter of the response. A season with its own row can fetch its full text
+  // from there; one that exists only in a chain cannot, so it keeps it.
+  const compactChainEntry = (entry) => {
+    const description = String(entry?.description || "");
+    if (description.length <= 320) return entry;
+    if (!aniListRows.has(String(entry.anilistId || "")) && !malRows.has(String(entry.malId || ""))) return entry;
+    return { ...entry, description: catalogDescriptionPreview(description) };
+  };
   return {
     ...payload,
-    items: (payload.items || []).map((item) => {
+    items: items.map((item) => {
       // The client normalizer never reads scrape timestamps; omit 4,000+
       // repeated values from the shared catalog response.
       const { lastScrapedAt, ...publicItem } = item;
-      const description = String(item.description || "");
-      if (description.length <= 320) return publicItem;
-      const cutoff = description.slice(0, 320);
-      const lastSpace = cutoff.lastIndexOf(" ");
-      const preview = (lastSpace > 160 ? cutoff.slice(0, lastSpace) : cutoff).trimEnd();
-      return { ...publicItem, description: `${preview}…` };
+      if (Array.isArray(item.franchiseSeasons)) publicItem.franchiseSeasons = item.franchiseSeasons.map(compactChainEntry);
+      if (String(item.description || "").length > 320) publicItem.description = catalogDescriptionPreview(item.description);
+      return publicItem;
     })
   };
 }

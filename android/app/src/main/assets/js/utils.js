@@ -836,11 +836,14 @@ function canGroupAsSeason(parent, candidate) {
 // else (separators, AM/PM wording) while pinning the 12-hour clock.
 function formatAiringClock(date) {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, {
+  // Built once: constructing a formatter costs far more than using it, and the
+  // catalog formats thousands of times when it arrives.
+  formatAiringClock.format ||= new Intl.DateTimeFormat(undefined, {
     hour: "numeric",
     minute: "2-digit",
     hour12: true
-  }).format(date);
+  });
+  return formatAiringClock.format.format(date);
 }
 
 // The weekday comes from the SAME Date instance as the clock time, so both are
@@ -903,7 +906,9 @@ function nextWeeklyAiringFrom(lastAiredMs, now = Date.now()) {
 
 function formatAiringWeekday(date, weekday = "short") {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(undefined, { weekday }).format(date);
+  const formats = formatAiringWeekday.formats ||= {};
+  formats[weekday] ||= new Intl.DateTimeFormat(undefined, { weekday });
+  return formats[weekday].format(date);
 }
 
 // Admission proof is baked by the updater from the original image, not inferred

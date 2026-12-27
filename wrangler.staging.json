@@ -17,6 +17,7 @@
       "/.git",
       "/.git/*",
       "/wp-*",
+      "/.well-known/*",
       "/xmlrpc.php",
       "/vendor/*",
       "/cgi-bin/*"

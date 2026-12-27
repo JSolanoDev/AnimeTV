@@ -125,6 +125,9 @@ check("ineligible host yields no srcset", imageDeliverySrcSet("https://example.c
 /* ---- artworkIntrinsicPixels ---- */
 check("?w= still recovered", artworkIntrinsicPixels(img(172, 258, "/api/image?src=x&w=360&q=88")).width, 360);
 check("TMDB path width recovered", artworkIntrinsicPixels(img(172, 258, "https://image.tmdb.org/t/p/w342/a.jpg")).width, 342);
+check("a small copy is judged by the picture it came from", artworkDimensionsAreUseful(img(150, 225, "https://image.tmdb.org/t/p/w185/a.jpg"), "poster"), true);
+check("a landscape picture keeps its contained-poster fallback at w185", artworkCanUseContainedPoster(img(150, 84, "https://image.tmdb.org/t/p/w185/a.jpg")), true);
+check("w185 without a srcset keeps its real size", artworkIntrinsicPixels(img(185, 278, "https://image.tmdb.org/t/p/w185/a.jpg", false)).width, 185);
 check("w500 path recovered", artworkIntrinsicPixels(img(250, 375, "https://image.tmdb.org/t/p/w500/a.jpg")).width, 500);
 check("upward only - never shrinks", artworkIntrinsicPixels(img(780, 1170, "https://image.tmdb.org/t/p/w342/a.jpg")).width, 780);
 check("/original/ is NOT a width", artworkIntrinsicPixels(img(172, 258, "https://image.tmdb.org/t/p/original/a.jpg")).width, 172);

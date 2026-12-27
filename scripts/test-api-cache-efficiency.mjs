@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import nodeCrypto from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
@@ -1892,7 +1893,7 @@ test("catalog gzip is negotiated, coalesced, and preserves every JSON field", as
   let compressions = 0;
   const payload = { ok: true, items: [{ title: "Fixture", sourceEpisodeIds: [1, 2], franchiseSeasons: [{ title: "Season 2" }] }] };
   const context = vm.createContext({
-    Buffer, Map, WeakMap, Promise,
+    crypto: nodeCrypto, Buffer, Map, WeakMap, Promise,
     SECURITY_HEADERS: {}, corsHeaders: () => ({}),
     CATALOG_RESPONSE_CACHE_HEADERS: { "Cache-Control": "public, s-maxage=600", Vary: "Accept-Encoding" },
     catalogResponseCache: { payload },
@@ -1919,6 +1920,17 @@ test("catalog gzip is negotiated, coalesced, and preserves every JSON field", as
   assert.deepEqual(JSON.parse(plain.body), payload);
   assert.equal(context.acceptsCatalogGzip({ headers: { "accept-encoding": "*;q=0" } }), false);
   assert.equal(context.acceptsCatalogGzip({ headers: { "accept-encoding": "gzip;q=0.5" } }), true);
+
+  const etag = responses[0].headers.ETag;
+  assert.match(etag, /^W\/"[\w-]+"$/);
+  assert.equal(cached.headers.ETag, etag, "the cached flag is not content");
+  const unchanged = imageResponse();
+  await context.sendCatalogJson(unchanged, payload, { headers: { ...request.headers, "if-none-match": etag } });
+  assert.equal(unchanged.status, 304);
+  assert.equal(unchanged.body.length, 0);
+  const recheck = (extra) => context.catalogEtag({ items: [{ ...payload.items[0], ...extra }] });
+  assert.equal(recheck({ sourceInventoryCheckedAt: "2026-12-27T00:00:00Z" }), etag, "a recheck that found nothing keeps the tag");
+  assert.notEqual(recheck({ sourceEpisodeIds: [1, 2, 3] }), etag, "a new episode changes it");
 });
 
 test("concurrent cold callers recover once when the health endpoint reports startup", async () => {

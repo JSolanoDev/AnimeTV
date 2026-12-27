@@ -2,11 +2,28 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1081 episode rows fade in; nameless episodes (December 25, staging)
+## v1082 smaller, revalidated catalog; close-page crash (December 27, staging)
 
-Owner request (TANK CHAIR has no episode names). The series itself has none: TMDB, MAL, Kitsu and the official site only number the episodes, so none are invented; rows now read "Episode 4" instead of "4. Episode 4", and a real name appears by itself if TMDB adds one. Rows used to be rebuilt on every metadata redraw, jumping poster -> backdrop -> still. Now, in `renderEpisodeList`: rows with only a fallback picture wait on a quiet tile for up to 4 s (`episodeArtworkPending`), `carryEpisodeRows` keeps unchanged `<img>` elements across redraws and fades changed ones over the old picture. Slow staging exposed two older bugs, fixed in `js/image-resolver.js`: a season answer that arrived while the full catalog replaced the bootstrap row was thrown away for good (no names, no stills), and the season was requested after the show and then a second time; it is now asked for in parallel on the open page and reused. Check: `scripts/browser-check-episode-rows.mjs`. NOT in production.
+- Crash `Cannot convert a Symbol value to a string` in `renderEpisodeList`: closing a detail page set `activeOpenToken` to a Symbol, and a redraw queued by the catalog arriving put it in a string. It is a string now.
+- `/api/catalog`: chain synopses are cut to the same 320-character preview as the rows, except for seasons that have no row of their own (nothing else can supply theirs). 3.0 -> 2.5 MB compressed.
+- `/api/catalog` has a content ETag (`catalogEtag`, ignores `sourceInventoryCheckedAt`). The gateway answers a matching If-None-Match with 304 from its shared copy; only tags in our own format qualify, other validators stay private.
+- The `main-catalog` localStorage copy of the full catalog is gone: ~21 MB never fitted the 5 MB quota.
+- `formatAiringClock`/`formatAiringWeekday` build their Intl formatter once.
+- The other console lines in the owner's report come from browser extensions (contentscript.js, Grammarly, "message channel closed").
 
-## v1079 no darkening with the controls, no pictures on arrow keys (December 25, IN PRODUCTION)
+### Lighthouse work in v1082 (December 27, staging)
+- **Layout shift with a watch history** (0.075 desktop, 0.166 phone -> 0.007, 0.013): the inline script in `index.html` sets `data-continue` when a resumable entry exists, and critical CSS holds the Continue Watching row's exact height (`--continue-height`) until `renderContinueWatching()` decides.
+- **Home posters 2,243 -> 1,166 KB at 1350x940:** cards offer TMDB `w185` beside `w342`/`w500`, with `sizes` following the grid bands. Chrome picks a higher-density candidate that is already in its memory cache, even one only *named* by a lazy hidden image, so the hidden Schedule (w500) made it fetch large copies; the Schedule is now drawn only on its own route.
+- **Long task when the catalog lands** (~360 -> ~100 ms here): `fetchLocalMetadataCatalog` prepares rows in 12 ms slices with `scheduler.yield` (single pass where unsupported).
+- **Idle CPU** (270 -> 0 ms per second here): the logo glow animated `box-shadow` every frame of the visit. It is now an opacity layer on `.brand::before`; the hero wait rail and the hidden splash no longer animate unseen.
+- `/.well-known/*` with no real file answers 404 instead of the home page (`run_worker_first` in all three wrangler files).
+- Left alone on purpose: CSP nonces/Trusted Types (inline handlers), splitting the global JS/CSS, own Brotli for the catalog (the edge already sends zstd), Cloudflare's challenge-script deprecations.
+
+## v1081 episode rows fade in; nameless episodes (December 25, IN PRODUCTION)
+
+Owner request (TANK CHAIR has no episode names). The series itself has none: TMDB, MAL, Kitsu and the official site only number the episodes, so none are invented; rows now read "Episode 4" instead of "4. Episode 4", and a real name appears by itself if TMDB adds one. Rows used to be rebuilt on every metadata redraw, jumping poster -> backdrop -> still. Now, in `renderEpisodeList`: rows with only a fallback picture wait on a quiet tile for up to 4 s (`episodeArtworkPending`), `carryEpisodeRows` keeps unchanged `<img>` elements across redraws and fades changed ones over the old picture. Slow staging exposed two older bugs, fixed in `js/image-resolver.js`: a season answer that arrived while the full catalog replaced the bootstrap row was thrown away for good (no names, no stills), and the season was requested after the show and then a second time; it is now asked for in parallel on the open page and reused. Check: `scripts/browser-check-episode-rows.mjs` (on a container still waking after a deploy, the named-title checks can fail: they stop at the fallback; rerun warm). Released on the owner's authorization ("Publica v1081"): main `0fa38515`, deploy run 51899250676, CI 51899250556. Rollback point: main `85c491a3` (v1079).
+
+## v1079 no darkening with the controls, no pictures on arrow keys (December 25, in production until v1081)
 
 Owner request. `.art-bottom` covers the whole video, so its gradient dimmed the entire picture whenever the controls showed (white 255 dropped to 85-183); it and the title bar's gradient are gone, and icons, text and the bar carry a dark outline instead. Arrow keys, TV remote and the 10 s buttons still seek and move the bar, but show no preview card, close one the mouse left open, and read no pictures. Mouse and touch previews unchanged. Released on the owner's authorization ("Publish v1079"): main `85c491a3`, deploy run 51876516103, CI 51876516156. Rollback point: main `2c2d358e` (v1078).
 
