@@ -2,7 +2,20 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1083 smaller, revalidated catalog; close-page crash (December 27, staging; includes v1082)
+## v1083 smaller, revalidated catalog; close-page crash (December 27, IN PRODUCTION; includes v1082)
+
+Released on the owner's authorization ("Publish v1082 when the review is done"): main `27d65148`, deploy run 52190855100, CI 52190855106. Rollback point: main `193c9f63` (v1081). Live files identical to the tested build (Cloudflare adds its own script to HTML pages). Live checks: timeline 61/61, episode rows 9/9 once the container was warm, two titles play, adult home loads (numbers only), no page errors, catalog 2.34 MB with ETag and 304.
+
+| PageSpeed Insights (Google's machines, one run each) | v1081, 2:51 PM | v1083, 5:06 PM |
+| --- | --- | --- |
+| Desktop performance / blocked time / page size | 60 / 1,020 ms / 8.4 MB | 78 / 280 ms / 5.1 MB |
+| Phone performance / blocked time / page size | 88 / 420 ms / 7.7 MB | 90 / 390 ms / 6.2 MB |
+
+Accessibility, Best Practices and SEO were and are 100. Speed Index holds the rest down: the rotating hero counts as "still loading". The catalog (2.3 MB) is the largest download left.
+
+**Open, older than v1082 (v1081 does the same):** if `/api/tmdb/*` fails just as a title is opened (a container restarting after a deploy, or TMDB down), that title keeps "Episode 1, 2..." until the page is reloaded; closing and reopening it does not help. The failed lookup still sets `_tmdbResolved` and `_seasonStillsTried`, so nothing asks again. Reproduce: answer 503 to `/api/tmdb/` while opening `/anime/hotel-inhumans-2nd-season`. Proposed: do not mark a failed lookup as done, and retry a bounded number of times while the title is open. Waiting for the owner's OK.
+
+**Check trap:** `browser-check-episode-rows.mjs` counts the 4 s wait from the first drawn frame, and a freshly started Chrome draws none for ~750 ms. On a container that has just restarted, "rows wait on a quiet tile" can therefore fail at ~3.25 s. Rerun warm.
 
 - Crash `Cannot convert a Symbol value to a string` in `renderEpisodeList`: closing a detail page set `activeOpenToken` to a Symbol, and a redraw queued by the catalog arriving put it in a string. It is a string now.
 - `/api/catalog`: chain synopses are cut to the same 320-character preview as the rows, except for seasons that have no row of their own (nothing else can supply theirs). 3.0 -> 2.5 MB compressed.
@@ -11,7 +24,7 @@ Read this first; update it before stopping. Rules live in AGENTS.md.
 - `formatAiringClock`/`formatAiringWeekday` build their Intl formatter once per time zone (`airingFormatter`).
 - The other console lines in the owner's report come from browser extensions (contentscript.js, Grammarly, "message channel closed").
 
-### Lighthouse work in v1082 (December 27, staging)
+### Lighthouse work in v1082
 - **Layout shift with a watch history** (0.075 desktop, 0.166 phone -> 0.007, 0.013): the inline script in `index.html` sets `data-continue` when a resumable entry exists, and critical CSS holds the Continue Watching row's exact height (`--continue-height`) until `renderContinueWatching()` decides.
 - **Home posters 2,243 -> 1,166 KB at 1350x940:** cards offer TMDB `w185` beside `w342`/`w500`, with `sizes` following the grid bands. Chrome picks a higher-density candidate that is already in its memory cache, even one only *named* by a lazy hidden image, so the hidden Schedule (w500) made it fetch large copies; the Schedule is now drawn only on its own route.
 - **Long task when the catalog lands** (~360 -> ~100 ms here): `fetchLocalMetadataCatalog` prepares rows in 12 ms slices with `scheduler.yield` (single pass where unsupported).
@@ -26,7 +39,7 @@ Read this first; update it before stopping. Rules live in AGENTS.md.
 - Not changed: the small blurred copy of each hero slide looked unused, but on a device 6 times slower it is on screen for ~200 ms. On Settings, `adultHighlightPulse`, `footer-line-flow` and `footer-aurora` repaint for as long as the page is open (~10% CPU on the owner's PC); stopping them changes the look, so the owner decides.
 - Known limit: a container that has just woken builds its first catalog before it has read the release feed, so that one has another tag and is downloaded in full.
 
-## v1081 episode rows fade in; nameless episodes (December 25, IN PRODUCTION)
+## v1081 episode rows fade in; nameless episodes (December 25, in production until v1083)
 
 Owner request (TANK CHAIR has no episode names). The series itself has none: TMDB, MAL, Kitsu and the official site only number the episodes, so none are invented; rows now read "Episode 4" instead of "4. Episode 4", and a real name appears by itself if TMDB adds one. Rows used to be rebuilt on every metadata redraw, jumping poster -> backdrop -> still. Now, in `renderEpisodeList`: rows with only a fallback picture wait on a quiet tile for up to 4 s (`episodeArtworkPending`), `carryEpisodeRows` keeps unchanged `<img>` elements across redraws and fades changed ones over the old picture. Slow staging exposed two older bugs, fixed in `js/image-resolver.js`: a season answer that arrived while the full catalog replaced the bootstrap row was thrown away for good (no names, no stills), and the season was requested after the show and then a second time; it is now asked for in parallel on the open page and reused. Check: `scripts/browser-check-episode-rows.mjs` (on a container still waking after a deploy, the named-title checks can fail: they stop at the fallback; rerun warm). Released on the owner's authorization ("Publica v1081"): main `0fa38515`, deploy run 51899250676, CI 51899250556. Rollback point: main `85c491a3` (v1079).
 
