@@ -306,6 +306,14 @@ test("the AnimeAV1 catalog join index is reused until the catalog changes", () =
   const third = c.buildCatalogKeyIndex();
   assert.notEqual(third, first);
   assert.ok(titleReads > firstReads);
+
+  const next = [...state.shows, { id: "delta", title: "Delta", aliases: [] }];
+  const ahead = c.buildCatalogKeyIndex(next);
+  assert.equal(ahead.get("delta"), next[3], "the next list can be indexed before it is swapped in");
+  const aheadReads = titleReads;
+  state.shows = next;
+  assert.equal(c.buildCatalogKeyIndex(), ahead);
+  assert.equal(titleReads, aheadReads);
 });
 
 test("anime metadata paints the AniList result before the Jikan request settles", () => {
@@ -444,7 +452,7 @@ test("catalog replacement enriches the live detail object instead of orphaning i
     scheduleAiringEnrichment() {},
     signalAppLoader() {},
     window: { requestAnimationFrame: (callback) => callback() },
-    overlay: { hidden: true }
+    overlay: { hidden: true }, _catalogKeyIndexShows: null
   });
   vm.runInContext(section(client, "function catalogShowsShareIdentity(", "function regularCatalogSnapshot("), c);
   c.replaceRegularCatalog([fresh], "full");
@@ -467,7 +475,7 @@ test("full catalog arrival keeps the selected watch episode and its active media
     getCanonicalEpisodeNumber: ep => ep.episode, parseEpisodeNumber: Number, ensureFranchiseShowsInCatalog() {},
     overlay: { hidden: false }, window: { requestAnimationFrame: fn => fn() },
     scheduleAiringEnrichment() {}, signalAppLoader() {}, renderEpisodeList() {}, syncWatchHeading() {}, refreshFocusables() {},
-    getDetailSeasons: () => [fullSeason], getEpisodeUrl: () => "", setEpisodeChunkIndex() {}
+    getDetailSeasons: () => [fullSeason], getEpisodeUrl: () => "", setEpisodeChunkIndex() {}, _catalogKeyIndexShows: null
   });
   vm.runInContext(section(client, "let activePlaybackAttemptSequence", "function stopActivePlayback()"), c);
   vm.runInContext(section(client, "function catalogShowsShareIdentity(", "function regularCatalogSnapshot("), c);
@@ -1671,6 +1679,8 @@ test("a slide's seven seconds start when its picture appears, and a missing pict
   }
   const reveal = section(section(client, "function renderCarousel()", "let _carouselDotsHtml"), "const reveal = () => {", "if (typeof carouselBackdropImage.decode");
   assert.match(reveal, /carouselStage\.classList\.remove\("is-backdrop-loading"\);[\s\S]*?carouselPictureShown\(\);/);
+  const remembered = section(client, "(function restoreHeroBackdrop() {", "// The splash used to");
+  assert.match(remembered, /classList\.remove\("is-backdrop-loading"\);\s*clearCarouselBlurPlaceholder\(\);\s*signalAppLoader\("hero"\);\s*carouselPictureShown\(\);/, "the picture kept from the last visit counts too");
 });
 
 test("the banner starts moving once the full catalog is in or has failed, thirty seconds at most", () => {
@@ -1756,31 +1766,159 @@ test("the full catalog lets the banner's first picture go first, for a few secon
   assert.equal(visitor.startedAt, 1600, "a visitor who acts gets the catalog at once");
 });
 
-test("the full catalog is merged once and installed in steps that give the page back", async () => {
-  const steps = [];
-  const c = vm.createContext({
-    state: { route: "home", catalogTier: "bootstrap", apiStatus: {}, shows: [] }, _carouselPaintedId: "painted",
-    mergeShows: (items) => { steps.push("merge"); return items; },
-    replaceRegularCatalog: (items) => { steps.push("install"); c.state.shows = items; c.state.catalogTier = "full"; },
-    resetCarouselIndexForFreshCatalog() {}, setSourceStatus() {}, catalogStatusLabel: () => "",
-    yieldToPage: async () => { steps.push("yield"); }, buildCatalogKeyIndex: () => { steps.push("index"); },
-    render: () => { steps.push("render"); }, scheduleVisibleMetadataWarm() {}, scheduleHomeRailExpansion() {}
+// The catalog install as the page runs it. `onYield` is where clicks get in.
+function catalogInstall({ shows, open = null, route = "home", adultMode = false, onYield = () => {} }) {
+  const h = { steps: [] };
+  h.c = vm.createContext({
+    state: { route, catalogTier: "bootstrap", apiStatus: {}, shows, activeShow: open }, _carouselPaintedId: "painted",
+    AdultMode: { isEnabled: () => adultMode, isAdultContent: (show) => Boolean(show.adult) },
+    mergeShows: (items) => { h.steps.push("merge"); return [...items]; },
+    buildCatalogKeyIndex: (list) => { h.steps.push("index"); h.indexed = list; },
+    yieldToPage: async () => { h.steps.push("yield"); onYield(h.c.state, h.steps.filter((step) => step === "yield").length); },
+    reconcileAnimeAv1LatestInventory: () => { h.steps.push("swap"); }, _render: () => { h.steps.push("draw"); },
+    window: { setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: () => 1 },
+    invalidateScheduleData() {}, scheduleAiringEnrichment() {}, signalAppLoader() {}, resetCarouselIndexForFreshCatalog() {},
+    setSourceStatus() {}, catalogStatusLabel: () => "", scheduleVisibleMetadataWarm() {}, scheduleHomeRailExpansion() {}
   });
-  vm.runInContext(`async ${section(client, "function applyServerCatalog(", "function scheduleDeferredServerCatalogRefresh(")}`, c);
-  assert.equal(await c.applyServerCatalog([]), false);
-  assert.deepEqual(steps, []);
-  assert.equal(await c.applyServerCatalog([{ id: "a" }]), true);
-  assert.deepEqual(steps, ["install", "yield", "index", "yield", "render"], "installing already merges");
-  assert.equal(c.state.isLoadingCatalog, false);
-  steps.length = 0;
-  c.state.route = "library";
-  await c.applyServerCatalog([{ id: "b" }]);
-  assert.deepEqual(steps, ["install", "yield", "yield", "render"], "only the home rows need the index");
-  steps.length = 0;
-  Object.assign(c, { state: { ...c.state, route: "home" }, AdultMode: { isEnabled: () => true } });
-  await c.renderCatalogInSteps();
-  assert.deepEqual(steps, ["yield", "yield", "render"], "the adult side has rows of its own");
+  vm.runInContext([
+    section(client, "async function prepareRegularCatalog(", "function regularCatalogSnapshot("),
+    `async ${section(client, "function applyServerCatalog(", "function scheduleDeferredServerCatalogRefresh(")}`,
+    section(client, "let _renderTimer = 0;", "function _render() {")
+  ].join("\n"), h.c);
+  return h;
+}
+
+test("the full catalog is made ready on the side, then swapped in and drawn in one go", async () => {
+  const drawn = [{ id: "drawn" }];
+  // A click between two steps opens the card it hit, so its title must still be there.
+  const h = catalogInstall({ shows: drawn, onYield: (state) => assert.equal(state.shows, drawn, "cards and list belong together") });
+  assert.equal(await h.c.applyServerCatalog([]), false);
+  assert.deepEqual(h.steps, []);
+  assert.equal(await h.c.applyServerCatalog([{ id: "a" }]), true);
+  assert.deepEqual(h.steps, ["yield", "merge", "yield", "index", "yield", "swap", "draw"], "merged once, nothing between the swap and the drawing");
+  assert.equal(h.indexed, h.c.state.shows, "the drawing finds the index ready");
+  assert.equal(h.c.state.catalogTier, "full");
+  assert.equal(h.c.state.isLoadingCatalog, false);
   assert.equal(client.match(/if \(await applyServerCatalog\(serverCatalog\)\) return;/g).length, 2);
+
+  // The page was drawn a moment ago, so an ordinary render() would wait.
+  const busy = catalogInstall({ shows: drawn });
+  busy.c.render();
+  await busy.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(busy.steps.slice(-2), ["swap", "draw"]);
+
+  const library = catalogInstall({ shows: drawn, route: "library" });
+  await library.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(library.steps, ["yield", "merge", "yield", "yield", "swap", "draw"], "only the home rows need the index");
+  const adult = catalogInstall({ shows: drawn, adultMode: true });
+  await adult.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(adult.steps, ["merge", "swap", "yield", "yield", "draw"], "the 18+ side installs it as before");
+  const covered = catalogInstall({ shows: drawn, open: { id: "elsewhere" } });
+  covered.c.catalogShowsShareIdentity = () => false;
+  await covered.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(covered.steps.slice(-2), ["swap", "draw"], "a title that is closing still counts as open, and the cards behind it are next");
+});
+
+test("new details of the listed titles are drawn in steps that give the page back", async () => {
+  for (const [where, steps, why] of [
+    [{}, ["yield", "index", "yield", "draw"], "the index is ready before the home rows draw"],
+    [{ route: "library" }, ["yield", "yield", "draw"], "only the home rows need the index"],
+    [{ adultMode: true }, ["yield", "yield", "draw"], "the adult side has rows of its own"]
+  ]) {
+    const h = catalogInstall({ shows: [{ id: "a" }], ...where });
+    await h.c.renderCatalogInSteps();
+    assert.deepEqual(h.steps, steps, why);
+  }
+});
+
+test("a title that is open during the install does not cost a second index", async () => {
+  let reads = 0;
+  // Opened from a feed card: only the open row knows this source slug.
+  const open = { id: "feed-row", anilistId: 1, title: "Feed Name", _av1Slug: "source-slug" };
+  const h = catalogInstall({ shows: [open], open });
+  Object.assign(h.c, {
+    normalizeSearchText: (value) => String(value || "").toLowerCase(), getShowTitle: (show) => { reads += 1; return show.title; },
+    catalogShowsShareIdentity: (left, right) => left.anilistId === right.anilistId
+  });
+  vm.runInContext(section(client, "function av1Key(", "function makeAv1OnlyShow("), h.c);
+  await h.c.applyServerCatalog([{ id: "catalog-row", anilistId: 1, title: "Catalog Name" }, { id: "b", anilistId: 2, title: "Other" }]);
+  assert.equal(h.c.state.activeShow, open);
+  assert.equal(h.c.state.shows[0], open, "page and list keep one object");
+  assert.equal(reads, 3, "two rows of the new list and the open one, each once");
+  const index = h.c.buildCatalogKeyIndex();
+  assert.equal(reads, 3, "the index made ready on the side is still the one in use");
+  assert.equal(index.get("catalogname"), open);
+  assert.equal(index.get("sourceslug"), open, "or the feed would add a second card for this title");
+  assert.equal(index.get("other"), h.c.state.shows[1]);
+});
+
+test("the picture kept from the last visit starts the slide's time once it is decoded", async () => {
+  const visit = (memo, mode = null) => {
+    const h = { shown: 0, run: {}, classes: new Set() };
+    const image = h.image = { dataset: {}, naturalWidth: 1920, src: "", classList: { add() {}, remove() {}, toggle() {} }, getAttribute: () => image.src,
+      setAttribute() {}, removeAttribute() {}, addEventListener: (type, run) => { h.run[type] = run; },
+      decode: () => new Promise((done, failed) => { h.decoded = done; h.failed = failed; }) };
+    vm.runInContext(section(client, "(function restoreHeroBackdrop() {", "// The splash used to"), vm.createContext({
+      heroMemoActive: false, _carouselMemoId: "", carouselBackdropImage: image, document: { querySelector: () => null },
+      carouselStage: { classList: { add: (name) => h.classes.add(name), remove: (name) => h.classes.delete(name) } },
+      readHeroMemo: () => memo, localStorage: { getItem: (key) => { assert.equal(key, "zenkaitv:adult-mode:v1"); return mode; } },
+      adultCarouselDimensionsAreHD: () => true, artworkIntrinsicPixels: () => ({}), applyCarouselArtworkLayout() {}, clearHeroMemo() {},
+      clearCarouselBlurPlaceholder() {}, resetCarouselBlurPlaceholder() {}, showCarouselBlurPlaceholder() {}, signalAppLoader() {},
+      carouselPictureShown: () => { h.shown += 1; }
+    }));
+    return h;
+  };
+  const memo = { src: "/api/image?src=neutral", art: "https://image.test/neutral.jpg" };
+  for (const end of ["decoded", "failed"]) {
+    const h = visit(memo);
+    h.run.load();
+    await null;
+    assert.equal(h.shown, 0, "not while it is still being decoded");
+    assert.ok(h.classes.has("is-backdrop-loading"));
+    h[end]();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(h.shown, 1);
+    assert.equal(h.classes.has("is-backdrop-loading"), false);
+  }
+  // Each side of the site opens with a picture of its own.
+  assert.equal(visit({ ...memo, adult: true }).image.src, "");
+  assert.equal(visit({ ...memo, adult: true }, "0").image.src, "");
+  assert.equal(visit({ ...memo, adult: true }, "1").image.src, memo.src);
+});
+
+test("adult rows that load while the catalog is made ready are not lost", async () => {
+  const first = { id: "x1", adult: true };
+  const second = { id: "x2", adult: true };
+  const kept = catalogInstall({ shows: [first, { id: "old" }] });
+  await kept.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(Array.from(kept.c.state.shows, (show) => show.id), ["a", "x1"]);
+  for (const late of [[first, second], [second], []]) {
+    const h = catalogInstall({ shows: [first, { id: "old" }], onYield: (state, count) => { if (count === 3) state.shows = [{ id: "old" }, ...late]; } });
+    await h.c.applyServerCatalog([{ id: "a" }]);
+    assert.deepEqual(Array.from(h.c.state.shows, (show) => show.id), ["a", ...late.map((show) => show.id)]);
+  }
+});
+
+test("a warmed card is drawn in steps only while every title keeps its id", async () => {
+  const run = async (collapsed, opened = false) => {
+    const steps = [];
+    const show = { id: "card" };
+    const c = vm.createContext({
+      state: { activeShow: null, route: "home", shows: [show] }, visibleMetadataWarmGeneration: 0, visibleMetadataWarmActiveKey: "",
+      _deferredMetadataWarm: null, HOME_INITIAL_CARD_LIMIT: 4, getShowKey: (item) => item.id, buildLatestEpisodesList: () => [show],
+      hasBakedCanonicalMetadata: () => false, hydrateCanonicalAnimeMetadata: async () => { if (opened) c.visibleMetadataWarmGeneration += 1; }, fetchAniListShowExtras: async () => {},
+      enrichTmdbImages: async () => {}, isAniPubShow: () => false, isJimovShow: () => false, enrichShowFromAllSources: async () => {},
+      hydrateShowAniListFranchise: async () => {}, hydrateAnimeAv1Slug: async () => {}, applyTmdbEpisodeMetadata() {},
+      dedupeCatalogShows: () => collapsed, renderNow: () => { steps.push("draw"); }, renderCatalogInSteps: async () => { steps.push("steps"); }
+    });
+    vm.runInContext(section(client, "function warmVisibleShowMetadata(", "// Defer the visible-metadata warm"), c);
+    c.warmVisibleShowMetadata([show], 4);
+    await new Promise((resolve) => setImmediate(resolve));
+    return steps;
+  };
+  assert.deepEqual(await run(false), ["steps"]);
+  assert.deepEqual(await run(true), ["draw"], "a collapsed pair took an id off the list, so its card goes at once");
+  assert.deepEqual(await run(true, true), [], "a title opened meanwhile: the list behind it is left alone");
 });
 
 test("yieldToPage never waits on a timer, which would crawl in a background tab", async () => {
@@ -1815,6 +1953,12 @@ test("merging a catalog without duplicates works out each title's identity once"
   assert.equal(merged.length, 50);
   assert.equal(c.keyReads, 50);
   assert.ok(merged.every((row, index) => row !== rows[index] && row.id === rows[index].id), "still new objects, in order");
+});
+
+test("a merged title is found by its final name, not by one that a copy brought along", () => {
+  const c = catalogHelpers();
+  const rows = [{ id: "a", title: "One", format: "TV" }, { id: "a", title: "Uno", format: "TV" }, { id: "b", title: "Uno", format: "TV" }];
+  assert.deepEqual(Array.from(c.mergeShows(rows), (show) => show.id), ["a", "b"]);
 });
 
 test("the duplicate check merges only when a merge would collapse something", () => {
@@ -1891,16 +2035,13 @@ test("a title key is the same for every title, without accent handling for plain
   for (const value of [null, undefined, 0, 12, ""]) assert.equal(c.av1Key(value), reference(value));
 });
 
-test("the weekly airing list and a warmed card's duplicate check stay out of the way", async () => {
+test("the weekly airing list stays out of the way", async () => {
   let options;
   const airing = vm.createContext({ Date, fetchWithTimeout: async (_url, given) => { options = given; return Response.json({ items: [] }); } });
   vm.runInContext(section(client, "const CATALOG_AIRING_REFRESH_MS", "async function enrichCatalogAiringData("), airing);
   await airing.loadCatalogAiringRows();
   assert.equal(options.priority, "low");
-  // Warmed cards replace the catalogue array, so its index is rebuilt before the
-  // draw: two steps. The airing merge and its draw are two more.
-  const warm = section(client, "function warmVisibleShowMetadata(", "// Defer the visible-metadata warm");
-  assert.match(warm, /const collapsed = dedupeCatalogShows\(\);\s*if \(changed \|\| collapsed\) await renderCatalogInSteps\(\);/);
+  // The airing merge changes no ids, so its draw can wait for a click.
   assert.match(section(client, "async function enrichCatalogAiringData(", "function scheduleExternalSourcesLoad("),
     /await yieldToPage\(\);\s*render\(\);/);
 });

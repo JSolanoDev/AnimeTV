@@ -162,6 +162,11 @@ let backendReadyAt = 0;
 let backendReadiness = null;
 let backendUnavailableUntil = 0;
 
+// Our own server is away, which is what a 503 says.
+function backendUnavailableError() {
+  return Object.assign(new Error("Backend temporarily unavailable"), { status: 503 });
+}
+
 function waitForBackendReadiness(promise, signal) {
   if (signal?.aborted) return Promise.reject(new DOMException("Request cancelled", "AbortError"));
   if (!signal) return promise;
@@ -176,7 +181,7 @@ async function ensureBackendReady(signal) {
   if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
   if (!/^https?:$/.test(new URL(location.href || location.origin).protocol)) return;
   if (backendReadyAt && Date.now() - backendReadyAt < 4 * 60 * 1000) return;
-  if (Date.now() < backendUnavailableUntil) throw new Error("Backend temporarily unavailable");
+  if (Date.now() < backendUnavailableUntil) throw backendUnavailableError();
   if (!backendReadiness) {
     const controller = new AbortController();
     const probeTimeoutMs = 24000; // Container startup allows 20 seconds plus transport time.
@@ -224,11 +229,11 @@ async function ensureBackendReady(signal) {
       if (!response.ok) {
         if (trace.state === "checking") trace.state = trace.attempts.length === 9 ? "attempt-limit" : "health-unavailable";
         await response.body?.cancel();
-        throw new Error("Backend temporarily unavailable");
+        throw backendUnavailableError();
       }
       const health = await waitForBackendReadiness(response.json(), controller.signal);
       if (health.ok !== true || health.app !== "ZenkaiTV" || health.api !== "ready") {
-        throw new Error("Backend temporarily unavailable");
+        throw backendUnavailableError();
       }
       trace.state = "ready";
       backendReadyAt = Date.now();
@@ -238,7 +243,7 @@ async function ensureBackendReady(signal) {
       else if (trace.state === "checking") trace.state = "invalid-health-or-transport";
       backendReadyAt = 0;
       backendUnavailableUntil = Date.now() + 10000;
-      throw new Error("Backend temporarily unavailable");
+      throw backendUnavailableError();
     }).finally(() => {
       window.clearTimeout(timer);
       window.clearTimeout(retryTimer);
@@ -394,8 +399,10 @@ async function fetchMetadataJson(url, timeoutMs = API_TIMEOUT_MS, { refresh = fa
       return json;
     })().catch(error => {
       if (isJikan && (!error.status || error.status === 429 || error.status >= 500)) {
+        // Our server answers 200 even while Jikan is down, so a 5xx is only our
+        // own server restarting.
         jikanMetadataRetryAt = Math.max(jikanMetadataRetryAt,
-          Date.now() + Math.max(60000, Number(error.retryAfterMs) || 0));
+          Date.now() + Math.max(error.status >= 500 ? 10000 : 60000, Number(error.retryAfterMs) || 0));
       }
       throw error;
     }).finally(() => metadataJsonInflight.delete(key));

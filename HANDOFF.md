@@ -2,24 +2,67 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## v1085 desktop PageSpeed score to 90+ (requested December 27; MEASURED, NO CODE EDITED YET)
+## ON HOLD: no release until the 18+ catalog is settled (December 28)
 
-Owner's request: "Can you improve the desktop score to 90 at least?" Google's desktop runs on live v1083: **90** (fast, cold server) and **78** (slow machine, warm server); local Lighthouse 84-85. The score moves with Google's machine, so compare several runs.
+The live 18+ catalog breaks this project's own rule (AGENTS.md, "Adults-only"). The owner has the details and has not decided yet. **Do not deploy any version, to production or to staging: every server image carries that catalog and nothing switches it off. Do not work on the 18+ side.** Recommended: take the whole 18+ side out (routes, toggle, data files, Android copy).
 
-Causes, measured:
-1. `setDefaultLanguage` (js/utils.js) never reads the reply of `/api/language/preferences`, so the request counts as unfinished and Lighthouse always records to its 35-45 s limit. Fix: read the reply.
-2. The banner advances every 7 s from page start, even before its first picture has arrived (cold run: requested at 2.9 s, cancelled at 8.1 s by the slide change). Speed Index 5.0 s = 0.03. Fix: count the 7 s from the moment the picture is visible, and hold the first automatic change until the full catalog is in or has failed, both bounded. Arrows, dots, keys, `autoplayHero` and the hidden-tab rules stay as they are.
-3. Warm-up lookups (`/api/anilist/airing`, `/api/anilist/media`, `/api/jikan/full` ~8 s, `/api/tmdb/*`) go out at High priority. Fix: low priority for the warm-up only, never for an opened title.
-4. Slow machines: whole-catalog work is repeated for 4,483 rows (adult filter, title index, merge/dedupe). `applyServerCatalog` 367 ms, warm pass 226 ms, airing merge 91 ms, catalog download/parse 98+187+146 ms, at CPU x4; 865 ms blocking after first paint in total. Fix: remember per-row results (they must notice mutated rows), merge once, yield between merge, index and render. Adult verdicts must stay identical for every row; check in the browser, by numbers.
-5. Cold server: `/api/catalog` took over 10 s in one Google run, their fetcher gave up at 10 s and logged a console error; airing took 7.8 s and the banner picture over 5 s in the same run. An idle staging container needed 1.9 s to start, then 3.8 s for the catalog and 3.0 s for a banner picture, so it varies. Ideas: request the catalog only after the banner picture is visible (bounded), or build the catalog response into the image.
+## v1086 names, episode list, catalog swap (December 28, LOCAL COMMIT ONLY: not pushed, not on staging, not in production)
 
-Expected, not proven: +7-10 points from 1-3, up to +11 on slow machines from 4.
+Owner's request: "Termina los arreglos sin publicar o tocar la parte de 18". It fixes what the reviews found in v1084 and v1085; neither has been released. Live is v1083.
+
+1. **Names.** A lookup refused because our own server restarts pauses Jikan for 10 s, not 60 (readiness errors carry status 503). Only a title that lacks nothing but Jikan waits for that pause (`_showExtrasOnlyPaused`). `scheduleOpenLookupRetry` keeps one timer and brings it forward when another lookup fails; no try is spent while our own server is known to be away. Half an answer is used but not cached for a day. A retry that changes nothing does not redraw (`onlyIfChanged`).
+2. **List.** The selected episode is brought into view once per selection, in the box that really scrolls (`#epRows` on wide screens, the panel on narrow ones). `episodeListMovedFor` remembers for which episode the viewer moved the list; it is forgotten when another episode is selected, the player closes or the viewer returns to the Episodes tab. Late redraws keep the list, the hundred-buttons, the season cards and the focused button where they are, also when the full catalog gives the open season another number (8 of the first 95 titles; `focusPlace`).
+3. **Phones and upright tablets.** With the player open the whole panel scrolls and the rows pass under the player, which is pinned (`pinnedPlayer`). `revealSelectedEpisode` shows the selected row below it; opening a player forgets where the viewer had moved the list, because every row moves. Closing the player shows the episode that was playing and the next one. An error stands above the rows and is not pinned, so it is scrolled into view. On upright tablets (761-860 px) the list could not be swiped while a video was open: `.ep-rows` was a scroll box of its own without anything to scroll, and `overscroll-behavior: contain` held the gesture back.
+4. **Player Back** ends `state.playIntent`, and "Retry episode" checks it when its search is over. Before, also live: a server found after Back opened the player again by itself, and pressing the same episode again opened another one, because the player opened under the finger and moved the rows between press and click.
+5. **Home.** `prepareRegularCatalog` merges and indexes the full catalog on the side; the swap and `renderNow()` follow without a pause, because a card drawn from the old list had nothing to open (v1085 lost 2 of 16 presses, now 0). The same behind an open title: one that is closing still counts as open for 200 ms, and on a slow device a card pressed right after was lost. The ready title index is handed over instead of being built twice. Longest pause with a title open, processor slowed 4x: live 654 ms, v1085 163 ms, v1086 147 ms. With the 18+ mode on, the install runs exactly as in v1085.
+6. **Banner.** The seven seconds also start for the picture remembered from the last visit, and a picture remembered by the 18+ side no longer opens the regular home.
+
+| Lighthouse on this PC, minified and compressed like production | live v1083 | v1085 | v1086 |
+| --- | --- | --- | --- |
+| Desktop | 87 | 95, 95, 95 | 94, 95, 95 |
+| Desktop, processor slowed 2.5x | not measured again | 93-95 | 92-95 |
+| Phone profile | not measured again | 92-94 | 93-94 |
+
+Checks: all gates and `test:build` (1,005 Node tests), lint, `browser-check-episode-list.mjs` (new, 71/71; 23 of them fail on v1085), episode rows 13/13, timeline 61/61, the regular catalog compared with v1085 on 4,482 titles (0 different), 45 planted faults all noticed. Not checked: a real phone or TV, Safari, Firefox, the Android app, Google's own score.
+
+Seen on the way, the same in live v1083, not touched:
+- Another server chosen by hand while a verified one plays: `prepareReliablePlaybackSource` returns the first verified source, so the same server plays again (seen with made-up servers).
+- Keyboard or remote focus on a home card is lost when the full catalog lands, and OK then does nothing.
+- A phone turned sideways and back with the player open: the playing episode is out of view until the next redraw.
+
+**Still to do before production:** the owner's decision above, then staging (episode rows, list, timeline, playback) and the owner's explicit OK. Rollback point: main `27d65148` (v1083).
+
+## v1085 desktop PageSpeed score to 90+ (December 28, ON STAGING, NOT IN PRODUCTION; includes v1084)
+
+Owner's request: "Can you improve the desktop score to 90 at least?" Google's desktop runs on live v1083: **90** (fast machine, sleeping server) and **78** (slow machine). Commit `347bf840`; the fixes from its review are v1086, above.
+
+| Lighthouse, same PC, same conditions, December 28 | live v1083 | staging v1085 |
+| --- | --- | --- |
+| Desktop | 85 | 94, 94 |
+| Desktop, processor slowed 2.5x | 73 | 93 |
+| Desktop, banner picture 5 s late | 77 | 92 |
+| Desktop, sleeping server | not measured | 92 |
+| Phone profile | 71 | 85, 87 |
+| Speed Index / blocked time, slowed desktop | 5.6 s / 297 ms | 1.2 s / 110 ms |
+
+What changed:
+1. `setDefaultLanguage` never read the reply of `/api/language/preferences`, so that request stayed open for good and Lighthouse always recorded to its 35-45 s limit, slide changes included. It is read now.
+2. A banner slide's 7 s start when its picture appears (`carouselPictureShown`). A missing picture holds a slide one extra turn at most. The banner starts moving once the full catalog is in or has failed, 30 s at most, because the catalog puts it back on slide one. A press on the banner or `autoplayHero` off still stop it for good.
+3. The automatic catalog request lets the first banner picture go first (5 s at most); any input still starts it at once. Card warm-ups and `/api/anilist/airing` are low priority; an open title and searches are not.
+4. Work over all 4,483 titles: merged once instead of twice, no second catalog for the duplicate check (`catalogHasDuplicates`), one pattern instead of twenty in `AdultMode.isAdultContent`, which runs last in `latestEpisodeReleases`; the catalog is installed in steps (merge, index, draw: `renderCatalogInSteps`).
+5. `/api/catalog` is sent one title per line (`catalogJson`, still plain JSON) and `splitCatalogText` leaves the lines to the existing 12 ms slices. Any other JSON is parsed whole.
+
+Verified on the real catalog, old code against new: 13,448 adult verdicts, merged rows, identity keys, title index, title keys and 67 latest-episode lists, 0 different; 6,000 random mixes with clashing ids, 0 different.
+
+**Measuring traps on this PC:** (a) Chrome's first window swap takes exactly 1 s in the graphics driver, so every local Lighthouse "observed" time is a second late: launch it with `--disable-gpu`. (b) ESET hands Chrome the files unpacked, so transfer sizes and LCP are too high; Google's are lower. (c) Google's score moves with its machine: compare several runs.
+
+Not done, only if a sleeping server ever needs it: keep catalog rows in memory while files and feed are unchanged, a prebuilt catalog in the image, or a stale copy from the gateway while it refreshes.
 
 ## v1084 episode names come back after a failed lookup (December 27, ON STAGING, NOT IN PRODUCTION)
 
 Commit `93ccb973`, staging `a2439dca`. A failed TMDB/AniList lookup is no longer recorded as done: it is retried while the title stays open (after 3, 6, 10, 15, 20 and 30 s, then it stops), at once when the title is reopened, and is never cached. A starting server was already waited for; what was not covered is a lookup that fails outright. All gates pass, 11 new tests in `test-season-recovery.mjs`, episode rows 9/9 and timeline 61/61 locally. On staging, lookups failing for 5 s and 15 s gave names after 5.8 s and 21.9 s.
 
-**Still to do before production:** independent review, episode rows, timeline and playback on staging, and the owner's explicit OK.
+Reviewed; what the reviews found is fixed in v1086, above.
 
 ## v1083 smaller, revalidated catalog; close-page crash (December 27, IN PRODUCTION; includes v1082)
 
@@ -32,7 +75,7 @@ Released on the owner's authorization ("Publish v1082 when the review is done"):
 
 Accessibility, Best Practices and SEO were and are 100. Speed Index holds the rest down: the rotating hero counts as "still loading". The catalog (2.3 MB) is the largest download left.
 
-**Names bug, older than v1082:** fixed in v1084 (see above), not in production yet.
+**Names bug, older than v1082:** fixed in v1084 and v1086 (see above), not in production yet.
 
 **Check trap:** `browser-check-episode-rows.mjs` counts the 4 s wait from the first drawn frame, and a freshly started Chrome draws none for ~750 ms. On a container that has just restarted, "rows wait on a quiet tile" can therefore fail at ~3.25 s. Rerun warm.
 

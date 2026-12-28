@@ -6844,6 +6844,7 @@ body.reduce-motion .install-recommendation {
     gap: 0.65rem;
     padding: 0.4rem 0.15rem;
     overflow: hidden;
+    contain-intrinsic-size: calc(clamp(5.6rem, 29vw, 6.75rem) * 9 / 16);
   }
   .watch-overlay .watch-side .ep-row-body {
     width: 100%;
@@ -10006,7 +10007,11 @@ body.has-embedded-player .watch-side {
   cursor: pointer;
   transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
   content-visibility: auto;
-  contain-intrinsic-size: 5.4rem;
+  /* A row not drawn yet counts at its full height, which is its picture's.
+     Squeezed to fit, a short list had nothing to scroll for a moment, and every
+     redraw threw it to the top. */
+  flex: none;
+  contain-intrinsic-size: calc(7rem * 9 / 16);
 }
 .ep-row:is(:hover, :focus-visible) { background: rgba(255,255,255,0.07); outline: 0; }
 .ep-row.is-selected { background: rgba(138, 92, 255, 0.16); border-color: rgba(138, 92, 255, 0.5); }
@@ -13583,6 +13588,12 @@ main {
     margin-top: 0.45rem;
     padding-top: 0.45rem;
     border-top: 0;
+  }
+
+  /* The rows are as tall as the list here and the panel scrolls. As a box of
+     their own they would hold back a finger or a wheel that moves over them. */
+  body.player-cinema-open .watch-overlay .watch-side .ep-rows {
+    overflow: visible;
   }
 
   body.player-cinema-open .close-button,
