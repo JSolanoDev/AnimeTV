@@ -527,6 +527,26 @@ const ImageResolver = (function () {
     if (data.backdrop) anime.tmdbSeasonBackdropsBySeason[seasonNumber] = data.backdrop;
   }
 
+  // A lookup can fail (our server restarting, TMDB busy, connection lost), and
+  // that is not the same as "TMDB has nothing". Either way the title is marked
+  // as looked up: cards are redrawn constantly and must never ask each time. But
+  // when it failed is kept, so the open title page can ask again with
+  // { retry: true } instead of showing "Episode 1, 2..." until a reload.
+  const _seasonFailures = new WeakMap(); // a title's tried seasons -> Map(season -> time)
+
+  function isLookupFailure(error) {
+    const status = Number(error?.status || 0);
+    // Any other 4xx is a verdict on the request itself: asking again is useless.
+    return !(status >= 400 && status < 500) || [408, 425, 429].includes(status);
+  }
+
+  // When the newest unanswered lookup of this title and season failed, or 0.
+  function lookupFailedAt(anime, appSeasonNumber) {
+    if (!anime) return 0;
+    const season = _seasonFailures.get(anime._seasonStillsTried)?.get(Number(appSeasonNumber || 0));
+    return Math.max(Number(anime._tmdbLookupFailed) || 0, season || 0);
+  }
+
   const _inFlight = new Map();
   const _appliedMatch = new WeakMap();
   let _tmdbConfigured = null; // null=unknown, true/false once a route has answered
@@ -547,9 +567,13 @@ const ImageResolver = (function () {
     anime.tmdbPoster = (pinned && anime.tmdbPoster) || data.showPoster || anime.tmdbPoster || null;
     anime.tmdbBackdrop = (pinned && anime.tmdbBackdrop) || data.showBackdrop || anime.tmdbBackdrop || null;
     anime.tmdbSeasonPoster = data.seasonPoster || anime.tmdbSeasonPoster || null;
-    anime.tmdbEpisodeStills = data.episodeStills || anime.tmdbEpisodeStills || {};
-    anime.tmdbEpisodesByNum = data.episodesByNum || anime.tmdbEpisodesByNum || {};
-    anime.tmdbSeasons = data.seasons || anime.tmdbSeasons || [];
+    // A failed lookup adds whatever it did get. It never erases what is there.
+    const keep = Boolean(data.failed && sameIdentity);
+    const answer = (next, current) => (keep ? { ...current, ...next } : next || current || {});
+    anime.tmdbEpisodeStills = answer(data.episodeStills, anime.tmdbEpisodeStills);
+    anime.tmdbEpisodesByNum = answer(data.episodesByNum, anime.tmdbEpisodesByNum);
+    anime.tmdbSeasons = (keep && !data.seasons?.length && anime.tmdbSeasons) || data.seasons || anime.tmdbSeasons || [];
+    anime._tmdbLookupFailed = data.failed ? Date.now() : 0;
     if (data.episodeScope) anime._tmdbEpisodeScope = data.episodeScope;
     // Convenience bundle matching the documented imageSources shape.
     anime.imageSources = {
@@ -734,11 +758,13 @@ const ImageResolver = (function () {
     }
     const idLabel = anime.anilistId || anime.id;
     let show = null;
+    let failed = false;
+    const noteFailure = (error) => { if (isLookupFailure(error)) failed = true; };
     const likelySeason = requestLikelySeason(anime, tmdbId);
     try {
       const payload = await fetchMetadataJson(`/api/tmdb/tv?id=${encodeURIComponent(tmdbId)}`, 12000);
       show = payload?.show || null;
-    } catch { /* keep going with search-level paths below */ }
+    } catch (error) { noteFailure(error); /* keep going with search-level paths below */ }
 
     const identityScope = episodeMetadataScope(anime);
     const showPoster = identityScope?.posterUrl || tmdbPosterUrl(show?.poster_path || searchResult.poster_path);
@@ -806,7 +832,7 @@ const ImageResolver = (function () {
             }
           }
           debug(`fetched ${Object.keys(episodeStills).length} episode stills for ${idLabel}.`);
-        } catch { /* show-level art still applies */ }
+        } catch (error) { noteFailure(error); /* show-level art still applies */ }
       } else {
         debug(`season mapping for ${idLabel}: ${reason}`);
       }
@@ -855,7 +881,7 @@ const ImageResolver = (function () {
               };
             }
           }
-        } catch { /* season unavailable — skip */ }
+        } catch (error) { noteFailure(error); /* season unavailable — skip */ }
       };
       for (let i = 0; i < seasonJobs.length; i += 4) {
         await Promise.allSettled(seasonJobs.slice(i, i + 4).map(fetchSeasonJob));
@@ -872,15 +898,17 @@ const ImageResolver = (function () {
       episodeStills,
       episodesByNum,
       episodeScope: identityScope?.key || null,
-      seasons: show?.seasons || []
+      seasons: show?.seasons || [],
+      failed: failed || undefined
     };
   }
 
   // Resolve + attach TMDB artwork to an anime object. Safe to call repeatedly;
-  // it no-ops once resolved and dedupes concurrent calls.
-  async function hydrateTmdbImages(anime) {
+  // it no-ops once resolved and dedupes concurrent calls. `retry` asks again only
+  // when the last lookup failed.
+  async function hydrateTmdbImages(anime, { retry = false } = {}) {
     if (anime) repairScopedEpisodeMetadata(anime);
-    if (!anime || anime._tmdbResolved) return anime;
+    if (!anime || (anime._tmdbResolved && !(retry && anime._tmdbLookupFailed))) return anime;
     const anilistId = anime.anilistId || anime.id;
     if (!anilistId) return anime;
     if (_tmdbConfigured === false) return anime; // server already told us there's no key
@@ -969,7 +997,7 @@ const ImageResolver = (function () {
         applyResolvedMatch(anime, resolved);
         anime._tmdbResolved = true;
         // Don't cache a transient failure (no art came back) — retry next open.
-        if (resolved.showBackdrop || resolved.showPoster || Object.keys(resolved.episodeStills).length) {
+        if (!resolved.failed && (resolved.showBackdrop || resolved.showPoster || Object.keys(resolved.episodeStills).length)) {
           writeMatchCache(anilistId, resolved);
         }
         return anime;
@@ -1016,6 +1044,7 @@ const ImageResolver = (function () {
 
       const candidates = [];
       const seenIds = new Set();
+      let searchFailed = false;
       for (const title of searchTitles) {
         const key = norm(title);
         if (!key || seenTitles.has(key)) continue;
@@ -1046,7 +1075,12 @@ const ImageResolver = (function () {
               12000
             );
           }
-        } catch { payload = null; }
+        } catch (error) {
+          payload = null;
+          if (isLookupFailure(error)) searchFailed = true;
+          // The next spelling would meet the same trouble, and one more round follows.
+          if (searchFailed && retry) break;
+        }
         if (payload && payload.configured === false) {
           _tmdbConfigured = false;
           debug("TMDB not configured on server — using AniList artwork only.");
@@ -1065,6 +1099,7 @@ const ImageResolver = (function () {
       if (!candidates.length) {
         debug(`no TMDB candidates for ${anilistId} — AniList fallback.`);
         anime._tmdbResolved = true;
+        anime._tmdbLookupFailed = searchFailed ? Date.now() : 0;
         return anime;
       }
 
@@ -1077,6 +1112,7 @@ const ImageResolver = (function () {
       if (!best || best.confidence < CONFIDENCE_THRESHOLD || best.tScore < 72) {
         debug(`rejected best match for ${anilistId}: ${best?.c?.name} confidence ${best?.confidence} < ${CONFIDENCE_THRESHOLD}. AniList fallback.`);
         anime._tmdbResolved = true;
+        anime._tmdbLookupFailed = searchFailed ? Date.now() : 0;
         return anime;
       }
       debug(`accepted TMDB #${best.c.id} "${best.c.name}" for ${anilistId} (confidence ${best.confidence}; ${best.reason})`);
@@ -1084,7 +1120,7 @@ const ImageResolver = (function () {
       const resolved = await buildResolvedFromTmdbId(anime, best.c.id, best.confidence, best.c);
       applyResolvedMatch(anime, resolved);
       anime._tmdbResolved = true;
-      writeMatchCache(anilistId, resolved);
+      if (!resolved.failed) writeMatchCache(anilistId, resolved);
       return anime;
       } finally {
         _inFlight.delete(flightKey);
@@ -1402,7 +1438,9 @@ const ImageResolver = (function () {
     return restored;
   }
 
-  function ensureSeasonStills(anime, appSeasonNumber, appSeasonMeta) {
+  // Called on every redraw of the episode list, so a season is asked for once.
+  // `retry` asks again, and only when that one lookup failed.
+  function ensureSeasonStills(anime, appSeasonNumber, appSeasonMeta, { retry = false } = {}) {
     if (anime) repairScopedEpisodeMetadata(anime);
     if (!anime || !anime.tmdbId) return Promise.resolve(anime);
     const sNum = Number(appSeasonNumber || 0);
@@ -1444,7 +1482,7 @@ const ImageResolver = (function () {
       applySeasonArtwork(anime, sNum, cached);
       if (seasonArtCoverage(cached) >= knownCount) return Promise.resolve(anime);
     }
-    if (triedSeasons.has(sNum) &&
+    if (triedSeasons.has(sNum) && !(retry && _seasonFailures.get(triedSeasons)?.get(sNum)) &&
         (Number(anime._tmdbSeasonArtAttemptedCount?.[sNum]) || knownCount) >= knownCount) {
       return Promise.resolve(anime);
     }
@@ -1459,6 +1497,7 @@ const ImageResolver = (function () {
       const requestAniListId = String(anime.anilistId || "");
       const requestTmdbId = String(anime.tmdbId || "");
       let discarded = false;
+      let failed = false;
       try {
         const url = `/api/tmdb/season?id=${encodeURIComponent(anime.tmdbId)}&season=${encodeURIComponent(tmdbSeasonNumber)}`;
         const payload = takeSeason(anime.tmdbId, tmdbSeasonNumber, knownCount)
@@ -1563,15 +1602,23 @@ const ImageResolver = (function () {
         debug(`season-aware: app S${sNum} -> TMDB S${tmdbSeasonNumber} (${Object.keys(stills).length} stills)`);
         if (typeof renderEpisodeList === "function" && typeof state !== "undefined" &&
             state.activeShow && state.activeShow.id === anime.id) {
-          renderEpisodeList(state.activeShow);
+          // Never over an open source picker: closing it draws the list again.
+          if (typeof document === "undefined" || !document.querySelector("#episodeList .side-source-picker")) {
+            renderEpisodeList(state.activeShow);
+          }
           if (typeof refreshActiveWatchBackdrop === "function") refreshActiveWatchBackdrop();
         }
         return anime;
       } catch (err) {
         debug(`season-aware fetch failed: ${err && err.message}`);
+        failed = isLookupFailure(err);
         return anime;
       } finally {
-        if (!discarded) triedSeasons.add(sNum);
+        if (!discarded) {
+          triedSeasons.add(sNum);
+          if (!_seasonFailures.has(triedSeasons)) _seasonFailures.set(triedSeasons, new Map());
+          _seasonFailures.get(triedSeasons).set(sNum, failed ? Date.now() : 0);
+        }
         _seasonStillsFetching.delete(key);
       }
     })();
@@ -1604,6 +1651,7 @@ const ImageResolver = (function () {
     markImageFailed,
     isImageFailed,
     hydrateTmdbImages,
+    lookupFailedAt,
     getEpisodeStill,
     getNearestEpisodeStill,
     getSeasonBackdrop,
