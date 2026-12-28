@@ -2,6 +2,25 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1085 desktop PageSpeed score to 90+ (requested December 27; MEASURED, NO CODE EDITED YET)
+
+Owner's request: "Can you improve the desktop score to 90 at least?" Google's desktop runs on live v1083: **90** (fast, cold server) and **78** (slow machine, warm server); local Lighthouse 84-85. The score moves with Google's machine, so compare several runs.
+
+Causes, measured:
+1. `setDefaultLanguage` (js/utils.js) never reads the reply of `/api/language/preferences`, so the request counts as unfinished and Lighthouse always records to its 35-45 s limit. Fix: read the reply.
+2. The banner advances every 7 s from page start, even before its first picture has arrived (cold run: requested at 2.9 s, cancelled at 8.1 s by the slide change). Speed Index 5.0 s = 0.03. Fix: count the 7 s from the moment the picture is visible, and hold the first automatic change until the full catalog is in or has failed, both bounded. Arrows, dots, keys, `autoplayHero` and the hidden-tab rules stay as they are.
+3. Warm-up lookups (`/api/anilist/airing`, `/api/anilist/media`, `/api/jikan/full` ~8 s, `/api/tmdb/*`) go out at High priority. Fix: low priority for the warm-up only, never for an opened title.
+4. Slow machines: whole-catalog work is repeated for 4,483 rows (adult filter, title index, merge/dedupe). `applyServerCatalog` 367 ms, warm pass 226 ms, airing merge 91 ms, catalog download/parse 98+187+146 ms, at CPU x4; 865 ms blocking after first paint in total. Fix: remember per-row results (they must notice mutated rows), merge once, yield between merge, index and render. Adult verdicts must stay identical for every row; check in the browser, by numbers.
+5. Cold server: `/api/catalog` took over 10 s in one Google run, their fetcher gave up at 10 s and logged a console error; airing took 7.8 s and the banner picture over 5 s in the same run. An idle staging container needed 1.9 s to start, then 3.8 s for the catalog and 3.0 s for a banner picture, so it varies. Ideas: request the catalog only after the banner picture is visible (bounded), or build the catalog response into the image.
+
+Expected, not proven: +7-10 points from 1-3, up to +11 on slow machines from 4.
+
+## v1084 episode names come back after a failed lookup (December 27, ON STAGING, NOT IN PRODUCTION)
+
+Commit `93ccb973`, staging `a2439dca`. A failed TMDB/AniList lookup is no longer recorded as done: it is retried while the title stays open (after 3, 6, 10, 15, 20 and 30 s, then it stops), at once when the title is reopened, and is never cached. A starting server was already waited for; what was not covered is a lookup that fails outright. All gates pass, 11 new tests in `test-season-recovery.mjs`, episode rows 9/9 and timeline 61/61 locally. On staging, lookups failing for 5 s and 15 s gave names after 5.8 s and 21.9 s.
+
+**Still to do before production:** independent review, episode rows, timeline and playback on staging, and the owner's explicit OK.
+
 ## v1083 smaller, revalidated catalog; close-page crash (December 27, IN PRODUCTION; includes v1082)
 
 Released on the owner's authorization ("Publish v1082 when the review is done"): main `27d65148`, deploy run 52190855100, CI 52190855106. Rollback point: main `193c9f63` (v1081). Live files identical to the tested build (Cloudflare adds its own script to HTML pages). Live checks: timeline 61/61, episode rows 9/9 once the container was warm, two titles play, adult home loads (numbers only), no page errors, catalog 2.34 MB with ETag and 304.
@@ -13,7 +32,7 @@ Released on the owner's authorization ("Publish v1082 when the review is done"):
 
 Accessibility, Best Practices and SEO were and are 100. Speed Index holds the rest down: the rotating hero counts as "still loading". The catalog (2.3 MB) is the largest download left.
 
-**Open, older than v1082 (v1081 does the same):** if `/api/tmdb/*` fails just as a title is opened (a container restarting after a deploy, or TMDB down), that title keeps "Episode 1, 2..." until the page is reloaded; closing and reopening it does not help. The failed lookup still sets `_tmdbResolved` and `_seasonStillsTried`, so nothing asks again. Reproduce: answer 503 to `/api/tmdb/` while opening `/anime/hotel-inhumans-2nd-season`. Proposed: do not mark a failed lookup as done, and retry a bounded number of times while the title is open. Waiting for the owner's OK.
+**Names bug, older than v1082:** fixed in v1084 (see above), not in production yet.
 
 **Check trap:** `browser-check-episode-rows.mjs` counts the 4 s wait from the first drawn frame, and a freshly started Chrome draws none for ~750 ms. On a container that has just restarted, "rows wait on a quiet tile" can therefore fail at ~3.25 s. Rerun warm.
 
