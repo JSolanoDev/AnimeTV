@@ -867,12 +867,12 @@ function clientCatalogIdentitiesAreCompatible(left, right) {
 }
 
 function clientCatalogIdentityKeys(show = {}) {
-  return [...new Set([
-    show.id ? `id:${show.id}` : "",
-    show.anilistId ? `anilist:${show.anilistId}` : "",
-    show.malId ? `mal:${show.malId}` : "",
-    `show:${getShowKey(show)}`
-  ].filter(Boolean))];
+  const keys = [];
+  if (show.id) keys.push(`id:${show.id}`);
+  if (show.anilistId) keys.push(`anilist:${show.anilistId}`);
+  if (show.malId) keys.push(`mal:${show.malId}`);
+  keys.push(`show:${getShowKey(show)}`);
+  return keys;
 }
 
 function usefulClientAiringValue(value) {
@@ -1050,15 +1050,35 @@ function mergeClientCatalogShow(current, show) {
   };
 }
 
+// The rows already in `byIdentity` that `show` belongs to.
+function clientCatalogMatches(byIdentity, show, keys) {
+  const matches = new Set();
+  for (const key of keys) {
+    const candidate = byIdentity.get(key);
+    if (candidate && (key.startsWith("id:") || clientCatalogIdentitiesAreCompatible(candidate, show))) matches.add(candidate);
+  }
+  return matches;
+}
+
+// Whether mergeShows() would collapse anything, without building its thousands
+// of new rows. It stops at the first match, so the row it finds is the original.
+function catalogHasDuplicates(shows) {
+  const byIdentity = new Map();
+  for (const show of shows) {
+    if (!show) return true;
+    const keys = clientCatalogIdentityKeys(show);
+    if (clientCatalogMatches(byIdentity, show, keys).size) return true;
+    keys.forEach((key) => byIdentity.set(key, show));
+  }
+  return false;
+}
+
 function mergeShows(items, limit = Infinity) {
   const byIdentity = new Map();
   const records = new Set();
   items.filter(Boolean).forEach((show) => {
     const keys = clientCatalogIdentityKeys(show);
-    const matches = new Set(keys
-      .map((key) => ({ key, candidate: byIdentity.get(key) }))
-      .filter(({ key, candidate }) => candidate && (key.startsWith("id:") || clientCatalogIdentitiesAreCompatible(candidate, show)))
-      .map(({ candidate }) => candidate));
+    const matches = clientCatalogMatches(byIdentity, show, keys);
     let merged = null;
     matches.forEach((match) => { merged = mergeClientCatalogShow(merged, match); });
     merged = mergeClientCatalogShow(merged, show);
@@ -1070,7 +1090,8 @@ function mergeShows(items, limit = Infinity) {
         if (matches.has(value)) byIdentity.set(alias, merged);
       });
     }
-    clientCatalogIdentityKeys(merged).forEach((key) => byIdentity.set(key, merged));
+    // Nearly every row is new, and then its copy has the identity just worked out.
+    (matches.size ? clientCatalogIdentityKeys(merged) : keys).forEach((key) => byIdentity.set(key, merged));
   });
   // Surfaces paginate/virtualize independently; truncating here silently removed
   // the catalog tail when regular and adult sources were resident together.

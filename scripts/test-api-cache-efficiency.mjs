@@ -2053,3 +2053,14 @@ test("complete public UPN continuation is consumed once by its owner and never w
     }
   }
 });
+
+test("metadata lookups give way unless a title is open or the visitor is searching", async () => {
+  const h = metadataHarness(async () => Response.json({ ok: true }));
+  const priority = async (path) => { await h.context.fetchMetadataJson(path); return h.calls.at(-1)[1].priority; };
+  h.context.state = { activeShow: null };
+  assert.equal(await priority("/api/anilist/media?id=1"), "low");
+  assert.equal(await priority("/api/tmdb/season?id=1&season=1"), "low");
+  assert.equal(await priority("/api/anilist/search?q=fixture"), undefined, "someone is typing");
+  h.context.state = { activeShow: { id: "open" } };
+  assert.equal(await priority("/api/anilist/media?id=2"), undefined, "the open title waits for this");
+});
