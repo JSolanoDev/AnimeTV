@@ -1067,10 +1067,10 @@ function scheduleAnimeAv1LatestLoad(delayMs = 0) {
   }, delayMs);
 }
 
-function applyServerCatalog(serverCatalog = [], label = "ZenkaiTV API") {
+async function applyServerCatalog(serverCatalog = [], label = "ZenkaiTV API") {
   if (!serverCatalog.length) return false;
   const upgradesProvisionalArtwork = ["none", "bootstrap", "cache"].includes(state.catalogTier);
-  replaceRegularCatalog(mergeShows(serverCatalog));
+  replaceRegularCatalog(serverCatalog);
   // A latest-feed-only row can share the same id as the newly installed full
   // catalog row. Force that one slide to repaint so its baked TMDB backdrop is
   // not stranded behind the id-only render guard.
@@ -1083,10 +1083,20 @@ function applyServerCatalog(serverCatalog = [], label = "ZenkaiTV API") {
   // every load serialized it only to fail. The browser's HTTP cache keeps the
   // response, and its ETag makes an unchanged catalog a 304.
   setSourceStatus(catalogStatusLabel(label, state.shows));
-  render();
+  await renderCatalogInSteps();
   scheduleVisibleMetadataWarm();
   scheduleHomeRailExpansion();
   return true;
+}
+
+// Merging, indexing and drawing thousands of titles in one go froze weaker
+// devices. The regular home rows need the index, so it is ready before they draw.
+async function renderCatalogInSteps() {
+  await yieldToPage();
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  if (state.route === "home" && !adult) buildCatalogKeyIndex();
+  await yieldToPage();
+  render();
 }
 
 function scheduleDeferredServerCatalogRefresh(delayMs = 1500) {
@@ -1095,10 +1105,7 @@ function scheduleDeferredServerCatalogRefresh(delayMs = 1500) {
   const cleanup = () => events.forEach((event) => window.removeEventListener(event, startRefresh, true));
   const refresh = async () => {
     const serverCatalog = await timedRequest("ZenkaiTV metadata API", () => fetchLocalMetadataCatalog("low")).catch(() => []);
-    if (serverCatalog.length) {
-      applyServerCatalog(serverCatalog);
-      return;
-    }
+    if (await applyServerCatalog(serverCatalog)) return;
     // The full catalog is the final artwork authority. If it is unreachable,
     // release the cached/provider fallback instead of leaving the hero waiting
     // forever; this happens only after the bounded catalog request has failed.
@@ -1122,7 +1129,16 @@ function scheduleDeferredServerCatalogRefresh(delayMs = 1500) {
   // still runs inside requestIdleCallback (startRefresh), and the slow catalog
   // network latency naturally lands the re-render after the paint window, so
   // FCP/LCP/SI stay protected.
-  const autoStart = () => window.setTimeout(startRefresh, delayMs);
+  // On a server that has just woken up, preparing the catalog holds back every
+  // other answer, the banner's first picture included. That picture goes first,
+  // for five seconds at most.
+  const startAfterFirstPicture = (deadline) => {
+    if (started) return;
+    if (state.route === "home" && overlay.hidden && carouselPicturePending() && performance.now() < deadline) {
+      window.setTimeout(() => startAfterFirstPicture(deadline), 250);
+    } else startRefresh();
+  };
+  const autoStart = () => window.setTimeout(() => startAfterFirstPicture(performance.now() + 5000), delayMs);
   if (document.readyState === "complete") autoStart();
   else window.addEventListener("load", autoStart, { once: true });
 }
@@ -1186,7 +1202,7 @@ async function loadAnimeSources() {
   }
 
   const serverCatalog = await timedRequest("ZenkaiTV metadata API", () => fetchLocalMetadataCatalog(hasInitialCatalog ? "low" : "auto")).catch(() => []);
-  if (applyServerCatalog(serverCatalog)) return;
+  if (await applyServerCatalog(serverCatalog)) return;
 
   state.apiStatus.metadata = "Unavailable";
   state.apiStatus.direct = hasInitialCatalog ? "Deferred" : "Loading";
@@ -1305,7 +1321,7 @@ async function loadCatalogAiringRows() {
   _catalogAiringAttemptAt = Date.now();
   _catalogAiringPending = (async () => {
     try {
-      const response = await fetchWithTimeout("/api/anilist/airing", {}, 12000);
+      const response = await fetchWithTimeout("/api/anilist/airing", { priority: "low" }, 12000);
       if (!response.ok) return _catalogAiringRows;
       const payload = await response.json();
       if (Array.isArray(payload?.items) && payload.items.length) _catalogAiringRows = payload.items;
@@ -1379,6 +1395,7 @@ async function enrichCatalogAiringData(attempt = 0) {
       if (state.apiStatus.direct === "Online") {
         writeResponseCache("direct-catalog", regularCatalogSnapshot());
       }
+      await yieldToPage();
       render();
       // The Weekly Schedule paints from this same airing data, but it is built
       // by its own renderer rather than by render(), so it kept whatever it drew
@@ -1518,7 +1535,7 @@ async function fetchLocalMetadataCatalog(priority = "auto") {
   // connection and remains off the critical first-paint path.
   const response = await fetchWithTimeout(LOCAL_METADATA_ENDPOINT, { priority }, 20000);
   if (!response.ok) throw new Error("ZenkaiTV metadata API unavailable");
-  const payload = await response.json();
+  const payload = splitCatalogText(await response.text());
   const rawItems = Array.isArray(payload)
     ? payload
     : payload.items || payload.results || payload.anime || payload.catalog || payload.data || [];
@@ -1526,7 +1543,8 @@ async function fetchLocalMetadataCatalog(priority = "auto") {
   const shows = [];
   let sliceStart = Date.now();
   for (let index = 0; index < rawItems.length; index += 1) {
-    const show = normalizeExternalShow(rawItems[index], source, index);
+    const row = rawItems[index];
+    const show = normalizeExternalShow(typeof row === "string" ? JSON.parse(row) : row, source, index);
     if (show) shows.push(show);
     // Thousands of rows in one go froze scrolling and clicks. Hand the page back
     // between slices; browsers without scheduler.yield keep the single pass,
@@ -1537,6 +1555,17 @@ async function fetchLocalMetadataCatalog(priority = "auto") {
     }
   }
   return shows;
+}
+
+// The server writes one title per line. Parsing fourteen megabytes in one go
+// froze weaker devices, so the lines are left for the loop above to parse in its
+// slices. Any other JSON, like a copy cached before this, is parsed whole.
+function splitCatalogText(text) {
+  const start = text.indexOf('"items":[\n');
+  const end = text.lastIndexOf("\n]}");
+  if (start < 0 || end < start) return JSON.parse(text);
+  const items = text.slice(start + 10, end).split(",\n").filter(Boolean);
+  return { ...JSON.parse(`${text.slice(0, start)}"items":[]}`), items };
 }
 
 async function fetchExternalCatalog(source) {
@@ -3575,8 +3604,11 @@ function todayShows() {
 function latestEpisodeReleases(limit = HOME_CARD_LIMIT) {
   const nowMs = Date.now();
   const seenTitles = new Set();
+  // Telling adult titles apart costs more than all the other tests together, so
+  // it comes last, for the few titles that pass them.
+  const isAdult = typeof AdultMode !== "undefined" && !AdultMode.isEnabled() ? AdultMode.isAdultContent : null;
 
-  const ranked = catalogShows()
+  const ranked = (isAdult ? state.shows : catalogShows())
     .filter((show) => {
       if (!matchesShowSearch(show)) return false;
       if (state.filter !== "all") {
@@ -3595,7 +3627,7 @@ function latestEpisodeReleases(limit = HOME_CARD_LIMIT) {
       return true;
     })
     .map((show) => ({ show, lastAiredMs: lastEpisodeAiredMs(show, nowMs) }))
-    .filter((x) => x.lastAiredMs != null)
+    .filter((x) => x.lastAiredMs != null && !isAdult?.(x.show))
     .sort((a, b) => (b.lastAiredMs - a.lastAiredMs) || (Number(b.show.score || 0) - Number(a.show.score || 0)));
 
   const result = [];
@@ -3638,7 +3670,10 @@ function adultSourceOrderedShows(limit = HOME_CARD_LIMIT) {
 
 // Compact alphanumeric key for fuzzy title/slug matching.
 function av1Key(value) {
-  return normalizeSearchText(String(value || "")).replace(/[^a-z0-9]+/g, "");
+  const text = String(value || "");
+  // A plain title has no accents to strip, and the index is built from thousands.
+  const folded = /[^\x00-\x7f]/.test(text) ? normalizeSearchText(text) : text.toLowerCase();
+  return folded.replace(/[^a-z0-9]+/g, "");
 }
 
 let _catalogKeyIndex = null;
@@ -5216,7 +5251,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1084";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1085";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5402,6 +5437,7 @@ function renderCarousel() {
           carouselStage.classList.remove("is-backdrop-loading");
           clearCarouselBlurPlaceholder();
           signalAppLoader("hero");
+          carouselPictureShown();
           // Only the canonical transcode is remembered; a CDN stand-in would be
           // rejected (and the memo cleared) by readHeroMemo on the next visit.
           if (isCinematicProxyUrl(deliveredArt)) writeHeroMemo({
@@ -6008,16 +6044,39 @@ function moveCarousel(step) {
 }
 
 function restartCarouselTimer() {
-  window.clearInterval(carouselTimer);
+  stopCarouselTimer();
   if (!state.uiPreferences.autoplayHero) return;
+  let waitedForPicture = false;
   // Longer dwell so each slide can show its cover, then play a chunk of the
   // trailer before auto-advancing to the next anime.
   carouselTimer = window.setInterval(() => {
     // Nor in a background tab, where every slide would download unseen.
     if (!overlay.hidden || document.hidden) return;
     if (state.route !== "home") return;
+    // The full catalog puts the banner back on its first slide. Moving on before
+    // it is in downloads pictures only to throw them away.
+    if (["none", "bootstrap", "cache"].includes(state.catalogTier) && performance.now() < CAROUSEL_STARTUP_HOLD_MS) return;
+    // A picture still on its way gets one more turn, then the banner goes on.
+    if (carouselPicturePending() && !waitedForPicture) { waitedForPicture = true; return; }
     moveCarousel(1);
   }, CAROUSEL_ADVANCE_MS);
+}
+
+const CAROUSEL_STARTUP_HOLD_MS = 30000;
+
+function stopCarouselTimer() {
+  window.clearInterval(carouselTimer);
+  carouselTimer = null;
+}
+
+function carouselPicturePending() {
+  return carouselStage.classList.contains("is-loading") || carouselStage.classList.contains("is-backdrop-loading");
+}
+
+// A slide's seven seconds are for looking at its picture, so they start when it
+// appears. Not after a press on the banner: that stops it where it is.
+function carouselPictureShown() {
+  if (carouselTimer) restartCarouselTimer();
 }
 
 // ── Hero trailer playback ────────────────────────────────────────────────────
@@ -10151,7 +10210,7 @@ function wireSettingsButtons() {
       saveUiPreferences({ [key]: !state.uiPreferences[key] });
       if (key === "autoplayHero") {
         if (state.uiPreferences.autoplayHero) restartCarouselTimer();
-        else window.clearInterval(carouselTimer);
+        else stopCarouselTimer();
       }
       renderSettings();
       refreshFocusables();
@@ -18562,10 +18621,8 @@ function dedupeCatalogShows() {
   // would be left pointing at one no longer in the catalogue.
   if (state.activeShow) return false;
   const shows = state.shows || [];
-  if (shows.length < 2) return false;
-  const merged = mergeShows(shows, Infinity);
-  if (merged.length >= shows.length) return false;
-  state.shows = merged;
+  if (shows.length < 2 || !catalogHasDuplicates(shows)) return false;
+  state.shows = mergeShows(shows, Infinity);
   return true;
 }
 
@@ -18682,13 +18739,13 @@ function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_
 
   // 2 concurrent workers — enough to keep the pipeline busy without
   // hammering external APIs (jikan 429s, anilist 502s seen in production).
-  Promise.allSettled([worker(), worker()]).then(() => {
+  Promise.allSettled([worker(), worker()]).then(async () => {
     if (generation !== visibleMetadataWarmGeneration) return;
     visibleMetadataWarmActiveKey = "";
     // This batch may have stamped AniList ids onto scraped rows, which is what
     // reveals a duplicate pair. Collapse once per batch - never from render().
     const collapsed = dedupeCatalogShows();
-    if (changed || collapsed) render();
+    if (changed || collapsed) await renderCatalogInSteps();
   }).catch(() => {});
 }
 
@@ -24164,7 +24221,7 @@ document.querySelector("#libraryResetFilters")?.addEventListener("click", () => 
 });
 
 document.querySelector("[data-open-first]")?.addEventListener("click", () => openShow(visibleShows()[0]?.id));
-carouselStage.addEventListener("pointerdown", () => window.clearInterval(carouselTimer), { passive: true });
+carouselStage.addEventListener("pointerdown", stopCarouselTimer, { passive: true });
 carouselOpen.addEventListener("click", (event) => {
   event.stopPropagation();
   openCarouselShow();
@@ -25747,7 +25804,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1084");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1085");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

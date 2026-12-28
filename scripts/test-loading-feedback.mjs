@@ -680,6 +680,7 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
   const end = render.indexOf("carouselBackdropImage.onload =", start);
   let finish;
   let current = "slide-one";
+  let countdowns = 0;
   const events = [];
   const c = vm.createContext({
     art: "https://cdn.example/slide-one.jpg", deliveredArt: "slide-one", show: { id: "one" }, hasLandscapeBanner: true,
@@ -690,6 +691,7 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
     carouselStage: { classList: { remove: () => events.push("reveal") } },
     clearCarouselBlurPlaceholder: () => events.push("clear"),
     signalAppLoader: () => events.push("signal"), writeHeroMemo: () => events.push("save"), getShowTitle: () => "One",
+    carouselPictureShown: () => { countdowns += 1; },
     isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {}
   });
   vm.runInContext(render.slice(start, end) + "revealBackdrop();", c);
@@ -704,6 +706,7 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
   finish();
   await Promise.resolve();
   assert.deepEqual(events, ["reveal", "clear", "signal", "save"]);
+  assert.equal(countdowns, 1, "only the picture on screen starts its slide's countdown");
 });
 
 test("same-slide metadata refreshes retain the pending blurred preview", () => {

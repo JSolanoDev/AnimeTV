@@ -98,8 +98,7 @@ const AdultMode = (function () {
   // catalogShows() is called from visibleShows()/renderSchedule()/favourites
   // (often several times per render), so a ~3,000-title catalog compiled
   // ~57,000 regexes per pass - the main source of route-switch lag.
-  // Written as literals so the word-boundary escapes cannot be mangled.
-  const _HENTAI_RE = /\bhentai\b/i;
+  // Written as a literal so the word-boundary escapes cannot be mangled.
 
   // Whole words: "anal" must not catch "analysis", "ntr" must not catch
   // "entry", "rape" must not catch "grape". Mainstream romance genres
@@ -109,27 +108,8 @@ const AdultMode = (function () {
     ""
     ];
 
-  const _ADULT_MARKER_RES = [
-    /\banal\b/i,
-    /\bbig boobs\b/i,
-    /\bmilf\b/i,
-    /\bcreampie\b/i,
-    /\bincest\b/i,
-    /\bnetorare\b/i,
-    /\bntr\b/i,
-    /\bblowjob\b/i,
-    /\bfacial\b/i,
-    /\bgangbang\b/i,
-    /\btentacle\b/i,
-    /\bbondage\b/i,
-    /\bbdsm\b/i,
-    /\bhandjob\b/i,
-    /\bmasturbation\b/i,
-    /\bpaizuri\b/i,
-    /\brimjob\b/i,
-    /\bbukkake\b/i,
-    /\bahegao\b/i
-  ];
+  // One pattern for all of them: a catalog pass read every title twenty times.
+  const _ADULT_MARKERS_RE = /\b(?:hentai|anal|big boobs|milf|creampie|incest|netorare|ntr|blowjob|facial|gangbang|tentacle|bondage|bdsm|handjob|masturbation|paizuri|rimjob|bukkake|ahegao)\b/i;
 
   function isAdultContent(item) {
     if (!item) return false;
@@ -144,16 +124,14 @@ const AdultMode = (function () {
       item.genre
     ].filter(Boolean).join(" ").toLowerCase().replace(/[_-]+/g, " ");
 
-    if (_HENTAI_RE.test(fields)) return true;
-
-    // Explicit hentai-only keywords for content that isn't tagged "Hentai".
+    // "Hentai", or explicit keywords for content that isn't tagged as such.
     // IMPORTANT: matched as WHOLE WORDS (so "anal" can't catch "analysis",
     // "ntr" can't catch "entry", "rape" can't catch "grape"), and WITHOUT the
     // mainstream romance genres "yuri"/"yaoi"/"girls love" — those are regular
     // anime (e.g. "...Yoeru Sugata wa Yuri no Hana") and must stay in the normal
     // catalog. Real adult titles come in flagged via item.adultSource above.
-    // Whole-word adult markers (compiled once - see _ADULT_MARKER_RES).
-    if (_ADULT_MARKER_RES.some((re) => re.test(fields))) return true;
+    // Whole-word adult markers (compiled once - see _ADULT_MARKERS_RE).
+    if (_ADULT_MARKERS_RE.test(fields)) return true;
 
     // Safety markers that also imply adult content (to separate catalogs)
     // Safety markers (hoisted to _MINOR_MARKERS - see above).

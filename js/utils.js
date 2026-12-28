@@ -359,7 +359,10 @@ async function fetchMetadataJson(url, timeoutMs = API_TIMEOUT_MS, { refresh = fa
   let pending = metadataJsonInflight.get(key);
   if (!pending) {
     pending = (async () => {
-      const response = await fetchWithTimeout(key, {}, timeoutMs);
+      // Filling in cards gives way to what is on screen. An open title or a
+      // search is what is on screen.
+      const background = typeof state !== "undefined" && !state.activeShow && !parsed.pathname.endsWith("/search");
+      const response = await fetchWithTimeout(key, background ? { priority: "low" } : {}, timeoutMs);
       if (!response.ok) {
         const error = new Error(`HTTP ${response.status}`);
         error.status = response.status;
@@ -423,6 +426,14 @@ async function fetchWithRetry(url, options = {}, attempts = 1) {
 
 function wait(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+// Lets clicks, scrolling and drawing in between two steps of long work. Browsers
+// without scheduler.yield carry on: a timer would crawl in a background tab.
+function yieldToPage() {
+  return typeof scheduler !== "undefined" && typeof scheduler.yield === "function"
+    ? scheduler.yield()
+    : Promise.resolve();
 }
 
 function normalizeTitle(value) {
@@ -751,7 +762,8 @@ function setDefaultLanguage(audio = "japanese", subtitles = "spanish") {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(preferences)
-  }).catch(() => {});
+    // Read the reply: a body nobody reads leaves the request open for good.
+  }).then((response) => response.text()).catch(() => {});
   return preferences;
 }
 
