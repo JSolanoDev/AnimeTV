@@ -5216,7 +5216,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1083";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1084";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -6086,6 +6086,11 @@ const SHOW_EXTRAS_CACHE_PREFIX = "zenkaitv:show-extras:v3:";
 const SHOW_EXTRAS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const SHOW_EXTRAS_MISSING_EPISODE_RETRY_MS = 5 * 60 * 1000;
 const _showExtrasMissingEpisodeAttemptAt = new Map();
+// When our own server did not answer for these episode names. A provider that is
+// down is an answer ("unavailable") with its own cooldown, and is not kept here.
+const _showExtrasFailedAt = new Map();
+// A title can gain its AniList id between two lookups, so it goes by both.
+const showExtrasKeys = (show) => [show?.anilistId, show?.malId && `mal-${show.malId}`].filter(Boolean).map(String);
 const ANIME_METADATA_CACHE_PREFIX = "zenkaitv:anime-metadata:v2:";
 const DESCRIPTION_ES_CACHE_PREFIX = "zenkaitv:description-es:v2:";
 const descriptionTranslationFlights = new Map();
@@ -6538,16 +6543,22 @@ async function hydrateCanonicalAnimeMetadata(show, options = {}) {
 function enrichTmdbImages(show, options = {}) {
   if (typeof ImageResolver === "undefined" || !show) return Promise.resolve(show);
   const rememberArtworkAttempt = (enriched) => {
-    if (enriched?._tmdbResolved) show._tmdbResolved = true;
+    if (enriched?._tmdbResolved) {
+      show._tmdbResolved = true;
+      show._tmdbLookupFailed = enriched._tmdbLookupFailed;
+    }
     // Release cards are fresh copies of the catalog row on every render. A
     // no-match/error must survive that copy too, or repaint retries forever.
     const canonical = state.shows.find((entry) => entry.id === show.id);
     if (canonical && canonical !== show) {
-      if (show._tmdbResolved) canonical._tmdbResolved = true;
+      if (show._tmdbResolved) {
+        canonical._tmdbResolved = true;
+        canonical._tmdbLookupFailed = show._tmdbLookupFailed;
+      }
       if (show._carouselResolveTried) canonical._carouselResolveTried = true;
     }
   };
-  return Promise.resolve(ImageResolver.hydrateTmdbImages(show)).then((enriched) => {
+  return Promise.resolve(ImageResolver.hydrateTmdbImages(show, { retry: options.retry === true })).then((enriched) => {
     rememberArtworkAttempt(enriched);
     if (!enriched || !enriched.tmdbId) return show;
     applyTmdbEpisodeMetadata(show);
@@ -6824,6 +6835,15 @@ async function fetchAniListShowExtras(show) {
       : null;
     const jikanEps = (jikanResp.status === "fulfilled" && !jikanResp.value?.unavailable) ? jikanResp.value?.data : null;
 
+    const failed = aniResp.status === "rejected" || jikanResp.status === "rejected";
+    if (failed) {
+      showExtrasKeys(show).forEach((name) => _showExtrasFailedAt.set(name, Date.now()));
+      _showExtrasMissingEpisodeAttemptAt.delete(missingEpisodeKey);
+    } else if (!jikanResp.value?.unavailable) {
+      // After a failure the browser itself pauses Jikan and says "unavailable".
+      showExtrasKeys(show).forEach((name) => _showExtrasFailedAt.delete(name));
+    }
+
     if (!media && !jikanEps?.length) return;
 
     const mergedEpisodes = new Map();
@@ -6857,6 +6877,7 @@ async function fetchAniListShowExtras(show) {
       episodes: Array.from(mergedEpisodes.values()).sort((a, b) => a.episode - b.episode)
     };
 
+    if (failed) return data; // half an answer: use it, but do not remember it for a day
     _showExtrasCache.set(key, data);
     writeShowExtrasCache(key, data);
     if (showExtrasIncludeEpisode(data, expectedEpisode)) {
@@ -13107,6 +13128,52 @@ function episodeArtworkPending(show, seasonNumber) {
   return Date.now() - episodeArtWait.since < EPISODE_ART_WAIT_MS;
 }
 
+// A lookup that failed (server restarting, TMDB busy, connection lost) left
+// "Episode 1, 2..." on the page until it was reloaded. While a title is open the
+// page asks again by itself: a few times, further and further apart, long enough
+// to outlast a restart. Opening the title again starts over, at once.
+const OPEN_LOOKUP_RETRY_MS = [3000, 6000, 10000, 15000, 20000, 30000];
+let openLookupRetry = { key: "", tries: 0, at: 0, timer: 0 };
+
+function scheduleOpenLookupRetry(seasonNumber) {
+  const show = state.activeShow;
+  const openToken = state.activeOpenToken;
+  const extrasFailedAt = Math.max(0, ...showExtrasKeys(show).map((name) => _showExtrasFailedAt.get(name) || 0));
+  const failedAt = Math.max(extrasFailedAt,
+    (typeof ImageResolver !== "undefined" && ImageResolver.lookupFailedAt?.(show, seasonNumber)) || 0);
+  if (!failedAt || overlay?.hidden) return;
+  const key = `${openToken}:${seasonNumber}`;
+  if (openLookupRetry.key !== key) {
+    window.clearTimeout(openLookupRetry.timer);
+    openLookupRetry = { key, tries: 0, at: 0, timer: 0 };
+  }
+  const attempt = openLookupRetry;
+  if (attempt.timer || attempt.tries >= OPEN_LOOKUP_RETRY_MS.length) return;
+  const isOpen = () => openLookupRetry === attempt && state.activeOpenToken === openToken
+    && state.activeShow === show && !overlay?.hidden;
+  const due = Math.max(failedAt, attempt.at) + OPEN_LOOKUP_RETRY_MS[attempt.tries];
+  attempt.timer = window.setTimeout(async () => {
+    if (!isOpen()) return;
+    attempt.tries += 1;
+    // The show first: it names the season the second lookup asks for.
+    await enrichTmdbImages(show, { refresh: false, retry: true });
+    if (!isOpen()) return;
+    const season = getDetailSeasons(show)[state.activeSeasonIndex] || null;
+    await Promise.allSettled([
+      show.tmdbId ? ImageResolver.ensureSeasonStills(show, seasonNumber, season, { retry: true }) : null,
+      extrasFailedAt ? fetchAniListShowExtras(show) : null
+    ]);
+    if (!isOpen()) return;
+    attempt.timer = 0;
+    attempt.at = Date.now();
+    // Never over the source picker: closing it draws the list again.
+    if (!episodeList?.querySelector(".side-source-picker")) {
+      renderEpisodeList(show, { franchiseReady: true, hydrateExtras: false });
+    }
+    scheduleOpenLookupRetry(seasonNumber);
+  }, Math.max(0, due - Date.now()));
+}
+
 // The same picture can arrive directly or through the image proxy.
 function sameArtwork(a, b) {
   const [first, second] = [a, b].map((img) => {
@@ -13265,10 +13332,11 @@ function renderEpisodeList(show, options = {}) {
   // Always scope TMDB metadata to the canonical season. Some sequels exist as a
   // single local row (for example a Season 4 title), so list length cannot tell us
   // whether Season 1 is the correct provider season.
-  if (show.tmdbId &&
-      typeof ImageResolver !== "undefined" && ImageResolver.ensureSeasonStills) {
-    ImageResolver.ensureSeasonStills(show, activeSeasonNum, activeSeason);
-  }
+  const seasonLookup = show.tmdbId &&
+      typeof ImageResolver !== "undefined" && ImageResolver.ensureSeasonStills
+    ? ImageResolver.ensureSeasonStills(show, activeSeasonNum, activeSeason)
+    : null;
+  if (!isAdultSourceShow) Promise.resolve(seasonLookup).then(() => scheduleOpenLookupRetry(activeSeasonNum));
   const repeatedImages = repeatedEpisodeArtwork(episodes, show, activeSeasonNum);
   const repeatedTmdbImages = repeatedTmdbStillSet(episodes, show, activeSeasonNum);
   const isAdultDetailShow = show.adultSource || (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show));
@@ -25679,7 +25747,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1083");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1084");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
