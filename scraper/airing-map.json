@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-27T13:00:56.359Z",
-  "count": 6705,
+  "generatedAt": "2026-12-28T15:44:41.307Z",
+  "count": 6708,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -8471,7 +8471,7 @@
           "anilistId": 199426,
           "title": "Hotel Inhumans 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -47299,7 +47299,7 @@
           "anilistId": 199426,
           "title": "Hotel Inhumans 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -47311,7 +47311,7 @@
     },
     "anilist-199426": {
       "anilistId": 199426,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -47333,7 +47333,7 @@
           "anilistId": 199426,
           "title": "Hotel Inhumans 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -65815,7 +65815,7 @@
           "format": "OVA",
           "status": "FINISHED",
           "episodes": 1,
-          "season": "SUMMER",
+          "season": "SPRING",
           "seasonYear": 2013,
           "startedAt": 1371600000000,
           "order": 2
@@ -65896,7 +65896,7 @@
     "animeav1-chuunibyou-demo-koi-ga-shitai-kirameki-no-slapstick-noel": {
       "anilistId": 16934,
       "airingStatus": "FINISHED",
-      "season": "SUMMER",
+      "season": "SPRING",
       "seasonYear": 2013,
       "anilistEpisodeCount": 1,
       "nextAiringAt": null,
@@ -65919,7 +65919,7 @@
           "format": "OVA",
           "status": "FINISHED",
           "episodes": 1,
-          "season": "SUMMER",
+          "season": "SPRING",
           "seasonYear": 2013,
           "startedAt": 1371600000000,
           "order": 2
@@ -66091,7 +66091,7 @@
           "format": "OVA",
           "status": "FINISHED",
           "episodes": 1,
-          "season": "SUMMER",
+          "season": "SPRING",
           "seasonYear": 2013,
           "startedAt": 1371600000000,
           "order": 2
@@ -102217,39 +102217,6 @@
       "nextAiringAt": null,
       "nextAiringEpisodeNumber": null,
       "franchiseSeasons": []
-    },
-    "animeav1-last-exile-ginyoku-no-fam-adjournment": {
-      "anilistId": 97,
-      "airingStatus": "FINISHED",
-      "season": "SPRING",
-      "seasonYear": 2003,
-      "anilistEpisodeCount": 26,
-      "nextAiringAt": null,
-      "nextAiringEpisodeNumber": null,
-      "franchiseSeasons": [
-        {
-          "anilistId": 97,
-          "title": "Last Exile",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 26,
-          "season": "SPRING",
-          "seasonYear": 2003,
-          "startedAt": 1049673600000,
-          "order": 1
-        },
-        {
-          "anilistId": 10336,
-          "title": "Last Exile: Ginyoku no Fam",
-          "format": "TV",
-          "status": "FINISHED",
-          "episodes": 21,
-          "season": "FALL",
-          "seasonYear": 2011,
-          "startedAt": 1318636800000,
-          "order": 2
-        }
-      ]
     },
     "animeav1-lupin-iii-chi-no-kokuin-eien-no-mermaid": {
       "anilistId": 11777,
@@ -186645,8 +186612,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798380900000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1799590500000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 223,
@@ -186770,8 +186737,8 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-20T16:13:21.161Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-27T16:18:58.308Z"
     },
     "anilist-217578": {
       "anilistId": 217578,
@@ -203050,7 +203017,7 @@
           "format": "OVA",
           "status": "FINISHED",
           "episodes": 1,
-          "season": "SUMMER",
+          "season": "SPRING",
           "seasonYear": 2013,
           "startedAt": 1371600000000,
           "order": 2
@@ -203071,7 +203038,7 @@
     "anilist-16934": {
       "anilistId": 16934,
       "airingStatus": "FINISHED",
-      "season": "SUMMER",
+      "season": "SPRING",
       "seasonYear": 2013,
       "anilistEpisodeCount": 1,
       "nextAiringAt": null,
@@ -203094,7 +203061,7 @@
           "format": "OVA",
           "status": "FINISHED",
           "episodes": 1,
-          "season": "SUMMER",
+          "season": "SPRING",
           "seasonYear": 2013,
           "startedAt": 1371600000000,
           "order": 2
@@ -203138,7 +203105,7 @@
           "format": "OVA",
           "status": "FINISHED",
           "episodes": 1,
-          "season": "SUMMER",
+          "season": "SPRING",
           "seasonYear": 2013,
           "startedAt": 1371600000000,
           "order": 2
@@ -238949,7 +238916,7 @@
     },
     "animeav1-hotel-inhumans-2nd-season": {
       "anilistId": 199426,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -238971,7 +238938,7 @@
           "anilistId": 199426,
           "title": "Hotel Inhumans 2nd Season",
           "format": "TV",
-          "status": "RELEASING",
+          "status": "FINISHED",
           "episodes": 13,
           "season": "FALL",
           "seasonYear": 2026,
@@ -239008,7 +238975,7 @@
     },
     "animeav1-mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai": {
       "anilistId": 186541,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 13,
@@ -242764,8 +242731,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798380900000,
-      "nextAiringEpisodeNumber": 12,
+      "nextAiringAt": 1799590500000,
+      "nextAiringEpisodeNumber": 13,
       "franchiseSeasons": [
         {
           "anilistId": 223,
@@ -242889,12 +242856,12 @@
           "order": 11
         }
       ],
-      "sourceEpisodeCount": 11,
-      "lastEpisodeAt": "2026-12-20T16:13:21.161Z"
+      "sourceEpisodeCount": 12,
+      "lastEpisodeAt": "2026-12-27T16:18:58.308Z"
     },
     "animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku": {
       "anilistId": 205896,
-      "airingStatus": "RELEASING",
+      "airingStatus": "FINISHED",
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": 12,
@@ -244574,6 +244541,162 @@
       "franchiseSeasons": [],
       "sourceEpisodeCount": 7,
       "lastEpisodeAt": "2026-12-27T10:22:02.976Z"
+    },
+    "anilist-221678": {
+      "anilistId": 221678,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "",
+      "seasonYear": null,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 170942,
+          "title": "Ao no Hako",
+          "format": "ONA",
+          "status": "FINISHED",
+          "episodes": 25,
+          "season": "FALL",
+          "seasonYear": 2024,
+          "startedAt": 1727913600000,
+          "order": 1
+        },
+        {
+          "anilistId": 189123,
+          "title": "Ao no Hako Season 2",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1791072000000,
+          "order": 2
+        },
+        {
+          "anilistId": 221678,
+          "title": "Ao no Hako Season 3",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
+        }
+      ]
+    },
+    "anilist-221654": {
+      "anilistId": 221654,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "",
+      "seasonYear": null,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 97940,
+          "title": "Black Clover",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 170,
+          "season": "FALL",
+          "seasonYear": 2017,
+          "startedAt": 1506988800000,
+          "order": 1
+        },
+        {
+          "anilistId": 195604,
+          "title": "Black Clover 2nd Season",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 13,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1790985600000,
+          "order": 2
+        },
+        {
+          "anilistId": 221654,
+          "title": "Black Clover Final Season",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "",
+          "seasonYear": null,
+          "startedAt": 0,
+          "order": 3
+        }
+      ]
+    },
+    "anilist-195571": {
+      "anilistId": 195571,
+      "airingStatus": "FINISHED",
+      "season": "FALL",
+      "seasonYear": 2026,
+      "anilistEpisodeCount": 12,
+      "nextAiringAt": 1798273800000,
+      "nextAiringEpisodeNumber": 12,
+      "franchiseSeasons": [
+        {
+          "anilistId": 195571,
+          "title": "Shuiro no Kamen",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1791590400000,
+          "order": 1
+        },
+        {
+          "anilistId": 221650,
+          "title": "Shuiro no Kamen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 2
+        }
+      ],
+      "sourceEpisodeCount": 11,
+      "lastEpisodeAt": "2026-12-19T11:44:35.375Z"
+    },
+    "anilist-221650": {
+      "anilistId": 221650,
+      "airingStatus": "NOT_YET_RELEASED",
+      "season": "SPRING",
+      "seasonYear": 2027,
+      "anilistEpisodeCount": null,
+      "nextAiringAt": null,
+      "nextAiringEpisodeNumber": null,
+      "franchiseSeasons": [
+        {
+          "anilistId": 195571,
+          "title": "Shuiro no Kamen",
+          "format": "TV",
+          "status": "FINISHED",
+          "episodes": 12,
+          "season": "FALL",
+          "seasonYear": 2026,
+          "startedAt": 1791590400000,
+          "order": 1
+        },
+        {
+          "anilistId": 221650,
+          "title": "Shuiro no Kamen Part 2",
+          "format": "TV",
+          "status": "NOT_YET_RELEASED",
+          "episodes": null,
+          "season": "SPRING",
+          "seasonYear": 2027,
+          "startedAt": 1806537600000,
+          "order": 2
+        }
+      ]
     },
     "animeav1-battle-spirits-re-zekkai-no-kuu": {
       "anilistId": null,
@@ -252085,6 +252208,10 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx166765-JMAiti1VuY5p.jpg",
       "anilistBanner": ""
     },
+    "anilist-221728": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221728-eVbIXCDmyUdH.jpg",
+      "anilistBanner": ""
+    },
     "anilist-142849": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx142849-TXRh2tW2fu08.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/142849-TvVtaMcbqQdJ.jpg"
@@ -254669,10 +254796,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154178-4sVYG6UfOlv9.jpg",
       "anilistBanner": ""
     },
-    "anilist-221654": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221654-VxeOWEgOcIkU.jpg",
-      "anilistBanner": ""
-    },
     "anilist-176767": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx176767-RF4iEDuFKciC.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/176767-WEoahBogdw6o.jpg"
@@ -254999,10 +255122,6 @@
     },
     "anilist-147728": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx147728-JRO3iZ0taFtH.png",
-      "anilistBanner": ""
-    },
-    "anilist-221678": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221678-E2yk4agloJud.jpg",
       "anilistBanner": ""
     },
     "anilist-200929": {
@@ -267809,10 +267928,6 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx105655-Q8ZPRKOVtiwz.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/105655-3HdrCjJRkBjO.jpg"
     },
-    "anilist-60207": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
-      "anilistBanner": ""
-    },
     "anilist-1695": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1695-etz4t9yoXO19.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1695-f2BWoFWAhG27.jpg"
@@ -268061,6 +268176,22 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/nx20141-1VtZnvaHOHGl.jpg",
       "anilistBanner": ""
     },
+    "anilist-20461": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
+    },
+    "anilist-53818": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
+    },
+    "anilist-30222": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
+      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
+    },
+    "anilist-60207": {
+      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/30207.jpg",
+      "anilistBanner": ""
+    },
     "anilist-149": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx149-6QGLHgJc8gum.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/149-1ObNHNwgBy8H.jpg"
@@ -268152,18 +268283,6 @@
     "anilist-1437": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1437-0oQS3aiiyyp7.jpg",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/1437-4x3umb48Bogs.jpg"
-    },
-    "anilist-20461": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20461-YTSZiG163mi7.png",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/20461-tlZVmmmb6SAd.jpg"
-    },
-    "anilist-53818": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/medium/b53818-Yp5TqFD56voA.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/53818-jWVmOMasChhc.jpg"
-    },
-    "anilist-30222": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30222-8jNgJix8ePVK.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/30222-xLtdmDONrJD5.jpg"
     },
     "anilist-20914": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20914-Ib3EeuXWmNLi.jpg",
@@ -278725,16 +278844,8 @@
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx159459-wTOSTzcrdEFI.png",
       "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/manga/banner/159459-OiB0coJOu6tx.jpg"
     },
-    "anilist-195571": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx195571-fvj7u5GI7BRT.jpg",
-      "anilistBanner": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/195571-UkdB06UpyL8k.jpg"
-    },
     "anilist-130729": {
       "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx130729-EOOFhNdcAb6l.png",
-      "anilistBanner": ""
-    },
-    "anilist-221650": {
-      "metadataCover": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx221650-7Cudg32jYdF8.jpg",
       "anilistBanner": ""
     },
     "anilist-199594": {

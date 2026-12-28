@@ -1,7 +1,7 @@
 id,title,type,status,year,season,genre,rating,totalEpisodes,source,siteUrl
 animeav1-one-piece,One Piece,TV,,1999,,action,87,1180,AnimeAV1,https://animeav1.com/media/one-piece
 animeav1-sousou-no-frieren-2nd-season,Sousou no Frieren 2nd Season,TV,,2026,,anime,89,10,AnimeAV1,https://animeav1.com/media/sousou-no-frieren-2nd-season
-animeav1-spirit-circle,Spirit Circle,TV,,,,anime,,,AnimeAV1,https://animeav1.com/media/spirit-circle
+animeav1-spirit-circle,Spirit Circle,TV,,2026,,anime,,7,AnimeAV1,https://animeav1.com/media/spirit-circle
 animeav1-grotesqqque,Grotesqqque,Movie,,2026,,anime,73,3,AnimeAV1,https://animeav1.com/media/grotesqqque
 animeav1-fool-night,Fool Night,ONA,,2026,,anime,83,12,AnimeAV1,https://animeav1.com/media/fool-night
 animeav1-demons-crest,Demons' Crest,ONA,,2026,,anime,62,9,AnimeAV1,https://animeav1.com/media/demons-crest
@@ -9,10 +9,10 @@ animeav1-watashi-no-shiawase-na-kekkon-special,Watashi no Shiawase na Kekkon Spe
 animeav1-cyberpunk-edgerunners-2,Cyberpunk: Edgerunners 2,ONA,,2026,,anime,77,10,AnimeAV1,https://animeav1.com/media/cyberpunk-edgerunners-2
 animeav1-dark-machine-the-animation,Dark Machine: The Animation,TV,,2026,,anime,55,11,AnimeAV1,https://animeav1.com/media/dark-machine-the-animation
 animeav1-chitose-kun-wa-ramune-bin-no-naka-part-2,Chitose-kun wa Ramune Bin no Naka Part 2,TV,,2026,,anime,76,11,AnimeAV1,https://animeav1.com/media/chitose-kun-wa-ramune-bin-no-naka-part-2
-animeav1-dragon-ball-super-beerus,Dragon Ball Super: Beerus,TV,,2026,,anime,81,11,AnimeAV1,https://animeav1.com/media/dragon-ball-super-beerus
-animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku,Shinja Zero no Megami-sama to Hajimeru Isekai Kouryaku,TV,,2026,,fantasy,65,11,AnimeAV1,https://animeav1.com/media/shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku
-animeav1-diamond-no-ace-act-ii-second-season-part-2,Diamond no Ace: Act II Second Season Part 2,TV,,2026,,anime,80,11,AnimeAV1,https://animeav1.com/media/diamond-no-ace-act-ii-second-season-part-2
-animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2,Yozakura-san Chi no Daisakusen 2nd Season Part 2,TV,,2026,,anime,75,11,AnimeAV1,https://animeav1.com/media/yozakura-san-chi-no-daisakusen-2nd-season-part-2
+animeav1-dragon-ball-super-beerus,Dragon Ball Super: Beerus,TV,,2026,,anime,81,12,AnimeAV1,https://animeav1.com/media/dragon-ball-super-beerus
+animeav1-shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku,Shinja Zero no Megami-sama to Hajimeru Isekai Kouryaku,TV,,2026,,fantasy,65,12,AnimeAV1,https://animeav1.com/media/shinja-zero-no-megami-sama-to-hajimeru-isekai-kouryaku
+animeav1-diamond-no-ace-act-ii-second-season-part-2,Diamond no Ace: Act II Second Season Part 2,TV,,2026,,anime,80,12,AnimeAV1,https://animeav1.com/media/diamond-no-ace-act-ii-second-season-part-2
+animeav1-yozakura-san-chi-no-daisakusen-2nd-season-part-2,Yozakura-san Chi no Daisakusen 2nd Season Part 2,TV,,2026,,anime,75,12,AnimeAV1,https://animeav1.com/media/yozakura-san-chi-no-daisakusen-2nd-season-part-2
 animeav1-kyoufu-collector,Kyoufu Collector,TV,,2026,,anime,55,12,AnimeAV1,https://animeav1.com/media/kyoufu-collector
 animeav1-shuiro-no-kamen,Shuiro no Kamen,TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/shuiro-no-kamen
 animeav1-hotaru-no-yomeiri,Hotaru no Yomeiri,TV,,2026,,anime,77,12,AnimeAV1,https://animeav1.com/media/hotaru-no-yomeiri
@@ -74,7 +74,7 @@ animeav1-3x3-eyes-seima-densetsu,3x3 Eyes: Seima Densetsu,OVA,,1995,,anime,69,3,
 animeav1-3x3-eyes,3x3 Eyes,OVA,,1991,,anime,67,4,AnimeAV1,https://animeav1.com/media/3x3-eyes
 animeav1-12paradise,1+2=Paradise,OVA,,1990,,anime,48,2,AnimeAV1,https://animeav1.com/media/12paradise
 animeav1-1000-nen-joou-queen-millennia,1000-nen Joou: Queen Millennia,Movie,,1982,,anime,68,1,AnimeAV1,https://animeav1.com/media/1000-nen-joou-queen-millennia
-animeav1-ao-no-hako-season-2,Ao no Hako Season 2,TV,,2026,,anime,83,11,AnimeAV1,https://animeav1.com/media/ao-no-hako-season-2
+animeav1-ao-no-hako-season-2,Ao no Hako Season 2,TV,,2026,,anime,83,12,AnimeAV1,https://animeav1.com/media/ao-no-hako-season-2
 animeav1-ao-ashi-season-2,Ao Ashi Season 2,TV,,2026,,anime,83,12,AnimeAV1,https://animeav1.com/media/ao-ashi-season-2
 animeav1-azur-lane-bisoku-zenshin-ni,Azur Lane: Bisoku Zenshin! Ni!!,TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/azur-lane-bisoku-zenshin-ni
 animeav1-aishiteru-game-wo-owarasetai,Aishiteru Game wo Owarasetai,TV,,2026,,anime,74,12,AnimeAV1,https://animeav1.com/media/aishiteru-game-wo-owarasetai
@@ -1477,7 +1477,7 @@ animeav1-ginga-tetsudou-999-kimi-wa-senshi-no-you-ni-ikirareru-ka,Ginga Tetsudou
 animeav1-ginga-tetsudou-999-movie,Ginga Tetsudou 999 (Movie),MOVIE,,1979,,anime,76,1,AnimeAV1,https://animeav1.com/media/ginga-tetsudou-999-movie
 animeav1-ginga-tetsudou-999,Ginga Tetsudou 999,TV,,1978,,anime,78,113,AnimeAV1,https://animeav1.com/media/ginga-tetsudou-999
 animeav1-great-mazinger,Great Mazinger,TV,,1974,,anime,71,56,AnimeAV1,https://animeav1.com/media/great-mazinger
-animeav1-hotel-inhumans-2nd-season,Hotel Inhumans 2nd Season,TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/hotel-inhumans-2nd-season
+animeav1-hotel-inhumans-2nd-season,Hotel Inhumans 2nd Season,TV,,2026,,anime,68,13,AnimeAV1,https://animeav1.com/media/hotel-inhumans-2nd-season
 animeav1-hanaori-san-wa-tensei-shitemo-kenka-ga-shitai,Hanaori-san wa Tensei shitemo Kenka ga Shitai,TV,,2026,,anime,70,12,AnimeAV1,https://animeav1.com/media/hanaori-san-wa-tensei-shitemo-kenka-ga-shitai
 animeav1-hell-mode-yarikomizuki-no-gamer-wa-hai-settei-no-isekai-de-musou-suru-2nd-season,Hell Mode: Yarikomizuki no Gamer wa Hai Settei no Isekai de Musou suru 2nd Season,TV,,2026,,fantasy,73,13,AnimeAV1,https://animeav1.com/media/hell-mode-yarikomizuki-no-gamer-wa-hai-settei-no-isekai-de-musou-suru-2nd-season
 animeav1-hanazakari-no-kimitachi-e-2nd-season,Hanazakari no Kimitachi e 2nd Season,TV,,2026,,anime,74,13,AnimeAV1,https://animeav1.com/media/hanazakari-no-kimitachi-e-2nd-season
@@ -2489,7 +2489,7 @@ animeav1-lupin-iii,Lupin III,TV,,1971,,anime,76,23,AnimeAV1,https://animeav1.com
 animeav1-lupin-iii-pilot-film,Lupin III: Pilot Film,Movie,,1969,,anime,64,1,AnimeAV1,https://animeav1.com/media/lupin-iii-pilot-film
 animeav1-mahou-shoujo-ikusei-keikaku-restart,Mahou Shoujo Ikusei Keikaku: Restart,TV,,2026,,romance,66,12,AnimeAV1,https://animeav1.com/media/mahou-shoujo-ikusei-keikaku-restart
 animeav1-mouse-cursor-de-genjitsu-wo-sousa-dekiru-you-ni-natta-node-onna-no-ko-wo-ippai-click-shimaasu,"Mouse Cursor de Genjitsu wo Sousa Dekiru You ni Natta node, Onna no Ko wo Ippai Click Shimaasu",ONA,,2026,,anime,57,8,AnimeAV1,https://animeav1.com/media/mouse-cursor-de-genjitsu-wo-sousa-dekiru-you-ni-natta-node-onna-no-ko-wo-ippai-click-shimaasu
-animeav1-mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai,"Mezametara Saikyou Soubi to Uchuusenmochi Datta node, Ikkodate Mezashite Youhei toshite Jiyuu ni Ikitai",TV,,2026,,anime,68,12,AnimeAV1,https://animeav1.com/media/mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai
+animeav1-mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai,"Mezametara Saikyou Soubi to Uchuusenmochi Datta node, Ikkodate Mezashite Youhei toshite Jiyuu ni Ikitai",TV,,2026,,anime,68,13,AnimeAV1,https://animeav1.com/media/mezametara-saikyou-soubi-to-uchuusenmochi-datta-node-ikkodate-mezashite-youhei-toshite-jiyuu-ni-ikitai
 animeav1-marronnier-oukoku-no-shichinin-no-kishi,Marronnier Oukoku no Shichinin no Kishi,TV,,2026,,anime,65,12,AnimeAV1,https://animeav1.com/media/marronnier-oukoku-no-shichinin-no-kishi
 animeav1-magicalexplorer,Magical★Explorer,TV,,2026,,anime,68,13,AnimeAV1,https://animeav1.com/media/magicalexplorer
 animeav1-mebius-dust,Mebius Dust,TV,,2026,,anime,53,12,AnimeAV1,https://animeav1.com/media/mebius-dust
