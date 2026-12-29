@@ -6,6 +6,41 @@ Read this first; update it before stopping. Rules live in AGENTS.md.
 
 The live 18+ catalog breaks this project's own rule (AGENTS.md, "Adults-only"). The owner has the details and has not decided yet. **Do not deploy any version, to production or to staging: every server image carries that catalog and nothing switches it off. Do not work on the 18+ side.** Recommended: take the whole 18+ side out (routes, toggle, data files, Android copy).
 
+## v1087 choosing a server by hand (December 28, LOCAL COMMIT ONLY: not pushed, not on staging, not in production; includes v1086)
+
+Owner's request: "Arréglalo", for the first item v1086 had "seen on the way". Only on the branch; the 18+ side was not to change.
+
+**What was wrong.** On a regular show `prepareReliablePlaybackSource` returns the first server that proves real media, also right after the viewer pressed another one, so the same server started again. The list was hard to reach as well: v755 (`df3d90a9`, September 8) removed the "Servers" button, and the error screen's "Try another source" left out every server that had failed, which by then is all of them, so the button was missing or opened an empty list.
+
+1. **The pick goes first.** `viewerServers` keeps it by `playbackSelectionKey()`, with its language, because enrichment replaces the episode objects. `runActivePlaybackAttempt` checks that server before the automatic order and skips the order when it answers. It holds until that server fails or the language changes, also after going to the next episode and back. Other episodes do not inherit it and nothing is stored.
+2. **"Server" in the player's own menu** (gear on wide players, "⋮" sheet on phones; only with two or more servers). The page knows the servers, the player only lists them: messages `servers` and `server`, `viewerServerMenu`, `switchViewerServer`. The video goes on while the pressed server is checked (10 s at most) and is replaced from the same second, with volume and speed kept; if it does not answer, a message says so and nothing else changes. Casting blocks a change. Full screen is left first, as for the next episode. Paused during the check, the new player waits paused; a video that was paused before the press starts. By keyboard the gear opens the options sheet as a small panel beside it, because the rows of Artplayer's popover take no focus. An open menu keeps its level and place when the row changes.
+3. **The way back.** A picked server can answer the check and still not start (MP4Upload often does: the player gives a server 5 s). The usual search refreshes that provider and so throws away its whole list, including the server that was playing a moment ago; with real servers this sometimes ended on "Playback source unavailable". Now the pick remembers which server it replaced, and that one is checked first (2.8 s at most) and goes on from the same second. The controller also keeps the viewer's volume, speed, mute and subtitles until the new player is ready to take them over; before, a backup that never started lost them, on the automatic way too. What broke loses its 90 s proof, so pressing it again really checks it.
+4. **The page's own lists** (`playViewerServer`): a press starts that server at once. Failed servers stay in the list as "Did not respond", because a press checks them again. A filter that would hide every server falls back to "all". On phones the list stays under the player: it is drawn again after a start and after a renewed lookup (`redrawSideSources`), in place and with the keyboard focus where it was. During a recovery it waits until that is over, because until then the list goes without its filter. A second quick press, or one while a broken server is being replaced, takes over the place and settings of the first, but not a pause that was meant for it.
+5. **Servers that are looked up again.** Ids end in a hash of the address, so a provider that is asked again gives the same server a new id: `findServer` compares up to that part. An address found in a server's page runs out; `foundIn` keeps the page, which is asked for a new one. `checkViewerServer` first waits for a check that is already running. The page is really asked: a good result remembered for it (90 s) would be the address that has just failed. When the episode's own `videoUrl` is one of a listed provider's servers it follows the server that plays: left at a dead first server, it stood in the list as a nameless "AnimeAV1" in that one's place. A show's own address (custom catalogue, "My Library") stays, and with it its place in the list and the way back.
+6. **The saved place** (regular shows). An HLS player reports second 0 until it plays, so leaving, or a failure, before it started saved 0 over the viewer's place. **Live v1083 still does this.** `player._startsAt` holds the place it was told to start at until the first second plays.
+7. **Not changed:** what plays when nothing was picked, the ad-page rule (`isAdFreeFallbackCandidate`: such servers are neither mounted nor offered) and the 18+ side (`canPickServer`), which gets no row, no messages and its old lists.
+
+**Real servers** (local site, regular titles, December 28): the site's own HLS server is what starts by itself. From the menu, Voe took over from the same second in 4-5 s in 4 of 5 tries and YourUpload in 2.6 s in its only one. MP4Upload is slow: in about half the tries it gives up after 5 s and the previous server goes on. UPNShare (404 "no longer available"), Byse (no video found in its page) and StreamTape (one try) did not answer: a message within about 2 s, and the video goes on.
+
+Checks: `npm run check` parts and every test group (24 of 24, 1,050 Node tests), build, lint, mirror and versions. New `scripts/test-server-choice.mjs` (45) and `scripts/browser-check-server-choice.mjs` (163 in real Chrome with made-up servers; `1/3`, `2/3`, `3/3` run side by side in half a minute). Episode rows, episode list, timeline (61). Every planted fault is noticed (105 in Node, 11 in Chrome, 43 older ones). 18+ side against v1086: 25 records of what it draws, calls and asks at two sizes, also with its servers there from the start and a slow first one, and 192 situations, nothing different. Real catalog against v1086: 67 lists, nothing different. Two independent reviews with a second reader each, everything they confirmed is fixed. Under heavy load the comparison and the Chrome check can report false differences (a slow first server is overtaken by the second one): run them alone before believing one.
+
+Lighthouse on the build here: desktop 94-95, phone 95 (four runs each); Accessibility, Best Practices and SEO 100 on both. The page grows by about 3 KB compressed, player included. Google's own score only exists after a release.
+
+ Not checked: a real phone or TV, Safari, Firefox, the Android app beyond opening a title.
+
+`browser-check-episode-list.mjs` failed about one run in four since v1086, on v1086 as well: only its preparation changed (one more key press when the focus stands on the season button), not what it demands.
+
+Seen on the way, the same in live v1083, not touched:
+- Keyboard or remote: "up" pressed quickly in the episode list sometimes stops at the "Season" button for one press. While the list still scrolls, the focused row lies under that button and `moveFocus` finds it nearer than the next row.
+- `browser-check-episode-rows.mjs`: "the still fades in" fails now and then, on v1086 as well (it samples a short fade on a real title).
+- A finished episode whose length is not a whole number opens again at its last second and jumps to the next one.
+- Wide screens: after starting from the keyboard the focus stays on the covered episode row, so Space does not pause.
+- A direct address with a signature that ran out, from a provider without a page of its own, just "did not respond": asking the provider again while a video plays would reset the list that is in use.
+- MP4Upload sends AV1: the player's MSE session gives up on it after about 2 s, and the plain start that follows only has the rest of the 5 s (`PLAYBACK_STARTUP_DEADLINE_MS`).
+- `refreshFailedPlaybackProviders` throws away every server of the provider that failed, also the ones that play; and its final `else` sends `"animeyt"` to `attachTioAnimeSources`.
+
+**Still to do before production:** the owner's decision on the 18+ side, then staging (server choice, episode rows, list, timeline, playback) and the owner's explicit OK. Rollback point: main `27d65148` (v1083).
+
 ## v1086 names, episode list, catalog swap (December 28, LOCAL COMMIT ONLY: not pushed, not on staging, not in production)
 
 Owner's request: "Termina los arreglos sin publicar o tocar la parte de 18". It fixes what the reviews found in v1084 and v1085; neither has been released. Live is v1083.
@@ -26,7 +61,7 @@ Owner's request: "Termina los arreglos sin publicar o tocar la parte de 18". It 
 Checks: all gates and `test:build` (1,005 Node tests), lint, `browser-check-episode-list.mjs` (new, 71/71; 23 of them fail on v1085), episode rows 13/13, timeline 61/61, the regular catalog compared with v1085 on 4,482 titles (0 different), 45 planted faults all noticed. Not checked: a real phone or TV, Safari, Firefox, the Android app, Google's own score.
 
 Seen on the way, the same in live v1083, not touched:
-- Another server chosen by hand while a verified one plays: `prepareReliablePlaybackSource` returns the first verified source, so the same server plays again (seen with made-up servers).
+- Another server chosen by hand while a verified one plays starts the same server again. Fixed in v1087, above.
 - Keyboard or remote focus on a home card is lost when the full catalog lands, and OK then does nothing.
 - A phone turned sideways and back with the player open: the playing episode is out of view until the next redraw.
 

@@ -169,7 +169,10 @@ const renumbered = async () => {
   let land; const wait = new Promise((done) => { land = done; });
   const page = await open(24, { size: [1280, 720], fromCard: true, late: { wait, extra: { canonicalSeasonNumber: 3 } } });
   const season = () => page.evaluate(() => getDetailSeasons(state.activeShow)[state.activeSeasonIndex].season);
-  await named(page); await still(page); await focus(page, '#epRows [data-episode-index="20"]'); await keys(page, "ArrowUp", 9); await still(page);
+  await named(page); await still(page); await focus(page, '#epRows [data-episode-index="20"]'); await keys(page, "ArrowUp", 9);
+  // Quick presses can stop at the season button above the list for one step (HANDOFF, v1087): the next one is an episode again.
+  if (!(await see(page)).focused) await keys(page, "ArrowUp", 1);
+  await still(page);
   const before = await see(page), first = await season(); land();
   await page.waitForFunction(() => state.catalogTier === "full", null, { timeout: 15000 });
   await expect(page, "full catalog under an open title: place and focused episode are kept", { place: before.place, focused: before.focused || 12 });
