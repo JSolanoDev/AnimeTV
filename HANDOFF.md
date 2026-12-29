@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1090 UnderHentai primary player (December 29)
+
+The current watch pages sampled from UnderHentai use the MEGA tab. Keep its official iframe intact and sandboxed. Only exact HTTPS video embeds from the designated tab are accepted. The header probe excludes the fragment. The client skips generic resolution and language rewriting for those embeds. UnderHentai remains first, with MP4 preferred among equivalent release choices and Hentai Ocean available for the same episode as a backup. No catalog or artwork data was replaced.
+
+The MEGA counter cycles release choices. Backup opens the secondary resolver when available. An HTTP 200 for the frame cannot prove that MEGA will play a particular file. In Chrome an embedded sample advanced in desktop and phone layouts, while another tried to open a blocked popup. The controls let viewers switch because the app cannot read a cross-origin player's internal errors. Verified by status and playback time only.
+
 ## v1089 player fallback (December 29)
 
 The owner confirmed the catalog review was resolved and authorized deployment on December 29. This supersedes the December 28 release hold. The catalog, source allowlist and content rules are unchanged.

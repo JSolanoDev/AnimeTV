@@ -10,7 +10,7 @@ const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
-const { LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
+const { isUnderHentaiMegaEmbed, LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
 let imageProcessor;
 function getImageProcessor() {
@@ -13774,17 +13774,22 @@ async function handleUnderHentaiStream(url, response) {
       indexedEmbeds.filter(({ embed }) => isLuluStreamEmbed(embed)),
       indexedEmbeds.filter(({ embed }) => /hentaiplayer/i.test(embed)),
       indexedEmbeds.filter(({ embed }) => /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed)),
-      indexedEmbeds.filter(({ embed }) => /krakenfiles/i.test(embed))
+      indexedEmbeds.filter(({ embed }) => /krakenfiles/i.test(embed)),
+      indexedEmbeds.filter(({ embed }) => isUnderHentaiMegaEmbed(embed))
     ].filter((tier) => tier.length);
 
     const resolveProvider = async ({ embed, index }) => {
+      const isMega = isUnderHentaiMegaEmbed(embed);
       const isKraken = /krakenfiles/i.test(embed);
       const isHentaiPlayer = /hentaiplayer/i.test(embed);
       const isZoPlayer = /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed);
       const isLuluStream = isLuluStreamEmbed(embed);
       let directUrl = null;
       let subtitleTracks = [];
-      if (isKraken) {
+      if (isMega) {
+        // Only the native player handles this link.
+        directUrl = "";
+      } else if (isKraken) {
         directUrl = await resolveKrakenFiles(embed);
       } else if (isHentaiPlayer) {
         const resolved = await resolveHentaiPlayer(embed);
@@ -13803,7 +13808,7 @@ async function handleUnderHentaiStream(url, response) {
       }
       return {
         id: `underhentai-r${releaseIndex + 1}-provider-${index + 1}`,
-        label: isKraken ? "KrakenFiles" : isHentaiPlayer ? "HentaiPlayer" : isZoPlayer ? "ZoPlayer" : "LuluStream",
+        label: isMega ? "UnderHentai · MEGA" : isKraken ? "KrakenFiles" : isHentaiPlayer ? "HentaiPlayer" : isZoPlayer ? "ZoPlayer" : "LuluStream",
         type: directUrl ? "direct" : "iframe",
         videoUrl: directUrl || "",
         externalUrl: directUrl ? "" : embed,
@@ -13843,7 +13848,8 @@ async function handleUnderHentaiStream(url, response) {
         const parsed = new URL(embed);
         if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port
             || !isSupportedUnderHentaiEmbed(embed)) return null;
-        const page = await fetchWithTimeout(embed, {
+        parsed.hash = "";
+        const page = await fetchWithTimeout(parsed.href, {
           redirect: "manual",
           headers: { "User-Agent": UNDERHENTAI_HEADERS["User-Agent"], Accept: "text/html" }
         }, 2500);

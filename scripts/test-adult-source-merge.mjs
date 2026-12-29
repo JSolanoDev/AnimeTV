@@ -329,6 +329,13 @@ test("adult source adapters preserve bundled artwork, merging and playback varia
     "variant resolver URLs must not collide"
   );
 
+  const formats = new UnderHentaiAdultSourceAdapter();
+  formats._request = async () => ({ item: { slug: "formats", episodes: [{ number: 1, sourceOptions: [
+    { format: "MKV", releaseIndex: 0 }, { format: "MP4", releaseIndex: 1 }
+  ] }] } });
+  const ordered = (await formats.getDetails("formats")).episodes[0].sourceOptions;
+  assert.deepEqual(ordered.map(source => source.format), ["MP4", "MKV"]);
+  assert.match(ordered[0].streamResolver.endpoint, /release=1/);
   console.log("Adult source merge tests passed.");
 });
 

@@ -313,7 +313,9 @@ class UnderHentaiAdultSourceAdapter extends AdultSourceAdapter {
           if (text.includes("kraken")) return 2;
           return 3;
         };
-        return score(a) - score(b);
+        // Prefer an MP4 release when the same provider offers several formats.
+        const mp4 = source => /\bmp4\b/i.test(source.format || "");
+        return score(a) - score(b) || Number(mp4(b)) - Number(mp4(a));
       });
       return {
         ...episode,

@@ -5588,6 +5588,18 @@ body.player-cinema-open .close-button {
   color: rgba(255, 255, 255, 0.95);
 }
 
+.vid-topbar [data-adult-release],
+.vid-topbar [data-adult-backup] {
+  flex: none;
+  min-height: 2.35rem;
+  padding: 0 0.75rem;
+  background: rgba(38, 32, 59, 0.9);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* Show Prev / Next nav buttons only in cinema (hidden by default) */
 .vidstream-player.is-cinema .vid-topbar-nav {
   display: inline-grid;

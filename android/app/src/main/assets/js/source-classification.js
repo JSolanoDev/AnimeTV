@@ -50,7 +50,7 @@ function isBlockedPlaybackSource(source = {}) {
 }
 
 function isPreferredAdultSource(source = {}) {
-  return isAdultFallbackSource(source) && source.type === "direct" && !isBlockedPlaybackSource(source);
+  return isAdultFallbackSource(source) && !isHentaiOceanSource(source) && source.type === "direct" && !isBlockedPlaybackSource(source);
 }
 
 function knownSourceServer(key) {

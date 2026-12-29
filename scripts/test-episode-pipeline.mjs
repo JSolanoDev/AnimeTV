@@ -3495,6 +3495,33 @@ async function neutralRelease(links, probe, direct = "") {
   return { ...response, issued };
 }
 
+test("UnderHentai accepts the official MEGA player only inside its video tab", async () => {
+  const { isUnderHentaiMegaEmbed, parseUnderHentaiEmbeds } = require("../lib/underhentai-embeds.cjs");
+  const player = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const frame = url => '<iframe allowfullscreen src="' + url + '"></iframe>';
+  const tab = url => '<div class="watch-panel"><div class="tab-content"><div class="tab-pane" id="mga">'
+    + frame(url) + '</div></div></div>';
+  const parse = html => parseUnderHentaiEmbeds(html, value => value);
+  assert.deepEqual(parse(frame(player) + "<script>" + player + "</script>"), []);
+  for (const bad of [player.replace("mega.nz", "mega.nz.invalid"), player.replace("embed", "file"),
+    player.replace("https:", "http:"), player.split("#")[0], player + "?bad"]) {
+    assert.equal(isUnderHentaiMegaEmbed(bad), false);
+    assert.deepEqual(parse(tab(bad)), []);
+  }
+  assert.deepEqual(parse(tab(player)), [player]);
+  const probes = [];
+  const result = await neutralRelease([player, "https://lplaygo.com/e/neutral"], async url => {
+    probes.push(url);
+    return new Response("", { status: url.startsWith("https://mega.nz/") ? 200 : 521,
+      headers: { "content-type": "text/html" } });
+  });
+  assert.deepEqual(probes, ["https://mega.nz/embed/neutral1", "https://lplaygo.com/e/neutral"]);
+  assert.equal(result.payload.externalUrl, player);
+  assert.equal(result.payload.videoUrl, "");
+  assert.equal(result.payload.sourceOptions.length, 1);
+  assert.match(result.payload.sourceOptions[0].label, /^UnderHentai/);
+});
+
 test("a failed player redirect, frame restrictions and unavailable hosts never become playback URLs", async () => {
   const link = "https://lplaygo.com/e/neutral";
   for (const result of [
