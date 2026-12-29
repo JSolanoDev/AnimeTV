@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1091 In-app MEGA playback (December 29)
+
+Some valid MEGA embeds display a Play button that tries to open a popup. The existing adult sandbox continues to block popups. For the validated UnderHentai MEGA tab, pass the share to the same-origin player through the frame element. Keep it out of player URLs, logs and the media relay. The player loads integrity-pinned MEGAjs on demand and feeds bounded ranges to the existing MP4 remuxer and Media Source Extensions. This path also handles a start at zero and uses the app player regardless of the native engine preference. Cast and timeline thumbnails cannot use this source.
+
+UnderHentai is still first. The player's server menu can switch releases, with Hentai Ocean as backup where available. Unsupported formats and unavailable shares go through normal player error recovery. Chrome and Edge checks used playback time and seeking with the reported episode's resolver choices in a neutral test page. The failure test blocked MEGA requests and confirmed the backup selection, probing the backup separately for a video range response. No changes to catalog entries or artwork.
+
 ## v1090 UnderHentai primary player (December 29)
 
 The current watch pages sampled from UnderHentai use the MEGA tab. Keep its official iframe intact and sandboxed. Only exact HTTPS video embeds from the designated tab are accepted. The header probe excludes the fragment. The client skips generic resolution and language rewriting for those embeds. UnderHentai remains first, with MP4 preferred among equivalent release choices and Hentai Ocean available for the same episode as a backup. No catalog or artwork data was replaced.

@@ -5281,7 +5281,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1090";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1091";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -21262,9 +21262,12 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
 
   const embedUrl = (source?.type === "iframe" && source.externalUrl) || (isExternalIframeEpisode(activeEpisode) ? activeEpisode.externalUrl : "");
   if (!url && embedUrl) {
-    // Never forward the native player's URL fragment to the generic resolver.
-    if (isUnderHentaiPlayerUrl(embedUrl)) {
-      renderEmbeddedAniPubPlayer(show, embedUrl);
+    // MEGA embeds can show a play button that only opens another window.
+    // The local player reads this release in ranges using its public share link.
+    if (isUnderHentaiPlayerUrl(embedUrl) && resolver?.type === "underhentai") {
+      activeEpisode.externalUrl = "";
+      activeEpisode.externalType = "";
+      renderDirectVideoPlayer(frame, "mega-video.mp4", activeEpisode, playbackContext, source, embedUrl);
       return;
     }
     renderPlayerPopupMessage(
@@ -23307,14 +23310,41 @@ function setupAdjacentEpisodeWarmup(player, show, episode, playbackContext) {
   };
 }
 
+function adultReleaseMenu(episode, current) {
+  let release = 0;
+  const servers = [];
+  for (const source of getEpisodePlaybackSources(episode)) {
+    if (source.type !== "resolver") continue;
+    const type = source.streamResolver?.type;
+    if (type === "underhentai") servers.push({ id: source.id, label: "UnderHentai · MEGA " + (++release) });
+    if (type === "hentaiocean") servers.push({ id: source.id, label: "Hentai Ocean · Backup" });
+  }
+  return { current, servers: servers.filter(s => s.id === current || !episode._failedSourceIds?.has(s.id)) };
+}
+
+async function switchAdultRelease(show, episode, player, sourceId) {
+  const current = player._mountedPlaybackSource?.id;
+  if (state.activeShow !== show || state.activeEpisode?.episode !== episode || current === sourceId
+      || !adultReleaseMenu(episode, current).servers.some(server => server.id === sourceId)) return;
+  const handoff = playbackHandoff(show, episode, player);
+  stopActivePlayback();
+  selectEpisodePlaybackSource(episode, sourceId);
+  activeRecoveryPositions.set(episode, handoff);
+  try {
+    await playActiveShow({ restart: true, allowSourceLookup: false });
+  } finally {
+    if (activeRecoveryPositions.get(episode) === handoff) activeRecoveryPositions.delete(episode);
+  }
+}
+
 function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
-  selectedSource = getSelectedEpisodeSource(episode)) {
+  selectedSource = getSelectedEpisodeSource(episode), megaLink = "") {
   const streamType = streamTypeFromUrl(url);
   // The player is about to request an HLS manifest itself. A parallel no-store
   // probe cannot be reused and doubles /api/source work. A source that just
   // passed the live availability check needs only a warm connection here; the
   // iframe should own the first playback request.
-  warmPlayableStream(url, {
+  if (!megaLink) warmPlayableStream(url, {
     timeoutMs: 2000,
     preconnectOnly: streamType === "hls" || hasFreshVerifiedPlaybackSource(selectedSource)
   });
@@ -23327,7 +23357,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   const spanishTrack = preferences.subtitles === "spanish-translated"
     ? null
     : preferredTrack || tracks.find((track) => isSpanishLanguage(track.language || track.label));
-  const useApkPlayer = state.uiPreferences.playerEngine !== "native";
+  const useApkPlayer = Boolean(megaLink) || state.uiPreferences.playerEngine !== "native";
   const fit = state.uiPreferences.playerFit || "contain";
   const useNativeControls = !useApkPlayer && state.uiPreferences.playerInterface === "native";
 
@@ -23364,6 +23394,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   const shell = frame.querySelector(".vidstream-player");
   setPlayerCinema(shell, true, { silent: true });
   const iframe = frame.querySelector("#animePlayerFrame");
+  if (megaLink) iframe._zenkaiMegaLink = megaLink;
   const handoff = activeRecoveryPositions.get(episode);
   const recoverySettings = handoff?.show === skipShow ? handoff : null;
   const player = useApkPlayer
@@ -23375,7 +23406,10 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         onNext: () => {
           if (!playAdjacentEpisode("next")) showToast("You've reached the last episode.");
         },
-        ...(canPickServer(skipShow) ? {
+        ...(megaLink ? {
+          servers: () => adultReleaseMenu(episode, selectedSource?.id),
+          onServer: (sourceId) => { switchAdultRelease(skipShow, episode, player, sourceId).catch(() => {}); }
+        } : canPickServer(skipShow) ? {
           servers: () => viewerServerMenu(),
           onServer: (sourceId) => { switchViewerServer(sourceId).catch(() => {}); }
         } : {}),
@@ -23601,8 +23635,11 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
       console.log(`[VideoPlayer] Source ${activeSource?.id || "unknown"} failed. Trying next source: ${nextSource.id} (${nextSource.label})`);
       showToast(`Playback failed. Trying server: ${nextSource.label}`);
       episode.selectedSourceId = nextSource.id;
-      state.preferredSource = nextSource.id;
-      playActiveShow();
+      if (megaLink) playActiveShow({ restart: true, allowSourceLookup: false });
+      else {
+        state.preferredSource = nextSource.id;
+        playActiveShow();
+      }
       return;
     }
     
@@ -24143,16 +24180,6 @@ function renderEmbeddedAniPubPlayer(show, externalUrl) {
   }
   const isAdultShow = show?.isAdult || show?.adult || false;
   const nativeUnderPlayer = isAdultShow && isUnderHentaiPlayerUrl(externalUrl);
-  const alternatives = nativeUnderPlayer ? getEpisodePlaybackSources(episode)
-    .filter(option => option.type === "resolver" && !episode._failedSourceIds?.has(option.id)) : [];
-  const releases = alternatives.filter(option => option.streamResolver?.type === "underhentai");
-  const current = releases.findIndex(option => option.streamResolver.endpoint === episode.streamResolver?.endpoint);
-  const next = current >= 0 && releases.length > 1 && releases[(current + 1) % releases.length];
-  const backup = alternatives.find(option => option.streamResolver?.type === "hentaiocean");
-  const releaseButtons = [
-    next ? '<button type="button" class="vid-tool-button focusable" data-adult-release title="Try another UnderHentai release" aria-label="Try another UnderHentai release">MEGA ' + (current + 1) + '/' + releases.length + '</button>' : "",
-    backup ? '<button type="button" class="vid-tool-button focusable" data-adult-backup title="Switch to Hentai Ocean" aria-label="Play backup on Hentai Ocean">Backup</button>' : ""
-  ].join("");
   const sandboxAttr = isAdultShow
     ? "allow-scripts allow-same-origin allow-forms allow-presentation"
     : "allow-scripts allow-same-origin allow-forms allow-presentation allow-popups allow-popups-to-escape-sandbox";
@@ -24173,7 +24200,7 @@ function renderEmbeddedAniPubPlayer(show, externalUrl) {
         <!-- The iframe stays sandboxed: we grant popups for regular shows so the embed host's
              player will actually run, but for adult shows we withhold them to block all redirects
              and popups entirely. -->
-        ${renderVidstreamTopbar(label, releaseButtons)}
+        ${renderVidstreamTopbar(label)}
       </div>
       ${renderPlayerEpisodeActions("")}
     </div>
@@ -24187,14 +24214,6 @@ function renderEmbeddedAniPubPlayer(show, externalUrl) {
   frame.querySelector("[data-player-exit]")?.addEventListener("click", exitPlayerToSources);
   frame.querySelector("[data-player-back]")?.addEventListener("click", () => showEpisodeListTab());
 
-  const switchRelease = option => {
-    if (!option || state.activeEpisode?.episode !== episode) return;
-    episode.externalUrl = "";
-    selectEpisodePlaybackSource(episode, option.id);
-    playActiveShow({ restart: true, allowSourceLookup: false });
-  };
-  frame.querySelector("[data-adult-release]")?.addEventListener("click", () => switchRelease(next));
-  frame.querySelector("[data-adult-backup]")?.addEventListener("click", () => switchRelease(backup));
   if (!nativeUnderPlayer) window.setTimeout(() => {
     const latest = getLanguagePreferences();
     applyAniPubPreferences(iframe, latest.audio, latest.subtitles);
@@ -26319,7 +26338,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1090");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1091");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

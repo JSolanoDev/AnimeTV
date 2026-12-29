@@ -3522,6 +3522,51 @@ test("UnderHentai accepts the official MEGA player only inside its video tab", a
   assert.match(result.payload.sourceOptions[0].label, /^UnderHentai/);
 });
 
+test("MEGA playback reads bounded ranges and rejects invalid, short and aborted reads", async () => {
+  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const { EventEmitter } = require("node:events");
+  const link = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const ranges = [];
+  let opened = 0, received = 0, destroyed = 0;
+  const file = {
+    size: 10,
+    async loadAttributes() { opened++; },
+    download({ start, end, forceHttps }) {
+      ranges.push([start, end, forceHttps]);
+      const stream = new EventEmitter();
+      stream.destroy = () => { destroyed++; };
+      if (start !== 6) queueMicrotask(() => {
+        stream.emit("data", Uint8Array.of(1, 2));
+        stream.emit("end");
+      });
+      return stream;
+    }
+  };
+  const File = { fromURL(url) {
+    assert.equal(url, link.replace("/embed/", "/file/"));
+    return file;
+  } };
+  const sandbox = vm.createContext({ root: { mega: { File } }, setTimeout, clearTimeout });
+  vm.runInContext(section(source, "  const HEAD_BYTES", "  function supported()")
+    + section(source, "  function megaReader(", "  async function loadMovie("), sandbox);
+  const signal = new AbortController().signal;
+  await assert.rejects(sandbox.megaReader(link + "x").read(0, 1, signal), /invalid-link/);
+  const reader = sandbox.megaReader(link, n => { received += n; });
+  assert.deepEqual([...await reader.read(8, 50, signal)], [1, 2]);
+  assert.equal(reader.total, 10);
+  assert.equal(received, 2);
+  await assert.rejects(reader.read(10, 11, signal), /range/);
+  await assert.rejects(reader.read(0, 3, signal), /short/);
+  const controller = new AbortController();
+  const pending = reader.read(6, 7, controller.signal);
+  await Promise.resolve();
+  controller.abort();
+  await assert.rejects(pending, /aborted/);
+  assert.equal(opened, 1);
+  assert.equal(destroyed, 2);
+  assert.deepEqual(ranges, [[8, 9, true], [0, 3, true], [6, 7, true]]);
+});
+
 test("a failed player redirect, frame restrictions and unavailable hosts never become playback URLs", async () => {
   const link = "https://lplaygo.com/e/neutral";
   for (const result of [

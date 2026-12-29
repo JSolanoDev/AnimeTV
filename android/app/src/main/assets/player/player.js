@@ -7,6 +7,7 @@
 
   const params = new URLSearchParams(window.location.search);
   const sourceUrl = firstParam("src", "url", "videoUrl", "file");
+  const megaLink = sourceUrl === "mega-video.mp4" && window.frameElement?._zenkaiMegaLink;
   const castSourceUrl = firstParam("castSrc") || sourceUrl;
   const title = firstParam("title", "name") || "ZenkaiTV Video";
   const episode = firstParam("episode", "ep") || "";
@@ -70,6 +71,8 @@
   // networks, but do not leave viewers staring at a dead server for 8-12s before
   // the already-prepared fallback can take over.
   const PLAYBACK_STARTUP_DEADLINE_MS = sourceIsHls ? 6500 : 5000;
+  // MEGA opens the public share and reads MP4 metadata before buffering.
+  const MEGA_STARTUP_DEADLINE_MS = 22000;
   const PLAYBACK_STALL_DEADLINE_MS = sourceIsHls ? 7000 : 5500;
   const PLAYBACK_REBUFFER_WINDOW_MS = 45 * 1000;
   const PLAYBACK_REBUFFER_EVENT_LIMIT = 3;
@@ -319,7 +322,7 @@
     rebufferHistory = [];
     armStartupWatchdog();
 
-    const mseResume = startAt > 0 && progressiveMseEligible(sourceUrl);
+    const mseResume = megaLink || (startAt > 0 && progressiveMseEligible(sourceUrl));
     const type = mseResume ? "zenkai-mse" : streamType(sourceUrl, params.get("type"));
     const subtitleConfig = buildSubtitleConfig();
     const playerOptions = {
@@ -365,7 +368,8 @@
         },
         "zenkai-mse"(video, url) {
           if (art && art.video !== video) return;
-          if (!startProgressiveMse(video, url, startAt)) {
+          if (!startProgressiveMse(video, url, startAt, { megaLink })) {
+            if (megaLink) return reportPlaybackStall("share-unsupported", 0);
             video.src = url;
             primeProgressivePosition(video, startAt);
           }
@@ -1899,7 +1903,7 @@
     // ArtPlayer keeps current across switchUrl(), so casting follows the episode,
     // server and quality the viewer is actually on rather than whatever happened to
     // load first.
-    const castSupported = window.isSecureContext
+    const castSupported = !megaLink && window.isSecureContext
       && Boolean(window.chrome)
       && !/\b(?:Firefox|OPR)\//i.test(navigator.userAgent);
     if (castSupported) {
@@ -1942,7 +1946,7 @@
     // Up front, not on click: the SDK has to be loaded and the context configured
     // before anything can know whether a receiver exists.
     if (castSupported) prepareCastHandoff();
-    initCastFramework();
+    if (!megaLink) initCastFramework();
     console.log("[Cast] debug helper installed", window.location.href);
     startMascot();
   }
@@ -2832,7 +2836,7 @@
       video.dataset.directRecovery = backToDirect ? "returned" : "relay";
       if (canObserve && video.style) protectResumePreview(video, target, false);
       stopProgressiveMse(video);
-      if (backToDirect || !startProgressiveMse(video, relay.href, target, () => { if (owner === op) op.progressAt = Date.now(); })) {
+      if (backToDirect || !startProgressiveMse(video, relay.href, target, { onProgress: () => { if (owner === op) op.progressAt = Date.now(); } })) {
         video.src = backToDirect ? direct.href : relay.href;
         primeProgressivePosition(video, target);
       }
@@ -3087,18 +3091,21 @@
   }
 
   // Returns false when MSE cannot be used, so the caller loads natively.
-  function startProgressiveMse(video, url, target, onProgress) {
-    if (!(target > 0) || !progressiveMseEligible(url)) return false;
+  function startProgressiveMse(video, url, target, { onProgress, megaLink } = {}) {
+    if (megaLink && !window.ZenkaiMseSession?.supported()) return false;
+    if (!megaLink && (!(target > 0) || !progressiveMseEligible(url))) return false;
     stopProgressiveMse(video);
     const owns = () => mseSession === session && art?.video === video && !playbackFailureReported;
     const session = window.ZenkaiMseSession.start({
       video,
       url: new URL(url, location.origin).href,
+      megaLink,
       target,
       onProgress,
       onUnsupported(reason) {
         if (!owns()) return;
         mseSession = null;
+        if (megaLink) return reportPlaybackStall("share-unsupported", 0);
         video.dataset.mse = "native";
         send("recover", { reason: "mse-native:" + String(reason).slice(0, 60), ...getStatus() });
         video.src = url;
@@ -4165,7 +4172,7 @@
         }
       };
     }
-    if (sourceIsHls) return null;
+    if (sourceIsHls || megaLink) return null;
     // The same address playback was given, or its same-origin relay when that
     // host would not let a page read its bytes.
     const url = [sourceUrl, castSourceUrl].map((value) => timelineUrl(value)).find((value) => value.startsWith(window.location.origin + "/")) || timelineUrl(sourceUrl);
@@ -4606,7 +4613,7 @@
       cancelScheduledRecovery();
       showError("Stream is taking too long", "The server is buffering too slowly. Trying another verified source.");
       send("error", "startup-timeout");
-    }, PLAYBACK_STARTUP_DEADLINE_MS);
+    }, megaLink ? MEGA_STARTUP_DEADLINE_MS : PLAYBACK_STARTUP_DEADLINE_MS);
   }
 
   function clearStartupWatchdog() {

@@ -1,5 +1,5 @@
 // Plays a progressive MP4 through Media Source Extensions, starting at a
-// keyframe-aligned fragment for the requested position. Used only when a
+// keyframe-aligned fragment for the requested position. Used for MEGA shares at any position, or when a
 // progressive source must start at a non-zero time (relay recovery, resume
 // and provider failover), so Chrome never has a time-zero sample to present.
 //
@@ -104,6 +104,74 @@
     return { read: readRetry, get total() { return total; } };
   }
 
+  // Use the public share directly in the browser. The file handle and link
+  // stay in this frame, outside player URLs, telemetry and the media relay.
+  function megaReader(link, onBytes) {
+    let pending, total;
+    async function open() {
+      if (!/^https:\/\/mega\.nz\/embed\/[A-Za-z0-9_-]{8}#[A-Za-z0-9_-]{43}$/.test(link)) {
+        throw new SessionError("invalid-link");
+      }
+      if (!root.mega?.File) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js";
+          script.crossOrigin = "anonymous";
+          script.integrity = "sha384-llDu8qfyuqbEdb9RM8PJjPuwpreOeGxBt4X8PlVVI+9lAUXJiMdH7mhTQUHWqU4v";
+          script.referrerPolicy = "no-referrer";
+          script.onload = resolve;
+          script.onerror = () => reject(new SessionError("share-library"));
+          document.head.appendChild(script);
+        });
+      }
+      const file = root.mega.File.fromURL(link.replace("/embed/", "/file/"));
+      await file.loadAttributes();
+      if (file.directory || !Number.isSafeInteger(file.size) || file.size <= 0) throw new SessionError("invalid-file");
+      total = file.size;
+      return file;
+    }
+    async function read(start, end, signal) {
+      const file = await (pending ||= open());
+      if (signal.aborted) throw new SessionError("aborted");
+      end = Math.min(end, total - 1);
+      const size = end - start + 1;
+      if (start < 0 || size < 1 || size > 32 * 1024 * 1024) throw new SessionError("range");
+      return new Promise((resolve, reject) => {
+        const bytes = new Uint8Array(size);
+        let offset = 0, done = false;
+        const stream = file.download({
+          // The single-connection browser reader leaves an unhandled rejection
+          // when a seek cancels an in-flight read. Chunk mode handles errors.
+          start, end, forceHttps: true, maxConnections: 2, initialChunkSize: HEAD_BYTES,
+          handleRetries: (_attempt, error, finish) => finish(error)
+        });
+        const finish = reason => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          signal.removeEventListener("abort", abort);
+          if (reason) {
+            reject(new SessionError(reason));
+            stream.destroy();
+          } else resolve(bytes);
+        };
+        const abort = () => finish("aborted");
+        const timer = setTimeout(() => finish("share-timeout"), 16000);
+        signal.addEventListener("abort", abort, { once: true });
+        stream.on("error", () => finish("share-unavailable"));
+        stream.on("data", chunk => {
+          if (done) return;
+          if (offset + chunk.length > size) return finish("overflow");
+          bytes.set(chunk, offset);
+          offset += chunk.length;
+          onBytes(chunk.length);
+        });
+        stream.on("end", () => finish(offset === size ? "" : "short"));
+      });
+    }
+    return { read, get total() { return total; } };
+  }
+
   async function loadMovie(io, signal) {
     const head = await io.head(signal);
     const total = io.total;
@@ -157,7 +225,8 @@
       try { const built = R.buildFragment(movie, pieces[k], sequence++, readSpans); remember(k, built); return built; } catch { return null; }
     };
     const on = (target, name, fn) => { target.addEventListener(name, fn); listeners.push(() => target.removeEventListener(name, fn)); };
-    const io = reader(url, n => { stats.bytes += n; options.onProgress?.(n); });
+    const onBytes = n => { stats.bytes += n; options.onProgress?.(n); };
+    const io = options.megaLink ? megaReader(options.megaLink, onBytes) : reader(url, onBytes);
     // The relay bounds an open-ended first read and continues it once, on the
     // server, if the upstream connection breaks: the same request native sends.
     const relay = (() => { try { return new root.URL(url, root.location.href).pathname === "/api/source"; } catch { return false; } })();
