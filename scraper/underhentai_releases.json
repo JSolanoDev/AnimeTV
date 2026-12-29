@@ -1,6 +1,6 @@
 {
   "source": "UnderHentai",
-  "generatedAt": "2026-12-13T02:20:52.475Z",
+  "generatedAt": "2026-12-29T22:46:30.471Z",
   "years": {
     "2012": [
       {
@@ -16171,6 +16171,16 @@
         "date": "2027-03-05",
         "poster": "https://static.underhentai.net/assets/Hajimete_no_Hitozuma_07_rel.jpg",
         "catalogId": "adult-underhentai-hajimete-no-hitozuma",
+        "available": false
+      },
+      {
+        "id": "hitozuma-to-netorare-ryokou-e3-2027-03-12",
+        "slug": "hitozuma-to-netorare-ryokou",
+        "title": "Hitozuma to Netorare Ryokou",
+        "episode": 3,
+        "date": "2027-03-12",
+        "poster": "https://static.underhentai.net/assets/Hitozuma_to_Netorare_Ryokou_03_rel.jpg",
+        "catalogId": "",
         "available": false
       }
     ]
