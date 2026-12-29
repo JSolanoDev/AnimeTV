@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-28T15:44:41.307Z",
-  "count": 6708,
+  "generatedAt": "2026-12-29T21:29:56.744Z",
+  "count": 6709,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -245253,6 +245253,13 @@
           "order": 3
         }
       ]
+    },
+    "animeav1-disney-twisted-wonderland-the-animation-episode-of-savanaclaw": {
+      "anilistId": 202282,
+      "airingStatus": "RELEASING",
+      "franchiseSeasons": [],
+      "nextAiringAt": 1799161200000,
+      "nextAiringEpisodeNumber": 3
     }
   },
   "seasonArtwork": {
