@@ -5216,7 +5216,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1083";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1087";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -9378,6 +9378,7 @@ async function attachPlaybackFailureFallbacks(show, episode, options = {}) {
     episode.sourceOptionsPending = false;
     episode._playbackFailureFallbackPromise = null;
     episode._playbackFailureFastPromise = null;
+    redrawSideSources(episode);
   });
 
   episode._playbackFailureFallbackPromise = lookup;
@@ -10956,8 +10957,8 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
           const background = getWatchBackdropArtwork(show, ep.season);
           frame.style.setProperty("--watch-bg", background ? `url("${background}")` : "none");
           // Keep the episode list up rather than swapping it for the source picker -
-          // see selectEpisodeByPosition. Servers stay reachable from the Servers
-          // button under the player.
+          // see selectEpisodeByPosition. Regular shows pick a server in the
+          // player's own menu.
           renderEpisodeList(show, {
             seasons: hydratedSeasons,
             franchiseReady: true,
@@ -11518,6 +11519,10 @@ function isPhoneGalleryPopupDisabled() {
 
 let activePlaybackAttemptSequence = 0;
 let activePlaybackRun = null;
+// Servers the viewer picked, by playbackSelectionKey (enrichment replaces the
+// episode objects), and the one pressed in the player that is still being checked.
+const viewerServers = new Map();
+let viewerServerRequest = null;
 const playbackShowKeys = new WeakMap();
 
 function playbackSelectionKey(show = state.activeShow, selected = state.activeEpisode) {
@@ -11560,6 +11565,7 @@ function stopActivePlayback() {
   // viewer presses Next. Invalidate them before tearing down the old frame so a
   // late completion cannot replace the newly selected episode.
   invalidateActivePlaybackAttempt();
+  viewerServerRequest = null;
   teardownPlayerAutoHide();
   const ctx = _activeProgressPlayer;
   if (ctx && ctx.player) {
@@ -14591,7 +14597,7 @@ function applySourcePickerFilter(root, rawValue = "preferred:best-servers", sele
 function renderSourcePickerInSidePanel() {
   if (!episodeList) return;
   const episode = state.activeEpisode?.episode || {};
-  const allSources = getSourcePickerPlaybackSources(episode);
+  const allSources = pickableServers(episode);
   const serverChecks = episode.serverChecks || {};
   const isPending = Boolean(episode.sourceOptionsPending);
   const show = state.activeShow;
@@ -14630,7 +14636,8 @@ function renderSourcePickerInSidePanel() {
     const res = detectResolution(source);
     const peers = source.type === "direct" ? "999+" : "450";
     const sizeStr = source.type === "direct" ? "HLS Stream" : "Web Embed";
-    const adsStr = source.verifiedPlayable ? "Verified ad-free" : source.adWalled ? "May have ads" : "Ad-free";
+    const adsStr = canPickServer(show) && episode._failedSourceIds?.has(source.id) ? "Did not respond"
+      : source.verifiedPlayable ? "Verified ad-free" : source.adWalled ? "May have ads" : "Ad-free";
     return `
       <button class="source-picker-option source-picker-option-found focusable"
         data-player-source="${escapeHtml(source.id)}"
@@ -14846,6 +14853,11 @@ function renderSourcePickerInSidePanel() {
   const sideFilter = episodeList.querySelector(".side-source-filter");
   if (sideFilter) {
     applySourcePickerFilter(episodeList, state.sourcePickerFilter, sideFilter);
+    // A filter that hides every server there is leaves nothing to press.
+    if (!isAdultShow && allSources.length
+        && !episodeList.querySelector(".source-picker-option-found:not(.is-source-filter-hidden)")) {
+      applySourcePickerFilter(episodeList, "all", sideFilter);
+    }
     sideFilter.addEventListener("change", (e) => applySourcePickerFilter(episodeList, e.target.value, sideFilter));
     sideFilter.addEventListener("input", (e) => applySourcePickerFilter(episodeList, e.target.value, sideFilter));
   }
@@ -14859,6 +14871,7 @@ function renderSourcePickerInSidePanel() {
     button.addEventListener("click", () => {
       const selectedEpisode = state.activeEpisode?.episode;
       if (!selectedEpisode) return;
+      if (playViewerServer(button.dataset.playerSource)) return;
       warmEpisodeSourceById(selectedEpisode, button.dataset.playerSource, { timeoutMs: 1600 });
       selectEpisodePlaybackSource(selectedEpisode, button.dataset.playerSource);
       state.preferredSource = selectedEpisode.selectedSourceId;
@@ -16180,10 +16193,24 @@ function createApkPlayerController(iframe, options = {}) {
     postApkPlayerCommand(iframe, "hasNext", available);
   }
 
+  // Only a player that may change servers is told about them (canPickServer).
+  controller.syncServers = (notice = "") => {
+    const menu = disposed ? null : options.servers?.();
+    if (menu) postApkPlayerCommand(iframe, "servers", { ...menu, notice });
+  };
+
   let disposed = false;
   // A relay switch emits loadedmetadata again on the same video. Only the
   // initial handshake owns defaults, never a later seek or recovery.
   let settingsApplied = false;
+  // What the viewer had before counts from the start: this player can break, or be
+  // replaced, before it is ready to take it over.
+  if (options.recovery) {
+    controller._volume = options.recovery.volume;
+    controller._playbackRate = options.recovery.rate;
+    controller._muted = options.recovery.muted;
+    controller.subtitleVisibility = options.recovery.subtitles;
+  }
   function restorePlayerSettings() {
     if (disposed || settingsApplied) return;
     settingsApplied = true;
@@ -16193,6 +16220,7 @@ function createApkPlayerController(iframe, options = {}) {
     controller.playbackRate = settings.rate;
     controller.muted = settings.muted;
     if (typeof settings.subtitles === "boolean") postApkPlayerCommand(iframe, "subtitleVisibility", settings.subtitles);
+    if (settings.paused) controller.pause();
   }
 
   function onMessage(event) {
@@ -16212,6 +16240,14 @@ function createApkPlayerController(iframe, options = {}) {
     }
     if (command === "next") {
       options.onNext?.();
+      return;
+    }
+    if (command === "servers") {
+      controller.syncServers();
+      return;
+    }
+    if (command === "server") {
+      options.onServer?.(String(value || ""));
       return;
     }
     // Cast-only. The player frame is opened with ONE src, so without this there
@@ -16234,10 +16270,12 @@ function createApkPlayerController(iframe, options = {}) {
       if (Number.isFinite(value.position)) controller._currentTime = value.position;
       if (Number.isFinite(value.duration)) controller.duration = value.duration;
       if (Number.isFinite(value.buffer)) controller.bufferedEnd = value.buffer;
-      if (Number.isFinite(value.volume)) controller._volume = value.volume;
-      if (Number.isFinite(value.rate)) controller._playbackRate = value.rate;
-      if (typeof value.muted === "boolean") controller._muted = value.muted;
-      if (typeof value.subtitles === "boolean") controller.subtitleVisibility = value.subtitles;
+      if (settingsApplied || !options.recovery) {
+        if (Number.isFinite(value.volume)) controller._volume = value.volume;
+        if (Number.isFinite(value.rate)) controller._playbackRate = value.rate;
+        if (typeof value.muted === "boolean") controller._muted = value.muted;
+        if (typeof value.subtitles === "boolean") controller.subtitleVisibility = value.subtitles;
+      }
     }
     if (command === "ready" || command === "loadedmetadata") {
       emit("loadedmetadata");
@@ -16294,6 +16332,7 @@ function createApkPlayerController(iframe, options = {}) {
   iframe.addEventListener("load", () => {
     if (disposed) return;
     syncNextEpisodeState();
+    controller.syncServers();
     postApkPlayerCommand(iframe, "segments", options.skipSegments?.() || {});
     postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
     postApkPlayerCommand(iframe, "quality", Number(state.uiPreferences.playerQuality || 0));
@@ -16633,6 +16672,12 @@ function openPlayerPanel(frame, type, video, episode, url, tracks = []) {
     button.addEventListener("click", () => {
       const ep = state.activeEpisode?.episode;
       if (!ep) return;
+      if (playViewerServer(button.dataset.playerSource)) {
+        panel.hidden = true;
+        panel.innerHTML = "";
+        panel.dataset.panelType = "";
+        return;
+      }
       warmEpisodeSourceById(ep, button.dataset.playerSource, { timeoutMs: 1600 });
       selectEpisodePlaybackSource(ep, button.dataset.playerSource);
       state.preferredSource = ep.selectedSourceId;
@@ -17022,8 +17067,7 @@ function selectEpisodeByPosition(seasonIndex, episodeIndex, shouldPlay = true, r
       // with the source picker, so the list you were browsing vanished the
       // moment you used it - and when the "best servers" filter matched nothing
       // you were left staring at "No sources match this filter" where your
-      // episodes had been. Servers are still one press away, on the Servers
-      // button under the player.
+      // episodes had been. Regular shows pick a server in the player's own menu.
       renderEpisodeList(show);
       refreshFocusables();
       // Scrolling to the player happens where the player actually mounts, not
@@ -17108,6 +17152,7 @@ function wirePlayerChrome(frame) {
     button.addEventListener("click", () => {
       const selectedEpisode = state.activeEpisode?.episode;
       if (!selectedEpisode) return;
+      if (playViewerServer(button.dataset.playerSource)) return;
       warmEpisodeSourceById(selectedEpisode, button.dataset.playerSource, { timeoutMs: 1600 });
       selectEpisodePlaybackSource(selectedEpisode, button.dataset.playerSource);
       state.preferredSource = selectedEpisode.selectedSourceId;
@@ -17287,6 +17332,8 @@ function recordWatchProgress({ show, season, episode, positionSec, durationSec, 
 // force=true for pause/exit/ended so we never lose the final position.
 function saveWatchProgress(video, episode, opts = {}) {
   if (!video || !Number.isFinite(video.currentTime)) return;
+  // Left, or broken, before it played: second 0 would replace the saved place.
+  if (!opts.completed && !video.currentTime && video._startsAt) return;
   const now = Date.now();
   if (!opts.force && now - (saveWatchProgress._last || 0) < 9500) return;
   saveWatchProgress._last = now;
@@ -17730,8 +17777,8 @@ async function selectEpisode(season, episode, seasonIndex, episodeIndex) {
     frame.style.setProperty("--watch-bg", background ? `url("${background}")` : "none");
     Promise.resolve(playActiveShow()).catch(() => {});
     // Keep the episode list up rather than swapping it for the source picker -
-    // see selectEpisodeByPosition. Servers stay reachable from the Servers
-    // button under the player.
+    // see selectEpisodeByPosition. Regular shows pick a server in the player's
+    // own menu.
     renderEpisodeList(show);
     return;
   }
@@ -20835,9 +20882,23 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     renderEpisodeList(show);
   }
 
+  // The server the viewer picked goes first. The automatic order below only runs
+  // when that one does not answer.
+  let pickedSource = null;
+  if (activeEpisode && state.playIntent && viewerServers.has(playbackContext.key) && canPickServer(show)) {
+    const wanted = await viewerPickedSource(show, activeEpisode, activeLookupKey);
+    pickedSource = wanted ? await checkViewerServer(activeEpisode, wanted) : null;
+    if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
+    if (!pickedSource) {
+      viewerServers.delete(playbackContext.key);
+      if (wanted !== null) showToast(`That server ${wanted ? "did not respond" : "is no longer available"}. Trying the others.`);
+    }
+  }
+
   // Discovery and verification share provider promises. Start both on Play so a
   // source arriving during discovery can be checked without another serial wait.
-  const reliablePreparation = activeEpisode
+  const reliablePreparation = !pickedSource
+    && activeEpisode
     && state.playIntent
     && !(typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show))
     ? prepareReliablePlaybackSource(show, activeEpisode, {
@@ -20882,6 +20943,11 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     const stillSelected = currentEpisode === activeEpisode
       || Boolean(currentEpisode?.id && activeEpisode.id && currentEpisode.id === activeEpisode.id);
     if (!stillSelected || state.activeShow !== show) return;
+    if (pickedSource) {
+      // An older automatic check can finish meanwhile and select its own winner.
+      selectEpisodePlaybackSource(activeEpisode, pickedSource.id);
+      reliableSource = pickedSource;
+    }
     if (!reliableSource) {
       // Verify available media while the remaining providers finish. The
       // verifier already waits for late arrivals within its own deadline.
@@ -20912,6 +20978,14 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     // Discovery can replace the picker list while verification is settling.
     // Mount the media and source metadata from the same successful check.
     source = reliableSource;
+    // The episode's own address is that of the first server a provider named. Left there
+    // when that one did not answer, it would stand in the list as a nameless server in
+    // its place. An address that came with the show itself stays: nothing else has it.
+    if (source.videoUrl && activeEpisode.sourceOptions?.some((option) => option.videoUrl
+        && originalStreamUrlFromProxy(option.videoUrl) === originalStreamUrlFromProxy(activeEpisode.videoUrl)
+        && KNOWN_SOURCE_SERVERS.some((server) => server.match(option)))) {
+      activeEpisode.videoUrl = source.videoUrl;
+    }
   } else {
     source = getSelectedEpisodeSource(activeEpisode);
   }
@@ -21160,6 +21234,7 @@ const RELIABLE_PLAYBACK_FAST_PRIMARY_MS = 850;
 const RELIABLE_PLAYBACK_BACKUP_DELAY_MS = 450;
 const RELIABLE_PLAYBACK_HANDOFF_WAIT_MS = 3200;
 const RELIABLE_PLAYBACK_HANDOFF_VERIFY_MS = 10000;
+const VIEWER_SERVER_LIST_MS = 3000;
 const RELIABLE_PLAYBACK_REFRESH_RECOVERY_MS = 5000;
 const PLAYBACK_SOURCE_HEALTH_OK_TTL_MS = 90 * 1000;
 const PLAYBACK_SOURCE_HEALTH_FAIL_TTL_MS = 15 * 1000;
@@ -21788,6 +21863,8 @@ function persistVerifiedFallbackSource(episode, source, resolved, options = {}) 
   const playbackUrl = proxiedStreamUrl(resolved.url, referer);
   const verified = {
     ...source,
+    // An address found in a server's page runs out. The page gives a new one.
+    foundIn: source.videoUrl ? source.foundIn : source,
     label: String(source.label || "").replace(/\s*\(ads\)\s*$/i, ""),
     type: "direct",
     videoUrl: playbackUrl,
@@ -22482,6 +22559,237 @@ function mountedEpisodePlayback(show, episode) {
   return source ? { player, source } : null;
 }
 
+// ── Server picked by the viewer ─────────────────────────────────────────────
+// Regular shows only. They play the first server that proves real media, and that
+// order used to win over whatever the viewer had just pressed. The pick is kept
+// apart from episode.selectedSourceId, which the automatic order writes too: it
+// goes first until that server fails, and other episodes do not inherit it.
+// The 18+ side already plays the selected source as it is and gets none of this.
+function canPickServer(show = state.activeShow) {
+  return Boolean(show) && !(typeof AdultMode !== "undefined" && (AdultMode.isEnabled?.() || AdultMode.isAdultContent(show)));
+}
+
+// A provider's ad page never plays on a regular show, so it is not offered. A
+// server that failed is: pressing it checks that one again.
+function pickableServers(episode) {
+  return canPickServer()
+    ? getEpisodePlaybackSources(episode).filter(isAdFreeFallbackCandidate)
+    : getSourcePickerPlaybackSources(episode);
+}
+
+// An id ends in a hash of the server's address, and a provider that is asked again
+// can answer with new addresses. Up to that last part it is the same server.
+function findServer(sources, id) {
+  const name = (value) => String(value).replace(/-n?\d+$/, "");
+  const renewed = sources.filter((source) => name(source.id) === name(id));
+  return sources.find((source) => source.id === id) || (renewed.length === 1 ? renewed[0] : null);
+}
+
+// The pick for the episode on screen, as its list has it now: null when there is none
+// for this language, undefined when it is not listed any more. A rebuilt episode gets
+// its servers again provider by provider: the search is given a moment to reach it.
+async function viewerPickedSource(show, episode, lookupKey) {
+  const picked = viewerServers.get(playbackSelectionKey());
+  if (!picked || episode._failedSourceIds?.has(picked.id)
+      || picked.language !== preferredWatchLanguageForEpisode(show, episode)) return null;
+  const listed = () => findServer(getEpisodePlaybackSources(episode), picked.id);
+  const searching = () => pendingSourceLookups.has(lookupKey) || sourceOptionsBackgroundLookups.has(lookupKey)
+    || Boolean(episode._playbackFailureFallbackPromise) || episode._providerPlaybackRefreshPromises?.size > 0;
+  const until = Date.now() + VIEWER_SERVER_LIST_MS;
+  while (!listed() && searching() && Date.now() < until) await wait(100);
+  const source = listed() || undefined;
+  if (source) picked.id = source.id;
+  return source;
+}
+
+async function checkViewerServer(episode, source, { timeoutMs = RELIABLE_PLAYBACK_HANDOFF_VERIFY_MS, softFailure = false } = {}) {
+  const until = Date.now() + timeoutMs;
+  const check = async (candidate, soft) => {
+    const key = playbackSourceHealthKey(candidate);
+    // The automatic order can be checking it right now, with less time than this.
+    await playbackSourceHealthCache.get(key)?.promise;
+    // The viewer asked for this one: an earlier miss must not answer for it, nor a
+    // page's earlier hit, which is the address that has just failed.
+    const known = playbackSourceHealthCache.get(key);
+    if (known && !known.promise && (!known.ok || candidate !== source)) playbackSourceHealthCache.delete(key);
+    return verifyReliablePlaybackCandidate(episode, candidate, {
+      timeoutMs: Math.max(1, until - Date.now()), prefetchSegment: true, softFailure: soft
+    });
+  };
+  try {
+    return await check(source, softFailure || Boolean(source.foundIn))
+      || (source.foundIn ? await check(source.foundIn, softFailure) : null);
+  } catch {
+    return null;
+  }
+}
+
+function playerOnScreen() {
+  return document.querySelector("#videoFrame #animePlayerFrame")?._zenkaiPlayerController || null;
+}
+
+// The TV has the episode: replacing the player would take the session with it.
+function playerIsCasting() {
+  try {
+    return Boolean(document.querySelector("#videoFrame #animePlayerFrame")?.contentDocument?.querySelector(".ztv-is-casting"));
+  } catch {
+    return false;
+  }
+}
+
+// What the "Server" row of the player's own menu offers.
+function viewerServerMenu(episode = state.activeEpisode?.episode) {
+  const current = String(document.querySelector("#videoFrame")?.dataset.playbackSourceId || "");
+  const offered = pickableServers(episode);
+  const playing = offered.find((source) => source.id === current) || playerOnScreen()?._mountedPlaybackSource;
+  if (playing && !offered.includes(playing)) offered.unshift(playing);
+  // The same video can be there twice: as a provider's page and as the address found in it.
+  const media = (source) => originalStreamUrlFromProxy(sourceDirectUrl(source)) || source.externalUrl || source.id;
+  const seen = new Set(playing ? [media(playing), playing.id] : []);
+  const names = new Map();
+  return {
+    current,
+    checking: viewerServerRequest?.sourceId || "",
+    servers: offered
+      .filter((source) => {
+        const keys = [media(source), source.id];
+        const repeated = keys.some((key) => seen.has(key));
+        keys.forEach((key) => seen.add(key));
+        return source === playing || !repeated;
+      })
+      .map((source) => {
+        // Its page may carry ads; what plays here is only the video found in it.
+        const label = String(source.label || "Server").replace(/\s*\(ads\)\s*$/i, "");
+        const repeat = (names.get(label) || 0) + 1;
+        names.set(label, repeat);
+        return { id: source.id, label: repeat > 1 ? `${label} ${repeat}` : label };
+      })
+  };
+}
+
+// What the viewer was watching, where and how, for the player that replaces this one.
+function playbackHandoff(show, episode, player) {
+  return {
+    show,
+    sourceId: player._mountedPlaybackSource?.id,
+    position: Number(player.currentTime) || player._startsAt || getResumePosition(episode),
+    volume: player.volume,
+    muted: player.muted,
+    rate: player.playbackRate,
+    subtitles: player.subtitleVisibility
+  };
+}
+
+async function startViewerServer(show, episode, sourceId, handoff) {
+  episode._failedSourceIds?.delete(sourceId);
+  viewerServers.set(playbackSelectionKey(), {
+    id: sourceId,
+    language: preferredWatchLanguageForEpisode(show, episode),
+    replaced: handoff?.sourceId
+  });
+  stopActivePlayback();
+  if (handoff) activeRecoveryPositions.set(episode, handoff);
+  try {
+    await playActiveShow({ allowSourceLookup: false, restart: true });
+  } finally {
+    if (handoff && activeRecoveryPositions.get(episode) === handoff) activeRecoveryPositions.delete(episode);
+    redrawSideSources(episode);
+  }
+}
+
+// The list under the player keeps what it was drawn with: renewed servers, and which
+// one failed, only show once it is drawn again. A recovery draws it when it is over,
+// because until then the list goes without its filter.
+function redrawSideSources(episode) {
+  if (state.activeEpisode?.episode !== episode || !canPickServer() || episode._playbackFallbackPromptActive
+    || !episodeList?.querySelector(".side-source-picker")) return;
+  const place = episodeList.querySelector(".side-source-picker-list")?.scrollTop || 0;
+  const controls = () => [...episodeList.querySelectorAll("button, select")];
+  const focused = controls().indexOf(document.activeElement);
+  const focusedId = focused >= 0 && document.activeElement.dataset.playerSource;
+  renderSourcePickerInSidePanel();
+  // A server by its name, whatever its new place and address; the others keep theirs.
+  const rows = controls().map((node) => ({ id: node.dataset.playerSource || "", node }));
+  (focusedId ? findServer(rows, focusedId) : rows[focused])?.node.focus({ preventScroll: true });
+  if (place) episodeList.querySelector(".side-source-picker-list").scrollTop = place;
+}
+
+// A server pressed in one of the page's own lists, where no video is in view:
+// playback starts again at once. Returns false on the 18+ side.
+function playViewerServer(sourceId) {
+  const show = state.activeShow;
+  const episode = state.activeEpisode?.episode;
+  if (!episode || !sourceId || !canPickServer(show)) return false;
+  const mounted = mountedEpisodePlayback(show, episode);
+  if (mounted?.source.id !== sourceId && playerIsCasting()) {
+    showToast("Stop casting to change the server.");
+    return true;
+  }
+  state.playIntent = true;
+  viewerServerRequest = null;
+  // Pressed while the one before is still being started or replaced: what the viewer
+  // was watching is waiting for that one.
+  const waiting = activeRecoveryPositions.get(episode);
+  const started = mounted?.source.id === sourceId
+    ? playActiveShow()
+    : startViewerServer(show, episode, sourceId, mounted
+      ? playbackHandoff(show, episode, mounted.player)
+      : waiting && { ...waiting, paused: false });
+  Promise.resolve(started).catch(() => {});
+  return true;
+}
+
+// A server pressed in the player's menu. The video on screen goes on while the new
+// one is checked and is only replaced once that one has proved real media, so a
+// dead server costs the viewer nothing.
+async function switchViewerServer(sourceId) {
+  const episode = state.activeEpisode?.episode;
+  const player = playerOnScreen();
+  if (!episode || !player || !canPickServer()) return;
+  const source = findServer(pickableServers(episode), sourceId);
+  if (source) sourceId = source.id;
+  if (viewerServerRequest?.sourceId === sourceId) return;
+  viewerServerRequest = null;
+  const { current, servers } = viewerServerMenu(episode);
+  if (sourceId === current || !source) {
+    player.syncServers(sourceId === current ? "" : "That server is no longer available.");
+    return;
+  }
+
+  const target = () => `${playbackSelectionKey()}|${preferredWatchLanguageForEpisode(state.activeShow, state.activeEpisode?.episode)}`;
+  const request = { sourceId, target: target(), handoff: playbackHandoff(state.activeShow, episode, player), playing: !player.paused };
+  viewerServerRequest = request;
+  // Pressing another server, stopping, or another episode or language ends it.
+  const wanted = () => viewerServerRequest === request && state.playIntent && request.target === target();
+  const verified = await checkViewerServer(episode, source, { softFailure: true });
+  const casting = playerIsCasting();
+  // The automatic backup can have put this very server on meanwhile.
+  const alreadyOn = () => Boolean(playerOnScreen())
+    && document.querySelector("#videoFrame").dataset.playbackSourceId === sourceId;
+  const replace = () => Boolean(verified) && !casting && wanted() && !alreadyOn();
+  // Removing a fullscreen frame before the browser has left fullscreen can strand
+  // mobile Chrome on a blank surface (see exitPlayerToSources).
+  if (replace()) await exitApiFullscreenQuietly();
+  if (viewerServerRequest !== request) return;
+  const change = replace();
+  viewerServerRequest = null;
+
+  const onScreen = playerOnScreen();
+  if (!change) {
+    const name = servers.find((server) => server.id === sourceId)?.label || "That server";
+    onScreen?.syncServers(!verified ? `${name} did not respond. This one keeps playing.`
+      : casting ? "Stop casting to change the server." : "");
+    return;
+  }
+  const show = state.activeShow;
+  const live = state.activeEpisode.episode;
+  await startViewerServer(show, live, sourceId, onScreen
+    // Paused during the check: the viewer has gone, and the new one waits as well.
+    ? { ...playbackHandoff(show, live, onScreen), paused: onScreen === player && request.playing && onScreen.paused }
+    // The old server broke meanwhile: from where it stopped, with the settings it had.
+    : { ...request.handoff, show, position: getResumePosition(live) || request.handoff.position });
+}
+
 function warmEpisodePlaybackIntent(show, episode, seasonNumber = 1, options = {}) {
   prefetchPlayerShell();
   if (!show || !episode) return Promise.resolve(null);
@@ -22810,6 +23118,10 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         onNext: () => {
           if (!playAdjacentEpisode("next")) showToast("You've reached the last episode.");
         },
+        ...(canPickServer(skipShow) ? {
+          servers: () => viewerServerMenu(),
+          onServer: (sourceId) => { switchViewerServer(sourceId).catch(() => {}); }
+        } : {}),
         onResolution: (resolution) => {
           const status = document.querySelector("#subtitleStatus");
           if (status && resolution && state.uiPreferences.metadataDetail) {
@@ -22918,13 +23230,32 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     );
     if (!isAdultShow) {
       recoveringPlayback = true;
+      // A picked server that breaks does not go first again. The one it replaced was
+      // playing a moment ago: the short way back, before a search that starts over.
+      const pickKey = playbackSelectionKey();
+      const brokenPick = viewerServers.get(pickKey);
+      viewerServers.delete(pickKey);
+      // What proved it a moment ago no longer counts when the viewer presses it again.
+      episode.sourceOptions?.forEach((source) => { if (source.id === activeSource?.id) source.verifiedAt = 0; });
+      const replacedSource = brokenPick?.replaced && brokenPick.id === activeSource?.id
+        ? getEpisodePlaybackSources(episode).find((source) => (
+          source.id === brokenPick.replaced && !episode._failedSourceIds.has(source.id)))
+        : null;
       // A refresh can reissue the same failed progressive media under a new ID.
       // Keep exclusions local to this automatic handoff chain, never persist them.
       const excludedMedia = new Set(recoverySettings?.excludedMedia);
       const failedUrl = activeSource && sourceDirectUrl(activeSource);
       if (failedUrl) excludedMedia.add(failedUrl);
       const recovery = { show: skipShow, excludedMedia, position: Number(player.currentTime) || lastPlaybackPosition,
-        volume: player.volume, muted: player.muted, rate: player.playbackRate, subtitles: player.subtitleVisibility };
+        volume: player.volume, muted: player.muted, rate: player.playbackRate, subtitles: player.subtitleVisibility,
+        paused: recoverySettings?.paused && player.paused };
+      // From now on: a server pressed in the list meanwhile takes it over.
+      activeRecoveryPositions.set(episode, recovery);
+      const settle = () => {
+        if (activeRecoveryPositions.get(episode) === recovery) activeRecoveryPositions.delete(episode);
+        episode._playbackFallbackPromptActive = false;
+        redrawSideSources(episode);
+      };
       episode._playbackFallbackPromptActive = true;
       try { saveWatchProgress(player, episode, { force: true }); }
       catch { console.warn("[VideoPlayer] Could not save the recovery resume point"); }
@@ -22953,7 +23284,9 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         "Testing direct media sources and switching automatically."
       );
 
-      const verifiedFallback = await findRuntimePlaybackFallback(skipShow, episode, activeSource, {
+      const wayBack = replacedSource
+        && await checkViewerServer(episode, replacedSource, { timeoutMs: 2800, softFailure: true });
+      const verifiedFallback = wayBack || await findRuntimePlaybackFallback(skipShow, episode, activeSource, {
         excludedMedia,
         isCurrent: () => (!playbackContext || isPlaybackAttemptCurrent(playbackContext, skipShow, episode))
           && state.activeShow === skipShow
@@ -22962,7 +23295,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
       });
 
       if (playbackContext && !isPlaybackAttemptCurrent(playbackContext, skipShow, episode)) {
-        episode._playbackFallbackPromptActive = false;
+        settle();
         return;
       }
 
@@ -22970,14 +23303,16 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
       const stillActive = activeEpisode === episode
         || Boolean(activeEpisode?.id && episode.id && activeEpisode.id === episode.id);
       if (!stillActive) {
-        episode._playbackFallbackPromptActive = false;
+        settle();
         return;
       }
 
       if (verifiedFallback) {
         selectEpisodePlaybackSource(episode, verifiedFallback.id);
         episode._playbackFallbackPromptActive = false;
-        showToast("The current server is unavailable. Playing a verified backup.");
+        if (wayBack) viewerServers.set(pickKey, { id: wayBack.id, language: brokenPick.language });
+        showToast(wayBack ? "That server stopped responding. Back to the previous one."
+          : "The current server is unavailable. Playing a verified backup.");
         // A media error can fire before the original playback promise releases
         // activePlaybackRun. Force a new attempt so automatic recovery cannot
         // silently reuse that completed run and wait for a second user click.
@@ -22987,11 +23322,12 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         try {
           await playActiveShow({ allowSourceLookup: false, restart: true });
         } finally {
-          if (activeRecoveryPositions.get(episode) === recovery) activeRecoveryPositions.delete(episode);
+          settle();
         }
         return;
       }
 
+      settle();
       episode._playbackFallbackPromptActive = false;
       renderPlaybackError(frame, episode, {
         title: "Playback source unavailable",
@@ -23020,6 +23356,10 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     renderPlaybackError(frame, episode);
   });
   const resumeAt = getResumePosition(episode);
+  // An HLS player reports second 0 until it plays. Up to then its place is the one it
+  // was told to start at, for the server that follows it and for what is saved.
+  if (canPickServer(skipShow)) lastPlaybackPosition = resumeAt;
+  if (player && canPickServer(skipShow)) player._startsAt = resumeAt;
   // The embedded player receives its resume point in the URL.
   if (player && !useApkPlayer && resumeAt) {
     player.addEventListener("loadedmetadata", () => {
@@ -23035,7 +23375,10 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   // pause / exit / completion so the resume point is never lost.
   player?.addEventListener("timeupdate", () => {
     if (recoveringPlayback) return;
-    if (player.currentTime > 0 && Number.isFinite(player.currentTime)) lastPlaybackPosition = player.currentTime;
+    if (player.currentTime > 0 && Number.isFinite(player.currentTime)) {
+      lastPlaybackPosition = player.currentTime;
+      if (player._startsAt) player._startsAt = 0;
+    }
     saveWatchProgress(player, episode);
     if (!useApkPlayer) captureNativeEpisodeFrame(player, episode);
   });
@@ -23106,7 +23449,7 @@ function renderPlaybackError(frame, episode, options = {}) {
   const title = options.title || "Playback failed";
   const message = options.message
     || "We couldn't play any of the available servers for this episode. Try another source or retry.";
-  const sources = getSourcePickerPlaybackSources(episode);
+  const sources = pickableServers(episode);
   const actionLabel = options.actionLabel || "Try another source";
   frame.innerHTML = `
     <div class="video-player-shell vidstream-player is-error">
@@ -24245,8 +24588,8 @@ fakePlay.addEventListener("click", () => {
     renderPlayerPopupMessage(frame, currentEpisodeLabel(), "");
     Promise.resolve(playActiveShow()).catch(() => {});
     // Keep the episode list up rather than swapping it for the source picker -
-    // see selectEpisodeByPosition. Servers stay reachable from the Servers
-    // button under the player.
+    // see selectEpisodeByPosition. Regular shows pick a server in the player's
+    // own menu.
     renderEpisodeList(show);
   } else if (show) {
     // No episode selected — select the first one
@@ -25679,7 +26022,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1083");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1087");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
