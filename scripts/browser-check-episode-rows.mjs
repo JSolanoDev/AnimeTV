@@ -10,10 +10,13 @@ fs.mkdirSync(outDir, { recursive: true });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let failed = 0;
 const check = (name, ok, detail = "") => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail !== "" ? `  (${detail})` : ""}`); };
-const browser = await chromium.launch({ channel: "chrome" });
+// Without the graphics driver: its first picture can take a whole second, and the
+// tiles that wait for their stills are over by then.
+const launch = () => chromium.launch({ channel: "chrome", args: ["--disable-gpu"] });
+const browser = await launch();
 
-async function open(slug, { season = 0, options = {} } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, serviceWorkers: "block", ...options });
+async function open(slug, { season = 0, down = false, inside = browser, options = {} } = {}) {
+  const context = await inside.newContext({ viewport: { width: 1600, height: 900 }, serviceWorkers: "block", ...options });
   const page = await context.newPage();
   page.problems = [];
   page.on("pageerror", (error) => page.problems.push(error.message));
@@ -22,6 +25,8 @@ async function open(slug, { season = 0, options = {} } = {}) {
     await sleep(season);
     return route.continue().catch(() => {});
   });
+  page.down = down;
+  await page.route(/api\/(tmdb|jikan|anilist\/media)/, (route) => page.down ? route.fulfill({ status: 502, body: "" }) : route.fallback());
   await page.addInitScript(() => {
     window.__frames = [];
     const look = () => {
@@ -39,7 +44,7 @@ async function open(slug, { season = 0, options = {} } = {}) {
     };
     requestAnimationFrame(look);
   });
-  await page.goto(`${origin}/anime/${slug}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${origin}${slug ? `/anime/${slug}` : "/"}`, { waitUntil: "domcontentloaded" });
   return page;
 }
 const settled = (page) => page.waitForFunction(() => { const f = window.__frames.at(-1); return f && !f.waiting && f.opacity > 0.8 && !f.ghost; }, null, { timeout: 25000 }).then(() => true, () => false);
@@ -85,6 +90,37 @@ async function failing() {
   check("if the stills never come, the fallback picture is shown", done && last.fallback, JSON.stringify(last));
   await page.context().close();
 }
+async function recovered() {
+  // Its home page draws the whole catalog, which would cost the other pages frames.
+  const own = await launch();
+  const page = await open("", { down: true, inside: own });
+  const find = () => typeof openShow === "function" && state.catalogTier === "full" && state.shows.find((show) => getShowSlug(show) === "hotel-inhumans-2nd-season");
+  await page.waitForFunction(find, null, { timeout: 30000 });
+  // Opened at episode 12. The viewer scrolls up, and a remote stands on the
+  // season button.
+  await page.evaluate((find) => openShow(eval(find)().id, { seasonNumber: 1, episodeNumber: 12, playIntent: false }), `(${find})`);
+  await page.waitForSelector("#epRows .ep-row.is-selected");
+  await sleep(1500);
+  const opened = await page.evaluate(() => { const list = document.querySelector("#epRows").getBoundingClientRect(), row = document.querySelector("#epRows .is-selected").getBoundingClientRect(); return row.top >= list.top - 1 && row.bottom <= list.bottom + 1; });
+  check("the list opens at the selected episode", opened);
+  const place = () => page.evaluate(() => ({ scroll: Math.round(document.querySelector("#epRows").scrollTop),
+    focus: document.activeElement.hasAttribute("data-season-toggle"), name: document.querySelectorAll("#epRows .ep-row-title")[1].textContent }));
+  await page.locator("#epRows").hover();
+  await page.mouse.wheel(0, -200);
+  await sleep(400);
+  await page.evaluate(() => document.querySelector("[data-season-toggle]").focus({ preventScroll: true }));
+  const before = await place();
+  page.down = false;
+  const back = await page.waitForFunction(() => !/^Episode/.test(document.querySelectorAll("#epRows .ep-row-title")[1].textContent), null, { timeout: 25000 }).then(() => true, () => false);
+  await sleep(1500);
+  const after = await place();
+  check("after a failure of our server the names come back by themselves", /^Episode 2$/.test(before.name) && back, `${before.name} -> ${after.name}`);
+  check("they come back without moving the viewer", before.scroll > 50 && Math.abs(after.scroll - before.scroll) < 5 && after.focus, JSON.stringify([before, after]));
+  await page.evaluate(() => { window.__rows = document.querySelector("#epRows"); });
+  await sleep(12000);
+  check("and the list is then left alone", await page.evaluate(() => window.__rows.isConnected));
+  await own.close();
+}
 async function phone() {
   const page = await open("black-clover-2nd-season", { season: 400, options: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } });
   await page.evaluate(() => document.body.classList.add("reduce-motion"));
@@ -93,7 +129,7 @@ async function phone() {
   await page.screenshot({ path: `${outDir}/phone.png` });
   await page.context().close();
 }
-await Promise.all([named(), nameless(), failing(), phone()]);
+await Promise.all([named(), nameless(), failing(), phone(), recovered()]);
 await browser.close();
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

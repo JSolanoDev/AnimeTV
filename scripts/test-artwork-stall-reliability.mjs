@@ -197,7 +197,7 @@ test("the actual error handler saves resume, cleans up once and leaves usable fa
     const c = vm.createContext({ player, episode, frame: {}, iframe: {}, selectedSource: source,
       recoverySettings: null, sourceDirectUrl: () => "fixture.mp4",
       skipShow: show, playbackContext: null, streamType: "file", useApkPlayer: true, recoveringPlayback: false, _activeProgressPlayer: { player, episode },
-      state: { activeShow: show, activeEpisode: { episode } },
+      state: { activeShow: show, activeEpisode: { episode } }, viewerServers: new Map(), activeRecoveryPositions: new WeakMap(), redrawSideSources() {}, playbackSelectionKey: () => "neutral-key",
       console: { error() {}, warn() {} }, getSelectedEpisodeSource: () => source,
       playbackSourceHealthCache: new Map(), playbackSourceHealthKey: () => "source", recordPlaybackFamilyHealth() {},
       saveWatchProgress: (value, ep, options) => { assert.equal(value.currentTime, 315); assert.equal(options.force, true); calls.push("save"); },

@@ -776,6 +776,21 @@ test("an unavailable backend has a short shared cooldown without provider reques
   assert.equal(h.timers.size, 0);
 });
 
+test("a failed readiness check counts as our own server being away, not as a lost provider", async () => {
+  for (const health of [
+    () => Response.json({ ok: false }, { status: 503 }), () => Response.json({ ok: false }), () => { throw new TypeError("Failed to fetch"); }
+  ]) {
+    const h = startupHarness(health, { cold: true });
+    vm.runInContext(section(utils, "const metadataJsonCache =", "async function fetchWithRetry("), h.context);
+    const away = { message: "Backend temporarily unavailable", status: 503 };
+    await assert.rejects(h.context.ensureBackendReady(), away);
+    await assert.rejects(h.context.fetchMetadataJson("/api/jikan/episodes?id=1"), away, "still in its own cooldown");
+    const pause = vm.runInContext("jikanMetadataRetryAt - Date.now()", h.context);
+    assert.ok(pause > 9000 && pause <= 10000, `${pause} ms`);
+    assert.equal(h.calls.length, 1);
+  }
+});
+
 test("readiness bounds both a stalled transport and a stalled health body", async () => {
   for (const stage of ["transport", "body"]) {
     const hung = new Promise(() => {});
@@ -1221,6 +1236,19 @@ test("a Jikan outage skips other titles without discarding healthy cached metada
   down = false;
   assert.equal((await h.context.fetchMetadataJson("/api/jikan/full?id=3")).data.title, "Cached");
   assert.equal(h.calls.length, 4);
+});
+
+test("our own server restarting pauses Jikan briefly, a limit or a timeout for a minute", async () => {
+  for (const [status, headers, pause] of [[502, {}, 10000], [503, {}, 10000], [429, {}, 60000], [429, { "retry-after": "90" }, 90000]]) {
+    let down = true;
+    const h = metadataHarness(() => down ? new Response("down", { status, headers }) : metadataResponse({ data: { title: "Recovered" } }));
+    await assert.rejects(h.context.fetchMetadataJson("/api/jikan/full?id=1"), { status });
+    down = false;
+    h.advance(pause - 1);
+    assert.equal((await h.context.fetchMetadataJson("/api/jikan/full?id=2")).reason, "cooldown", `${status} ${pause}`);
+    h.advance(1);
+    assert.equal((await h.context.fetchMetadataJson("/api/jikan/full?id=2")).data.title, "Recovered");
+  }
 });
 
 test("a Jikan client timeout stops cross-title requests but recovers after backoff", async () => {
@@ -1909,6 +1937,7 @@ test("catalog gzip is negotiated, coalesced, and preserves every JSON field", as
     assert.equal(response.headers["Content-Encoding"], "gzip");
     assert.equal(Number(response.headers["Content-Length"]), response.body.length);
     assert.deepEqual(JSON.parse(gunzipSync(response.body)), payload);
+    assert.equal(gunzipSync(response.body).toString(), context.catalogJson(payload), "one title per line, so the page can read it in slices");
   }
   const cached = imageResponse();
   await context.sendCatalogJson(cached, { ...payload, cached: true }, request);
@@ -1918,6 +1947,7 @@ test("catalog gzip is negotiated, coalesced, and preserves every JSON field", as
   await context.sendCatalogJson(plain, payload, { headers: { "accept-encoding": "gzip;q=0, *;q=1" } });
   assert.equal(plain.headers["Content-Encoding"], undefined);
   assert.deepEqual(JSON.parse(plain.body), payload);
+  assert.equal(String(plain.body), context.catalogJson(payload));
   assert.equal(context.acceptsCatalogGzip({ headers: { "accept-encoding": "*;q=0" } }), false);
   assert.equal(context.acceptsCatalogGzip({ headers: { "accept-encoding": "gzip;q=0.5" } }), true);
 
@@ -2052,4 +2082,15 @@ test("complete public UPN continuation is consumed once by its owner and never w
       assert.equal(context.takeVerifiedVodFragment(owner, url), null);
     }
   }
+});
+
+test("metadata lookups give way unless a title is open or the visitor is searching", async () => {
+  const h = metadataHarness(async () => Response.json({ ok: true }));
+  const priority = async (path) => { await h.context.fetchMetadataJson(path); return h.calls.at(-1)[1].priority; };
+  h.context.state = { activeShow: null };
+  assert.equal(await priority("/api/anilist/media?id=1"), "low");
+  assert.equal(await priority("/api/tmdb/season?id=1&season=1"), "low");
+  assert.equal(await priority("/api/anilist/search?q=fixture"), undefined, "someone is typing");
+  h.context.state = { activeShow: { id: "open" } };
+  assert.equal(await priority("/api/anilist/media?id=2"), undefined, "the open title waits for this");
 });

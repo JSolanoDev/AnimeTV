@@ -50,7 +50,7 @@ function harness() {
     carouselLineupIsProvisional: () => false, renderCarouselIndicators() {},
     heroMemoActive: false, _carouselMemoId: "", _carouselPreviewShowId: "",
     clearHeroMemo() {}, resetCarouselBlurPlaceholder() {}, clearCarouselBlurPlaceholder() {},
-    showCarouselBlurPlaceholder() {}, signalAppLoader() {}, applyCarouselArtworkLayout() {},
+    showCarouselBlurPlaceholder() {}, signalAppLoader() {}, carouselPictureShown() {}, applyCarouselArtworkLayout() {},
     writeHeroMemo: entry => saved.push(entry), getShowTitle: show => show.title || show.id,
     simpleCarouselText: () => "Neutral fixture", showHasLatinoDub: () => false,
     formatAiringWeekday: () => "Mon", formatAiringClock: () => "8:30 AM", showAiringTimeText: () => "",

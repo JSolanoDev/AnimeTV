@@ -474,6 +474,7 @@ google-cast-launcher:focus-visible {
 .art-control-rewind-10:focus-visible,
 .art-control-forward-10:focus-visible,
 .art-control-next-episode:focus-visible,
+.art-control-setting:focus-visible,
 .art-control-ztv-more:focus-visible {
   outline: 2px solid var(--ztv-cyan);
   outline-offset: -4px;
@@ -944,6 +945,18 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
 
 .ztv-sheet-panel:focus { outline: none; }
 
+/* Opened from the gear with the keyboard on a wide player: beside it, the picture stays clear. */
+.ztv-sheet.is-beside-gear { align-items: flex-end; }
+.ztv-sheet.is-beside-gear .ztv-sheet-scrim { background: none; }
+.ztv-sheet.is-beside-gear .ztv-sheet-grip { display: none; }
+
+.ztv-sheet.is-beside-gear .ztv-sheet-panel {
+  width: 22rem;
+  margin: 0 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  border: 1px solid var(--ztv-border);
+  border-radius: 14px;
+}
+
 .ztv-sheet-grip {
   width: 36px;
   height: 4px;
@@ -1162,6 +1175,19 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
    which is injected after this file. */
 .art-settings {
   bottom: calc(4.4rem + env(safe-area-inset-bottom)) !important;
+}
+
+/* A server's name can be longer than the popover is wide. */
+.art-setting-item[data-name="ztv-server"] .art-setting-item-right-tooltip {
+  max-width: 7.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* On phones and in narrow windows the page's round back button would cover the start
+   of the messages about a server. */
+@media (max-width: 860px) {
+  .art-video-player.ztv-has-servers .art-notice { padding-left: 3.9rem; }
 }
 
 /* ── Skip Opening / Skip Ending ─────────────────────────────────────────────

@@ -137,6 +137,7 @@ function playbackFallbackContext({ primaryFound, slowJk = false, language = "spa
     underhentai: () => false
   };
   const sandbox = vm.createContext({
+    redrawSideSources() {},
     console: { info() {}, warn() {} },
     Date,
     SOURCE_FAST_FIRST_PASS_MS: 0,
@@ -4431,7 +4432,7 @@ test("a first Play mounts the verified stream even if discovery rebuilds the sou
   const frame = {};
   const sandbox = vm.createContext({
     state, document: { querySelector: () => frame }, window: {},
-    activePlaybackRun: { attempt: 1 },
+    activePlaybackRun: { attempt: 1 }, viewerServers: new Map(),
     prefetchPlayerShell() {}, ensureWatchLanguageChoice() {}, ensureBackendReady() {},
     playbackSelectionKey: () => "show:e2", selectedSeasonIdentity: () => ({ seasonNumber: 1 }),
     playbackLookupKey: () => "show:e2", pendingSourceLookups: new Map(), sourceOptionsBackgroundLookups: new Map(),

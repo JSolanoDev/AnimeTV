@@ -8,6 +8,8 @@ const require = createRequire(import.meta.url);
 const { CompositeAdultSourceAdapter, UnderHentaiAdultSourceAdapter, HentaiOceanAdultSourceAdapter } = require("../js/adult-source-adapter.js");
 const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
+const utils = readFileSync(new URL("../js/utils.js", import.meta.url), "utf8");
+const normalize = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
 const section = (source, start, end) => {
   const from = source.indexOf(start);
   const to = source.indexOf(end, from + start.length);
@@ -304,6 +306,14 @@ test("the AnimeAV1 catalog join index is reused until the catalog changes", () =
   const third = c.buildCatalogKeyIndex();
   assert.notEqual(third, first);
   assert.ok(titleReads > firstReads);
+
+  const next = [...state.shows, { id: "delta", title: "Delta", aliases: [] }];
+  const ahead = c.buildCatalogKeyIndex(next);
+  assert.equal(ahead.get("delta"), next[3], "the next list can be indexed before it is swapped in");
+  const aheadReads = titleReads;
+  state.shows = next;
+  assert.equal(c.buildCatalogKeyIndex(), ahead);
+  assert.equal(titleReads, aheadReads);
 });
 
 test("anime metadata paints the AniList result before the Jikan request settles", () => {
@@ -442,7 +452,7 @@ test("catalog replacement enriches the live detail object instead of orphaning i
     scheduleAiringEnrichment() {},
     signalAppLoader() {},
     window: { requestAnimationFrame: (callback) => callback() },
-    overlay: { hidden: true }
+    overlay: { hidden: true }, _catalogKeyIndexShows: null
   });
   vm.runInContext(section(client, "function catalogShowsShareIdentity(", "function regularCatalogSnapshot("), c);
   c.replaceRegularCatalog([fresh], "full");
@@ -465,7 +475,7 @@ test("full catalog arrival keeps the selected watch episode and its active media
     getCanonicalEpisodeNumber: ep => ep.episode, parseEpisodeNumber: Number, ensureFranchiseShowsInCatalog() {},
     overlay: { hidden: false }, window: { requestAnimationFrame: fn => fn() },
     scheduleAiringEnrichment() {}, signalAppLoader() {}, renderEpisodeList() {}, syncWatchHeading() {}, refreshFocusables() {},
-    getDetailSeasons: () => [fullSeason], getEpisodeUrl: () => "", setEpisodeChunkIndex() {}
+    getDetailSeasons: () => [fullSeason], getEpisodeUrl: () => "", setEpisodeChunkIndex() {}, _catalogKeyIndexShows: null
   });
   vm.runInContext(section(client, "let activePlaybackAttemptSequence", "function stopActivePlayback()"), c);
   vm.runInContext(section(client, "function catalogShowsShareIdentity(", "function regularCatalogSnapshot("), c);
@@ -1309,7 +1319,7 @@ test("identical visible-card warmups share one run and baked cards need no upstr
     hydrateAnimeAv1Slug: async () => {},
     applyTmdbEpisodeMetadata() {},
     dedupeCatalogShows: () => false,
-    render() {},
+    render() {}, renderCatalogInSteps: async () => {},
     Date, Promise, Map
   });
   vm.runInContext(section(client, "function warmVisibleShowMetadata(", "// Defer the visible-metadata warm"), c);
@@ -1583,6 +1593,7 @@ test("nothing is fetched or stored that nobody will see", () => {
   // The hero waits while the tab is in the background or a detail page covers it.
   let advance, moves = 0;
   const c = vm.createContext({ carouselTimer: null, CAROUSEL_ADVANCE_MS: 7000, overlay: { hidden: true }, document: { hidden: false },
+    carouselStage: { classList: { contains: () => false } },
     state: { route: "home", uiPreferences: { autoplayHero: true } }, moveCarousel: () => { moves += 1; },
     window: { clearInterval() {}, setInterval: (fn) => { advance = fn; } } });
   vm.runInContext(section(client, "function restartCarouselTimer(", "// ── Hero trailer playback"), c);
@@ -1605,4 +1616,486 @@ test("nothing is fetched or stored that nobody will see", () => {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   assert.deepEqual([...html.matchAll(/rel="preconnect" href="([^"]+)"([^>]*)/g)].map((match) => match[1] + match[2]), ["https://image.tmdb.org"]);
   assert.doesNotMatch(section(client, "function applyServerCatalog(", "function scheduleDeferredServerCatalogRefresh("), /writeResponseCache\(/);
+});
+
+// ── v1085: a quieter, lighter start ──────────────────────────────────────────
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("saving the default language reads the reply, so the request does not stay open", async () => {
+  let read = 0;
+  let offline = false;
+  const c = vm.createContext({
+    LANGUAGE_PREFERENCES_KEY: "language", localStorage: { setItem() {} },
+    fetch: async () => {
+      if (offline) throw new Error("offline");
+      return { text: async () => { read += 1; return "{}"; } };
+    }
+  });
+  vm.runInContext(section(utils, "function setDefaultLanguage(", "// ── Season grouping validation"), c);
+  c.setDefaultLanguage();
+  await settle();
+  assert.equal(read, 1);
+  offline = true;
+  assert.equal(c.setDefaultLanguage("japanese", "spanish").subtitles, "spanish", "an unreachable server stays silent");
+  await settle();
+});
+
+function bannerTimer(state = {}) {
+  const classes = new Set();
+  const h = { classes, tick: null, armed: 0, moves: 0, now: 5000 };
+  h.c = vm.createContext({
+    carouselTimer: null, CAROUSEL_ADVANCE_MS: 7000, overlay: { hidden: true }, document: { hidden: false },
+    carouselStage: { classList: { contains: (name) => classes.has(name) } }, performance: { now: () => h.now },
+    state: { route: "home", catalogTier: "full", uiPreferences: { autoplayHero: true }, ...state },
+    moveCarousel: () => { h.moves += 1; },
+    window: {
+      clearInterval: (id) => { if (id === h.armed) h.tick = null; },
+      setInterval: (fn) => { h.tick = fn; h.armed += 1; return h.armed; }
+    }
+  });
+  vm.runInContext(section(client, "function restartCarouselTimer(", "// ── Hero trailer playback"), h.c);
+  h.c.restartCarouselTimer();
+  return h;
+}
+
+test("a slide's seven seconds start when its picture appears, and a missing picture holds it one turn at most", () => {
+  const late = bannerTimer();
+  late.classes.add("is-backdrop-loading");
+  late.tick();
+  assert.equal(late.moves, 0, "its picture is still on its way");
+  late.classes.clear();
+  late.c.carouselPictureShown();
+  assert.equal(late.armed, 2, "the full seven seconds start again");
+  late.tick();
+  assert.equal(late.moves, 1);
+
+  for (const waiting of ["is-backdrop-loading", "is-loading"]) {
+    const missing = bannerTimer();
+    missing.classes.add(waiting);
+    missing.tick();
+    missing.tick();
+    assert.equal(missing.moves, 1, "a picture that never arrives cannot stop the banner");
+  }
+  const reveal = section(section(client, "function renderCarousel()", "let _carouselDotsHtml"), "const reveal = () => {", "if (typeof carouselBackdropImage.decode");
+  assert.match(reveal, /carouselStage\.classList\.remove\("is-backdrop-loading"\);[\s\S]*?carouselPictureShown\(\);/);
+  const remembered = section(client, "(function restoreHeroBackdrop() {", "// The splash used to");
+  assert.match(remembered, /classList\.remove\("is-backdrop-loading"\);\s*clearCarouselBlurPlaceholder\(\);\s*signalAppLoader\("hero"\);\s*carouselPictureShown\(\);/, "the picture kept from the last visit counts too");
+});
+
+test("the banner starts moving once the full catalog is in or has failed, thirty seconds at most", () => {
+  for (const tier of ["none", "bootstrap", "cache"]) {
+    const h = bannerTimer({ catalogTier: tier });
+    h.tick();
+    h.tick();
+    assert.equal(h.moves, 0, tier + " is replaced, and that puts the banner back on its first slide");
+    h.now = 30001;
+    h.tick();
+    assert.equal(h.moves, 1, "bounded");
+  }
+  for (const tier of ["full", "fallback"]) {
+    const h = bannerTimer({ catalogTier: tier });
+    h.tick();
+    assert.equal(h.moves, 1, tier);
+  }
+});
+
+test("a pressed banner stays put when its picture arrives, and so does one that is switched off", () => {
+  const pressed = bannerTimer();
+  pressed.c.stopCarouselTimer();
+  pressed.c.carouselPictureShown();
+  assert.equal(pressed.tick, null);
+  assert.equal(pressed.armed, 1);
+  assert.match(client, /carouselStage\.addEventListener\("pointerdown", stopCarouselTimer, \{ passive: true \}\);/);
+  pressed.c.restartCarouselTimer();
+  assert.equal(pressed.armed, 2, "choosing a slide starts it again");
+
+  const off = bannerTimer({ uiPreferences: { autoplayHero: false } });
+  off.c.carouselPictureShown();
+  assert.equal(off.armed, 0);
+});
+
+function deferredCatalog({ pending = () => false, route = "home", overlayHidden = true } = {}) {
+  const h = { now: 0, timers: [], listeners: {}, startedAt: null };
+  h.c = vm.createContext({
+    document: { readyState: "complete" }, performance: { now: () => h.now }, overlay: { hidden: overlayHidden },
+    state: { route, catalogTier: "full" }, carouselPicturePending: () => pending(h.now),
+    timedRequest: async (_label, request) => request(), applyServerCatalog: async () => false,
+    fetchLocalMetadataCatalog: async () => { h.startedAt ??= h.now; return []; },
+    window: {
+      addEventListener: (name, fn) => { h.listeners[name] = fn; }, removeEventListener() {},
+      setTimeout: (fn, ms) => { h.timers.push({ fn, at: h.now + ms }); }
+    }
+  });
+  vm.runInContext(section(client, "function scheduleDeferredServerCatalogRefresh(", "async function loadAnimeSources()"), h.c);
+  h.c.scheduleDeferredServerCatalogRefresh();
+  h.until = (time) => {
+    for (;;) {
+      h.timers.sort((a, b) => a.at - b.at);
+      if (!h.timers.length || h.timers[0].at > time) break;
+      const next = h.timers.shift();
+      h.now = Math.max(h.now, next.at);
+      next.fn();
+    }
+    h.now = time;
+  };
+  return h;
+}
+
+test("the full catalog lets the banner's first picture go first, for a few seconds at most", () => {
+  const ready = deferredCatalog();
+  ready.until(20000);
+  assert.equal(ready.startedAt, 1500, "nothing to wait for");
+
+  const slow = deferredCatalog({ pending: (now) => now < 3000 });
+  slow.until(20000);
+  assert.ok(slow.startedAt >= 3000 && slow.startedAt <= 3300, `after the picture: ${slow.startedAt}`);
+
+  const never = deferredCatalog({ pending: () => true });
+  never.until(20000);
+  assert.ok(never.startedAt > 5000 && never.startedAt <= 6800, `bounded: ${never.startedAt}`);
+
+  for (const elsewhere of [{ route: "library" }, { overlayHidden: false }]) {
+    const h = deferredCatalog({ pending: () => true, ...elsewhere });
+    h.until(20000);
+    assert.equal(h.startedAt, 1500, "no banner on screen");
+  }
+  const visitor = deferredCatalog({ pending: () => true });
+  visitor.until(1600);
+  visitor.listeners.pointerdown();
+  assert.equal(visitor.startedAt, 1600, "a visitor who acts gets the catalog at once");
+});
+
+// The catalog install as the page runs it. `onYield` is where clicks get in.
+function catalogInstall({ shows, open = null, route = "home", adultMode = false, onYield = () => {} }) {
+  const h = { steps: [] };
+  h.c = vm.createContext({
+    state: { route, catalogTier: "bootstrap", apiStatus: {}, shows, activeShow: open }, _carouselPaintedId: "painted",
+    AdultMode: { isEnabled: () => adultMode, isAdultContent: (show) => Boolean(show.adult) },
+    mergeShows: (items) => { h.steps.push("merge"); return [...items]; },
+    buildCatalogKeyIndex: (list) => { h.steps.push("index"); h.indexed = list; },
+    yieldToPage: async () => { h.steps.push("yield"); onYield(h.c.state, h.steps.filter((step) => step === "yield").length); },
+    reconcileAnimeAv1LatestInventory: () => { h.steps.push("swap"); }, _render: () => { h.steps.push("draw"); },
+    window: { setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: () => 1 },
+    invalidateScheduleData() {}, scheduleAiringEnrichment() {}, signalAppLoader() {}, resetCarouselIndexForFreshCatalog() {},
+    setSourceStatus() {}, catalogStatusLabel: () => "", scheduleVisibleMetadataWarm() {}, scheduleHomeRailExpansion() {}
+  });
+  vm.runInContext([
+    section(client, "async function prepareRegularCatalog(", "function regularCatalogSnapshot("),
+    `async ${section(client, "function applyServerCatalog(", "function scheduleDeferredServerCatalogRefresh(")}`,
+    section(client, "let _renderTimer = 0;", "function _render() {")
+  ].join("\n"), h.c);
+  return h;
+}
+
+test("the full catalog is made ready on the side, then swapped in and drawn in one go", async () => {
+  const drawn = [{ id: "drawn" }];
+  // A click between two steps opens the card it hit, so its title must still be there.
+  const h = catalogInstall({ shows: drawn, onYield: (state) => assert.equal(state.shows, drawn, "cards and list belong together") });
+  assert.equal(await h.c.applyServerCatalog([]), false);
+  assert.deepEqual(h.steps, []);
+  assert.equal(await h.c.applyServerCatalog([{ id: "a" }]), true);
+  assert.deepEqual(h.steps, ["yield", "merge", "yield", "index", "yield", "swap", "draw"], "merged once, nothing between the swap and the drawing");
+  assert.equal(h.indexed, h.c.state.shows, "the drawing finds the index ready");
+  assert.equal(h.c.state.catalogTier, "full");
+  assert.equal(h.c.state.isLoadingCatalog, false);
+  assert.equal(client.match(/if \(await applyServerCatalog\(serverCatalog\)\) return;/g).length, 2);
+
+  // The page was drawn a moment ago, so an ordinary render() would wait.
+  const busy = catalogInstall({ shows: drawn });
+  busy.c.render();
+  await busy.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(busy.steps.slice(-2), ["swap", "draw"]);
+
+  const library = catalogInstall({ shows: drawn, route: "library" });
+  await library.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(library.steps, ["yield", "merge", "yield", "yield", "swap", "draw"], "only the home rows need the index");
+  const adult = catalogInstall({ shows: drawn, adultMode: true });
+  await adult.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(adult.steps, ["merge", "swap", "yield", "yield", "draw"], "the 18+ side installs it as before");
+  const covered = catalogInstall({ shows: drawn, open: { id: "elsewhere" } });
+  covered.c.catalogShowsShareIdentity = () => false;
+  await covered.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(covered.steps.slice(-2), ["swap", "draw"], "a title that is closing still counts as open, and the cards behind it are next");
+});
+
+test("new details of the listed titles are drawn in steps that give the page back", async () => {
+  for (const [where, steps, why] of [
+    [{}, ["yield", "index", "yield", "draw"], "the index is ready before the home rows draw"],
+    [{ route: "library" }, ["yield", "yield", "draw"], "only the home rows need the index"],
+    [{ adultMode: true }, ["yield", "yield", "draw"], "the adult side has rows of its own"]
+  ]) {
+    const h = catalogInstall({ shows: [{ id: "a" }], ...where });
+    await h.c.renderCatalogInSteps();
+    assert.deepEqual(h.steps, steps, why);
+  }
+});
+
+test("a title that is open during the install does not cost a second index", async () => {
+  let reads = 0;
+  // Opened from a feed card: only the open row knows this source slug.
+  const open = { id: "feed-row", anilistId: 1, title: "Feed Name", _av1Slug: "source-slug" };
+  const h = catalogInstall({ shows: [open], open });
+  Object.assign(h.c, {
+    normalizeSearchText: (value) => String(value || "").toLowerCase(), getShowTitle: (show) => { reads += 1; return show.title; },
+    catalogShowsShareIdentity: (left, right) => left.anilistId === right.anilistId
+  });
+  vm.runInContext(section(client, "function av1Key(", "function makeAv1OnlyShow("), h.c);
+  await h.c.applyServerCatalog([{ id: "catalog-row", anilistId: 1, title: "Catalog Name" }, { id: "b", anilistId: 2, title: "Other" }]);
+  assert.equal(h.c.state.activeShow, open);
+  assert.equal(h.c.state.shows[0], open, "page and list keep one object");
+  assert.equal(reads, 3, "two rows of the new list and the open one, each once");
+  const index = h.c.buildCatalogKeyIndex();
+  assert.equal(reads, 3, "the index made ready on the side is still the one in use");
+  assert.equal(index.get("catalogname"), open);
+  assert.equal(index.get("sourceslug"), open, "or the feed would add a second card for this title");
+  assert.equal(index.get("other"), h.c.state.shows[1]);
+});
+
+test("the picture kept from the last visit starts the slide's time once it is decoded", async () => {
+  const visit = (memo, mode = null) => {
+    const h = { shown: 0, run: {}, classes: new Set() };
+    const image = h.image = { dataset: {}, naturalWidth: 1920, src: "", classList: { add() {}, remove() {}, toggle() {} }, getAttribute: () => image.src,
+      setAttribute() {}, removeAttribute() {}, addEventListener: (type, run) => { h.run[type] = run; },
+      decode: () => new Promise((done, failed) => { h.decoded = done; h.failed = failed; }) };
+    vm.runInContext(section(client, "(function restoreHeroBackdrop() {", "// The splash used to"), vm.createContext({
+      heroMemoActive: false, _carouselMemoId: "", carouselBackdropImage: image, document: { querySelector: () => null },
+      carouselStage: { classList: { add: (name) => h.classes.add(name), remove: (name) => h.classes.delete(name) } },
+      readHeroMemo: () => memo, localStorage: { getItem: (key) => { assert.equal(key, "zenkaitv:adult-mode:v1"); return mode; } },
+      adultCarouselDimensionsAreHD: () => true, artworkIntrinsicPixels: () => ({}), applyCarouselArtworkLayout() {}, clearHeroMemo() {},
+      clearCarouselBlurPlaceholder() {}, resetCarouselBlurPlaceholder() {}, showCarouselBlurPlaceholder() {}, signalAppLoader() {},
+      carouselPictureShown: () => { h.shown += 1; }
+    }));
+    return h;
+  };
+  const memo = { src: "/api/image?src=neutral", art: "https://image.test/neutral.jpg" };
+  for (const end of ["decoded", "failed"]) {
+    const h = visit(memo);
+    h.run.load();
+    await null;
+    assert.equal(h.shown, 0, "not while it is still being decoded");
+    assert.ok(h.classes.has("is-backdrop-loading"));
+    h[end]();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(h.shown, 1);
+    assert.equal(h.classes.has("is-backdrop-loading"), false);
+  }
+  // Each side of the site opens with a picture of its own.
+  assert.equal(visit({ ...memo, adult: true }).image.src, "");
+  assert.equal(visit({ ...memo, adult: true }, "0").image.src, "");
+  assert.equal(visit({ ...memo, adult: true }, "1").image.src, memo.src);
+});
+
+test("adult rows that load while the catalog is made ready are not lost", async () => {
+  const first = { id: "x1", adult: true };
+  const second = { id: "x2", adult: true };
+  const kept = catalogInstall({ shows: [first, { id: "old" }] });
+  await kept.c.applyServerCatalog([{ id: "a" }]);
+  assert.deepEqual(Array.from(kept.c.state.shows, (show) => show.id), ["a", "x1"]);
+  for (const late of [[first, second], [second], []]) {
+    const h = catalogInstall({ shows: [first, { id: "old" }], onYield: (state, count) => { if (count === 3) state.shows = [{ id: "old" }, ...late]; } });
+    await h.c.applyServerCatalog([{ id: "a" }]);
+    assert.deepEqual(Array.from(h.c.state.shows, (show) => show.id), ["a", ...late.map((show) => show.id)]);
+  }
+});
+
+test("a warmed card is drawn in steps only while every title keeps its id", async () => {
+  const run = async (collapsed, opened = false) => {
+    const steps = [];
+    const show = { id: "card" };
+    const c = vm.createContext({
+      state: { activeShow: null, route: "home", shows: [show] }, visibleMetadataWarmGeneration: 0, visibleMetadataWarmActiveKey: "",
+      _deferredMetadataWarm: null, HOME_INITIAL_CARD_LIMIT: 4, getShowKey: (item) => item.id, buildLatestEpisodesList: () => [show],
+      hasBakedCanonicalMetadata: () => false, hydrateCanonicalAnimeMetadata: async () => { if (opened) c.visibleMetadataWarmGeneration += 1; }, fetchAniListShowExtras: async () => {},
+      enrichTmdbImages: async () => {}, isAniPubShow: () => false, isJimovShow: () => false, enrichShowFromAllSources: async () => {},
+      hydrateShowAniListFranchise: async () => {}, hydrateAnimeAv1Slug: async () => {}, applyTmdbEpisodeMetadata() {},
+      dedupeCatalogShows: () => collapsed, renderNow: () => { steps.push("draw"); }, renderCatalogInSteps: async () => { steps.push("steps"); }
+    });
+    vm.runInContext(section(client, "function warmVisibleShowMetadata(", "// Defer the visible-metadata warm"), c);
+    c.warmVisibleShowMetadata([show], 4);
+    await new Promise((resolve) => setImmediate(resolve));
+    return steps;
+  };
+  assert.deepEqual(await run(false), ["steps"]);
+  assert.deepEqual(await run(true), ["draw"], "a collapsed pair took an id off the list, so its card goes at once");
+  assert.deepEqual(await run(true, true), [], "a title opened meanwhile: the list behind it is left alone");
+});
+
+test("yieldToPage never waits on a timer, which would crawl in a background tab", async () => {
+  const source = section(utils, "function yieldToPage(", "\n}") + "\n}";
+  let yields = 0;
+  const modern = vm.createContext({ scheduler: { yield: async () => { yields += 1; } } });
+  vm.runInContext(source, modern);
+  await modern.yieldToPage();
+  assert.equal(yields, 1);
+  const old = vm.createContext({ setTimeout: () => assert.fail("no timer") });
+  vm.runInContext(source, old);
+  await old.yieldToPage();
+});
+
+// The catalogue helpers as the page runs them, with a call counter on getShowKey.
+function catalogHelpers() {
+  const c = vm.createContext({ console, keyReads: 0 });
+  vm.runInContext([
+    section(utils, "function getShowKey(", "function cssSafeId("),
+    section(utils, "function normalizeTitle(", "\n}") + "\n}",
+    section(normalize, "function catalogMetadataRank(", "function countLoadedEpisodes("),
+    section(client, "function dedupeCatalogShows(", "function warmVisibleShowMetadata("),
+    `const plainKey = getShowKey; getShowKey = (show) => { keyReads += 1; return plainKey(show); };`
+  ].join("\n"), c);
+  return c;
+}
+
+test("merging a catalog without duplicates works out each title's identity once", () => {
+  const c = catalogHelpers();
+  const rows = Array.from({ length: 50 }, (_, index) => ({ id: "row-" + index, anilistId: 1000 + index, title: "Fixture " + index, source: "A" }));
+  const merged = c.mergeShows(rows);
+  assert.equal(merged.length, 50);
+  assert.equal(c.keyReads, 50);
+  assert.ok(merged.every((row, index) => row !== rows[index] && row.id === rows[index].id), "still new objects, in order");
+});
+
+test("a merged title is found by its final name, not by one that a copy brought along", () => {
+  const c = catalogHelpers();
+  const rows = [{ id: "a", title: "One", format: "TV" }, { id: "a", title: "Uno", format: "TV" }, { id: "b", title: "Uno", format: "TV" }];
+  assert.deepEqual(Array.from(c.mergeShows(rows), (show) => show.id), ["a", "b"]);
+});
+
+test("the duplicate check merges only when a merge would collapse something", () => {
+  const c = catalogHelpers();
+  let merges = 0;
+  const merge = c.mergeShows;
+  c.mergeShows = (...args) => { merges += 1; return merge(...args); };
+  const dedupe = (shows) => { c.state = { activeShow: null, shows }; return c.dedupeCatalogShows(); };
+  const distinct = [{ id: "a", anilistId: 1, title: "One" }, { id: "b", malId: 2, title: "Two" }, { id: "c", title: "Three", year: 2020, format: "TV" }];
+  assert.equal(dedupe(distinct), false);
+  assert.equal(merges, 0, "nothing to collapse, nothing merged");
+  assert.equal(c.state.shows, distinct);
+  assert.equal(dedupe([...distinct, { id: "d", anilistId: 1, title: "Uno" }]), true);
+  assert.equal(merges, 1);
+  assert.deepEqual(Array.from(c.state.shows, (show) => show.id), ["b", "c", "a"]);
+  assert.equal(dedupe([...distinct, { id: "e", title: "Three", year: 2020, format: "TV" }]), true, "titles without ids still match");
+  c.state = { activeShow: {}, shows: [{ id: "x", anilistId: 1 }, { id: "y", anilistId: 1 }] };
+  assert.equal(c.dedupeCatalogShows(), false, "never while a title is open");
+
+  // Same answer as the merge itself, for any mix of matching and conflicting ids.
+  let seed = 7;
+  const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let round = 0; round < 1500; round += 1) {
+    const rows = Array.from({ length: 2 + random(6) }, () => ({
+      id: random(5) ? "id-" + random(9) : "", anilistId: random(3) ? random(7) : null, malId: random(3) ? random(7) : null,
+      title: "T" + random(4), year: 2000 + random(2), format: "TV"
+    }));
+    assert.equal(c.catalogHasDuplicates(rows), merge(rows).length < rows.length, JSON.stringify(rows));
+  }
+});
+
+test("the adult filter reads each title once and gives the verdicts of the one-by-one markers", () => {
+  const source = readFileSync(new URL("../js/adult-mode.js", import.meta.url), "utf8");
+  const c = vm.createContext({ reads: 0 });
+  vm.runInContext(`const plainTest = RegExp.prototype.test; RegExp.prototype.test = function (text) { reads += 1; return plainTest.call(this, text); };\n${source}`, c);
+  const mode = vm.runInContext("AdultMode", c);
+  const markers = ["hentai", "anal", "big boobs", "milf", "creampie", "incest", "netorare", "ntr", "blowjob", "facial", "gangbang", "tentacle",
+    "bondage", "bdsm", "handjob", "masturbation", "paizuri", "rimjob", "bukkake", "ahegao"];
+  c.reads = 0;
+  assert.equal(mode.isAdultContent({ title: "A plain fixture", genres: ["Drama"] }), false);
+  assert.ok(c.reads <= 1, `${c.reads} patterns for one title`);
+  const oneByOne = (item) => {
+    const text = [item.title, item.romajiTitle, item.nativeTitle, ...(item.aliases || []), ...(item.genres || []), item.genre]
+      .filter(Boolean).join(" ").toLowerCase().replace(/[_-]+/g, " ");
+    return markers.some((marker) => new RegExp("\\b" + marker + "\\b", "i").test(text));
+  };
+  const frames = [(m) => m, (m) => `A ${m} B`, (m) => `A${m} B`, (m) => `A ${m}s`, (m) => `(${m})`, (m) => `x_${m}-y`, (m) => m.toUpperCase(), (m) => m.replace(" ", "-"),
+    (m) => m.replace(" ", ""), (m) => `é${m}`, (m) => `${m}é`, (m) => `日本${m}日本`, (m) => `${m}1`, (m) => `${m}\n`];
+  let adult = 0;
+  for (const marker of [...markers, "analysis", "entry", "grape", "drama"]) for (const frame of frames) {
+    const text = frame(marker);
+    for (const item of [{ title: text }, { romajiTitle: text }, { nativeTitle: text }, { aliases: ["x", text] }, { genres: [text, "y"] }, { genre: text }]) {
+      assert.equal(mode.isAdultContent(item), oneByOne(item), JSON.stringify(item));
+      if (oneByOne(item)) adult += 1;
+    }
+  }
+  assert.ok(adult > 500, "the comparison covers both verdicts");
+});
+
+test("a title key is the same for every title, without accent handling for plain ones", () => {
+  const c = vm.createContext({ accentReads: 0 });
+  vm.runInContext(["const plainNormalize = String.prototype.normalize; String.prototype.normalize = function (form) { accentReads += 1; return plainNormalize.call(this, form); };",
+    section(client, "function normalizeSearchText(", "function searchEditDistance("), section(client, "function av1Key(", "let _catalogKeyIndex")].join("\n"), c);
+  assert.equal(c.av1Key("Fixture: The 2nd Season!"), "fixturethe2ndseason");
+  assert.equal(c.accentReads, 0, "a plain title needs none");
+  const reference = (value) => c.normalizeSearchText(String(value || "")).replace(/[^a-z0-9]+/g, "");
+  const pieces = ["a", "Z", "9", " ", "-", ":", "é", "Ü", "ñ", "ß", "İ", "ı", "ﬁ", "Ａ", "\u212a", "が", "日", "本", "ö", "e\u0301", "\u00a0", "🙂", "\n", "Ⅱ", "²"];
+  let seed = 3;
+  const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  for (let round = 0; round < 4000; round += 1) {
+    const value = Array.from({ length: random(9) }, () => pieces[random(pieces.length)]).join("");
+    assert.equal(c.av1Key(value), reference(value), JSON.stringify(value));
+  }
+  for (const value of [null, undefined, 0, 12, ""]) assert.equal(c.av1Key(value), reference(value));
+});
+
+test("the weekly airing list stays out of the way", async () => {
+  let options;
+  const airing = vm.createContext({ Date, fetchWithTimeout: async (_url, given) => { options = given; return Response.json({ items: [] }); } });
+  vm.runInContext(section(client, "const CATALOG_AIRING_REFRESH_MS", "async function enrichCatalogAiringData("), airing);
+  await airing.loadCatalogAiringRows();
+  assert.equal(options.priority, "low");
+  // The airing merge changes no ids, so its draw can wait for a click.
+  assert.match(section(client, "async function enrichCatalogAiringData(", "function scheduleExternalSourcesLoad("),
+    /await yieldToPage\(\);\s*render\(\);/);
+});
+
+test("the catalog is written one title per line and read title by title", async () => {
+  const s = vm.createContext({ WeakMap });
+  vm.runInContext(section(server, "function catalogJson(", "function acceptsCatalogGzip("), s);
+  const items = [
+    { id: "a", title: "Line\nbreak \"items\":[\n and ]}", aliases: ["x,\n", "\u2028"] },
+    { id: "b", title: "日本 🙂", description: "\r\n]}\n" }, { id: "c", nested: [{ items: [1, 2] }] }
+  ];
+  const payload = { ok: true, source: "Fixture", count: 3, items, cached: true };
+  const text = s.catalogJson(payload);
+  assert.deepEqual(JSON.parse(text), payload);
+  assert.equal(text.split("\n").length, items.length + 2);
+  assert.deepEqual(JSON.parse(s.catalogJson({ items: [] })), { items: [] });
+
+  const source = section(client, "async function fetchLocalMetadataCatalog(", "async function fetchExternalCatalog(");
+  const read = async (body) => {
+    let longest = 0;
+    const c = vm.createContext({
+      JSON: { parse: (value) => { longest = Math.max(longest, value.length); return JSON.parse(value); } }, Date,
+      location: { protocol: "https:" }, LOCAL_METADATA_ENDPOINT: "/api/catalog", fetchWithTimeout: async () => new Response(body),
+      normalizeExternalShow: (item, from, index) => ({ item, from: from.name, index })
+    });
+    vm.runInContext(source, c);
+    return { shows: JSON.parse(JSON.stringify(await c.fetchLocalMetadataCatalog())), longest };
+  };
+  const expected = items.map((item, index) => ({ item, from: "Fixture", index }));
+  const lines = await read(text);
+  assert.deepEqual(lines.shows, expected);
+  assert.ok(lines.longest < text.length / 2, "never the whole catalog at once");
+  assert.deepEqual((await read(JSON.stringify(payload))).shows, expected, "a copy cached before this change still reads");
+  assert.deepEqual((await read(JSON.stringify(items))).shows.map((show) => show.item), items);
+  assert.deepEqual((await read(s.catalogJson({ ok: true, source: "Fixture", items: [] }))).shows, []);
+  await assert.rejects(read(text.slice(0, 60)), "a cut-off answer is an error, not an empty catalog");
+});
+
+test("the latest-episodes list classifies only the titles that could appear in it", () => {
+  const now = Date.now();
+  const aired = (id, extra = {}) => ({ id, title: id, image: "poster.jpg", status: "RELEASING", lastEpisodeAt: new Date(now - 60000).toISOString(), ...extra });
+  const shows = [aired("one"), aired("adult", { adult: true }), aired("two"), aired("no-picture", { image: "" }), aired("over", { status: "CANCELLED" }),
+    ...Array.from({ length: 50 }, (_, index) => aired("old-" + index, { status: "FINISHED", lastEpisodeAt: "2020-01-01T00:00:00Z" }))];
+  const run = (enabled) => {
+    let classified = 0;
+    const isAdultContent = (show) => { classified += 1; return Boolean(show.adult); };
+    const c = vm.createContext({
+      Date, state: { filter: "all", shows }, visibleShows: () => [], matchesShowSearch: () => true, normalizeTitle: (value) => value,
+      AdultMode: { isEnabled: () => enabled, isAdultContent }, catalogShows: () => shows.filter((show) => show.adult),
+      lastEpisodeAiredMs: (show) => Date.parse(show.lastEpisodeAt)
+    });
+    vm.runInContext(section(client, "function latestEpisodeReleases(", "function adultSourceOrderedShows("), c);
+    return { ids: Array.from(c.latestEpisodeReleases(10), (show) => show.id), classified };
+  };
+  assert.deepEqual(run(false), { ids: ["one", "two"], classified: 3 });
+  assert.deepEqual(run(true).ids, ["adult"], "the adult side keeps its own list");
 });

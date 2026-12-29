@@ -2265,6 +2265,13 @@ function catalogEtag(payload) {
   return `W/"${crypto.createHash("sha1").update(JSON.stringify(items)).digest("base64url")}"`;
 }
 
+// One title per line, so the page can parse thousands of them in small steps.
+// JSON escapes line breaks, so none can occur inside a title's own line.
+function catalogJson({ items = [], ...payload }) {
+  const head = JSON.stringify({ ...payload, items: [] }).slice(0, -2);
+  return `${head}\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]}`;
+}
+
 function acceptsCatalogGzip(request) {
   const encodings = String(request?.headers?.["accept-encoding"] || "")
     .toLowerCase().split(",").map((value) => value.trim().split(";"));
@@ -2277,7 +2284,7 @@ function acceptsCatalogGzip(request) {
 
 async function sendCatalogJson(response, payload, request) {
   if (!acceptsCatalogGzip(request)) {
-    sendJson(response, payload, 200, CATALOG_RESPONSE_CACHE_HEADERS);
+    sendJson(response, payload, 200, CATALOG_RESPONSE_CACHE_HEADERS, catalogJson(payload));
     return;
   }
   const snapshot = catalogResponseCache?.payload || payload;
@@ -2297,7 +2304,7 @@ async function sendCatalogJson(response, payload, request) {
   if (!pending) {
     // Compress once per snapshot/variant, not once per user. Besides bandwidth,
     // this keeps the complete catalog below the CDN's cacheable response limit.
-    pending = new Promise((resolve, reject) => gzip(JSON.stringify(payload), { level: 4 }, (error, body) => {
+    pending = new Promise((resolve, reject) => gzip(catalogJson(payload), { level: 4 }, (error, body) => {
       if (error) reject(error);
       else resolve(body);
     }));
@@ -2313,7 +2320,7 @@ async function sendCatalogJson(response, payload, request) {
     }, body);
   } catch {
     variants.delete(key);
-    sendJson(response, payload, 200, CATALOG_RESPONSE_CACHE_HEADERS);
+    sendJson(response, payload, 200, CATALOG_RESPONSE_CACHE_HEADERS, catalogJson(payload));
   }
 }
 

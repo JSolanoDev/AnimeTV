@@ -1231,6 +1231,629 @@ test("two copies of a title looked up at once both get their episode names, from
   assert.equal(new Set(requests).size, requests.length);
 });
 
+// A neutral two-episode title. `down(url)` says how a lookup fails right now: an
+// HTTP status, a thrown error (dropped connection, timeout), or nothing at all.
+function flakyLookups(down, { body = () => null, row = {} } = {}) {
+  const requests = [];
+  const c = context(async url => {
+    requests.push(url);
+    const trouble = down(url);
+    if (trouble instanceof Error) throw trouble;
+    if (trouble) return { ok: false, status: trouble };
+    const answer = body(url) || (url.includes("/search?") ? { ok: true, configured: true,
+      results: [{ id: 42, name: "Neutral Show", genre_ids: [16], first_air_date: "2020-01-01" }] }
+      : url.includes("/tv?") ? { ok: true, configured: true, show: { number_of_episodes: 2, backdrop_path: "/wide.jpg", poster_path: "/tall.jpg",
+        seasons: [{ season_number: 1, name: "Season 1", episode_count: 2, air_date: "2020-01-01" }] } }
+      : { ok: true, configured: true, season: { episodes: [1, 2].map(n => ({ episode_number: n, name: `Neutral Title ${n}`, air_date: "2020-01-01", still_path: `/still-${n}.jpg` })) } });
+    return { ok: true, json: async () => answer };
+  });
+  const show = { id: "fixture", anilistId: 777, title: "Neutral Show", year: 2020, format: "TV", tmdbId: 42, ...row };
+  const names = (copy = show) => [1, 2].map(n => copy.tmdbEpisodesByNum?.[n]?.title || "");
+  return { c, requests, show, names };
+}
+const NAMED = ["Neutral Title 1", "Neutral Title 2"];
+
+test("a lookup that failed is asked again on request, and only then", async () => {
+  const lost = new TypeError("Failed to fetch");
+  const late = Object.assign(new Error("Request deadline exceeded"), { name: "TimeoutError" });
+  for (const [label, trouble, only, row] of [
+    ["server swapped, both lookups", 502, /tmdb/, {}],
+    ["show lookup only", 503, /\/tv\?/, {}],
+    ["season lookup only", 502, /\/season\?/, {}],
+    ["too many requests", 429, /tmdb/, {}],
+    ["connection dropped", lost, /tmdb/, {}],
+    ["timeout", late, /\/season\?/, {}],
+    ["title search", 502, /\/search\?/, { tmdbId: undefined }],
+    ["search worked, details did not", 502, /\/tv\?/, { tmdbId: undefined }]
+  ]) {
+    let broken = true;
+    const { c, requests, show, names } = flakyLookups(url => broken && only.test(url) ? trouble : 0, { row });
+    await c.resolver.hydrateTmdbImages(show);
+    assert.equal(show._tmdbResolved, true, `${label}: still marked done, so cards never loop`);
+    assert.deepEqual(names(), ["", ""], label);
+    assert.ok(c.resolver.lookupFailedAt(show, 1) > 0, label);
+    assert.equal(c.localStorage.getItem("zenkaitv:tmdb-match:v18:777"), null, `${label}: the next visit asks for itself`);
+
+    // Cards are drawn again and again, and are fresh copies of the row.
+    const asked = requests.length;
+    for (let i = 0; i < 5; i += 1) await c.resolver.hydrateTmdbImages(i % 2 ? show : { ...show });
+    assert.equal(requests.length, asked, `${label}: a redraw asks nothing`);
+
+    // Still down: one more round, cheaper than the first, and nothing is lost.
+    await c.resolver.hydrateTmdbImages(show, { retry: true });
+    const sent = requests.length - asked;
+    assert.ok(trouble === 429 ? sent === 0 : sent >= 1 && sent <= 2, `${label}: ${sent} requests (none while told to wait)`);
+    assert.ok(c.resolver.lookupFailedAt(show, 1) > 0, label);
+
+    broken = false;
+    if (trouble === 429) vm.runInContext("metadataJsonCache.clear()", c); // its Retry-After has passed
+    const copy = { ...show };
+    await c.resolver.hydrateTmdbImages(copy, { retry: true });
+    assert.deepEqual(names(copy), NAMED, label);
+    assert.equal(copy.tmdbId, 42, label);
+    assert.match(copy.tmdbBackdrop, /wide\.jpg/, label);
+    assert.equal(c.resolver.lookupFailedAt(copy, 1), 0, label);
+    const done = requests.length;
+    await c.resolver.hydrateTmdbImages(copy, { retry: true });
+    assert.equal(requests.length, done, `${label}: an answered lookup is not repeated`);
+  }
+});
+
+test("an answer is final even when it is empty: nothing to ask again", async () => {
+  for (const [label, body, status] of [
+    ["TMDB does not know the id", url => url.includes("/tv?") ? { ok: true, configured: true, notFound: true, show: null } : { ok: true, notFound: true, season: null }],
+    ["no key on the server", () => ({ ok: true, configured: false, results: [] })],
+    ["the request itself is refused", () => null, 400]
+  ]) {
+    const { c, requests, show } = flakyLookups(() => status || 0, { body });
+    await c.resolver.hydrateTmdbImages(show);
+    const asked = requests.length;
+    assert.equal(c.resolver.lookupFailedAt(show, 1), 0, label);
+    await c.resolver.hydrateTmdbImages(show, { retry: true });
+    assert.equal(requests.length, asked, label);
+  }
+  const { c, requests, show } = flakyLookups(() => 0, { row: { tmdbId: undefined }, body: () => ({ ok: true, configured: true, results: [] }) });
+  await c.resolver.hydrateTmdbImages(show);
+  const asked = requests.length;
+  await c.resolver.hydrateTmdbImages(show, { retry: true });
+  assert.equal(requests.length, asked, "no match for the title");
+});
+
+test("a failed lookup never erases names and pictures that are already there", async () => {
+  for (const only of [/tmdb/, /\/tv\?/, /\/season\?/]) {
+    let broken = false;
+    const { c, show, names } = flakyLookups(url => broken && only.test(url) ? 502 : 0);
+    await c.resolver.hydrateTmdbImages(show);
+    assert.deepEqual(names(), NAMED);
+    const stills = { ...show.tmdbEpisodeStills }, seasons = show.tmdbSeasons;
+    // A new episode makes the page look the title up again, during a restart.
+    broken = true;
+    delete show._tmdbResolved;
+    show.sourceEpisodeCount = 3;
+    await c.resolver.hydrateTmdbImages(show);
+    assert.deepEqual(names(), NAMED, String(only));
+    assert.deepEqual({ ...show.tmdbEpisodeStills }, stills, String(only));
+    assert.equal(show.tmdbSeasons.length, seasons.length, String(only));
+    // The remembered answer on this device is not replaced by the failure either.
+    const kept = JSON.parse(c.localStorage.getItem("zenkaitv:tmdb-match:v18:777")).data;
+    assert.equal(kept.episodesByNum[2].title, "Neutral Title 2", String(only));
+  }
+});
+
+test("two copies of a title that fail together both recover", async () => {
+  let broken = true;
+  const { c, requests, show, names } = flakyLookups(() => broken ? 502 : 0);
+  const card = { ...show }, opened = { ...show };
+  await Promise.all([c.resolver.hydrateTmdbImages(card), c.resolver.hydrateTmdbImages(opened)]);
+  assert.ok(c.resolver.lookupFailedAt(card, 1) > 0 && c.resolver.lookupFailedAt(opened, 1) > 0);
+  broken = false;
+  await c.resolver.hydrateTmdbImages(opened, { retry: true });
+  assert.deepEqual(names(opened), NAMED);
+  const asked = requests.length;
+  await c.resolver.hydrateTmdbImages(card, { retry: true });
+  assert.deepEqual(names(card), NAMED);
+  assert.equal(requests.length, asked, "the second copy uses the remembered answer");
+});
+
+test("a failed season lookup is asked again on request, and only then", async () => {
+  for (const trouble of [502, new TypeError("Failed to fetch")]) {
+    let broken = true;
+    const { c, requests, show } = flakyLookups(() => broken ? trouble : 0, { row: {
+      seasonNumber: 1, tmdbSeasons: [{ season_number: 1, name: "Season 1", episode_count: 2 }] } });
+    const season = { season: 1, episodeCount: 2 };
+    show._seasonStillsTried = vm.runInContext("new Set()", c);
+    const card = { ...show }; // shares the row's list of tried seasons
+    for (let i = 0; i < 5; i += 1) await c.resolver.ensureSeasonStills(show, 1, season);
+    assert.equal(requests.length, 1, "redraws stay bounded");
+    assert.ok(c.resolver.lookupFailedAt(show, 1) > 0);
+    assert.ok(c.resolver.lookupFailedAt(card, 1) > 0, "a card that shares the attempt shares the failure");
+    assert.equal(c.resolver.lookupFailedAt(show, 2), 0, "other seasons are not affected");
+    await c.resolver.ensureSeasonStills(show, 1, season, { retry: true });
+    assert.equal(requests.length, 2);
+    broken = false;
+    await c.resolver.ensureSeasonStills(show, 1, season);
+    assert.equal(requests.length, 2, "still only on request");
+    await Promise.all([1, 2].map(() => c.resolver.ensureSeasonStills(show, 1, season, { retry: true })));
+    assert.equal(requests.length, 3);
+    assert.equal(c.resolver.getSeasonEpisodeMeta(show, 1, 2).title, "Neutral Title 2");
+    assert.equal(c.resolver.lookupFailedAt(show, 1), 0);
+    await c.resolver.ensureSeasonStills(show, 1, season, { retry: true });
+    assert.equal(requests.length, 3, "answered: not asked again");
+  }
+  const { c, requests, show } = flakyLookups(() => 0, { body: () => ({ ok: true, notFound: true, season: null }), row: {
+    tmdbSeasons: [{ season_number: 1, name: "Season 1", episode_count: 2 }] } });
+  for (const options of [undefined, { retry: true }]) await c.resolver.ensureSeasonStills(show, 1, { season: 1, episodeCount: 2 }, options);
+  assert.equal(requests.length, 1, "a season TMDB does not have is an answer");
+  const refused = flakyLookups(() => 400, { row: { tmdbSeasons: [{ season_number: 1, name: "Season 1", episode_count: 2 }] } });
+  for (const options of [undefined, { retry: true }]) await refused.c.resolver.ensureSeasonStills(refused.show, 1, { season: 1, episodeCount: 2 }, options);
+  assert.equal(refused.requests.length, 1, "and so is a refused request");
+});
+
+test("a late season answer never replaces an open source picker", async () => {
+  for (const picker of [null, {}]) {
+    let drawn = 0;
+    const { c, show } = flakyLookups(() => 0, { row: { tmdbSeasons: [{ season_number: 1, name: "Season 1", episode_count: 2 }] } });
+    Object.assign(c, { document: { querySelector: selector => selector.includes(".side-source-picker") ? picker : null },
+      renderEpisodeList: () => { drawn += 1; }, refreshActiveWatchBackdrop() {} });
+    c.state.activeShow = show;
+    await c.resolver.ensureSeasonStills(show, 1, { season: 1, episodeCount: 2 });
+    assert.equal(c.resolver.getSeasonEpisodeMeta(show, 1, 1).title, "Neutral Title 1");
+    assert.equal(drawn, picker ? 0 : 1);
+  }
+});
+
+// The open title page, its timers and the real lookups, on a clock we control.
+function openTitle({ down, row = {}, body, extras = async () => {}, pausedUntil = 0 }) {
+  let now = 1_800_000_000_000;
+  const timers = new Map();
+  let nextTimer = 0, picker = null;
+  const lookups = flakyLookups(url => down(url, now), { row, body });
+  const { c, show, requests } = lookups;
+  const drawn = [];
+  Object.assign(c, {
+    Date: class extends Date { static now() { return now; } },
+    window: { setTimeout: (run, ms) => { timers.set(++nextTimer, { run, at: now + ms }); return nextTimer; }, clearTimeout: id => timers.delete(id) },
+    overlay: { hidden: false },
+    document: { querySelector: selector => selector.includes(".side-source-picker") ? picker : null },
+    episodeList: { querySelector: selector => selector.includes(".side-source-picker") ? picker : null },
+    getDetailSeasons: title => [{ season: Number(title.seasonNumber) || 1, episodeCount: 2 }],
+    syncWatchHeading() {}, scheduleSeasonArtworkWarm() {}, showExtrasKeys: () => ["777"],
+    _showExtrasFailedAt: new Map(), _showExtrasOnlyPaused: new Set(), backendUnavailableUntil: 0,
+    fetchAniListShowExtras: title => extras(title, { lack, now })
+  });
+  // What the last lookup of the names left behind: everything, "names" (both
+  // providers failed) or "second provider" (only that one is missing).
+  const lack = what => {
+    c._showExtrasFailedAt.clear();
+    c._showExtrasOnlyPaused.clear();
+    if (what) c._showExtrasFailedAt.set("777", now);
+    if (what === "second provider") c._showExtrasOnlyPaused.add("777");
+  };
+  vm.runInContext(section(clientSource, "function enrichTmdbImages(", "function usesContinuousGlobalEpisodeMetadata("), c);
+  vm.runInContext(section(clientSource, "const OPEN_LOOKUP_RETRY_MS =", "// The same picture can arrive directly"), c);
+  if (pausedUntil) vm.runInContext(`jikanMetadataRetryAt = ${now + pausedUntil}`, c);
+  const redraws = [];
+  // The two lines of the real list that matter here; the drawing itself is not under test.
+  c.renderEpisodeList = (title, options = {}) => {
+    redraws.push(options);
+    const entry = c.getDetailSeasons(title)[c.state.activeSeasonIndex], season = entry.season;
+    drawn.push([1, 2].map(n => c.episodeMetadataForNumber(title, n, season)?.title || `Episode ${n}`).join());
+    Promise.resolve(title.tmdbId ? c.resolver.ensureSeasonStills(title, season, entry) : null)
+      .then(() => c.scheduleOpenLookupRetry(season));
+  };
+  Object.assign(c.state, { shows: [show], activeShow: show, activeOpenToken: "open:1", activeSeasonIndex: 0 });
+  const settle = async () => { for (let i = 0; i < 60; i += 1) await null; };
+  return {
+    ...lookups, drawn, redraws, settle, lack,
+    state: c.state,
+    setPicker(open) { picker = open ? {} : null; },
+    async open(token) {
+      c.state.activeOpenToken = token;
+      c.state.activeShow = show;
+      c.overlay.hidden = false;
+      c.renderEpisodeList(show);
+      await c.enrichTmdbImages(show, { refresh: false });
+      c.renderEpisodeList(show);
+      await settle();
+    },
+    async pass(ms) {
+      const until = now + ms;
+      for (;;) {
+        const due = [...timers].filter(([, timer]) => timer.at <= until).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        timers.delete(due[0]);
+        now = Math.max(now, due[1].at);
+        due[1].run();
+        await settle();
+      }
+      now = until;
+    },
+    timers: () => timers.size,
+    since: start => now - start,
+    now: () => now,
+    requests
+  };
+}
+
+const twoSeasons = url => url.includes("/tv?") ? { ok: true, configured: true, show: { seasons: [1, 2].map(n => (
+    { season_number: n, name: `Season ${n}`, episode_count: 2, air_date: `202${n}-01-01` })) } }
+  : url.includes("season=2") ? { ok: true, configured: true, season: { episodes: [1, 2].map(n => (
+    { episode_number: n, name: `Second Title ${n}`, air_date: "2022-01-01", still_path: `/second-${n}.jpg` })) } } : null;
+const SECOND = ["Second Title 1", "Second Title 2"];
+
+// One title with both its seasons, opened at the second: a lookup of its own.
+function openSecondSeason(down) {
+  const page = openTitle({ down, body: twoSeasons, row: { seasons: [1, 2].map(season => ({ season, episodes: [] })) } });
+  page.c.getDetailSeasons = () => [1, 2].map(season => ({ season, episodeCount: 2 }));
+  page.state.activeSeasonIndex = 1;
+  return page;
+}
+
+test("an open title gets its names by itself once the server is back", async () => {
+  // A sequel's names come only from its own season, which is a second lookup.
+  for (const outage of [2000, 8000, 30000, 80000]) {
+    for (const [label, expected, row, body] of [
+      ["known id", NAMED, {}],
+      ["found by title", NAMED, { tmdbId: undefined }],
+      ["sequel", SECOND, { title: "Neutral Show Season 2", seasonNumber: 2, isFranchiseEntry: true }, twoSeasons]
+    ]) {
+      let start = 0;
+      const page = openTitle({ down: (_url, now) => now - start < outage ? 502 : 0, row, body });
+      start = page.now();
+      await page.open("open:1");
+      assert.equal(page.drawn.at(-1), "Episode 1,Episode 2");
+      await page.pass(100000);
+      assert.equal(page.drawn.at(-1), expected.join(), `${label}, ${outage} ms outage`);
+      const asked = page.requests.length;
+      await page.pass(600000);
+      assert.equal(page.requests.length, asked, "then it stops asking");
+      assert.equal(page.timers(), 0);
+    }
+  }
+});
+
+test("a server that stays down is asked a few times, further and further apart", async () => {
+  const at = [];
+  let start = 0;
+  const page = openTitle({ down: (_url, now) => { at.push(now - start); return 502; } });
+  start = page.now();
+  await page.open("open:1");
+  await page.pass(3600000);
+  const rounds = [...new Set(at)];
+  assert.ok(rounds.length >= 5 && rounds.length <= 7, `${rounds}`);
+  assert.ok(rounds.at(-1) >= 60000, "long enough to outlast a restart");
+  const gaps = rounds.slice(1).map((time, i) => time - rounds[i]);
+  assert.ok(gaps.every((gap, i) => gap >= 2000 && (!i || gap >= gaps[i - 1])), `${gaps}`);
+  assert.ok(page.requests.length <= rounds.length * 3, `${page.requests.length} requests`);
+  assert.equal(page.timers(), 0);
+});
+
+test("no try is spent while our own server is known to be away", async () => {
+  // Its readiness check fails: every lookup of the next 10 s is refused unasked.
+  const away = outage => {
+    let start = 0;
+    const page = openTitle({ down: (_url, now) => {
+      if (now < page.c.backendUnavailableUntil) return 503;
+      if (now - start >= outage) return 0;
+      page.c.backendUnavailableUntil = now + 10000;
+      return 503;
+    } });
+    start = page.now();
+    return page;
+  };
+  const page = away(2000);
+  await page.open("open:1");
+  const asked = page.requests.length;
+  await page.pass(9999);
+  assert.equal(page.requests.length, asked, "a try in that pause would only be used up");
+  await page.pass(1);
+  assert.equal(page.drawn.at(-1), NAMED.join(), "asked the moment it ends");
+
+  // All tries count, so they reach further, and they still come to an end.
+  const long = away(94000);
+  await long.open("open:1");
+  await long.pass(95000);
+  assert.equal(long.drawn.at(-1), NAMED.join());
+  const gone = away(Infinity);
+  await gone.open("open:1");
+  await gone.pass(600000);
+  assert.equal(gone.timers(), 0);
+});
+
+test("the retry belongs to the page that is open", async () => {
+  for (const leave of [
+    page => Object.assign(page.state, { activeOpenToken: "watch-close:1", activeShow: null }),
+    page => { page.c.overlay.hidden = true; }
+  ]) {
+    let start = 0;
+    const page = openTitle({ down: (_url, now) => now - start < 5000 ? 502 : 0 });
+    start = page.now();
+    await page.open("open:1");
+    const asked = page.requests.length;
+    // Closed: nothing more is asked for it.
+    leave(page);
+    await page.pass(60000);
+    assert.equal(page.requests.length, asked);
+    // Opened again later: it asks at once instead of waiting.
+    await page.open("open:2");
+    await page.pass(50);
+    assert.equal(page.drawn.at(-1), NAMED.join());
+  }
+});
+
+test("leaving the title during a retry stops it there", async () => {
+  for (const [during, more] of [[/\/tv\?/, 0], [/season=2/, 1]]) {
+    let start = 0, page = null;
+    page = openSecondSeason((url, now) => {
+      if (now === start) return 502;
+      if (during.test(url)) Object.assign(page.state, { activeOpenToken: "open:2", activeShow: { id: "other" } });
+      return 0;
+    });
+    start = page.now();
+    await page.open("open:1");
+    const asked = () => page.requests.filter(url => url.includes("season=2")).length;
+    const before = asked(), drawn = page.drawn.length;
+    await page.pass(300000);
+    assert.equal(page.state.activeShow.id, "other");
+    assert.equal(asked() - before, more, "no further lookup for a title nobody looks at");
+    assert.equal(page.drawn.length, drawn, "nothing is drawn into the title opened meanwhile");
+  }
+});
+
+test("the season that is open gets its own names back, with its own tries", async () => {
+  let start = 0;
+  const only = openSecondSeason((url, now) => url.includes("season=2") && now - start < 5000 ? 502 : 0);
+  start = only.now();
+  await only.open("open:1");
+  assert.equal(only.drawn.at(-1), "Episode 1,Episode 2");
+  await only.pass(20000);
+  assert.equal(only.drawn.at(-1), SECOND.join(), "only its season lookup had failed");
+
+  const page = openSecondSeason((_url, now) => now - start < 200000 ? 502 : 0);
+  start = page.now();
+  page.state.activeSeasonIndex = 0;
+  await page.open("open:1");
+  await page.pass(190000);
+  assert.equal(page.timers(), 0, "the first season has used up its tries");
+  page.state.activeSeasonIndex = 1;
+  page.c.renderEpisodeList(page.show);
+  await page.settle();
+  await page.pass(60000);
+  assert.equal(page.drawn.at(-1), SECOND.join());
+});
+
+test("a lookup that failed for a card is asked again by the open title, never by the card", async () => {
+  // A release card is a copy of its row; another source's row can hold the same title.
+  for (const others of [[{}], [{ id: "same-title-other-source" }, null]]) {
+    let start = 0;
+    const page = openTitle({ down: (_url, now) => now - start < 1000 ? 502 : 0, row: { tmdbId: undefined } });
+    start = page.now();
+    const copies = others.map(other => other ? { ...page.show, ...other } : page.show);
+    await Promise.all(copies.map(copy => page.c.enrichTmdbImages(copy, { refresh: false })));
+    const asked = page.requests.length;
+    await page.pass(60000);
+    for (let i = 0; i < 3; i += 1) await page.c.enrichTmdbImages({ ...page.show }, { refresh: false });
+    assert.equal(page.requests.length, asked, "cards are drawn again and again");
+    await page.open("open:1");
+    await page.pass(100);
+    assert.equal(page.drawn.at(-1), NAMED.join());
+  }
+});
+
+test("the list asks again only after its own lookup, and never for adult titles", async () => {
+  for (const [show, isAdultSourceShow, expected] of [
+    [{ tmdbId: 42 }, false, ["asked", "answered", "armed for 2"]],
+    [{ tmdbId: 42 }, true, ["asked", "answered"]],
+    [{}, false, ["armed for 2"]]
+  ]) {
+    const steps = [];
+    const c = vm.createContext({
+      show, isAdultSourceShow, activeSeasonNum: 2, activeSeason: {}, scheduleOpenLookupRetry: season => steps.push(`armed for ${season}`),
+      ImageResolver: { ensureSeasonStills: async () => { steps.push("asked"); for (let i = 0; i < 20; i += 1) await null; steps.push("answered"); } }
+    });
+    vm.runInContext(section(clientSource, "const seasonLookup = show.tmdbId", "const repeatedImages ="), c);
+    for (let i = 0; i < 60; i += 1) await null;
+    assert.deepEqual(steps, expected);
+  }
+});
+
+test("the source picker stays open during a retry, and the names wait behind it", async () => {
+  let start = 0;
+  const page = openTitle({ down: (_url, now) => now - start < 2000 ? 502 : 0 });
+  start = page.now();
+  await page.open("open:1");
+  page.setPicker(true);
+  const drawn = page.drawn.length;
+  await page.pass(60000);
+  assert.equal(page.drawn.length, drawn, "the list is not drawn over the picker");
+  assert.deepEqual(page.names(), NAMED);
+});
+
+test("episode names from the second provider are asked for again when our server did not answer", async () => {
+  const c = context();
+  const answers = [];
+  Object.assign(c, {
+    fetchMetadataJson: async url => { const next = answers.shift(); if (next instanceof Error) throw next; return typeof next === "function" ? next(url) : next; },
+    applyAniListExtras: (show, data) => { show.extras = data.episodes.map(e => e.title).join(); },
+    _showExtrasCache: new Map(), _showExtrasInFlight: new Map(), _showExtrasMissingEpisodeAttemptAt: new Map(),
+    SHOW_EXTRAS_MISSING_EPISODE_RETRY_MS: 300000, readShowExtrasCache: () => null, writes: 0, writeShowExtrasCache() { c.writes += 1; }
+  });
+  vm.runInContext(section(clientSource, "const _showExtrasFailedAt =", "const ANIME_METADATA_CACHE_PREFIX ="), c);
+  vm.runInContext(section(clientSource, "function expectedPlayableMetadataEpisode(", "function trailerEmbedUrl("), c);
+  const [failures, keys] = vm.runInContext("[_showExtrasFailedAt, showExtrasKeys]", c);
+  const failedAt = show => Math.max(0, ...keys(show).map(key => failures.get(key) || 0));
+  const show = { id: "fixture", malId: 5, anilistId: 777, sourceEpisodeCount: 2 };
+  const episodes = { data: [{ episode: 1, title: "Neutral Title 1" }, { episode: 2, title: "Neutral Title 2" }] };
+
+  answers.push({ media: null }, new Error("HTTP 502"));
+  await c.fetchAniListShowExtras(show);
+  assert.ok(failedAt(show) > 0);
+  assert.ok(failedAt({ malId: 5 }) > 0, "also before the title has its AniList id");
+  // The browser's own pause after a failure is not an answer from anyone.
+  answers.push({ media: null }, { ok: false, unavailable: true, reason: "cooldown", data: [] });
+  await c.fetchAniListShowExtras(show);
+  assert.ok(failedAt(show) > 0);
+  // Half an answer is used but not remembered for a day.
+  answers.push(new Error("HTTP 502"), episodes);
+  await c.fetchAniListShowExtras(show);
+  assert.equal(show.extras, NAMED.join());
+  assert.equal(c.writes, 0);
+  assert.ok(failedAt(show) > 0);
+  answers.push({ media: null }, episodes);
+  await c.fetchAniListShowExtras(show);
+  assert.equal(failedAt(show), 0);
+  assert.equal(c.writes, 1);
+
+  // A new episode without a name yet: a refresh that failed is repeated at
+  // once, an answered one not for five minutes.
+  const airing = { id: "airing", malId: 7, anilistId: 779, sourceEpisodeCount: 2 };
+  const older = { data: episodes.data.slice(0, 1) };
+  answers.push({ media: null }, older);
+  await c.fetchAniListShowExtras(airing);
+  c._showExtrasMissingEpisodeAttemptAt.clear(); // five minutes later
+  answers.push({ media: null }, new Error("HTTP 502"));
+  await c.fetchAniListShowExtras(airing);
+  answers.push({ media: null }, older);
+  await c.fetchAniListShowExtras(airing);
+  assert.equal(answers.length, 0);
+  answers.push({ media: null }, episodes);
+  await c.fetchAniListShowExtras(airing);
+  assert.equal(answers.splice(0).length, 2, "nothing was asked");
+
+  // A provider that is down gave no names: it is asked again when its pause ends.
+  const other = { id: "other", malId: 6 };
+  answers.push({ ok: false, unavailable: true, data: [] });
+  await c.fetchAniListShowExtras(other);
+  assert.ok(failedAt(other) > 0);
+});
+
+test("names from the second provider are asked for again when the browser's own pause ends", async () => {
+  for (const [pausedUntil, expected] of [[0, 3000], [10000, 10000]]) {
+    const at = [];
+    let start = 0;
+    const page = openTitle({ down: () => 0, pausedUntil, extras: async (_show, { lack, now }) => {
+      at.push(now - start);
+      lack(now - start >= pausedUntil ? "" : "second provider");
+    } });
+    start = page.now();
+    page.lack("second provider");
+    await page.open("open:1");
+    await page.pass(300000);
+    assert.deepEqual(at, [expected], "once, and not while it is pointless");
+    assert.equal(page.timers(), 0);
+    assert.equal(page.redraws.at(-1).onlyIfChanged, true, "asking again redraws only when it brought something");
+  }
+  // A provider that stays down: once per pause, a few times, then never again.
+  const at = [];
+  let first = 0;
+  const down = openTitle({ down: () => 0, extras: async (_show, { lack, now }) => {
+    at.push(now - first);
+    lack("second provider");
+    vm.runInContext(`jikanMetadataRetryAt = ${now + 60000}`, down.c);
+  } });
+  first = down.now();
+  down.lack("second provider");
+  await down.open("open:1");
+  await down.pass(3600000);
+  assert.deepEqual(at, [3000, 63000, 123000, 183000, 243000, 303000]);
+  assert.equal(down.timers(), 0);
+  // A failed picture lookup does not wait for the second provider.
+  let start = 0;
+  const page = openTitle({ down: (_url, now) => now - start < 2000 ? 502 : 0, pausedUntil: 60000 });
+  start = page.now();
+  await page.open("open:1");
+  await page.pass(4000);
+  assert.equal(page.drawn.at(-1), NAMED.join());
+});
+
+test("only a title that lacks nothing but the paused provider waits for its pause", async () => {
+  // The first provider failed as well: soon asked again, then the pause is waited for.
+  const at = [];
+  let start = 0;
+  const both = openTitle({ down: () => 0, pausedUntil: 60000, extras: async (_show, { lack, now }) => {
+    at.push(now - start);
+    lack(now - start >= 60000 ? "" : "second provider");
+  } });
+  start = both.now();
+  both.lack("names");
+  await both.open("open:1");
+  await both.pass(300000);
+  assert.deepEqual(at, [3000, 60000]);
+  assert.equal(both.timers(), 0);
+
+  // The pictures fail a moment after the wait for the pause was planned.
+  const late = openTitle({ down: (_url, now) => now - start < 1000 ? 502 : 0, pausedUntil: 60000 });
+  start = late.now();
+  late.lack("second provider");
+  late.c.scheduleOpenLookupRetry(1);
+  assert.equal(late.timers(), 1);
+  await late.open("open:1");
+  assert.equal(late.timers(), 1, "brought forward, not added");
+  await late.pass(4000);
+  assert.equal(late.drawn.at(-1), NAMED.join());
+});
+
+test("one retry at a time, and it asks for what is missing by then", async () => {
+  let start = 0, answer = null;
+  const page = openTitle({ down: (_url, now) => now - start < 1000 ? 502 : 0, extras: () => new Promise(resolve => { answer = resolve; }) });
+  start = page.now();
+  await page.open("open:1");
+  assert.equal(page.timers(), 1, "planned because the pictures failed");
+  page.lack("names"); // the names fail before that
+  await page.pass(3000);
+  assert.ok(answer, "so they are asked for in the same retry");
+  // The list is redrawn while the answer is on its way.
+  page.c.renderEpisodeList(page.show);
+  await page.settle();
+  assert.equal(page.timers(), 0);
+  page.lack("");
+  answer();
+  await page.settle();
+  assert.equal(page.timers(), 0);
+});
+
+test("half an answer given during the pause is used but never remembered", async () => {
+  const c = context();
+  const answers = [];
+  Object.assign(c, {
+    fetchMetadataJson: async () => { const next = answers.shift(); if (next instanceof Error) throw next; return next; }, applyAniListExtras: (show, data) => { show.extras = data.episodes.map(e => e.title).join(); },
+    _showExtrasCache: new Map(), _showExtrasInFlight: new Map(), _showExtrasMissingEpisodeAttemptAt: new Map(),
+    SHOW_EXTRAS_MISSING_EPISODE_RETRY_MS: 300000, readShowExtrasCache: () => null, writes: 0, writeShowExtrasCache() { c.writes += 1; }
+  });
+  vm.runInContext(section(clientSource, "const _showExtrasFailedAt =", "const ANIME_METADATA_CACHE_PREFIX ="), c);
+  vm.runInContext(section(clientSource, "function expectedPlayableMetadataEpisode(", "function trailerEmbedUrl("), c);
+  const [failures, onlyPaused] = vm.runInContext("[_showExtrasFailedAt, _showExtrasOnlyPaused]", c);
+  const media = { media: { id: 777, idMal: 5, bannerImage: "", streamingEpisodes: [] } };
+  const paused = { ok: false, unavailable: true, reason: "cooldown", retryAfterMs: 9000, data: [] };
+  const episodes = { data: [{ episode: 1, title: "Neutral Title 1" }, { episode: 2, title: "Neutral Title 2" }] };
+
+  // Opened while the browser pauses the provider because another title's lookup failed.
+  const show = { id: "fixture", malId: 5, anilistId: 777, sourceEpisodeCount: 2 };
+  answers.push(media, paused);
+  await c.fetchAniListShowExtras(show);
+  assert.equal(c.writes, 0);
+  assert.equal(c._showExtrasCache.size, 0);
+  assert.ok(failures.size > 0, "nobody was asked, so the open title asks again");
+  assert.deepEqual([...onlyPaused].sort(), ["777", "mal-5"], "and has only that provider to wait for");
+  answers.push(new Error("HTTP 502"), paused);
+  await c.fetchAniListShowExtras(show);
+  assert.equal(onlyPaused.size, 0, "unlike when the first provider failed too");
+  answers.push(media, paused);
+  await c.fetchAniListShowExtras(show);
+  assert.equal(onlyPaused.size, 2);
+  answers.push(media, episodes);
+  await c.fetchAniListShowExtras(show);
+  assert.equal(show.extras, NAMED.join(), "reopening it asks at once");
+  assert.equal(c.writes, 1);
+  assert.equal(failures.size + onlyPaused.size, 0);
+
+  // The same when the provider itself is down: our server says how long it pauses.
+  answers.push(media, { ok: false, unavailable: true, reason: "upstream_http", retryAfterMs: 60000, data: [] });
+  await c.fetchAniListShowExtras({ id: "other", malId: 6, anilistId: 778, sourceEpisodeCount: 2 });
+  assert.equal(c.writes, 1);
+  assert.ok(failures.size > 0);
+});
+
 test("TMDB refreshes a fresh cache that is missing the newest playable episode", async () => {
   const calls = [];
   const c = context(async url => {

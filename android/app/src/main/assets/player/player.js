@@ -35,6 +35,9 @@
   let skipLayer = null;
   let skipButton = null;
   const isEmbeddedPlayer = window.parent && window.parent !== window;
+  // This episode's servers, as the page last sent them. See receiveServers().
+  let serverMenu = null;
+  let drawnServerMenu = "";
   let art = null;
   const playerCleanups = [];
   let hls = null;
@@ -1935,6 +1938,7 @@
     watchPictureInsets();
     syncNextEpisodeControl();
     mountSkipLayer();
+    wireServerMenu();
     // Up front, not on click: the SDK has to be loaded and the context configured
     // before anything can know whether a receiver exists.
     if (castSupported) prepareCastHandoff();
@@ -2250,6 +2254,103 @@
     }
   }
 
+  // ── Servers ─────────────────────────────────────────────────────────────
+  // The page knows this episode's servers, checks the one that is pressed and
+  // replaces this player once it has answered. Here they are only listed: in the
+  // settings popover on wide players and in the options sheet on phones. A page
+  // that sends no list (the 18+ side, a direct player link) gets no row.
+  // Artplayer fills its icons, so the two lamps are holes in the boxes.
+  const SERVER_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 4.5h14a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zM6.5 6.75v2h2v-2zM5 13h14a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V14a1 1 0 0 1 1-1zM6.5 15.25v2h2v-2z"/></svg>';
+
+  function wireServerMenu() {
+    drawnServerMenu = "";
+    syncServerRow();
+    art.on("setting", (open) => { if (open) askForServers(); });
+  }
+
+  function askForServers() {
+    // Other servers are still being looked up while this one plays.
+    if (serverMenu) send("servers");
+  }
+
+  function receiveServers(value) {
+    serverMenu = {
+      current: String(value?.current || ""),
+      checking: String(value?.checking || ""),
+      servers: (Array.isArray(value?.servers) ? value.servers : []).filter((server) => server?.id && server.label)
+    };
+    if (value?.notice && art) art.notice.show = String(value.notice);
+    syncServerRow();
+  }
+
+  function serverMenuValue() {
+    if (serverMenu.checking) return "Checking...";
+    return serverMenu.servers.find((server) => server.id === serverMenu.current)?.label || "";
+  }
+
+  function chooseServer(id) {
+    const server = serverMenu.servers.find((entry) => entry.id === id);
+    closeOptionsSheet();
+    art.setting.show = false;
+    if (!server || (id === serverMenu.current && !serverMenu.checking)) return;
+    // The TV has the episode: replacing this player would take the session with it.
+    if (art.template.$player.classList.contains("ztv-is-casting")) {
+      art.notice.show = "Stop casting to change the server.";
+      return;
+    }
+    serverMenu.checking = id === serverMenu.current ? "" : id;
+    if (serverMenu.checking) art.notice.show = `Checking ${server.label}...`;
+    send("server", id);
+  }
+
+  function syncServerRow() {
+    if (!art?.setting) return;
+    const wanted = serverMenu?.servers.length > 1 ? JSON.stringify(serverMenu) : "";
+    if (wanted === drawnServerMenu) return;
+    drawnServerMenu = wanted;
+    refreshOptionsSheet();
+    art.template.$player.classList.toggle("ztv-has-servers", Boolean(wanted));
+    if (!wanted) {
+      art.setting.remove("ztv-server");
+      return;
+    }
+    // Artplayer's popover cannot take focus. From the keyboard its gear opens the
+    // options sheet, or a wide player would have no way to a server without a mouse.
+    makeControlAccessible("setting", openOptionsSheet);
+    // Redrawing goes back to the popover's first level. A viewer who is further in
+    // stays there: the next press would land on something else.
+    const level = art.setting.show && art.setting.active[0]?.$parent ? art.setting.active : null;
+    const place = art.template.$setting.scrollTop;
+    // Artplayer inserts these as HTML and the names come from providers.
+    const asText = (value) => {
+      const node = document.createElement("span");
+      node.textContent = value;
+      return node.innerHTML;
+    };
+    const row = art.setting.update({
+      name: "ztv-server",
+      html: "Server",
+      icon: SERVER_ICON,
+      width: 300,
+      tooltip: asText(serverMenuValue()),
+      selector: serverMenu.servers.map((server) => ({
+        html: asText(server.label),
+        value: server.id,
+        default: server.id === serverMenu.current
+      })),
+      onSelect: (item) => {
+        chooseServer(item.value);
+        // Artplayer has already ticked the pressed name; only the page knows what plays.
+        drawnServerMenu = "";
+        syncServerRow();
+        return asText(serverMenuValue());
+      }
+    });
+    if (!level) return;
+    art.setting.render(level[0].$parent === row ? row.selector : level);
+    art.template.$setting.scrollTop = place;
+  }
+
   function sheetMenus() {
     const menus = [];
 
@@ -2264,6 +2365,18 @@
     } else if (hlsLevels.length === 1 && Number(hlsLevels[0].height) > 0) {
       // One rendition: state it, don't build a selector with a single choice.
       menus.push({ id: "quality", label: "Quality", info: levelLabel(hlsLevels[0]) });
+    }
+
+    // High up: a phone held upright shows two rows of this sheet at a time.
+    if (serverMenu?.servers.length > 1) {
+      menus.push({
+        id: "server",
+        label: "Server",
+        info: serverMenu.checking ? "Checking..." : "",
+        options: serverMenu.servers,
+        current: () => serverMenu.current,
+        apply: chooseServer
+      });
     }
 
     menus.push({
@@ -2386,7 +2499,7 @@
         const current = menu.options.find((option) => String(option.id) === String(menu.current()));
         sheet.body.appendChild(sheetRow({
           label: menu.label,
-          value: current ? current.label : "",
+          value: menu.info || (current ? current.label : ""),
           chevron: true,
           onClick: () => renderSheetDetail(menu.id)
         }));
@@ -2405,6 +2518,10 @@
     if (!sheet) return;
     const menu = sheetMenus().find((entry) => entry.id === menuId);
     if (!menu || !menu.options) { renderSheetRoot(); return; }
+    // The list of servers is drawn again while it is open, when a check ends.
+    const again = menuId === "server" && sheet.view === menuId;
+    const place = again ? sheet.body.scrollTop : 0;
+    const focused = again ? [...sheet.body.children].indexOf(document.activeElement) : 0;
     sheet.view = menuId;
     sheet.back.hidden = false;
     sheet.title.textContent = menu.label;
@@ -2422,7 +2539,8 @@
         }
       }));
     });
-    sheet.body.querySelector(".ztv-sheet-row")?.focus();
+    sheet.body.children[focused]?.focus({ preventScroll: again });
+    if (again) sheet.body.scrollTop = place;
   }
 
   function openOptionsSheet() {
@@ -2430,25 +2548,40 @@
     if (!instance) return;
     renderSheetRoot();
     instance.root.hidden = false;
-    moreControl()?.setAttribute("aria-expanded", "true");
+    const control = sheetControl();
+    const besideGear = control !== moreControl();
+    instance.root.classList.toggle("is-beside-gear", besideGear);
+    // The gear's popover, opened by mouse, has the same rows in the same place.
+    if (besideGear) art.setting.show = false;
+    control?.setAttribute("aria-expanded", "true");
     // The bar would otherwise sit on top of the sheet's first rows; the sheet is
     // the control surface while it is open. Playback is untouched.
     try { art.controls.show = false; } catch (error) {}
     instance.panel.focus();
+    askForServers();
   }
 
   function moreControl() {
     return art?.template?.$player?.querySelector(".art-control-ztv-more") || null;
   }
 
+  // Where "..." is not shown, the sheet can only have been opened from the gear.
+  function sheetControl() {
+    const more = moreControl();
+    return more && getComputedStyle(more).display === "none"
+      ? art.template.$player.querySelector(".art-control-setting") || more
+      : more;
+  }
+
   function closeOptionsSheet(options = {}) {
     if (!sheet || sheet.root.hidden) return;
     sheet.root.hidden = true;
-    moreControl()?.setAttribute("aria-expanded", "false");
+    const control = sheetControl();
+    control?.setAttribute("aria-expanded", "false");
     if (options.silent) return;
     try { art.controls.show = true; } catch (error) {}
     // The bar has to be back on screen before the trigger can take focus.
-    moreControl()?.focus();
+    control?.focus();
   }
 
   function toggleOptionsSheet() {
@@ -3656,6 +3789,10 @@
     }
     if (command === "segments") {
       applySegments(value);
+      return;
+    }
+    if (command === "servers") {
+      receiveServers(value);
       return;
     }
     // The parent answering castCandidateLadder()'s request. Nothing else in the
@@ -4925,23 +5062,26 @@
     // Artplayer renders controls as <div>, so each custom one needs the button
     // role, a tab stop and Enter/Space by hand. "ztv-more" belongs here too, or
     // it is unreachable by keyboard and closeOptionsSheet cannot return focus.
-    ["rewind-10", "forward-10", "next-episode", "ztv-more"].forEach((name) => {
-      const control = elements.player.querySelector(`.art-control-${name}`);
-      if (!control || control.dataset.keyboardReady === "1") return;
-      control.dataset.keyboardReady = "1";
-      control.setAttribute("role", "button");
-      control.setAttribute("tabindex", "0");
-      if (name === "ztv-more") {
-        control.setAttribute("aria-haspopup", "dialog");
-        control.setAttribute("aria-expanded", "false");
-        control.setAttribute("aria-label", "More options");
-      }
-      control.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        event.stopPropagation();
-        control.click();
-      });
+    ["rewind-10", "forward-10", "next-episode", "ztv-more"].forEach((name) => makeControlAccessible(name));
+  }
+
+  function makeControlAccessible(name, press) {
+    const control = elements.player.querySelector(`.art-control-${name}`);
+    if (!control || control.dataset.keyboardReady === "1") return;
+    control.dataset.keyboardReady = "1";
+    control.setAttribute("role", "button");
+    control.setAttribute("tabindex", "0");
+    if (name === "ztv-more" || name === "setting") {
+      control.setAttribute("aria-haspopup", "dialog");
+      control.setAttribute("aria-expanded", "false");
+      control.setAttribute("aria-label", name === "setting" ? "Player options" : "More options");
+    }
+    control.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (press) press();
+      else control.click();
     });
   }
 

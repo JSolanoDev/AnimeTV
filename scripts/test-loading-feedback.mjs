@@ -560,6 +560,126 @@ test("player Back reveals episodes without scrolling the fixed overlay", () => {
   assert.equal(scrolls[0].behavior, "auto");
 });
 
+test("on a phone, player Back goes on to the episode that was playing", () => {
+  const revealedAt = (row) => {
+    const scrolls = [];
+    const panel = {
+      scrollTop: 120, closest: () => null,
+      getBoundingClientRect: () => ({ top: 20, bottom: 820 }), scrollTo: ({ top }) => scrolls.push(top)
+    };
+    const side = { getBoundingClientRect: () => ({ top: 520 }), closest: () => panel };
+    const selected = row && { getBoundingClientRect: () => row };
+    const c = vm.createContext({
+      episodeList: { closest: () => side, querySelector: (selector) => selector === ".ep-row.is-selected" ? selected : null },
+      getComputedStyle: () => ({ overflowY: "auto" })
+    });
+    vm.runInContext(section("function revealEpisodeBrowserPanel()", "function showEpisodeListTab("), c);
+    c.revealEpisodeBrowserPanel();
+    return scrolls;
+  };
+  assert.deepEqual(revealedAt(null), [620], "the server list has no episode rows");
+  assert.deepEqual(revealedAt({ bottom: 1200, height: 75 }), [620], "already in view below the heading");
+  assert.deepEqual(revealedAt({ bottom: 1900, height: 75 }), [1275], "further down: at the bottom edge, with the next one");
+});
+
+test("leaving the player ends the wish to play, so a server found later does not open it again", async () => {
+  const played = [];
+  const episode = { id: "e1", videoUrl: "" };
+  const c = vm.createContext({
+    state: { activeOpenToken: "open-1", activeShow: null, activeEpisode: { episode }, playIntent: true },
+    document: { querySelector: () => ({ querySelector: () => null }), body: { classList: { remove: () => {} } } },
+    setPlayerCinemaOpen: () => {}, exitApiFullscreenQuietly: async () => {}, debugPromotion: () => {},
+    getEpisodeUrl: (item) => item.videoUrl, playActiveShow: async () => { played.push("opened"); }
+  });
+  vm.runInContext([
+    section("let playerExitToEpisodesPromise = null;", "let hlsScriptPromise = null;"),
+    section("function promoteResolvedEpisodeSource(", "function getSelectedEpisodeSource(")
+  ].join("\n"), c);
+  episode.videoUrl = "video.mp4";
+  assert.equal(c.promoteResolvedEpisodeSource(episode), true, "while the viewer waits, the video opens");
+  const leaving = c.exitPlayerToSources();
+  assert.equal(c.promoteResolvedEpisodeSource(episode), false);
+  await leaving;
+  assert.equal(c.promoteResolvedEpisodeSource(episode), false);
+  assert.deepEqual(played, ["opened"]);
+});
+
+test("a retry that the viewer leaves neither plays nor shows its error over the list", async () => {
+  let answer;
+  const calls = [];
+  const episode = { id: "e1" };
+  const show = { id: "s1" };
+  const button = { addEventListener: (_type, press) => { button.press = press; } };
+  const c = vm.createContext({
+    state: { activeShow: show, activeEpisode: { episode }, playIntent: false }, show, episode, options: {},
+    frame: { querySelector: (selector) => selector === "[data-retry-episode]" ? button : null },
+    REGULAR_SOURCE_PROVIDER_KEYS: [], playbackSourceHealthCache: new Map(), getEpisodePlaybackSources: () => [],
+    resetRegularEpisodeSourceResolution: () => {}, renderPlayerPopupMessage: () => {},
+    attachPlaybackFailureFallbacks: () => new Promise((found, failed) => { answer = { found, failed }; }),
+    playActiveShow: () => calls.push("plays"), renderPlaybackError: () => calls.push("error")
+  });
+  vm.runInContext(section('  frame.querySelector("[data-retry-episode]")?.addEventListener("click", () => {\n    if (options.readinessFailure) {', '  frame.querySelector("[data-player-exit]")'), c);
+  for (const [end, expected] of [["found", "plays"], ["failed", "error"]]) {
+    button.press();
+    answer[end]();
+    await new Promise(setImmediate);
+    assert.deepEqual(calls.splice(0), [expected], end);
+    button.press();
+    c.state.playIntent = false; // player Back
+    answer[end]();
+    await new Promise(setImmediate);
+    assert.deepEqual(calls.splice(0), [], `${end}, after the viewer left`);
+  }
+});
+
+test("with the player pinned on top, the selected episode is shown below it", () => {
+  // The panel reaches from 20 to 820 and the player covers it down to 240.
+  const page = (position = "sticky") => {
+    const scrolls = [], classes = new Set();
+    const panel = { scrollTop: 500, getBoundingClientRect: () => ({ top: 20, bottom: 820 }), scrollTo: ({ top }) => scrolls.push(top) };
+    const player = { closest: () => panel, getBoundingClientRect: () => ({ top: 20, bottom: 240 }) };
+    const row = { dataset: { seasonIndex: "0", episodeIndex: "12" }, offsetTop: 1000, offsetHeight: 80, closest: () => null, scrollIntoView: () => assert.fail("would move the fixed overlay too") };
+    const c = vm.createContext({
+      state: { activeOpenToken: "open-1", pendingLatestEpisodeReveal: null, playIntent: true },
+      episodeList: { querySelector: () => row, closest: () => ({ scrollTop: 0, clientHeight: 2000 }) },
+      document: { querySelector: (selector) => selector === "#videoFrame" ? player : null, body: { classList: { contains: (name) => classes.has(name), toggle: (name, on) => on ? classes.add(name) : classes.delete(name) } } },
+      getComputedStyle: (node) => ({ position: node === player ? position : "static", overflowY: "visible" })
+    });
+    vm.runInContext([
+      section("function pinnedPlayer()", "let _latestEpisodeRowsObserver = null;"),
+      section("function revealSelectedEpisode()", "function observeLatestEpisodeRows()"),
+      section("function setPlayerCinemaOpen(", "// True when the Fullscreen API")
+    ].join("\n"), c);
+    return { c, moved: () => vm.runInContext("episodeListMovedFor = selectedEpisodeRowKey()", c), revealed(top) {
+      scrolls.length = 0;
+      row.getBoundingClientRect = () => ({ top, bottom: top + 80, height: 80 });
+      c.revealSelectedEpisode();
+      return scrolls;
+    } };
+  };
+  const phone = page();
+  assert.deepEqual(phone.revealed(144), [154], "behind the player: to the middle of what is free");
+  assert.deepEqual(phone.revealed(780), [790], "below the edge as well");
+  assert.deepEqual(phone.revealed(240), [], "in view it stays put");
+  phone.c.setPlayerCinemaOpen(true);
+  phone.moved();
+  assert.deepEqual(phone.revealed(144), [], "the viewer moved the list");
+  phone.c.setPlayerCinemaOpen(true);
+  assert.deepEqual(phone.revealed(144), [], "the next video is no new page");
+  phone.c.setPlayerCinemaOpen(false);
+  phone.c.setPlayerCinemaOpen(true);
+  assert.deepEqual(phone.revealed(144), [154], "a player that opens moves every row");
+
+  // Wide screens have the list beside the player, and an error stands above the rows.
+  for (const position of ["absolute", "relative"]) {
+    const other = page(position);
+    assert.deepEqual(other.revealed(144), [], position);
+    other.moved();
+    other.c.setPlayerCinemaOpen(true);
+    assert.notEqual(vm.runInContext("episodeListMovedFor", other.c), "", "the viewer's place is kept");
+  }
+});
+
 test("the visible watch Back button exits playback before closing the anime", () => {
   let exits = 0;
   let closes = 0;
@@ -680,6 +800,7 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
   const end = render.indexOf("carouselBackdropImage.onload =", start);
   let finish;
   let current = "slide-one";
+  let countdowns = 0;
   const events = [];
   const c = vm.createContext({
     art: "https://cdn.example/slide-one.jpg", deliveredArt: "slide-one", show: { id: "one" }, hasLandscapeBanner: true,
@@ -690,6 +811,7 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
     carouselStage: { classList: { remove: () => events.push("reveal") } },
     clearCarouselBlurPlaceholder: () => events.push("clear"),
     signalAppLoader: () => events.push("signal"), writeHeroMemo: () => events.push("save"), getShowTitle: () => "One",
+    carouselPictureShown: () => { countdowns += 1; },
     isCinematicProxyUrl: () => true, directCinematicArtworkUrl: () => "", noteCinematicProxyTrouble() {}, noteCinematicProxyLoaded() {}, watchCinematicProxyStall: () => () => {}
   });
   vm.runInContext(render.slice(start, end) + "revealBackdrop();", c);
@@ -704,6 +826,7 @@ test("a decoded old hero cannot reveal or save over a new slide", async () => {
   finish();
   await Promise.resolve();
   assert.deepEqual(events, ["reveal", "clear", "signal", "save"]);
+  assert.equal(countdowns, 1, "only the picture on screen starts its slide's countdown");
 });
 
 test("same-slide metadata refreshes retain the pending blurred preview", () => {
