@@ -224,11 +224,23 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
   if (mediaId) outbound.set("x-zenkai-media-id", mediaId);
   let upstream;
   try {
-    upstream = await fetchImpl(backend.href, {
+    const init = {
       method: request.method, headers: outbound,
       body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
       redirect: "manual", signal: controller.signal
-    });
+    };
+    try {
+      upstream = await fetchImpl(backend.href, init);
+    } catch (error) {
+      // An interrupted container call needs a fresh stub. Only replay a fast
+      // disconnect on these read-only lookups, within the original deadline.
+      // HTTP errors (including rate limits) and playback never take this path.
+      if (!containerMedia || request.method !== "GET" || controller.signal.aborted
+        || error?.overloaded || error?.retryable === false || error?.name === "AbortError"
+        || performance.now() - started > 1000 || request.headers.has("authorization")
+        || !["/api/anilist/media", "/api/tmdb/tv", "/api/tmdb/season"].includes(url.pathname)) throw error;
+      upstream = await fetchImpl(backend.href, init);
+    }
   } catch {
     cleanup();
     // Only a failed controller call for the shared health check can enter

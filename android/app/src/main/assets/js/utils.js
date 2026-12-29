@@ -371,14 +371,20 @@ async function fetchMetadataJson(url, timeoutMs = API_TIMEOUT_MS, { refresh = fa
       if (!response.ok) {
         const error = new Error(`HTTP ${response.status}`);
         error.status = response.status;
-        if (response.status === 429) {
-          const retryAfter = response.headers?.get?.("retry-after");
+        const retryAfter = response.headers?.get?.("retry-after")?.trim();
+        if (response.status === 429 || (retryAfter && [502, 503, 504].includes(response.status))) {
           const seconds = Number(retryAfter);
           const retryMs = retryAfter && Number.isFinite(seconds)
             ? seconds * 1000
             : Date.parse(retryAfter) - Date.now();
-          error.retryAfterMs = Math.max(1000, Number.isFinite(retryMs) ? retryMs : 30000);
-          retain({ error, expiresAt: Date.now() + Math.max(1000, Number.isFinite(retryMs) ? retryMs : 30000) });
+          // Respect a gateway pause for just this lookup. Unmarked 5xx
+          // responses stay immediately retryable and never become misses.
+          if (response.status === 429 || retryMs > 0) {
+            error.retryAfterMs = response.status === 429
+              ? Math.max(1000, Number.isFinite(retryMs) ? retryMs : 30000)
+              : Math.min(30000, retryMs);
+            retain({ error, expiresAt: Date.now() + error.retryAfterMs });
+          }
         }
         try { await response.body?.cancel?.(); } catch { /* already closed */ }
         throw error;

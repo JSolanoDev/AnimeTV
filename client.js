@@ -5281,7 +5281,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1087";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1088";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -19167,7 +19167,7 @@ async function attachAnimeYTSources(show, episode, options = {}) {
       const url = new URL("/api/animeyt/sources", location.origin);
       Object.entries(target).forEach(([name, value]) => url.searchParams.set(name, String(value)));
       url.searchParams.set("language", "sub");
-      const response = await fetchWithTimeout(url, { cache: "default", priority: options.priority || "auto" }, 9500);
+      const response = await fetchWithTimeout(url, { cache: options.forceRefresh ? "no-store" : "default", priority: options.priority || "auto" }, 9500);
       let data = null;
       if (response.ok) data = await response.json();
       else if (response.status !== 404) {
@@ -20234,13 +20234,15 @@ function refreshFailedPlaybackProviders(show, episode, providerKeys = []) {
     if (inFlight.has(providerKey)) return inFlight.get(providerKey);
     resetEpisodeProviderSource(show, episode, providerKey);
     let task;
-    if (providerKey === "animeneon") {
+    if (providerKey === "animeyt") {
+      task = attachAnimeYTSources(show, episode, { forceRefresh: true });
+    } else if (providerKey === "animeneon") {
       task = attachAnimeNeonSources(show, episode, { forceRefresh: true });
     } else if (providerKey === "animeav1") {
       task = attachAnimeAv1Sources(show, episode, { includeFallbacks: true, forceRefresh: true });
     } else if (providerKey === "jkanime") {
       task = attachJKAnimeSources(show, episode, { forceRefresh: true });
-    } else {
+    } else if (providerKey === "tioanime") {
       task = attachTioAnimeSources(show, episode, { forceRefresh: true });
     }
     const refresh = Promise.resolve(task).finally(() => inFlight.delete(providerKey));
@@ -26253,7 +26255,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1087");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1088");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

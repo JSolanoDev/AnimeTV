@@ -103,6 +103,43 @@ test("three interrupted idle-timeout setups preserve startup attribution and all
   assert.equal(state.calls, 1);
 });
 
+test("an early interrupted metadata GET can recover once on a new container call", async () => {
+  for (const path of ["/api/anilist/media?id=42", "/api/tmdb/tv?id=7", "/api/tmdb/season?id=7&season=2"]) {
+    const calls = [];
+    const result = await gateway(path, {}, async (url, init) => {
+      calls.push({ url, signal: init.signal });
+      if (calls.length === 1) throw new Error("connection interrupted");
+      return Response.json({ ok: true });
+    });
+    assert.equal(result.status, 200);
+    assert.deepEqual(await result.json(), { ok: true });
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, calls[1].url);
+    assert.equal(calls[0].signal, calls[1].signal);
+  }
+});
+
+test("metadata recovery respects real responses, cancellation, load limits and other routes", async () => {
+  const tv = "/api/tmdb/tv?id=7";
+  const fail = () => { throw Error("offline"); };
+  for (const [path, options, reply, expected, count] of [
+    [tv, {}, fail, 502, 2],
+    [tv, {}, () => Response.json({}, { status: 502 }), 502, 1],
+    [tv, {}, () => Response.json({}, { status: 429 }), 429, 1],
+    [tv, {}, () => { throw Object.assign(Error("busy"), { overloaded: true }); }, 502, 1],
+    [tv, { signal: AbortSignal.abort() }, fail, 504, 1],
+    [tv, { method: "POST" }, fail, 502, 1],
+    [tv, { headers: { Authorization: "Bearer fixture" } }, fail, 502, 1],
+    ["/api/animeyt/sources", {}, fail, 502, 1],
+    ["/api/source", {}, fail, 502, 1]
+  ]) {
+    let calls = 0;
+    const result = await gateway(path, options, async () => { calls++; return reply(); });
+    assert.equal(result.status, expected);
+    assert.equal(calls, count);
+  }
+});
+
 test("only an interrupted container health GET produces a retryable gateway marker", async () => {
   const disconnected = async () => { throw Error("private transport detail"); };
   const result = await gateway("/api/health", {}, disconnected);

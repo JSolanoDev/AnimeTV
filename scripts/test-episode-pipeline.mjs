@@ -362,6 +362,29 @@ test("Play promotes an in-flight browse lookup without repeating the primary or 
   assert.deepEqual(calls, ["primary", "backup"]);
 });
 
+test("a failed AnimeYT source refreshes only AnimeYT and respects the episode cooldown", async () => {
+  const calls = [];
+  const episode = { sourceOptions: [] };
+  const sandbox = vm.createContext({
+    isScraperEnabled: () => true,
+    resetEpisodeProviderSource: (_, ep, key) => calls.push("reset:" + key),
+    attachAnimeYTSources: async (_, ep, options) => {
+      calls.push("animeyt:" + options.forceRefresh);
+      ep.sourceOptions.push({ provider: "animeyt" });
+    },
+    attachTioAnimeSources: async () => calls.push("tioanime"),
+    normalizeEpisodeSourceOptions: ep => ep.sourceOptions,
+    getEpisodePlaybackSources: ep => ep.sourceOptions,
+    getKnownSourceServer: key => ({ match: s => s.provider === key })
+  });
+  vm.runInContext(section(clientSource, "const EPISODE_PROVIDER_REFRESH_COOLDOWN_MS", "function resetEpisodeProviderSource(")
+    + section(clientSource, "function refreshFailedPlaybackProviders(", "function resetRegularEpisodeSourceResolution("), sandbox);
+  await sandbox.refreshFailedPlaybackProviders({}, episode, ["animeyt", "animeyt"]);
+  await sandbox.refreshFailedPlaybackProviders({}, episode, ["animeyt"]);
+  assert.deepEqual(calls, ["reset:animeyt", "animeyt:true"]);
+  assert.equal(episode.serverChecks.animeyt, "found");
+});
+
 test("AnimeYT: a native-source miss retains the existing primary lookup", async () => {
   const { sandbox, calls, completed } = playbackFallbackContext({ primaryFound: true, language: "sub" });
   sandbox.animeYTTarget = () => ({ slug: "sample-series" });

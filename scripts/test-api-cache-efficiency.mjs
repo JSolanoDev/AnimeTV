@@ -1204,6 +1204,25 @@ test("metadata rate-limit cooldown honors Retry-After and permits recovery", asy
   assert.equal(h.calls.length, 2);
 });
 
+test("gateway backoff is limited to the failed metadata URL and expires even after forced reads", async () => {
+  const url = "/api/tmdb/season?id=7&season=2";
+  for (const [status, retry] of [[502, "10"], [503, new Date(110000).toUTCString()], [504, "10"]]) {
+    let down = true;
+    const h = metadataHarness(key => down && key === url
+      ? new Response(null, { status, headers: { "retry-after": retry } })
+      : metadataResponse({ ok: true }));
+    await assert.rejects(h.context.fetchMetadataJson(url), { status });
+    down = false;
+    h.advance(9999);
+    await assert.rejects(h.context.fetchMetadataJson("/api/tmdb/season?season=2&id=7", 8000, { refresh: true }), { status });
+    assert.equal(h.calls.length, 1);
+    assert.equal((await h.context.fetchMetadataJson("/api/tmdb/tv?id=7")).ok, true);
+    h.advance(1);
+    assert.equal((await h.context.fetchMetadataJson(url)).ok, true);
+    assert.equal(h.calls.length, 3);
+  }
+});
+
 test("failed metadata is not pinned and the cache has a bounded entry count", async () => {
   let failed = true;
   const h = metadataHarness(() => failed
