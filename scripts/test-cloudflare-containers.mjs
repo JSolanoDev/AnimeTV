@@ -103,6 +103,57 @@ test("three interrupted idle-timeout setups preserve startup attribution and all
   assert.equal(state.calls, 1);
 });
 
+test("only disconnected TMDB detail reads recover through the fixed public origin", async () => {
+  const down = () => Response.json({ ok: false }, { status: 502, headers: { "X-Zenkai-TMDB": "disconnected" } });
+  const { container } = fakeContainer(req => req.url.includes("upstream")
+    ? new Response(null, { status: 502 }) : down());
+  const calls = [];
+  const backend = new ContainerBackend(container, { TMDB_READ_ACCESS_TOKEN: "fixture" }, {
+    metadataFetch: async (target, init) => {
+      calls.push(target);
+      assert.deepEqual(init.headers, { Accept: "application/json", Authorization: "Bearer fixture" });
+      assert.equal(init.redirect, "error");
+      await new Promise(resolve => setTimeout(resolve, 10));
+      return Response.json(target.includes("/season/") ? { season_number: 2, episodes: [
+        { episode_number: 4, name: "Episode Four", extra: "omitted" }
+      ] } : { id: 42, name: "Series", seasons: [], extra: "omitted" });
+    }
+  });
+  const get = (path, method = "GET") => backend.fetch(new Request(INTERNAL_ORIGIN + path,
+    { method, headers: { Cookie: "session=fixture", Authorization: "Bearer client" } }));
+  const results = await Promise.all(Array.from({ length: 6 }, () =>
+    get("/api/tmdb/tv?id=42&lang=es&url=https://example.test&api_key=client")));
+  for (const response of results) {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("x-zenkai-metadata"), "recovered");
+    const data = await response.json();
+    assert.equal(data.show.name, "Series");
+    assert.equal(data.show.extra, undefined);
+  }
+  const season = await get("/api/tmdb/season?id=42&season=2");
+  assert.deepEqual((await season.json()).season.episodes, [{ episode_number: 4, name: "Episode Four" }]);
+  for (const path of ["/api/tmdb/tv?id=42&upstream=1", "/api/tmdb/tv?id=bad", "/api/tmdb/season?id=42",
+    "/api/source?id=42", "/api/tmdb/search?id=42"]) assert.equal((await get(path)).status, 502);
+  assert.equal((await get("/api/tmdb/tv?id=42", "POST")).status, 502);
+  assert.deepEqual(calls, ["https://api.themoviedb.org/3/tv/42?language=es-ES",
+    "https://api.themoviedb.org/3/tv/42/season/2?language=en-US"]);
+  assert.equal(backend.tmdbPending.size, 0);
+});
+
+test("a mismatched, rate limited or unavailable TMDB fallback preserves the original error", async () => {
+  for (const reply of [() => Response.json({ id: 999, seasons: [] }), () => new Response(null, { status: 429 }),
+    () => { throw Error("fixture"); }]) {
+    const { container } = fakeContainer(() => Response.json({ ok: false }, { status: 502,
+      headers: { "X-Zenkai-TMDB": "disconnected", "Retry-After": "10" } }));
+    const backend = new ContainerBackend(container, { TMDB_API_KEY: "fixture" }, { metadataFetch: reply });
+    const response = await backend.fetch(new Request(INTERNAL_ORIGIN + "/api/tmdb/tv?id=42"));
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get("retry-after"), "10");
+    assert.deepEqual(await response.json(), { ok: false });
+    assert.equal(backend.tmdbPending.size, 0);
+  }
+});
+
 test("an early interrupted metadata GET can recover once on a new container call", async () => {
   for (const path of ["/api/anilist/media?id=42", "/api/tmdb/tv?id=7", "/api/tmdb/season?id=7&season=2"]) {
     const calls = [];

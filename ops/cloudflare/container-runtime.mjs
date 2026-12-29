@@ -43,15 +43,91 @@ function waitForCaller(promise, signal) {
   });
 }
 
+// The container and the Worker use different outbound connections. On a
+// connection failure only, ask the same TMDB origin for a public detail
+// record. Build the request from numeric IDs, never from a forwarded URL.
+async function recoverTmdbDetail(env, path, read, pause) {
+  const token = env.TMDB_READ_ACCESS_TOKEN || env.TMDB_API_READ_ACCESS_TOKEN || env.TMDB_V4_TOKEN;
+  const key = env.TMDB_API_KEY || env.TMDB_V3_API_KEY;
+  if (!token && !key) return null;
+  const target = new URL("https://api.themoviedb.org/3" + path);
+  const headers = { Accept: "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  else target.searchParams.set("api_key", key);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const result = await read(target.href, { headers, signal: controller.signal, redirect: "error" });
+    if (!result.ok) {
+      if (result.status === 429) {
+        const retry = result.headers.get("retry-after");
+        const ms = Number(retry) * 1000 || Date.parse(retry) - Date.now();
+        pause(Number.isFinite(ms) && ms > 0 ? ms : 30000);
+      }
+      await result.body?.cancel();
+      return null;
+    }
+    const data = await result.json();
+    const [, id, season] = target.pathname.match(/^\/3\/tv\/(\d+)(?:\/season\/(\d+))?$/);
+    // Match the public fields of the Node handlers. Do not relay the raw
+    // upstream response or any of its headers.
+    if (season !== undefined) {
+      if (data.season_number !== Number(season) || !Array.isArray(data.episodes) || !data.episodes.length) return null;
+      const { season_number, name, poster_path, air_date } = data;
+      const episodes = data.episodes.map(({ episode_number, name, overview, still_path, air_date }) =>
+        ({ episode_number, name, overview, still_path, air_date }));
+      return { season: { season_number, name, poster_path, air_date, episodes } };
+    }
+    if (data.id !== Number(id) || !Array.isArray(data.seasons)) return null;
+    const { name, original_name, overview = "", first_air_date, poster_path, backdrop_path,
+      number_of_seasons, number_of_episodes, genres = [] } = data;
+    const seasons = data.seasons.map(({ season_number, name, poster_path, air_date, episode_count }) =>
+      ({ season_number, name, poster_path, air_date, episode_count }));
+    return { show: { id: data.id, name, original_name, overview, first_air_date, poster_path,
+      backdrop_path, number_of_seasons, number_of_episodes, genres, seasons } };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export class ContainerBackend {
-  constructor(container, env, { readinessTimeoutMs = 20000, probeDelayMs = 200 } = {}) {
+  constructor(container, env, { readinessTimeoutMs = 20000, probeDelayMs = 200, metadataFetch = fetch } = {}) {
     this.container = container;
     this.env = env;
+    this.metadataFetch = metadataFetch;
+    this.tmdbPending = new Map();
+    this.tmdbRetryAt = 0;
     this.readinessTimeoutMs = readinessTimeoutMs;
     this.probeDelayMs = probeDelayMs;
     this.ready = false;
     this.idleConfigured = false;
     this.startup = null;
+  }
+
+  async recoverMetadata(url, request, upstream) {
+    const id = url.searchParams.get("id");
+    const season = url.searchParams.get("season");
+    const isSeason = url.pathname === "/api/tmdb/season";
+    if (request.method !== "GET" || request.signal.aborted || (!isSeason && url.pathname !== "/api/tmdb/tv")
+      || !/^[1-9]\d{0,9}$/.test(id) || (isSeason && !/^\d{1,5}$/.test(season))) return upstream;
+    const lang = !isSeason && url.searchParams.get("lang") === "es" ? "es-ES" : "en-US";
+    const path = "/tv/" + id + (isSeason ? "/season/" + season : "") + "?language=" + lang;
+    let pending = this.tmdbPending.get(path);
+    if (!pending) {
+      if (this.tmdbPending.size >= 8 || this.tmdbRetryAt > Date.now()) return upstream;
+      pending = recoverTmdbDetail(this.env, path, this.metadataFetch, ms => {
+        this.tmdbRetryAt = Math.max(this.tmdbRetryAt, Date.now() + ms);
+      })
+        .catch(() => null).finally(() => this.tmdbPending.delete(path));
+      this.tmdbPending.set(path, pending);
+    }
+    const payload = await waitForCaller(pending, request.signal);
+    if (!payload) return upstream;
+    void upstream.body?.cancel().catch(() => {});
+    return Response.json({ ok: true, configured: true, ...payload }, { headers: {
+      "Cache-Control": "public, max-age=300, s-maxage=300", "Vary": "Accept-Encoding",
+      "X-Zenkai-Metadata": "recovered"
+    } });
   }
 
   ensureReady() {
@@ -148,6 +224,9 @@ export class ContainerBackend {
     // A failed playback request is never replayed here; the existing player owns fallback selection.
     try {
       const upstream = await this.container.getTcpPort(CONTAINER_PORT).fetch(new Request(url.href, request));
+      if (upstream.status === 502 && upstream.headers.get("x-zenkai-tmdb") === "disconnected") {
+        return this.recoverMetadata(url, request, upstream);
+      }
       if (!isHealth) return upstream;
       if (!upstream.ok) this.ready = false;
       if (upstream.status === 503) {

@@ -137,6 +137,27 @@ test("a 429 honors Retry-After without multiplying upstream requests", async () 
   assert.equal(h.calls.length, 2);
 });
 
+test("only hosted TMDB detail connection failures reserve time for controller recovery", async () => {
+  const timeouts = [];
+  const c = vm.createContext({
+    process: { env: { ZENKAI_HOSTED_RUNTIME: "1" } },
+    URLSearchParams, TMDB_CONFIGURED: true, TMDB_PROXY_BASE: "", TMDB_READ_TOKEN: "",
+    TMDB_API_KEY: "fixture", TMDB_API_BASE: "https://tmdb.example.test/3", TMDB_TIMEOUT_MS: 12000,
+    tmdbRetryAt: 0, fetchWithTimeout: async (_url, _options, timeout) => {
+      timeouts.push(timeout);
+      throw new TypeError("fetch failed");
+    }
+  });
+  vm.runInContext(section("function tmdbCooldownError(", "function tmdbNotConfigured("), c);
+  for (const path of ["/tv/42", "/tv/42/season/2"]) {
+    await assert.rejects(c.tmdbFetch(path), { tmdbDisconnected: true });
+  }
+  await assert.rejects(c.tmdbFetch("/search/tv"), error => !error.tmdbDisconnected);
+  c.process.env = {};
+  await assert.rejects(c.tmdbFetch("/tv/42"), error => !error.tmdbDisconnected);
+  assert.deepEqual(timeouts, [4500, 4500, 12000, 12000]);
+});
+
 test("TMDB shares its Retry-After cooldown across route keys", async () => {
   let now = 200000;
   let calls = 0;

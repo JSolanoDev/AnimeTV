@@ -14189,7 +14189,15 @@ function tmdbFetch(pathname, params = {}) {
   else if (TMDB_API_KEY) search.set("api_key", TMDB_API_KEY);
   const qs = search.toString();
   const requestUrl = `${TMDB_API_BASE}${pathname}${qs ? `?${qs}` : ""}`;
-  return fetchWithTimeout(requestUrl, { headers }, TMDB_TIMEOUT_MS)
+  // Reserve part of the browser's 12 s deadline for the container
+  // controller's independent connection. Never retry a provider HTTP error.
+  const recoverable = typeof process !== "undefined" && process.env.ZENKAI_HOSTED_RUNTIME === "1"
+    && /^\/tv\/\d+(?:\/season\/\d+)?$/.test(pathname);
+  return fetchWithTimeout(requestUrl, { headers }, recoverable ? Math.min(TMDB_TIMEOUT_MS, 4500) : TMDB_TIMEOUT_MS)
+    .catch(error => {
+      if (recoverable && (error.name === "AbortError" || error.message === "fetch failed")) error.tmdbDisconnected = true;
+      throw error;
+    })
     .then((upstream) => readTmdbUpstream(upstream, "TMDB"));
 }
 
@@ -14336,7 +14344,7 @@ async function handleTmdbTv(url, response) {
       error: error.message,
       upstreamStatus: Number(error.status || 0) || null,
       retryAfterMs: Number(error.retryAfterMs || 0) || undefined
-    }, 502);
+    }, 502, error.tmdbDisconnected ? { "X-Zenkai-TMDB": "disconnected", "Retry-After": "10" } : {});
   }
 }
 
@@ -14411,6 +14419,6 @@ async function handleTmdbSeason(url, response) {
       error: error.message,
       upstreamStatus: Number(error.status || 0) || null,
       retryAfterMs: Number(error.retryAfterMs || 0) || undefined
-    }, 502);
+    }, 502, error.tmdbDisconnected ? { "X-Zenkai-TMDB": "disconnected", "Retry-After": "10" } : {});
   }
 }
