@@ -3475,6 +3475,70 @@ test("6c. AnimeAV1 source results expand matches beyond visible local titles", (
   assert.equal(context.matchesShowSearch(sourceOnlyMatch), true);
 });
 
+async function neutralRelease(links, probe, direct = "") {
+  const issued = [];
+  const context = vm.createContext({
+    URL, ...require("../lib/underhentai-embeds.cjs"),
+    readUnderHentaiDetails: () => ({ bySlug: new Map() }),
+    underHentaiDetailCache: new Map([["neutral", { data: {
+      episodes: [{ number: 2, sourceOptions: [{ embeds: links }] }]
+    } }]]),
+    isBlockedPlaybackUrl: () => false, UNDERHENTAI_HEADERS: {},
+    resolveLuluStream: async link => { issued.push(link); return direct; },
+    resolveZoPlayer: async link => { issued.push(link); return ""; },
+    fetchWithTimeout: probe,
+    sendJson: (res, payload, status = 200) => Object.assign(res, { payload, status })
+  });
+  vm.runInContext(section(serverSource, "async function handleUnderHentaiStream(", "function sendJson("), context);
+  const response = {};
+  await context.handleUnderHentaiStream(new URL("https://app.test/?slug=neutral&episode=2&release=0"), response);
+  return { ...response, issued };
+}
+
+test("a failed player redirect, frame restrictions and unavailable hosts never become playback URLs", async () => {
+  const link = "https://lplaygo.com/e/neutral";
+  for (const result of [
+    () => Response.redirect("https://luplaylu.com/e/neutral", 301),
+    () => new Response("", { status: 521 }),
+    () => new Response("", { headers: { "Content-Type": "text/html", "X-Frame-Options": "SAMEORIGIN" } }),
+    () => new Response("", { headers: { "Content-Type": "text/html", "Content-Security-Policy": "frame-ancestors 'none'" } }),
+    () => { throw new Error("timeout"); }
+  ]) {
+    const probes = [];
+    const { payload, status, issued } = await neutralRelease([link], async (url, options) => {
+      probes.push([url, options.redirect]);
+      return result();
+    });
+    assert.deepEqual(probes, [[link, "manual"]]);
+    assert.equal(status, 404);
+    assert.equal(payload.ok, false);
+    assert.equal(payload.externalUrl, undefined);
+    assert.deepEqual(issued, [link]);
+  }
+});
+
+test("only reachable frames survive, and working direct streams do not need an iframe probe", async () => {
+  const first = "https://lplaygo.com/e/neutral";
+  const second = "https://gupload.xyz/data/e/neutral";
+  const probes = [];
+  const probe = async (url, opts, timeout) => {
+    probes.push([url, opts.redirect, timeout]);
+    return url === first ? Response.redirect("https://luplaylu.com/e/neutral", 301)
+      : new Response("<html></html>", { headers: { "content-type": "text/html" } });
+  };
+  const result = await neutralRelease([first, second], probe);
+  assert.deepEqual(probes.map(([url, mode]) => [url, mode]), [[first, "manual"], [second, "manual"]]);
+  assert.ok(probes.every(([, , timeout]) => timeout > 0 && timeout <= 3000));
+  assert.deepEqual(result.issued, [first, second]);
+  assert.equal(result.status, 200);
+  assert.equal(result.payload.externalUrl, second);
+  assert.equal(result.payload.sourceOptions.length, 1);
+  const direct = await neutralRelease([first, second], probe, "/media/neutral.mp4");
+  assert.equal(direct.payload.videoUrl, "/media/neutral.mp4");
+  assert.equal(probes.length, 2);
+  assert.deepEqual(direct.issued, [first]);
+});
+
 test("13b. Hentai Ocean remains behind the UnderHentai primary source", () => {
   const underHentai = {
     id: "underhentai-release",

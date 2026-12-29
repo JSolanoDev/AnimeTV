@@ -2,9 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
-## ON HOLD: no release until the 18+ catalog is settled (December 28)
+## v1089 player fallback (December 29)
 
-The live 18+ catalog breaks this project's own rule (AGENTS.md, "Adults-only"). The owner has the details and has not decided yet. **Do not deploy any version, to production or to staging: every server image carries that catalog and nothing switches it off. Do not work on the 18+ side.** Recommended: take the whole 18+ side out (routes, toggle, data files, Android copy).
+The owner confirmed the catalog review was resolved and authorized deployment on December 29. This supersedes the December 28 release hold. The catalog, source allowlist and content rules are unchanged.
+
+A neutral lplaygo.com embed redirected to luplaylu.com, which returned HTTP 521 with SAMEORIGIN. After direct lookup failed the server repeated every resolver and offered the broken page. It now checks iframe responses once with a bounded, redirect-disabled GET. A failed release lets the app try the next configured source. Exhaustion shows the retry action, which starts again from the original choice.
+
+Regression tests cover the redirect, 521, frame restrictions, timeout, a healthy iframe and direct playback. Chrome played a neutral test clip via the backup, including after Retry on phone and tablet layouts. Provider availability and individual episodes can still vary.
 
 ## v1087 choosing a server by hand (December 28, LOCAL COMMIT ONLY: not pushed, not on staging, not in production; includes v1086)
 

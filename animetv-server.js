@@ -13818,8 +13818,12 @@ async function handleUnderHentaiStream(url, response) {
     // link UnderHentai happened to print first. Stop after the first working
     // tier so a dead legacy host cannot delay or replace a verified HLS stream.
     let resolvedSourceOptions = [];
+    const iframeCandidates = new Map();
     for (const tier of providerTiers) {
       const resolvedTier = await Promise.all(tier.map(resolveProvider));
+      for (const option of resolvedTier) {
+        if (option.type === "iframe") iframeCandidates.set(option.externalUrl, option);
+      }
       const seenMedia = new Set();
       resolvedSourceOptions = resolvedTier.filter((sourceOption) => {
         if (sourceOption.type !== "direct" || !sourceOption.videoUrl || seenMedia.has(sourceOption.videoUrl)) return false;
@@ -13829,11 +13833,33 @@ async function handleUnderHentaiStream(url, response) {
       if (resolvedSourceOptions.length) break;
     }
 
+    // A failed direct lookup is not evidence that the page can be framed.
+    // Check headers once in catalog order without following a redirect to
+    // another host. A failed release lets the client try its next resolver.
+    const checkFrame = async ({ embed }) => {
+      const option = iframeCandidates.get(embed);
+      if (!option || isBlockedPlaybackUrl(embed)) return null;
+      try {
+        const parsed = new URL(embed);
+        if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port
+            || !isSupportedUnderHentaiEmbed(embed)) return null;
+        const page = await fetchWithTimeout(embed, {
+          redirect: "manual",
+          headers: { "User-Agent": UNDERHENTAI_HEADERS["User-Agent"], Accept: "text/html" }
+        }, 2500);
+        await page.body?.cancel();
+        if (page.status !== 200 || !/^text\/html\b/i.test(page.headers.get("content-type") || "")) return null;
+        if (/\b(?:deny|sameorigin)\b/i.test(page.headers.get("x-frame-options") || "")) return null;
+        const policy = page.headers.get("content-security-policy") || "";
+        if (/(?:^|[;,])\s*frame-ancestors\s+(?!\*\s*(?:[;,]|$))/i.test(policy)) return null;
+        return option;
+      } catch {
+        return null;
+      }
+    };
     const sourceOptions = resolvedSourceOptions.length
       ? resolvedSourceOptions
-      : (await Promise.all(indexedEmbeds.map(resolveProvider))).filter((sourceOption) =>
-        sourceOption.type === "iframe" && sourceOption.externalUrl && !isBlockedPlaybackUrl(sourceOption.externalUrl)
-      );
+      : (await Promise.all(indexedEmbeds.map(checkFrame))).filter(Boolean);
     if (!sourceOptions.length) {
       sendJson(response, {
         ok: false,

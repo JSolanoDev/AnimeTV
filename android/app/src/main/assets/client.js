@@ -5281,7 +5281,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1088";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1089";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -21225,6 +21225,7 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
   }
 
   const resolver = source?.streamResolver || activeEpisode?.streamResolver;
+  const retryResolverId = source?.id;
   if (!url && resolver) {
     activeEpisode.streamResolver = resolver;
     renderPlayerPopupMessage(
@@ -21235,6 +21236,18 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     url = await resolveEpisodeStream(activeEpisode);
     if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
     source = getSelectedEpisodeSource(activeEpisode);
+  }
+
+  // Adult releases already try their alternate resolvers in resolveEpisodeStream.
+  // Do not repeat the last failed request in the late regular-provider lookup.
+  if (!url && (resolver?.type === "underhentai" || resolver?.type === "hentaiocean")
+      && !source?.externalUrl && !isExternalIframeEpisode(activeEpisode)) {
+    renderPlaybackError(frame, activeEpisode, {
+      retryResolverId,
+      title: "Episode temporarily unavailable",
+      message: "None of the available servers responded. Please try again later."
+    });
+    return;
   }
 
   const embedUrl = (source?.type === "iframe" && source.externalUrl) || (isExternalIframeEpisode(activeEpisode) ? activeEpisode.externalUrl : "");
@@ -23718,6 +23731,7 @@ function renderPlaybackError(frame, episode, options = {}) {
     const show = state.activeShow;
     const isAdultShow = Boolean(typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show));
     if (!show || isAdultShow) {
+      if (isAdultShow && options.retryResolverId) episode.selectedSourceId = options.retryResolverId;
       playActiveShow();
       return;
     }
@@ -26255,7 +26269,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1088");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1089");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
