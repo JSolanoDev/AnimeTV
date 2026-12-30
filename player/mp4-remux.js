@@ -298,13 +298,16 @@
   // Split the timeline into pieces: a new piece at every video sync sample and
   // at most every PIECE_SECONDS of decode time inside long GOPs. Audio samples
   // are assigned by aligned decode time so each piece is self-consistent.
-  function plan(movie) {
+  function plan(movie, shortOpening = false) {
     const { video, audio } = movie;
     const vt = i => video.dts[i] / video.scale + video.shift;
     const pieces = [];
     let start = 0;
     for (let i = 1; i <= video.count; i++) {
-      if (i === video.count || video.sync[i] || vt(i) - vt(start) >= PIECE_SECONDS) {
+      // Short fragments let MEGA playback consume the opening bitrate
+      // burst one second at a time. Keep all sync boundaries for seeks.
+      const limit = shortOpening && vt(start) < 10 ? 1 : PIECE_SECONDS;
+      if (i === video.count || video.sync[i] || vt(i) - vt(start) >= limit) {
         pieces.push({ v: [start, i], sync: video.sync[start] === 1, time: vt(start) });
         start = i;
       }

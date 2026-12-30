@@ -17,6 +17,8 @@
   const CACHE_BYTES = 8 * 1024 * 1024;      // built fragments kept for seeks back
   const SPAN_BYTES = 16 * 1024 * 1024;      // validated received bytes, partial reads included (like the native media cache)
   const MAX_PIECES_PER_GROUP = 16;
+  const MAX_OPENING_PIECES = 24;            // finer fragments for the first ten seconds
+  const COLD_OPENING_BYTES = 10.5 * HEAD_BYTES;
   const START_SECONDS = 10;                 // keep reads small until this much is buffered
 
   class SessionError extends Error {
@@ -111,10 +113,16 @@
     let available = 0, failure = null;
     const readers = new Set();
     const notify = () => { for (const update of readers) update(); };
-    const started = Date.now();
+    let started = Date.now();
     transfer(0, size - 1, signal, {
       target: bytes,
-      progress(n) { available = n; notify(); }
+      progress(n) {
+        // Don't charge the entire connection setup to the sustained rate.
+        // Keep part of the first chunk's time and bound the correction.
+        if (!available) started += Math.min(1200, (Date.now() - started) * 0.55);
+        available = n;
+        notify();
+      }
     }).then(() => {
       if (available !== size) failure = new SessionError("short");
       notify();
@@ -127,7 +135,7 @@
           if (!cancel.aborted && n > copied) {
             out.set(bytes.subarray(start + copied, start + n), copied);
             copied = n;
-            report?.(n, started);
+            report?.(n, started, available);
           }
           if (copied < out.length && !failure && !cancel.aborted) return;
           readers.delete(update);
@@ -182,7 +190,10 @@
           // The single-connection browser reader leaves an unhandled rejection
           // when a seek cancels an in-flight read. Chunk mode handles errors.
           start, end, forceHttps: true, maxConnections: size > 8 * HEAD_BYTES ? 6 : 4,
-          initialChunkSize: 2 * HEAD_BYTES,
+          // One small header chunk followed by five full chunks. This lets
+          // the parser request an end-of-file index as the opening arrives.
+          initialChunkSize: !start && size === COLD_OPENING_BYTES ? HEAD_BYTES / 2 : 2 * HEAD_BYTES,
+          chunkSizeIncrement: 1.5 * HEAD_BYTES,
           handleRetries: (_attempt, error, finish) => finish(error)
         });
         const finish = reason => {
@@ -234,9 +245,9 @@
       const cut = Math.min(opening.size - start, size);
       const lead = opening;
       let prefix = 0, tail = 0;
-      const head = lead.copy(start, out.subarray(0, cut), signal, (n, started) => {
+      const head = lead.copy(start, out.subarray(0, cut), signal, (n, started, available) => {
         prefix = n;
-        sink?.progress?.(n === cut ? n + tail : n, started);
+        sink?.progress?.(n === cut ? n + tail : n, started, available);
       });
       if (cut === size) return head;
       // A second request may finish out of order. Never report disjoint
@@ -294,7 +305,7 @@
     const from = pieces.findIndex(p => p.sync && p.pts >= 8 && p.pts <= 10.1);
     if (from <= 0) return null;
     const to = pieces.findIndex((p, i) => i > from && p.sync && p.pts >= 14);
-    if (to < 0 || to > MAX_PIECES_PER_GROUP || pieces[to].pts > 22) return null;
+    if (to < 0 || to > MAX_OPENING_PIECES || pieces[to].pts > 22) return null;
     const spans = R.spans(movie, pieces, from, to);
     if (spans.length !== 1) return null;
     const [start, end] = spans[0];
@@ -366,7 +377,7 @@
     }
     const io = options.megaLink
       ? prepared?.take?.(options.megaLink, controller.signal, onBytes)
-        || megaReader(options.megaLink, onBytes, !options.target ? 16 * HEAD_BYTES : 0)
+        || megaReader(options.megaLink, onBytes, !options.target ? COLD_OPENING_BYTES : 0)
       : reader(url, onBytes);
     // The relay bounds an open-ended first read and continues it once, on the
     // server, if the upstream connection breaks: the same request native sends.
@@ -398,9 +409,9 @@
       const inner = {};
       if (sink?.progress) {
         inner.target = out.subarray(at - a);
-        inner.progress = (offset, since) => {
+        inner.progress = (offset, since, transferred = offset) => {
           report(at - a + offset);
-          sink.progress(out, sink.at, offset, since);
+          sink.progress(out, sink.at, transferred, since);
         };
       }
       try {
@@ -417,6 +428,7 @@
     };
 
     io.head = async signal => {
+      if (options.megaLink && !options.target) return io.read(0, HEAD_BYTES / 2 - 1, signal);
       if (!relay) return io.read(0, (io.metadataBytes || HEAD_BYTES) - 1, signal);
       stats.requests++;
       const inner = {};
@@ -613,7 +625,7 @@
         else if (!firstAfterSeek && options.megaLink) limit = 8 * 1024 * 1024;
         else if (!firstAfterSeek && aheadOf(video.currentTime) >= START_SECONDS) limit = GROUP_BYTES;
         let to = cursor + 1, ranges = R.spans(movie, pieces, cursor, to);
-        while (to < pieces.length && to - cursor < MAX_PIECES_PER_GROUP) {
+        while (to < pieces.length && to - cursor < (opening ? MAX_OPENING_PIECES : MAX_PIECES_PER_GROUP)) {
           // Include inexpensive pieces following the burst so a slow next
           // request has more time to arrive. The byte cap still applies.
           if (opening && (to === jump?.from || pieces[to].time >= 22)) break;
@@ -721,7 +733,7 @@
       await opened;
       if (destroyed) return;
       movie = parsed;
-      pieces = R.plan(movie);
+      pieces = R.plan(movie, !!options.megaLink && !options.target);
       try {
         buffer = media.addSourceBuffer(movie.mime);
         buffer.mode = "segments";

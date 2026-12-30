@@ -2,6 +2,14 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1096 MEGA startup with Fast Start off (December 30)
+
+On Play a cold MEGA opening uses a 512 KiB first chunk and five 2 MiB chunks for large files. This lets the player locate a tail index earlier. The startup estimate includes all received opening bytes and discounts part of the initial connection delay, capped at 1.2 seconds. The parser still requires contiguous media and predicts deadlines for subsequent fragments.
+
+MEGA starts from zero use one-second fragments for the first ten seconds with the original sync boundaries. Resume and ordinary MP4 sessions keep the standard fragment lengths. The Fast Start preference and its transfer limit are unchanged. No extra pre-Play video requests were added.
+
+Use the neutral packet and decode tests in scripts/test-mp4-remux.mjs and check a front-index and a tail-index source separately. Include sustained playback and both ten-second controls in timing checks. The transfer rate varies enough that a five-second start is not guaranteed.
+
 ## v1095 MEGA startup (December 30)
 
 On Play the MEGA reader can use one 16 MiB opening transfer for both index parsing and playback. It forwards contiguous bytes as they arrive while fetching the remaining range in parallel. On eligible detail pages the client can look up the selected episode's same-origin resolver result ahead of time.

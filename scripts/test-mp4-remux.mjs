@@ -44,7 +44,7 @@ function packets(file) {
   return rows;
 }
 
-function remux(data, target) {
+function remux(data, target, shortOpening = false) {
   const total = data.length;
   let where = R.locateMoov(data.subarray(0, Math.min(total, 65536)), total);
   while (where && where.next !== undefined) {
@@ -53,7 +53,7 @@ function remux(data, target) {
   }
   assert.ok(where && where.at >= 0, "moov located");
   const movie = R.parseMoov(data.subarray(where.at, where.end));
-  const pieces = R.plan(movie);
+  const pieces = R.plan(movie, shortOpening);
   const first = R.pieceFor(pieces, target);
   const parts = [R.buildInit(movie)];
   for (let k = first, seq = 1; k < pieces.length; k++, seq++) {
@@ -68,6 +68,18 @@ function remux(data, target) {
   }
   return { movie, pieces, first, bytes: Buffer.concat(parts.map(p => Buffer.from(p.buffer, p.byteOffset, p.length))) };
 }
+
+test("short opening fragments preserve timestamps, packets and seek boundaries", { skip: !available && "FFmpeg unavailable" }, () => {
+  const data = make("opening.mp4", { gop: 5, b: 3, audio: 1 });
+  const normal = remux(data, 0);
+  const quick = remux(data, 0, true);
+  assert.ok(quick.pieces[1].time < normal.pieces[1].time);
+  const keys = out => out.pieces.filter(p => p.sync).map(p => p.pts);
+  assert.deepEqual(keys(quick), keys(normal));
+  writeFileSync(join(dir, "quick.mp4"), quick.bytes);
+  assert.deepEqual(packets("quick.mp4"), packets("opening.mp4"));
+  ff(["-xerror", "-i", "quick.mp4", "-f", "null", "-"]);
+});
 
 const cases = [
   { name: "plain.mp4", gop: 1, b: 0, audio: 0, edits: false },

@@ -3537,7 +3537,10 @@ test("opening reads share one bounded transfer and a cancelled reader does not c
   }, 8, owner.signal);
   const head = opening.copy(0, new Uint8Array(2), owner.signal);
   const progress = [];
-  const body = opening.copy(1, new Uint8Array(7), owner.signal, n => progress.push(n));
+  const body = opening.copy(1, new Uint8Array(7), owner.signal, (n, started, transferred) => {
+    assert.ok(Number.isFinite(started));
+    progress.push([n, transferred]);
+  });
   const abandoned = opening.copy(2, new Uint8Array(5), cancel.signal);
   write(2);
   assert.deepEqual([...await head], [1, 1]);
@@ -3546,7 +3549,7 @@ test("opening reads share one bounded transfer and a cancelled reader does not c
   write(8);
   done();
   assert.deepEqual([...await body], Array(7).fill(1));
-  assert.deepEqual(progress, [1, 7]);
+  assert.deepEqual(progress, [[1, 2], [7, 8]], "count the header toward throughput, but only report contiguous media");
 });
 
 test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async () => {
@@ -3656,7 +3659,7 @@ test("the first ten-second jump only preloads compact, independent, contiguous m
   const mb = 1024 * 1024;
   const pieces = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20].map(pts => ({ pts, sync: pts % 10 === 0 }));
   const R = { spans: (movie, _pieces, from) => from === 0 ? [[0, 5 * mb]] : movie };
-  const ctx = vm.createContext({ R, HEAD_BYTES: mb, MAX_PIECES_PER_GROUP: 16 });
+  const ctx = vm.createContext({ R, HEAD_BYTES: mb, MAX_OPENING_PIECES: 24 });
   vm.runInContext(section(source, "  function firstSkipGroup(", "  async function loadMovie("), ctx);
   const compact = [[5 * mb, 5 * mb + 12345]];
   assert.deepEqual({ ...ctx.firstSkipGroup(compact, pieces) },
