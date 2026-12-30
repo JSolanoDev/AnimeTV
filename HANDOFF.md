@@ -2,6 +2,14 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1095 MEGA startup (December 30)
+
+On Play the MEGA reader can use one 16 MiB opening transfer for both index parsing and playback. It forwards contiguous bytes as they arrive while fetching the remaining range in parallel. On eligible detail pages the client can look up the selected episode's same-origin resolver result ahead of time.
+
+Settings → Player → MEGA Fast Start is off by default in 18+ mode. Opting in allows one eligible opening of up to 28 MiB in memory for up to 60 seconds before Play. This uses transfer quota. Skip advance buffering for resume positions, Data Saver and slow connections marked 2G. Close, hiding the tab, switching modes or changing titles cancels unused preparation. Playback can take over an in-progress read for the same link.
+
+Measure preparation and click-to-play separately. With nine seconds of lead time, isolated Chrome and Edge player checks reached playback in about 0.6 and 2.4 seconds respectively on two different links. Cold starts still depend on the transfer rate and the first decodable group.
+
 ## v1094 Ten-second controls (December 29)
 
 MEGA MP4s with a small independently decodable group around ten seconds now load that group alongside the opening. The split requires adjacent ranges and two keyframe boundaries. It is capped at 1 MiB and excluded from the main range. An immediate forward step followed by rewind can use both buffered sections while the intervening data continues to arrive. Other layouts retain the adaptive path. Paused MEGA sessions keep 15 seconds ahead when available.

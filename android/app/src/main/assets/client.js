@@ -5281,7 +5281,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1094";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1095";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10030,6 +10030,11 @@ function renderSettings() {
         </div>
 
         <div class="settings-group-label">Playback</div>
+        ${typeof AdultMode !== "undefined" && AdultMode.isEnabled() ? `
+          <div class="settings-line">
+            <span>MEGA Fast Start <small>Prepare one episode when its page opens. Uses up to 28 MiB of MEGA transfer before Play. Off with Data Saver.</small></span>
+            <button type="button" class="settings-switch focusable ${ui.megaFastStart === true ? "is-on" : ""}" data-toggle-pref="megaFastStart" aria-label="MEGA Fast Start" role="switch" aria-checked="${ui.megaFastStart === true}"><b></b></button>
+          </div>` : ""}
         ${LATINO_DUB_ENABLED ? `        <div class="settings-line">
           <span>${language === "es" ? "Version del anime" : "Anime version"} <small>${language === "es" ? "Idioma preferido para nuevos episodios" : "Preferred language for new episodes"}</small></span>
           <div class="settings-row settings-segment">
@@ -10253,6 +10258,7 @@ function wireSettingsButtons() {
     button.addEventListener("click", () => {
       const key = button.dataset.togglePref;
       saveUiPreferences({ [key]: !state.uiPreferences[key] });
+      if (key === "megaFastStart" && !state.uiPreferences.megaFastStart) clearMegaPreparation();
       if (key === "autoplayHero") {
         if (state.uiPreferences.autoplayHero) restartCarouselTimer();
         else stopCarouselTimer();
@@ -10766,6 +10772,7 @@ async function openShow(id, target = {}) {
   state.activeEpisodeChunkIndex = 0;
   state.detailTabSwitched = true;
   const openToken = `${show.id || getShowKey(show)}:${Date.now()}`;
+  clearMegaPreparation();
   state.activeOpenToken = openToken;
   watchDescriptionExpanded = false;
   state.pendingLatestEpisodeReveal = target.revealLatestEpisode ? openToken : null;
@@ -10919,6 +10926,7 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
         if (frame) renderEpisodeList(show, { seasons: adultSeasons, hydrateExtras: false });
       } else {
         resetVideoFrame(adultSeasons);
+        prepareSelectedMega(show, likelyEpisodeSelection(show, adultSeasons)?.episode);
       }
       refreshFocusables();
       return;
@@ -11535,6 +11543,7 @@ function closeShow(options = {}) {
   closeShow.count = (closeShow.count || 0) + 1;
   const closeToken = `watch-close:${closeShow.count}`;
   state.activeOpenToken = closeToken;
+  clearMegaPreparation();
   state.playIntent = false;
   if (typeof smartPreload !== "undefined") {
     smartPreload?.cancelAll();
@@ -11722,6 +11731,7 @@ function stopActivePlayback() {
   });
   frame.querySelectorAll("iframe").forEach((iframe) => {
     try {
+      iframe._zenkaiMegaStart?.cancel();
       iframe._zenkaiPlayerController?._disposeAdjacentWarmup?.();
       iframe._zenkaiPlayerController?.destroy?.();
       iframe._zenkaiPlayerController = null;
@@ -23399,7 +23409,14 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   const shell = frame.querySelector(".vidstream-player");
   setPlayerCinema(shell, true, { silent: true });
   const iframe = frame.querySelector("#animePlayerFrame");
-  if (megaLink) iframe._zenkaiMegaLink = megaLink;
+  if (megaLink) {
+    iframe._zenkaiMegaLink = megaLink;
+    if (megaPreparation?.link === megaLink && megaPreparation.show === skipShow) {
+      iframe._zenkaiMegaStart = megaPreparation.reader;
+      megaPreparation.reader = null;
+    }
+  }
+  clearMegaPreparation();
   const handoff = activeRecoveryPositions.get(episode);
   const recoverySettings = handoff?.show === skipShow ? handoff : null;
   const player = useApkPlayer
@@ -24045,6 +24062,63 @@ async function resolveNextAdultEpisodeSource(episode, failedSourceId = "") {
   return nextSource.videoUrl;
 }
 
+// Keep just the selected episode's resolver response in memory. Only the
+// optional Fast Start setting allows a video transfer before pressing Play.
+let megaPreparation = null;
+let megaModulePromise;
+function clearMegaPreparation() {
+  const entry = megaPreparation;
+  if (!entry) return;
+  megaPreparation = null;
+  clearTimeout(entry.timer);
+  entry.controller.abort();
+  entry.reader?.cancel();
+}
+
+function prepareSelectedMega(show, episode) {
+  if (!episode || !show || state.activeShow !== show || state.playIntent || document.hidden
+      || navigator.connection?.saveData || /^(slow-)?2g$/.test(navigator.connection?.effectiveType || "")
+      || typeof AdultMode === "undefined" || !AdultMode.isEnabled() || !AdultMode.isAdultContent(show)) return;
+  const resolver = getSelectedEpisodeSource(episode)?.streamResolver || episode.streamResolver;
+  if (resolver?.type !== "underhentai" || !resolver.endpoint) return;
+  let url;
+  try { url = new URL(resolver.endpoint, location.href); } catch { return; }
+  if (url.origin !== location.origin || url.pathname !== "/api/adult/underhentai/stream") return;
+  if (megaPreparation?.endpoint === url.href && megaPreparation.show === show) return;
+  clearMegaPreparation();
+  const entry = { endpoint: url.href, show, controller: new AbortController() };
+  megaPreparation = entry;
+  entry.timer = setTimeout(() => { if (megaPreparation === entry) clearMegaPreparation(); }, 60000);
+  entry.payload = fetch(entry.endpoint, { cache: "no-store", signal: entry.controller.signal })
+    .then(response => response.ok ? response.json() : null)
+    .then(payload => isUnderHentaiPlayerUrl(payload?.externalUrl) && !payload.videoUrl ? payload : null)
+    .catch(() => null);
+  if (state.uiPreferences.megaFastStart !== true || getResumePosition(episode) > 0) return;
+  entry.payload.then(async payload => {
+    if (!payload || megaPreparation !== entry || state.playIntent) return;
+    if (!window.ZenkaiMseSession) {
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1095")
+        .catch(() => { megaModulePromise = null; });
+      await megaModulePromise;
+    }
+    if (megaPreparation !== entry || state.playIntent || document.hidden || state.activeShow !== show
+        || state.uiPreferences.megaFastStart !== true || !AdultMode.isEnabled() || navigator.connection?.saveData) return;
+    entry.link = payload.externalUrl;
+    entry.reader = window.ZenkaiMseSession?.prepareMega(entry.link);
+  }).catch(() => {});
+}
+
+async function selectedMegaPayload(endpoint) {
+  const entry = megaPreparation;
+  if (!entry) return null;
+  if (entry.show !== state.activeShow || entry.endpoint !== new URL(endpoint, location.href).href) {
+    clearMegaPreparation();
+    return null;
+  }
+  const payload = await entry.payload;
+  return entry === megaPreparation ? payload : null;
+}
+
 async function resolveEpisodeStream(episode) {
   const endpoint = withAnime1vApiKey(episode?.streamResolver?.endpoint || "");
   if (!endpoint) return "";
@@ -24056,13 +24130,16 @@ async function resolveEpisodeStream(episode) {
   const selectedBeforeResolve = getSelectedEpisodeSource(episode);
   const resolverSourceId = selectedBeforeResolve?.type === "resolver" ? selectedBeforeResolve.id : (episode.selectedSourceId || "");
   try {
-    const response = await fetch(endpoint, { cache: "no-store" });
-    if (!response.ok) {
-      return resolverType === "underhentai"
-        ? resolveNextAdultEpisodeSource(episode, resolverSourceId)
-        : "";
+    let payload = resolverType === "underhentai" ? await selectedMegaPayload(endpoint) : null;
+    if (!payload) {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) {
+        return resolverType === "underhentai"
+          ? resolveNextAdultEpisodeSource(episode, resolverSourceId)
+          : "";
+      }
+      payload = await response.json();
     }
-    const payload = await response.json();
     const candidateUrl = pickPlayableUrl(payload);
     let url = isBlockedPlaybackUrl(candidateUrl) ? "" : candidateUrl;
     const subtitles = normalizeSubtitleTracks(payload);
@@ -25354,6 +25431,7 @@ function wireSmartPreload() {
 }
 wireSmartPreload();
 
+document.addEventListener("visibilitychange", () => { if (document.hidden) clearMegaPreparation(); });
 document.addEventListener("visibilitychange", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pageshow", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pagehide", () => {
@@ -25747,6 +25825,7 @@ if ("serviceWorker" in navigator) {
 let catalogModeChangeGeneration = 0;
 
 function handleCatalogModeChange(on) {
+  clearMegaPreparation();
   const generation = ++catalogModeChangeGeneration;
   resetCatalogModeControls();
   if (on) state.sourcePickerFilter = "all";
@@ -26343,7 +26422,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1094");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1095");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

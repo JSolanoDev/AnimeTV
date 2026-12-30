@@ -104,10 +104,50 @@
     return { read: readRetry, get total() { return total; } };
   }
 
+  // Share a single bounded transfer for the opening. Let the
+  // index parser and remuxer consume each requested prefix as it arrives.
+  function openingWindow(transfer, size, signal) {
+    const bytes = new Uint8Array(size);
+    let available = 0, failure = null;
+    const readers = new Set();
+    const notify = () => { for (const update of readers) update(); };
+    const started = Date.now();
+    transfer(0, size - 1, signal, {
+      target: bytes,
+      progress(n) { available = n; notify(); }
+    }).then(() => {
+      if (available !== size) failure = new SessionError("short");
+      notify();
+    }, error => { failure = error; notify(); });
+    function copy(start, out, cancel, report) {
+      let copied = 0;
+      return new Promise((resolve, reject) => {
+        function update() {
+          const n = Math.min(out.length, available - start);
+          if (!cancel.aborted && n > copied) {
+            out.set(bytes.subarray(start + copied, start + n), copied);
+            copied = n;
+            report?.(n, started);
+          }
+          if (copied < out.length && !failure && !cancel.aborted) return;
+          readers.delete(update);
+          cancel.removeEventListener("abort", update);
+          if (cancel.aborted) reject(new SessionError("aborted"));
+          else if (copied < out.length) reject(failure);
+          else resolve(out);
+        }
+        readers.add(update);
+        cancel.addEventListener("abort", update, { once: true });
+        update();
+      });
+    }
+    return { copy, size, get failed() { return Boolean(failure); } };
+  }
+
   // Use the public share directly in the browser. The file handle and link
   // stay in this frame, outside player URLs, telemetry and the media relay.
-  function megaReader(link, onBytes) {
-    let pending, total;
+  function megaReader(link, onBytes, primeBytes = 0) {
+    let pending, total, file;
     async function open() {
       if (!/^https:\/\/mega\.nz\/embed\/[A-Za-z0-9_-]{8}#[A-Za-z0-9_-]{43}$/.test(link)) {
         throw new SessionError("invalid-link");
@@ -124,14 +164,12 @@
           document.head.appendChild(script);
         });
       }
-      const file = root.mega.File.fromURL(link.replace("/embed/", "/file/"));
+      file = root.mega.File.fromURL(link.replace("/embed/", "/file/"));
       await file.loadAttributes();
       if (file.directory || !Number.isSafeInteger(file.size) || file.size <= 0) throw new SessionError("invalid-file");
       total = file.size;
-      return file;
     }
-    async function read(start, end, signal, sink) {
-      const file = await (pending ||= open());
+    async function transfer(start, end, signal, sink) {
       if (signal.aborted) throw new SessionError("aborted");
       end = Math.min(end, total - 1);
       const size = end - start + 1;
@@ -143,8 +181,8 @@
         const stream = file.download({
           // The single-connection browser reader leaves an unhandled rejection
           // when a seek cancels an in-flight read. Chunk mode handles errors.
-          start, end, forceHttps: true, maxConnections: size > 8 * 1024 * 1024 ? 6 : 4,
-          initialChunkSize: 2 * 1024 * 1024,
+          start, end, forceHttps: true, maxConnections: size > 8 * HEAD_BYTES ? 6 : 4,
+          initialChunkSize: 2 * HEAD_BYTES,
           handleRetries: (_attempt, error, finish) => finish(error)
         });
         const finish = reason => {
@@ -180,7 +218,65 @@
         stream.on("end", () => finish(offset === size ? "" : "short"));
       });
     }
-    return { read, get total() { return total; } };
+    let opening;
+    async function read(start, end, signal, sink) {
+      await (pending ||= open());
+      if (signal.aborted) throw new SessionError("aborted");
+      if (primeBytes && !start && file.size >= 32 * HEAD_BYTES) {
+        opening = openingWindow(transfer, primeBytes, signal);
+        primeBytes = 0;
+      }
+      if (opening?.failed) opening = null;
+      if (!opening || start >= opening.size) return transfer(start, end, signal, sink);
+      const size = Math.min(end + 1, file.size) - start;
+      if (start < 0 || size < 1 || size > 32 * HEAD_BYTES) throw new SessionError("range");
+      const out = sink?.target || new Uint8Array(size);
+      const cut = Math.min(opening.size - start, size);
+      const lead = opening;
+      let prefix = 0, tail = 0;
+      const head = lead.copy(start, out.subarray(0, cut), signal, (n, started) => {
+        prefix = n;
+        sink?.progress?.(n === cut ? n + tail : n, started);
+      });
+      if (cut === size) return head;
+      // A second request may finish out of order. Never report disjoint
+      // bytes to the parser, even if the second half arrives first.
+      const rest = transfer(start + cut, end, signal, {
+        target: out.subarray(cut),
+        progress(n) {
+          tail = n;
+          if (prefix === cut) sink?.progress?.(cut + n);
+        }
+      });
+      await Promise.all([head, rest]);
+      if (opening === lead) opening = null;
+      return out;
+    }
+    return {
+      read, get total() { return total; },
+      observe(fn) { onBytes = fn; },
+      release() { opening = null; }
+    };
+  }
+
+  // Opt-in, one episode in RAM only. The player takes ownership of the
+  // same reader and can consume it before the opening has finished loading.
+  function prepareMega(link) {
+    const controller = new AbortController();
+    const io = megaReader(link, () => {}, 28 * HEAD_BYTES);
+    let taken = false;
+    const cancel = () => { controller.abort(); io.release(); };
+    io.read(0, 65535, controller.signal).catch(cancel);
+    return {
+      cancel,
+      take(requested, signal, onBytes) {
+        if (taken || requested !== link || controller.signal.aborted || signal.aborted) return null;
+        taken = true;
+        signal.addEventListener("abort", cancel, { once: true });
+        io.observe(onBytes);
+        return io;
+      }
+    };
   }
 
   // Start once the bytes still in flight should arrive before each piece
@@ -189,7 +285,7 @@
     if (!transferred || available < plan[0].end) return false;
     const rate = transferred * 1000 / Math.max(1, elapsedMs);
     return plan.every(({ end, time }) => end <= available
-      || (end - available) * 1.3 / rate + 0.4 < time);
+      || (end - available) * 1.2 / rate + 0.24 < time);
   }
 
   // A short, independently decodable group around +10 can be loaded in
@@ -263,7 +359,15 @@
     };
     const on = (target, name, fn) => { target.addEventListener(name, fn); listeners.push(() => target.removeEventListener(name, fn)); };
     const onBytes = n => { stats.bytes += n; options.onProgress?.(n); };
-    const io = options.megaLink ? megaReader(options.megaLink, onBytes) : reader(url, onBytes);
+    const prepared = options.megaLink && root.frameElement?._zenkaiMegaStart;
+    if (prepared) {
+      delete root.frameElement._zenkaiMegaStart;
+      if (options.target) prepared.cancel();
+    }
+    const io = options.megaLink
+      ? prepared?.take?.(options.megaLink, controller.signal, onBytes)
+        || megaReader(options.megaLink, onBytes, !options.target ? 16 * HEAD_BYTES : 0)
+      : reader(url, onBytes);
     // The relay bounds an open-ended first read and continues it once, on the
     // server, if the upstream connection breaks: the same request native sends.
     const relay = (() => { try { return new root.URL(url, root.location.href).pathname === "/api/source"; } catch { return false; } })();
@@ -294,9 +398,9 @@
       const inner = {};
       if (sink?.progress) {
         inner.target = out.subarray(at - a);
-        inner.progress = offset => {
+        inner.progress = (offset, since) => {
           report(at - a + offset);
-          sink.progress(out, sink.at, offset);
+          sink.progress(out, sink.at, offset, since);
         };
       }
       try {
@@ -565,10 +669,10 @@
             end: R.spans(movie, pieces, from + i, from + i + 1).at(-1)[1] - base,
             time: piece.time
           }));
-          const started = performance.now();
+          const started = Date.now();
           let ready = 0;
-          sink.progress = (bytes, available, transferred) => {
-            if (opening && !ready && !openingReady(plan, available, transferred, performance.now() - started)) return;
+          sink.progress = (bytes, available, transferred, since) => {
+            if (opening && !ready && !openingReady(plan, available, transferred, Date.now() - (since || started))) return;
             const previous = ready;
             while (ready < plan.length && plan[ready].end <= available) ready++;
             if (previous === ready) return;
@@ -595,6 +699,7 @@
         if (destroyed) return;
         if (mine !== generation) continue;
         await appendThrough(to, data);
+        if (opening) io.release?.();
         if (mine === generation) firstAfterSeek = false;
       }
     }
@@ -661,5 +766,5 @@
     return session;
   }
 
-  root.ZenkaiMseSession = { start, supported };
+  root.ZenkaiMseSession = { start, supported, prepareMega };
 })(window);

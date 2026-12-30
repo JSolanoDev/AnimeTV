@@ -376,6 +376,7 @@ test("anime details paint before franchise and episode-list work", async () => {
     getShowKey: (value) => value.id,
     resolveDiamondOpenTarget: () => null,
     resolveJojoOpenTarget: () => null,
+    clearMegaPreparation() {},
     warmSkipTimes() {},
     updateRouteMeta() {},
     setWatchDetailLoading() {},

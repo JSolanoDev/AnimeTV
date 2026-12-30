@@ -233,6 +233,7 @@ function closeShowHarness() {
     appRouter: () => ({ replace: (path) => calls.push(["replace", path]) }),
     routePathFor: () => "/",
     updateRouteMeta: () => {},
+    clearMegaPreparation: () => calls.push(["cancel-preparation"]),
     stopActivePlayback: () => calls.push(["stop"]),
     _latestEpisodeRowsObserver: { disconnect: () => calls.push(["disconnect"]) },
     setPlayerCinemaOpen: () => {},
@@ -255,6 +256,7 @@ test("history close stops playback, unlocks the page, and invalidates pending de
   assert.equal(c.state.activeShow, null);
   assert.equal(c.state.activeEpisode, null);
   assert.equal(c.state.activeEpisodeUrl, "");
+  assert.equal(calls.filter(([action]) => action === "cancel-preparation").length, 1);
   assert.equal(c.state.playIntent, false);
   assert.notEqual(c.state.activeOpenToken, "opening-show");
   assert.equal(c.document.body.classList.contains("watch-detail-open"), false);
@@ -883,6 +885,7 @@ function modeHarness(cached = false) {
     state: { isLoadingCatalog: false, shows: cached ? [{ isAdult: true, adultSource: "Fixture" }] : [] },
     console: { warn() {} },
     AdultMode: { isEnabled: () => enabled, isSourceContent: item => Boolean(item.isAdult && item.adultSource) },
+    clearMegaPreparation() {},
     resetCatalogModeControls: () => events.push("reset"),
     syncAdultModeChrome: () => events.push("theme"),
     refreshCatalogStatus: () => events.push("status"),

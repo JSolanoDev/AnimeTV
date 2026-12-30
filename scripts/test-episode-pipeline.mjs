@@ -3522,6 +3522,71 @@ test("UnderHentai accepts the official MEGA player only inside its video tab", a
   assert.match(result.payload.sourceOptions[0].label, /^UnderHentai/);
 });
 
+test("opening reads share one bounded transfer and a cancelled reader does not cancel another", async () => {
+  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const ctx = vm.createContext({});
+  vm.runInContext(section(source, "  class SessionError", "  function supported()")
+    + section(source, "  function openingWindow(", "  function megaReader("), ctx);
+  let write, done;
+  const owner = new AbortController(), cancel = new AbortController();
+  const opening = ctx.openingWindow((start, end, signal, sink) => {
+    assert.deepEqual([start, end], [0, 7]);
+    assert.equal(signal, owner.signal);
+    write = (n) => { sink.target.fill(1, 0, n); sink.progress(n); };
+    return new Promise(resolve => { done = resolve; });
+  }, 8, owner.signal);
+  const head = opening.copy(0, new Uint8Array(2), owner.signal);
+  const progress = [];
+  const body = opening.copy(1, new Uint8Array(7), owner.signal, n => progress.push(n));
+  const abandoned = opening.copy(2, new Uint8Array(5), cancel.signal);
+  write(2);
+  assert.deepEqual([...await head], [1, 1]);
+  cancel.abort();
+  await assert.rejects(abandoned, /aborted/);
+  write(8);
+  done();
+  assert.deepEqual([...await body], Array(7).fill(1));
+  assert.deepEqual(progress, [1, 7]);
+});
+
+test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async () => {
+  const show = {}, endpoint = "/api/adult/underhentai/stream?episode=1";
+  const link = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const episode = { streamResolver: { type: "underhentai", endpoint } };
+  let lookups = 0, starts = 0, cancels = 0;
+  const ctx = vm.createContext({
+    state: { activeShow: show, uiPreferences: {} }, document: { hidden: false },
+    navigator: { connection: {} }, location: new URL("https://app.test/"),
+    URL, AbortController, setTimeout: () => 0, clearTimeout() {},
+    getSelectedEpisodeSource: () => episode, getResumePosition: () => 0,
+    AdultMode: { isEnabled: () => true, isAdultContent: () => true },
+    isUnderHentaiPlayerUrl: value => value === link,
+    fetch: async () => { lookups++; return Response.json({ externalUrl: link }); },
+    window: { ZenkaiMseSession: { prepareMega(value) {
+      assert.equal(value, link);
+      starts++;
+      return { cancel() { cancels++; } };
+    } } }
+  });
+  vm.runInContext(section(clientSource, "let megaPreparation = null;", "async function resolveEpisodeStream("), ctx);
+  ctx.prepareSelectedMega(show, episode);
+  assert.equal((await ctx.selectedMegaPayload(endpoint)).externalUrl, link);
+  assert.equal(starts, 0);
+  assert.equal(await ctx.selectedMegaPayload(endpoint + "2"), null);
+  ctx.state.uiPreferences.megaFastStart = true;
+  ctx.navigator.connection.saveData = true;
+  ctx.prepareSelectedMega(show, episode);
+  assert.equal(lookups, 1);
+  ctx.navigator.connection.saveData = false;
+  ctx.prepareSelectedMega(show, episode);
+  ctx.prepareSelectedMega(show, episode);
+  await ctx.selectedMegaPayload(endpoint);
+  assert.deepEqual([lookups, starts], [2, 1]);
+  ctx.clearMegaPreparation();
+  assert.equal(cancels, 1);
+  assert.equal(await ctx.selectedMegaPayload(endpoint), null);
+});
+
 test("MEGA playback reads bounded ranges and rejects invalid, short and aborted reads", async () => {
   const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
   const { EventEmitter } = require("node:events");
