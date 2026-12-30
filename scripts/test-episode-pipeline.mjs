@@ -3552,7 +3552,12 @@ test("MEGA playback reads bounded ranges and rejects invalid, short and aborted 
   const signal = new AbortController().signal;
   await assert.rejects(sandbox.megaReader(link + "x").read(0, 1, signal), /invalid-link/);
   const reader = sandbox.megaReader(link, n => { received += n; });
-  assert.deepEqual([...await reader.read(8, 50, signal)], [1, 2]);
+  const target = new Uint8Array(2);
+  const progress = [];
+  const range = await reader.read(8, 50, signal, { target, progress: n => progress.push(n) });
+  assert.equal(range, target);
+  assert.deepEqual([...range], [1, 2]);
+  assert.deepEqual(progress, [2]);
   assert.equal(reader.total, 10);
   assert.equal(received, 2);
   await assert.rejects(reader.read(10, 11, signal), /range/);
@@ -3565,6 +3570,20 @@ test("MEGA playback reads bounded ranges and rejects invalid, short and aborted 
   assert.equal(opened, 1);
   assert.equal(destroyed, 2);
   assert.deepEqual(ranges, [[8, 9, true], [0, 3, true], [6, 7, true]]);
+});
+
+test("MEGA starts with a complete piece only when the next pieces can arrive in time", () => {
+  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const ctx = vm.createContext({});
+  vm.runInContext(section(source, "  function openingReady(", "  async function loadMovie("), ctx);
+  // One large early piece makes the initial bitrate higher than the average.
+  const plan = [{ end: 2000, time: 0 }, { end: 8000, time: 2 }, { end: 9000, time: 4 }];
+  assert.equal(ctx.openingReady(plan, 1999, 1999, 10), false);
+  assert.equal(ctx.openingReady(plan, 2000, 2000, 250), true);
+  assert.equal(ctx.openingReady(plan, 2000, 2000, 500), false);
+  assert.equal(ctx.openingReady(plan, 8000, 8000, 3500), true);
+  assert.equal(ctx.openingReady(plan, 8000, 200, 3500), false);
+  assert.equal(ctx.openingReady(plan, 9000, 1000, 12000), true);
 });
 
 test("a failed player redirect, frame restrictions and unavailable hosts never become playback URLs", async () => {

@@ -130,19 +130,21 @@
       total = file.size;
       return file;
     }
-    async function read(start, end, signal) {
+    async function read(start, end, signal, sink) {
       const file = await (pending ||= open());
       if (signal.aborted) throw new SessionError("aborted");
       end = Math.min(end, total - 1);
       const size = end - start + 1;
       if (start < 0 || size < 1 || size > 32 * 1024 * 1024) throw new SessionError("range");
       return new Promise((resolve, reject) => {
-        const bytes = new Uint8Array(size);
+        // Stream into the assembled range so a large opening need not be copied.
+        const bytes = sink?.target || new Uint8Array(size);
         let offset = 0, done = false;
         const stream = file.download({
           // The single-connection browser reader leaves an unhandled rejection
           // when a seek cancels an in-flight read. Chunk mode handles errors.
-          start, end, forceHttps: true, maxConnections: 4, initialChunkSize: 2 * 1024 * 1024,
+          start, end, forceHttps: true, maxConnections: size > 8 * 1024 * 1024 ? 6 : 4,
+          initialChunkSize: 2 * 1024 * 1024,
           handleRetries: (_attempt, error, finish) => finish(error)
         });
         const finish = reason => {
@@ -156,20 +158,38 @@
           } else resolve(bytes);
         };
         const abort = () => finish("aborted");
-        const timer = setTimeout(() => finish("share-timeout"), 24000);
+        // Abort an idle transfer. A large group can take longer on a slow
+        // connection even as the player consumes its complete fragments.
+        let timer;
+        const arm = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => finish("share-timeout"), 24000);
+        };
+        arm();
         signal.addEventListener("abort", abort, { once: true });
         stream.on("error", () => finish("share-unavailable"));
         stream.on("data", chunk => {
           if (done) return;
           if (offset + chunk.length > size) return finish("overflow");
+          arm();
           bytes.set(chunk, offset);
           offset += chunk.length;
           onBytes(chunk.length);
+          sink?.progress?.(offset);
         });
         stream.on("end", () => finish(offset === size ? "" : "short"));
       });
     }
     return { read, get total() { return total; } };
+  }
+
+  // Start once the bytes still in flight should arrive before each piece
+  // is needed. Allow for variation in throughput and chunk delivery jitter.
+  function openingReady(plan, available, transferred, elapsedMs) {
+    if (!transferred || available < plan[0].end) return false;
+    const rate = transferred * 1000 / Math.max(1, elapsedMs);
+    return plan.every(({ end, time }) => end <= available
+      || (end - available) * 1.3 / rate + 0.4 < time);
   }
 
   async function loadMovie(io, signal) {
@@ -179,7 +199,7 @@
     for (let hops = 0; where && where.next !== undefined; hops++) {
       if (hops > 8 || where.next >= total) return null;
       const at = where.next;
-      where = R.locateMoov(await io.read(at, Math.min(total, at + 65536) - 1, signal), total, at);
+      where = R.locateMoov(await io.read(at, Math.min(total, at + (io.metadataBytes || 65536)) - 1, signal), total, at);
     }
     if (!where || where.end - where.at > 32 * 1024 * 1024) return null;
     let moov;
@@ -230,6 +250,7 @@
     // The relay bounds an open-ended first read and continues it once, on the
     // server, if the upstream connection breaks: the same request native sends.
     const relay = (() => { try { return new root.URL(url, root.location.href).pathname === "/api/source"; } catch { return false; } })();
+    if (options.megaLink) io.metadataBytes = 1536 * 1024;
     const originalRead = io.read;
     // Bytes already received and validated (including the prefix of a read a
     // seek cancelled) are served from memory; only the missing suffix is read.
@@ -254,10 +275,17 @@
       if (at > b) return out;
       stats.requests++;
       const inner = {};
+      if (sink?.progress) {
+        inner.target = out.subarray(at - a);
+        inner.progress = offset => {
+          report(at - a + offset);
+          sink.progress(out, sink.at, offset);
+        };
+      }
       try {
         const got = await originalRead(at, b, signal, inner);
         // The reader clamps only at EOF; a short tail means the file ends here.
-        out.set(got, at - a);
+        if (got !== inner.target) out.set(got, at - a);
         keep(at, got);
         report(at - a + got.length);
         return got.length === b - at + 1 ? out : out.subarray(0, at - a + got.length);
@@ -268,7 +296,7 @@
     };
 
     io.head = async signal => {
-      if (!relay) return io.read(0, HEAD_BYTES - 1, signal);
+      if (!relay) return io.read(0, (io.metadataBytes || HEAD_BYTES) - 1, signal);
       stats.requests++;
       const inner = {};
       try { const got = await originalRead(0, null, signal, inner); keep(0, got); return got; } catch (error) {
@@ -431,7 +459,8 @@
         // While paused read only a short way ahead, as the native element does.
         const ahead = video.paused && !video.seeking ? START_SECONDS : AHEAD_SECONDS;
         if (!video.seeking && aheadOf(video.currentTime) > ahead) { await sleep(1000); continue; }
-        const kept = fromMemory(cursor);
+        const opening = options.megaLink && firstAfterSeek && cursor === 0 && wanted === 0;
+        const kept = !opening && fromMemory(cursor);
         if (kept) {
           const mine = generation, k = cursor;
           await evict();
@@ -442,17 +471,16 @@
           if (mine === generation) cursor = k + 1;
           continue;
         }
-        // MEGA requests have a setup cost per range. A high-bitrate opening
-        // can exhaust one piece before the next arrives. Buffer about eight
-        // seconds together, with a byte cap. Keep seeks and resumes small.
-        const opening = options.megaLink && firstAfterSeek && cursor === 0 && wanted === 0;
+        // Read ahead across the opening bitrate burst. Seeks stay small.
         let limit = FIRST_GROUP_BYTES;
-        if (opening) limit = 24 * 1024 * 1024;
+        if (opening) limit = 30 * 1024 * 1024;
         else if (!firstAfterSeek && options.megaLink) limit = 8 * 1024 * 1024;
         else if (!firstAfterSeek && aheadOf(video.currentTime) >= START_SECONDS) limit = GROUP_BYTES;
         let to = cursor + 1, ranges = R.spans(movie, pieces, cursor, to);
         while (to < pieces.length && to - cursor < MAX_PIECES_PER_GROUP) {
-          if (opening && pieces[to].time >= 7.5) break;
+          // Include inexpensive pieces following the burst so a slow next
+          // request has more time to arrive. The byte cap still applies.
+          if (opening && pieces[to].time >= 22) break;
           const wider = R.spans(movie, pieces, cursor, to + 1);
           if (cache.has(to) || fromMemory(to)) break; // appended from memory next
           const required = firstAfterSeek && pieces[to].pts <= wanted + 0.001;
@@ -465,34 +493,63 @@
         controller.signal.addEventListener("abort", stop, { once: true });
         inflight = { from, generation: mine, abort: group };
         const data = [], sink = {};
+        let next = from;
+        const appendThrough = async (until, spans) => {
+          const read = (offset, size) => {
+            const span = spans.find(x => offset >= x.s && offset + size <= x.e);
+            if (!span) throw new SessionError("plan");
+            return span.bytes.subarray(offset - span.s, offset - span.s + size);
+          };
+          while (next < until && !destroyed && mine === generation) {
+            await evict();
+            if (destroyed || mine !== generation) return;
+            if (stats.firstPiece === null) stats.firstPiece = pieces[next].pts;
+            const fragment = R.buildFragment(movie, pieces[next], sequence++, read);
+            remember(next, fragment);
+            await append(fragment);
+            stats.appended++;
+            if (mine === generation) cursor = ++next;
+          }
+        };
+        // Only stream a contiguous prefix. A split layout still waits for
+        // every required audio and video range. Serialize SourceBuffer writes.
+        let writes = Promise.resolve(), writeError;
+        if (options.megaLink && (opening || !firstAfterSeek) && ranges.length === 1 && to > from + 1) {
+          const base = ranges[0][0];
+          const plan = pieces.slice(from, to).map((piece, i) => ({
+            end: R.spans(movie, pieces, from + i, from + i + 1).at(-1)[1] - base,
+            time: piece.time
+          }));
+          const started = performance.now();
+          let ready = 0;
+          sink.progress = (bytes, available, transferred) => {
+            if (opening && !ready && !openingReady(plan, available, transferred, performance.now() - started)) return;
+            const previous = ready;
+            while (ready < plan.length && plan[ready].end <= available) ready++;
+            if (previous === ready) return;
+            const until = from + ready;
+            writes = writes.then(() => {
+              if (!writeError) return appendThrough(until, [{ s: base, e: base + available, bytes }]);
+            }).catch(error => { writeError = error; group.abort(); });
+          };
+        }
         try {
           for (const [s, e] of ranges) data.push({ s, e, bytes: await io.read(s, e - 1, group.signal, sink) });
+          await writes;
+          if (writeError) throw writeError;
         } catch (error) {
+          await writes;
+          if (destroyed) return;
+          if (mine !== generation) { salvage(from, to, data, sink); continue; }
+          if (writeError) throw writeError;
+          throw error instanceof SessionError ? error : new SessionError("network");
+        } finally {
           inflight = null;
           controller.signal.removeEventListener("abort", stop);
-          if (destroyed) return;
-          if (mine !== generation) { salvage(from, to, data, sink); continue; } // a seek cancelled this read
-          throw error instanceof SessionError ? error : new SessionError("network");
         }
-        inflight = null;
-        controller.signal.removeEventListener("abort", stop);
         if (destroyed) return;
-        if (mine !== generation) continue; // superseded by a seek while reading
-        if (stats.firstPiece === null) stats.firstPiece = pieces[from].pts;
-        const read = (offset, size) => {
-          const span = data.find(x => offset >= x.s && offset + size <= x.e);
-          if (!span) throw new SessionError("plan");
-          return span.bytes.subarray(offset - span.s, offset - span.s + size);
-        };
-        for (let k = from; k < to; k++) {
-          if (destroyed || mine !== generation) break;
-          await evict();
-          const fragment = R.buildFragment(movie, pieces[k], sequence++, read);
-          remember(k, fragment);
-          await append(fragment);
-          stats.appended++;
-          if (mine === generation) cursor = k + 1;
-        }
+        if (mine !== generation) continue;
+        await appendThrough(to, data);
         if (mine === generation) firstAfterSeek = false;
       }
     }

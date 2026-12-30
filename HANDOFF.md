@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1093 Adaptive MEGA startup (December 29)
+
+The MEGA reader now probes up to 1.5 MiB at a time for MP4 metadata, including a possible index at the end of the file. A contiguous opening read can deliver complete fragments while later chunks are still transferring. Playback waits until the measured rate should cover each remaining fragment deadline with a margin. Split audio and video ranges still wait for all bytes. The initial read can span about 22 seconds (30 MiB target, up to six chunk requests in flight). This also covers the low-bitrate section after a large opening. Steady playback appends complete fragments as they arrive. Seek and resume reads stay small.
+
+Check both early seeking and sustained playback. The MEGA tests cover slow and fast deliveries, partial pieces and a cached prefix. Startup depends on the particular file, the connection and provider response times. Keep the original server order and recovery path.
+
 ## v1092 High-bitrate MEGA startup (December 29)
 
 The two reported MP4s use roughly 24 to 28 MB in their first ten seconds. One fragment at a time could drain the buffer and trigger repeated failover. For MEGA at time zero, group about eight seconds up to a 24 MiB target, then use 8 MiB groups and four chunk connections. Keep the small first read for seeks and resumes. Allow up to 30 seconds for startup and 10 seconds for a playback stall on these shares. Ordinary direct and HLS deadlines stay unchanged. Test sustained playback through the opening as well as forward and backward seeking.
