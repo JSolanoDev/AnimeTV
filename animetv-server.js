@@ -10,7 +10,7 @@ const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
-const { isStreamOriginEmbed, isUnderHentaiMegaEmbed, LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
+const { streamOriginMedia, isStreamOriginEmbed, isUnderHentaiMegaEmbed, LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
 let imageProcessor;
 function getImageProcessor() {
@@ -13776,7 +13776,8 @@ async function handleUnderHentaiStream(url, response) {
 
     const indexedEmbeds = embeds.map((embed, index) => ({ embed, index }));
     // Older players do not understand StreamOrigin's separate playback flow.
-    const supportsOrigin = url.searchParams.get("streamorigin") === "1";
+    const inApp = url.searchParams.get("streamorigin") === "direct";
+    const supportsOrigin = inApp || url.searchParams.get("streamorigin") === "1";
     const preferred = [
       ...indexedEmbeds.filter(({ embed }) => supportsOrigin && isStreamOriginEmbed(embed)),
       ...indexedEmbeds.filter(({ embed }) => isUnderHentaiMegaEmbed(embed))
@@ -13843,8 +13844,15 @@ async function handleUnderHentaiStream(url, response) {
           redirect: "manual",
           headers: { "User-Agent": UNDERHENTAI_HEADERS["User-Agent"], Accept: "text/html" }
         }, 2500);
+        const html = page.status === 200 && /^text\/html\b/i.test(page.headers.get("content-type") || "");
+        if (html && inApp && isStreamOriginEmbed(embed)) {
+          const videoUrl = await streamOriginMedia(page, embed);
+          if (!videoUrl || isBlockedPlaybackUrl(videoUrl)) return null;
+          const { id, label, provider, subtitles, audio, hasSpanishSubtitles } = await resolveProvider(candidate);
+          return { id, label, provider, subtitles, audio, hasSpanishSubtitles, type: "direct", adFree: true, videoUrl };
+        }
         await page.body?.cancel();
-        if (page.status !== 200 || !/^text\/html\b/i.test(page.headers.get("content-type") || "")) return null;
+        if (!html) return null;
         if (/\b(?:deny|sameorigin)\b/i.test(page.headers.get("x-frame-options") || "")) return null;
         const policy = page.headers.get("content-security-policy") || "";
         if (/(?:^|[;,])\s*frame-ancestors\s+(?!\*\s*(?:[;,]|$))/i.test(policy)) return null;
@@ -13871,7 +13879,7 @@ async function handleUnderHentaiStream(url, response) {
         }
         if (sourceOptions.length) break;
       }
-      if (!sourceOptions.length) sourceOptions = (await Promise.all(fallbackFrames.map(checkFrame))).filter(Boolean);
+      if (!inApp && !sourceOptions.length) sourceOptions = (await Promise.all(fallbackFrames.map(checkFrame))).filter(Boolean);
     }
     if (!sourceOptions.length) {
       sendJson(response, {

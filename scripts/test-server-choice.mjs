@@ -446,7 +446,7 @@ function breaks(c, { picked = "beta", replaced = "alpha", found = null, context 
     player: { ...c.controller, currentTime: 52, addEventListener: (_name, fn) => { onError = fn; }, destroy: () => events.push("closed") },
     selectedSource: beta, getSelectedEpisodeSource: () => beta, iframe: {}, skipShow: c.show, recoverySettings: null, lastPlaybackPosition: 0,
     playbackContext: context, isPlaybackAttemptCurrent: () => c.state.activeEpisode.episode.id === "e5", streamType: "file", useApkPlayer: true,
-    recoveringPlayback: false, _activeProgressPlayer: null, console: { error() {}, warn() {} },
+    streamOrigin: c.streamOrigin || null, recoveringPlayback: false, _activeProgressPlayer: null, console: { error() {}, warn() {} },
     recordPlaybackFamilyHealth() {}, saveWatchProgress() {}, renderPlayerPopupMessage() {},
     findRuntimePlaybackFallback: async () => { events.push("search"); return found && c.episode.sourceOptions.find((source) => source.id === found); },
     selectEpisodePlaybackSource: (_episode, id) => events.push(`select ${id}`), showToast: (text) => events.push(text), renderPlaybackError: () => events.push("error screen")
@@ -454,6 +454,21 @@ function breaks(c, { picked = "beta", replaced = "alpha", found = null, context 
   vm.runInContext(render.slice(from, render.indexOf("  const resumeAt", from)), c);
   return onError().then(() => events);
 }
+
+test("an unavailable StreamOrigin URL retries the same release on MEGA once", async () => {
+  const c = page();
+  c.streamOrigin = { mega: "fixture" };
+  const calls = [];
+  c.switchAdultRelease = (show, episode, player, id, choice) => {
+    assert.equal(show, c.show);
+    assert.equal(episode, c.episode);
+    assert.equal(player, c.player);
+    calls.push([id, choice.mega]);
+  };
+  assert.deepEqual(await breaks(c), []);
+  assert.deepEqual(calls, [["beta", "fixture"]]);
+  assert.equal(c.recoveringPlayback, true);
+});
 
 test("a picked server that breaks: straight back to the one it replaced, where the viewer was", async () => {
   const c = page();

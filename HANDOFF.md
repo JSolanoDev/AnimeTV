@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1099 In-app playback (December 30)
+
+Current clients request streamorigin=direct. The resolver probes StreamOrigin alongside MEGA and only offers a matching file explicitly marked ad_free with an HTTPS MP4 or HLS URL on streamorigin.cc or its subdomains. It reads bounded public metadata without running the provider's scripts. Unknown formats and ad-enabled or missing URLs fall through to MEGA. The legacy streamorigin=1 response remains for older clients.
+
+The app no longer presents the external watch link. A direct playback error retries the same release on MEGA and the existing Hentai Ocean backup remains available where matched. Keep the adult sandbox intact. The reported release has no suitable ad-free StreamOrigin URL. Local browser checks used a neutral direct MP4 fixture for the success path, a failed fixture for automatic MEGA recovery, and real MEGA playback timing for the reported release. No live ad-free StreamOrigin asset was available to verify.
+
 ## v1098 StreamOrigin choice (December 30)
 
 The UnderHentai resolver for current clients recognizes only the approved HTTPS player shape in the #sto tab and checks it alongside MEGA. StreamOrigin is listed first, MEGA second and Hentai Ocean as backup where the episode has a match. If StreamOrigin is missing or fails the availability check, a working MEGA link still opens directly.

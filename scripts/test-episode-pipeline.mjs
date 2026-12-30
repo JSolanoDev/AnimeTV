@@ -3511,6 +3511,36 @@ test("StreamOrigin accepts only the official player from UnderHentai's dedicated
   }
 });
 
+test("StreamOrigin in-app mode requires matching ad-free media or selects MEGA", async () => {
+  const code = "neutral12345", sto = "https://embedorigin.cc/e/" + code;
+  const mega = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const mp4 = "https://cdn.streamorigin.cc/fixture.mp4?version=1";
+  const hls = "https://streamorigin.cc/fixture.m3u8";
+  const resolve = fields => neutralRelease([mega, sto], async url => {
+    const data = JSON.stringify({ data: { file_code: code, title: "vídeo", ad_free: true, ...fields } });
+    const record = "1c:T" + Buffer.byteLength(data).toString(16) + "," + data + "more";
+    const html = "<script>self.__next_f.push(" + JSON.stringify([1, record]) + ")</script>";
+    return new Response(url === sto ? html : "OK", { headers: { "Content-Type": "text/html" } });
+  }, "", "&streamorigin=direct");
+  for (const fields of [{ mp4 }, { hls }]) {
+    const { payload } = await resolve(fields);
+    assert.equal(payload.videoUrl, fields.mp4 || fields.hls);
+    assert.equal(payload.externalUrl, "");
+    assert.equal(payload.sourceOptions[0].type, "direct");
+    assert.equal(payload.sourceOptions[0].adFree, true);
+    assert.equal(payload.sourceOptions[0].watchUrl, undefined);
+    assert.equal(payload.sourceOptions[1].externalUrl, mega);
+  }
+  for (const fields of [{}, { mp4, ad_free: false }, { mp4, ad_free: "true" },
+    { mp4, file_code: "other" }, { mp4: mp4.replace(".cc", ".cc.invalid") },
+    { mp4: mp4.replace("https:", "http:") }, { mp4: sto }, { hls: mp4 }]) {
+    const { payload } = await resolve(fields);
+    assert.equal(payload.externalUrl, mega);
+    assert.equal(payload.sourceOptions.length, 1);
+  }
+  assert.doesNotMatch(clientSource, /data-stream-origin|renderUnderHentaiPlayers/);
+});
+
 test("StreamOrigin is preferred with MEGA next and no legacy host lookup on success", async () => {
   const sto = "https://embedorigin.cc/e/neutral12345";
   const mega = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
@@ -3666,15 +3696,24 @@ test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async
     { provider: "StreamOrigin", externalUrl: sto, watchUrl }, { externalUrl: link }
   ] };
   ctx.fetch = async url => {
-    assert.equal(new URL(url).searchParams.get("streamorigin"), "1");
+    assert.equal(new URL(url).searchParams.get("streamorigin"), "direct");
     return Response.json(payload);
   };
   ctx.prepareSelectedMega(show, episode);
   assert.equal((await ctx.selectedMegaPayload(endpoint)).externalUrl, sto);
   assert.equal(starts, 2, "explicit Fast Start still prepares the MEGA option");
-  assert.equal(ctx.underHentaiPlayerChoices(payload).watchUrl, watchUrl);
-  payload.sourceOptions[0].watchUrl = watchUrl.replace(".net", ".net.invalid");
-  assert.equal(ctx.underHentaiPlayerChoices(payload), null);
+  assert.equal(ctx.underHentaiPlayerChoices(payload).mega, link);
+  assert.equal(ctx.underHentaiPlayerChoices(payload).media, "");
+  const direct = payload.sourceOptions[0];
+  direct.type = "direct";
+  direct.adFree = true;
+  direct.videoUrl = payload.videoUrl = "https://cdn.streamorigin.cc/test.mp4";
+  assert.equal(ctx.underHentaiPlayerChoices(payload).media, direct.videoUrl);
+  direct.adFree = false;
+  assert.equal(ctx.underHentaiPlayerChoices(payload).media, "");
+  direct.adFree = true;
+  direct.videoUrl = payload.videoUrl = "https://streamorigin.cc.invalid/test.mp4";
+  assert.equal(ctx.underHentaiPlayerChoices(payload).media, "");
   ctx.clearMegaPreparation();
 });
 
