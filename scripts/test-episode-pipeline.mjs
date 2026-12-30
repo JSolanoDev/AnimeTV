@@ -3475,7 +3475,7 @@ test("6c. AnimeAV1 source results expand matches beyond visible local titles", (
   assert.equal(context.matchesShowSearch(sourceOnlyMatch), true);
 });
 
-async function neutralRelease(links, probe, direct = "") {
+async function neutralRelease(links, probe, direct = "", query = "") {
   const issued = [];
   const context = vm.createContext({
     URL, ...require("../lib/underhentai-embeds.cjs"),
@@ -3491,9 +3491,41 @@ async function neutralRelease(links, probe, direct = "") {
   });
   vm.runInContext(section(serverSource, "async function handleUnderHentaiStream(", "function sendJson("), context);
   const response = {};
-  await context.handleUnderHentaiStream(new URL("https://app.test/?slug=neutral&episode=2&release=0"), response);
+  await context.handleUnderHentaiStream(new URL("https://app.test/?slug=neutral&episode=2&release=0" + query), response);
   return { ...response, issued };
 }
+
+test("StreamOrigin accepts only the official player from UnderHentai's dedicated tab", () => {
+  const { parseUnderHentaiEmbeds, isStreamOriginEmbed } = require("../lib/underhentai-embeds.cjs");
+  const valid = "https://embedorigin.cc/e/neutral12345";
+  const frame = url => '<iframe allowfullscreen src="' + url + '"></iframe>';
+  const tab = url => '<div class="watch-panel"><div class="tab-content"><div id="sto" class="tab-pane">'
+    + frame(url) + '</div></div></div>';
+  const parse = html => parseUnderHentaiEmbeds(html, value => value);
+  assert.deepEqual(parse(tab(valid) + tab(valid)), [valid]);
+  assert.deepEqual(parse(frame(valid) + tab(valid).replace('id="sto"', 'id="other"')), []);
+  for (const bad of [valid + "?redirect=1", valid + "#x", valid.replace("https:", "http:"),
+    valid.replace(".cc", ".cc.invalid"), valid.replace("/e/", "/d/"), valid.replace("//", "//user@")]) {
+    assert.equal(isStreamOriginEmbed(bad), false);
+    assert.deepEqual(parse(tab(bad)), []);
+  }
+});
+
+test("StreamOrigin is preferred with MEGA next and no legacy host lookup on success", async () => {
+  const sto = "https://embedorigin.cc/e/neutral12345";
+  const mega = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const links = ["https://lplaygo.com/e/neutral", mega, sto];
+  const html = () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } });
+  const { payload, issued } = await neutralRelease(links, async () => html(), "", "&streamorigin=1");
+  assert.deepEqual(Array.from(payload.sourceOptions, o => o.externalUrl), [sto, mega]);
+  assert.equal(payload.externalUrl, sto);
+  assert.equal(issued.length, 0);
+  const failed = await neutralRelease(links, async link => link === sto ? new Response("", {status: 404}) : html(), "", "&streamorigin=1");
+  assert.equal(failed.payload.externalUrl, mega);
+  assert.equal(failed.payload.sourceOptions.length, 1);
+  const older = await neutralRelease(links, async () => html());
+  assert.equal(older.payload.externalUrl, mega);
+});
 
 test("UnderHentai accepts the official MEGA player only inside its video tab", async () => {
   const { isUnderHentaiMegaEmbed, parseUnderHentaiEmbeds } = require("../lib/underhentai-embeds.cjs");
@@ -3515,7 +3547,7 @@ test("UnderHentai accepts the official MEGA player only inside its video tab", a
     return new Response("", { status: url.startsWith("https://mega.nz/") ? 200 : 521,
       headers: { "content-type": "text/html" } });
   });
-  assert.deepEqual(probes, ["https://mega.nz/embed/neutral1", "https://lplaygo.com/e/neutral"]);
+  assert.deepEqual(probes, ["https://mega.nz/embed/neutral1"]);
   assert.equal(result.payload.externalUrl, player);
   assert.equal(result.payload.videoUrl, "");
   assert.equal(result.payload.sourceOptions.length, 1);
@@ -3628,6 +3660,22 @@ test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async
   ctx.clearMegaPreparation();
   assert.equal(cancels, 1);
   assert.equal(await ctx.selectedMegaPayload(endpoint), null);
+  const sto = "https://embedorigin.cc/e/neutral12345";
+  const watchUrl = "https://www.underhentai.net/watch/?id=123&ep=0#sto";
+  const payload = { externalUrl: sto, sourceOptions: [
+    { provider: "StreamOrigin", externalUrl: sto, watchUrl }, { externalUrl: link }
+  ] };
+  ctx.fetch = async url => {
+    assert.equal(new URL(url).searchParams.get("streamorigin"), "1");
+    return Response.json(payload);
+  };
+  ctx.prepareSelectedMega(show, episode);
+  assert.equal((await ctx.selectedMegaPayload(endpoint)).externalUrl, sto);
+  assert.equal(starts, 2, "explicit Fast Start still prepares the MEGA option");
+  assert.equal(ctx.underHentaiPlayerChoices(payload).watchUrl, watchUrl);
+  payload.sourceOptions[0].watchUrl = watchUrl.replace(".net", ".net.invalid");
+  assert.equal(ctx.underHentaiPlayerChoices(payload), null);
+  ctx.clearMegaPreparation();
 });
 
 test("MEGA playback reads bounded ranges and rejects invalid, short and aborted reads", async () => {

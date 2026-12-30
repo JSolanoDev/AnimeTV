@@ -2,6 +2,14 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1098 StreamOrigin choice (December 30)
+
+The UnderHentai resolver for current clients recognizes only the approved HTTPS player shape in the #sto tab and checks it alongside MEGA. StreamOrigin is listed first, MEGA second and Hentai Ocean as backup where the episode has a match. If StreamOrigin is missing or fails the availability check, a working MEGA link still opens directly.
+
+StreamOrigin sent sandboxed frames to an error page in browser checks. Keep the adult sandbox in place. The first choice opens the matching original watch page in a separate tab on a viewer click. The link uses a validated numeric watch ID and episode, and sends no referrer. Framing headers and HTTP success alone cannot verify video playback on another site.
+
+MEGA stays in the local player. The optional Fast Start setting can still prepare one MEGA opening. Keep updates to the cache versions, server and client mirrored in Android.
+
 ## v1097 MEGA cold reads and ten-second playback (December 30)
 
 A cold MEGA player preloads its existing integrity-pinned SDK in parallel with the iframe scripts. The opening starts with a 256 KiB header. Smaller chunks cover the opening and its continuation, with extra time allowed for transfer jitter before playback. The 10.5 MiB initial window, connection limit and Fast Start preference are unchanged.

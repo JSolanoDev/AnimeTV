@@ -10,7 +10,7 @@ const { Readable } = require("stream");
 const { pipeline } = require("stream/promises");
 const { gzip } = require("zlib");
 const { episodeGallery, cleanSnapshotEpisode } = require("./lib/underhentai-gallery.cjs");
-const { isUnderHentaiMegaEmbed, LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
+const { isStreamOriginEmbed, isUnderHentaiMegaEmbed, LULU_HOSTS, luluAliasHost, isLuluStreamHost, isLuluStreamEmbed, isSupportedUnderHentaiEmbed, parseUnderHentaiEmbeds } = require("./lib/underhentai-embeds.cjs");
 const { createProvider: createAnimeYTProvider } = require("./lib/animeyt-provider.cjs");
 let imageProcessor;
 function getImageProcessor() {
@@ -13686,6 +13686,7 @@ async function handleUnderHentaiStream(url, response) {
   const episodeNumber = Number(url.searchParams.get("episode"));
   const releaseIndex = Number(url.searchParams.get("release"));
   let embeds = [];
+  let originWatchUrl = "";
   let sourceSubtitles = "";
   let sourceAudio = "";
 
@@ -13746,9 +13747,13 @@ async function handleUnderHentaiStream(url, response) {
       const watchReference = sourceOption.watchUrl || bundledSourceOption?.watchUrl || "";
       if (watchReference) {
         const watchUrl = new URL(watchReference);
-        const isAllowedWatch = ["underhentai.net", "www.underhentai.net"].includes(watchUrl.hostname.toLowerCase())
-          && watchUrl.pathname === "/watch/";
+        const isAllowedWatch = ["https://underhentai.net", "https://www.underhentai.net"].includes(watchUrl.origin)
+          && !watchUrl.username && !watchUrl.password && watchUrl.pathname === "/watch/";
         if (isAllowedWatch) {
+          const id = watchUrl.searchParams.get("id"), ep = watchUrl.searchParams.get("ep");
+          if (/^\d+$/.test(id) && /^\d+$/.test(ep)) {
+            originWatchUrl = `https://www.underhentai.net/watch/?id=${id}&ep=${ep}#sto`;
+          }
           try {
             const upstream = await fetchWithRetry(watchUrl.toString(), { headers: UNDERHENTAI_HEADERS }, 2);
             if (upstream.ok) {
@@ -13770,15 +13775,21 @@ async function handleUnderHentaiStream(url, response) {
     }
 
     const indexedEmbeds = embeds.map((embed, index) => ({ embed, index }));
+    // Older players do not understand StreamOrigin's separate playback flow.
+    const supportsOrigin = url.searchParams.get("streamorigin") === "1";
+    const preferred = [
+      ...indexedEmbeds.filter(({ embed }) => supportsOrigin && isStreamOriginEmbed(embed)),
+      ...indexedEmbeds.filter(({ embed }) => isUnderHentaiMegaEmbed(embed))
+    ];
     const providerTiers = [
       indexedEmbeds.filter(({ embed }) => isLuluStreamEmbed(embed)),
       indexedEmbeds.filter(({ embed }) => /hentaiplayer/i.test(embed)),
       indexedEmbeds.filter(({ embed }) => /^https?:\/\/(?:www\.)?gupload\.xyz\//i.test(embed)),
-      indexedEmbeds.filter(({ embed }) => /krakenfiles/i.test(embed)),
-      indexedEmbeds.filter(({ embed }) => isUnderHentaiMegaEmbed(embed))
+      indexedEmbeds.filter(({ embed }) => /krakenfiles/i.test(embed))
     ].filter((tier) => tier.length);
 
     const resolveProvider = async ({ embed, index }) => {
+      const isOrigin = isStreamOriginEmbed(embed);
       const isMega = isUnderHentaiMegaEmbed(embed);
       const isKraken = /krakenfiles/i.test(embed);
       const isHentaiPlayer = /hentaiplayer/i.test(embed);
@@ -13786,8 +13797,8 @@ async function handleUnderHentaiStream(url, response) {
       const isLuluStream = isLuluStreamEmbed(embed);
       let directUrl = null;
       let subtitleTracks = [];
-      if (isMega) {
-        // Only the native player handles this link.
+      if (isOrigin || isMega) {
+        // These are official player links, never direct media URLs.
         directUrl = "";
       } else if (isKraken) {
         directUrl = await resolveKrakenFiles(embed);
@@ -13808,7 +13819,8 @@ async function handleUnderHentaiStream(url, response) {
       }
       return {
         id: `underhentai-r${releaseIndex + 1}-provider-${index + 1}`,
-        label: isMega ? "UnderHentai · MEGA" : isKraken ? "KrakenFiles" : isHentaiPlayer ? "HentaiPlayer" : isZoPlayer ? "ZoPlayer" : "LuluStream",
+        ...(isOrigin ? { provider: "StreamOrigin", watchUrl: originWatchUrl } : {}),
+        label: isOrigin ? "UnderHentai · StreamOrigin" : isMega ? "UnderHentai · MEGA" : isKraken ? "KrakenFiles" : isHentaiPlayer ? "HentaiPlayer" : isZoPlayer ? "ZoPlayer" : "LuluStream",
         type: directUrl ? "direct" : "iframe",
         videoUrl: directUrl || "",
         externalUrl: directUrl ? "" : embed,
@@ -13819,31 +13831,9 @@ async function handleUnderHentaiStream(url, response) {
       };
     };
 
-    // Provider embeds are ordered by real playback health, not by whichever
-    // link UnderHentai happened to print first. Stop after the first working
-    // tier so a dead legacy host cannot delay or replace a verified HLS stream.
-    let resolvedSourceOptions = [];
-    const iframeCandidates = new Map();
-    for (const tier of providerTiers) {
-      const resolvedTier = await Promise.all(tier.map(resolveProvider));
-      for (const option of resolvedTier) {
-        if (option.type === "iframe") iframeCandidates.set(option.externalUrl, option);
-      }
-      const seenMedia = new Set();
-      resolvedSourceOptions = resolvedTier.filter((sourceOption) => {
-        if (sourceOption.type !== "direct" || !sourceOption.videoUrl || seenMedia.has(sourceOption.videoUrl)) return false;
-        seenMedia.add(sourceOption.videoUrl);
-        return true;
-      });
-      if (resolvedSourceOptions.length) break;
-    }
-
-    // A failed direct lookup is not evidence that the page can be framed.
-    // Check headers once in catalog order without following a redirect to
-    // another host. A failed release lets the client try its next resolver.
-    const checkFrame = async ({ embed }) => {
-      const option = iframeCandidates.get(embed);
-      if (!option || isBlockedPlaybackUrl(embed)) return null;
+    const checkFrame = async (candidate) => {
+      const { embed } = candidate;
+      if (isBlockedPlaybackUrl(embed)) return null;
       try {
         const parsed = new URL(embed);
         if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port
@@ -13858,14 +13848,31 @@ async function handleUnderHentaiStream(url, response) {
         if (/\b(?:deny|sameorigin)\b/i.test(page.headers.get("x-frame-options") || "")) return null;
         const policy = page.headers.get("content-security-policy") || "";
         if (/(?:^|[;,])\s*frame-ancestors\s+(?!\*\s*(?:[;,]|$))/i.test(policy)) return null;
-        return option;
+        return candidate.option || resolveProvider(candidate);
       } catch {
         return null;
       }
     };
-    const sourceOptions = resolvedSourceOptions.length
-      ? resolvedSourceOptions
-      : (await Promise.all(indexedEmbeds.map(checkFrame))).filter(Boolean);
+
+    // Probe the two supported players together, then retain their preference
+    // order regardless of which host answered first. Avoid slow legacy lookups.
+    let sourceOptions = (await Promise.all(preferred.map(checkFrame))).filter(Boolean);
+    if (!sourceOptions.length) {
+      const fallbackFrames = [];
+      for (const tier of providerTiers) {
+        const resolved = await Promise.all(tier.map(resolveProvider));
+        const seen = new Set();
+        for (const [i, option] of resolved.entries()) {
+          if (option.type === "iframe") fallbackFrames.push({ ...tier[i], option });
+          else if (option.videoUrl && !seen.has(option.videoUrl)) {
+            sourceOptions.push(option);
+            seen.add(option.videoUrl);
+          }
+        }
+        if (sourceOptions.length) break;
+      }
+      if (!sourceOptions.length) sourceOptions = (await Promise.all(fallbackFrames.map(checkFrame))).filter(Boolean);
+    }
     if (!sourceOptions.length) {
       sendJson(response, {
         ok: false,
