@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1094 Ten-second controls (December 29)
+
+MEGA MP4s with a small independently decodable group around ten seconds now load that group alongside the opening. The split requires adjacent ranges and two keyframe boundaries. It is capped at 1 MiB and excluded from the main range. An immediate forward step followed by rewind can use both buffered sections while the intervening data continues to arrive. Other layouts retain the adaptive path. Paused MEGA sessions keep 15 seconds ahead when available.
+
+The Chrome and Edge checks use the actual player buttons, including repeated clicks. Measure time to a decoded frame at the intended position and check continuous playback across the split. A jump beyond buffered data still requires a network read.
+
 ## v1093 Adaptive MEGA startup (December 29)
 
 The MEGA reader now probes up to 1.5 MiB at a time for MP4 metadata, including a possible index at the end of the file. A contiguous opening read can deliver complete fragments while later chunks are still transferring. Playback waits until the measured rate should cover each remaining fragment deadline with a margin. Split audio and video ranges still wait for all bytes. The initial read can span about 22 seconds (30 MiB target, up to six chunk requests in flight). This also covers the low-bitrate section after a large opening. Steady playback appends complete fragments as they arrive. Seek and resume reads stay small.

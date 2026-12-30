@@ -192,6 +192,22 @@
       || (end - available) * 1.3 / rate + 0.4 < time);
   }
 
+  // A short, independently decodable group around +10 can be loaded in
+  // parallel with the opening. Only split at keyframes with adjacent bytes.
+  function firstSkipGroup(movie, pieces) {
+    const from = pieces.findIndex(p => p.sync && p.pts >= 8 && p.pts <= 10.1);
+    if (from <= 0) return null;
+    const to = pieces.findIndex((p, i) => i > from && p.sync && p.pts >= 14);
+    if (to < 0 || to > MAX_PIECES_PER_GROUP || pieces[to].pts > 22) return null;
+    const spans = R.spans(movie, pieces, from, to);
+    if (spans.length !== 1) return null;
+    const [start, end] = spans[0];
+    if (start < 1536 * 1024 || end - start > HEAD_BYTES) return null;
+    const before = R.spans(movie, pieces, 0, from);
+    if (before.length !== 1 || before[0][1] !== start || end - before[0][0] > 30 * HEAD_BYTES) return null;
+    return { from, to, start, end };
+  }
+
   async function loadMovie(io, signal) {
     const head = await io.head(signal);
     const total = io.total;
@@ -222,6 +238,7 @@
     const stats = { requests: 0, bytes: 0, appended: 0, evicted: 0, cached: 0, firstPiece: null };
     let destroyed = false, buffer = null, movie = null, pieces = null, cursor = 0, sequence = 1;
     let generation = 0, firstAfterSeek = true, wanted = 0, inflight = null, wake = null, initialised = false;
+    let jump = null;
     const listeners = [];
     // LRU of built fragments by piece index, so a keyframe restart inside a
     // range fetched earlier does not read those bytes again.
@@ -357,6 +374,9 @@
       const range = force ? null : rangeAt(time);
       let next;
       if (range) {
+        // The separately buffered +10 group must not cancel the opening
+        // transfer. The original range is also the immediate rewind target.
+        if (inflight?.opening && jump?.primed && time < pieces[jump.to].pts) return;
         // Inside data already appended. Continue from the frontier when this
         // range is the one being extended, otherwise from that range's last
         // keyframe so decoding stays continuous after the gap.
@@ -457,9 +477,21 @@
           continue;
         }
         // While paused read only a short way ahead, as the native element does.
-        const ahead = video.paused && !video.seeking ? START_SECONDS : AHEAD_SECONDS;
+        // Keep the next ten-second step and some playback headroom even
+        // while paused, without extending the rolling playback buffer.
+        const pausedAhead = options.megaLink ? 15 : START_SECONDS;
+        const ahead = video.paused && !video.seeking ? pausedAhead : AHEAD_SECONDS;
         if (!video.seeking && aheadOf(video.currentTime) > ahead) { await sleep(1000); continue; }
         const opening = options.megaLink && firstAfterSeek && cursor === 0 && wanted === 0;
+        if (jump && cursor === jump.from) {
+          const mine = generation;
+          await jump.done;
+          if (destroyed || mine !== generation) continue;
+          const buffered = jump.primed && rangeAt(pieces[jump.from].pts + 0.1);
+          if (buffered && buffered.end >= pieces[jump.to].pts - 0.25) cursor = jump.to;
+          jump = null;
+          continue;
+        }
         const kept = !opening && fromMemory(cursor);
         if (kept) {
           const mine = generation, k = cursor;
@@ -480,7 +512,7 @@
         while (to < pieces.length && to - cursor < MAX_PIECES_PER_GROUP) {
           // Include inexpensive pieces following the burst so a slow next
           // request has more time to arrive. The byte cap still applies.
-          if (opening && pieces[to].time >= 22) break;
+          if (opening && (to === jump?.from || pieces[to].time >= 22)) break;
           const wider = R.spans(movie, pieces, cursor, to + 1);
           if (cache.has(to) || fromMemory(to)) break; // appended from memory next
           const required = firstAfterSeek && pieces[to].pts <= wanted + 0.001;
@@ -491,7 +523,7 @@
         const group = new AbortController();
         const stop = () => group.abort();
         controller.signal.addEventListener("abort", stop, { once: true });
-        inflight = { from, generation: mine, abort: group };
+        inflight = { from, generation: mine, abort: group, opening };
         const data = [], sink = {};
         let next = from;
         const appendThrough = async (until, spans) => {
@@ -500,6 +532,19 @@
             if (!span) throw new SessionError("plan");
             return span.bytes.subarray(offset - span.s, offset - span.s + size);
           };
+          // Queue this before the first keyframe, while the buffer is idle.
+          // The first frame shown still belongs to the requested start time.
+          if (opening && next === 0 && jump?.bytes && !jump.primed && mine === generation) {
+            const { start, bytes } = jump;
+            const readJump = (offset, size) => bytes.subarray(offset - start, offset - start + size);
+            for (let k = jump.from; k < jump.to; k++) {
+              if (destroyed || mine !== generation) return;
+              await append(R.buildFragment(movie, pieces[k], sequence++, readJump));
+              stats.appended++;
+            }
+            jump.primed = true;
+            jump.bytes = null;
+          }
           while (next < until && !destroyed && mine === generation) {
             await evict();
             if (destroyed || mine !== generation) return;
@@ -586,6 +631,14 @@
       // The element reports the requested default start position before metadata.
       wanted = video.currentTime > 0 ? video.currentTime : Math.max(0, options.target || 0);
       cursor = R.pieceFor(pieces, wanted);
+      if (options.megaLink && !wanted) {
+        jump = firstSkipGroup(movie, pieces);
+        if (jump) {
+          const group = jump;
+          group.done = io.read(group.start, group.end - 1, controller.signal)
+            .then(bytes => { group.bytes = bytes; }, () => { /* normal sequential read retries it */ });
+        }
+      }
       on(video, "seeking", () => retarget(video.currentTime));
       on(video, "timeupdate", nudge);
       on(video, "playing", nudge);

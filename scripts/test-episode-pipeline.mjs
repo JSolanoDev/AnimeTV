@@ -3586,6 +3586,23 @@ test("MEGA starts with a complete piece only when the next pieces can arrive in 
   assert.equal(ctx.openingReady(plan, 9000, 1000, 12000), true);
 });
 
+test("the first ten-second jump only preloads compact, independent, contiguous media", () => {
+  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const mb = 1024 * 1024;
+  const pieces = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20].map(pts => ({ pts, sync: pts % 10 === 0 }));
+  const R = { spans: (movie, _pieces, from) => from === 0 ? [[0, 5 * mb]] : movie };
+  const ctx = vm.createContext({ R, HEAD_BYTES: mb, MAX_PIECES_PER_GROUP: 16 });
+  vm.runInContext(section(source, "  function firstSkipGroup(", "  async function loadMovie("), ctx);
+  const compact = [[5 * mb, 5 * mb + 12345]];
+  assert.deepEqual({ ...ctx.firstSkipGroup(compact, pieces) },
+    { from: 5, to: 10, start: 5 * mb, end: 5 * mb + 12345 });
+  assert.equal(ctx.firstSkipGroup([[5 * mb, 7 * mb]], pieces), null);
+  assert.equal(ctx.firstSkipGroup([[4 * mb, 5 * mb]], pieces), null);
+  assert.equal(ctx.firstSkipGroup([...compact, [6 * mb, 7 * mb]], pieces), null);
+  assert.equal(ctx.firstSkipGroup(compact, pieces.slice(0, -1)), null);
+  assert.equal(ctx.firstSkipGroup(compact, pieces.filter(p => p.pts !== 10)), null);
+});
+
 test("a failed player redirect, frame restrictions and unavailable hosts never become playback URLs", async () => {
   const link = "https://lplaygo.com/e/neutral";
   for (const result of [
