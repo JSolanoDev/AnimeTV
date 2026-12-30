@@ -3552,6 +3552,46 @@ test("opening reads share one bounded transfer and a cancelled reader does not c
   assert.deepEqual(progress, [[1, 2], [7, 8]], "count the header toward throughput, but only report contiguous media");
 });
 
+test("a late ten-second group survives a large opening and is restored after eviction", async () => {
+  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const ctx = vm.createContext({ SPAN_BYTES: 16, generation: 0, destroyed: false });
+  vm.runInContext(section(source, "    const spans = [];\n    let spanSize", "    io.read = async (a, b, signal, sink)")
+    + `
+    async function finishOpening(length) {
+      const bytes = Uint8Array.of(42, 43);
+      let jump = { start: 30, from: 5, done: Promise.resolve(), bytes };
+      let cursor = 5;
+      keep(jump.start, bytes);
+      keep(0, new Uint8Array(length));
+      const held = spans.some(x => x.bytes === bytes);
+      while (jump) {
+        ${section(source, "        if (jump && cursor === jump.from)", "        const kept = !opening")}
+      }
+      return [held, spans.filter(x => x.bytes === bytes).length, spanSize];
+    }`, ctx);
+  assert.deepEqual([...await ctx.finishOpening(28)], [true, 1, 2], "oversized reads bypass the cache");
+  assert.deepEqual([...await ctx.finishOpening(16)], [false, 1, 2], "restore the held group once after normal eviction");
+});
+
+test("only a cold MEGA iframe preloads the same integrity-pinned SDK used by its reader", () => {
+  const html = readFileSync(new URL("../player/player.html", import.meta.url), "utf8");
+  const reader = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const preload = section(html, "  <script>\n    // Start fetching", "  </script>").split("\n").slice(1).join("\n");
+  const links = [];
+  const document = { createElement: tag => ({ tag }), head: { appendChild: link => links.push(link) } };
+  for (const frameElement of [null, {}, { _zenkaiMegaLink: "fixture", _zenkaiMegaStart: {} }, { _zenkaiMegaLink: "fixture" }]) {
+    vm.runInNewContext(preload, { window: { frameElement }, document });
+  }
+  assert.equal(links.length, 1);
+  const [sdk] = links;
+  assert.equal(sdk.rel, "preload");
+  assert.equal(sdk.as, "script");
+  assert.equal(sdk.referrerPolicy, "no-referrer");
+  assert.equal(sdk.crossOrigin, "anonymous");
+  assert.ok(reader.includes(`script.src = "${sdk.href}"`));
+  assert.ok(reader.includes(`script.integrity = "${sdk.integrity}"`));
+});
+
 test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async () => {
   const show = {}, endpoint = "/api/adult/underhentai/stream?episode=1";
   const link = "https://mega.nz/embed/neutral1#" + "x".repeat(43);

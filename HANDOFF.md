@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1097 MEGA cold reads and ten-second playback (December 30)
+
+A cold MEGA player preloads its existing integrity-pinned SDK in parallel with the iframe scripts. The opening starts with a 256 KiB header. Smaller chunks cover the opening and its continuation, with extra time allowed for transfer jitter before playback. The 10.5 MiB initial window, connection limit and Fast Start preference are unchanged.
+
+A late +10 second group could be evicted by the much larger opening before reaching the playhead. Oversized reads now bypass the span cache. If a normal eviction removes a late group, the player restores the existing bytes instead of fetching that section again. The episode pipeline tests cover both cases and assert that only cold MEGA frames preload the pinned library.
+
 ## v1096 MEGA startup with Fast Start off (December 30)
 
 On Play a cold MEGA opening uses a 512 KiB first chunk and five 2 MiB chunks for large files. This lets the player locate a tail index earlier. The startup estimate includes all received opening bytes and discounts part of the initial connection delay, capped at 1.2 seconds. The parser still requires contiguous media and predicts deadlines for subsequent fragments.

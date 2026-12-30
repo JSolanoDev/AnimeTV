@@ -19,6 +19,7 @@
   const MAX_PIECES_PER_GROUP = 16;
   const MAX_OPENING_PIECES = 24;            // finer fragments for the first ten seconds
   const COLD_OPENING_BYTES = 10.5 * HEAD_BYTES;
+  const COLD_HEADER_BYTES = HEAD_BYTES / 4;
   const START_SECONDS = 10;                 // keep reads small until this much is buffered
 
   class SessionError extends Error {
@@ -186,14 +187,19 @@
         // Stream into the assembled range so a large opening need not be copied.
         const bytes = sink?.target || new Uint8Array(size);
         let offset = 0, done = false;
+        const coldHead = !start && size === COLD_OPENING_BYTES;
+        const continuation = start === COLD_OPENING_BYTES && sink?.continuation;
         const stream = file.download({
           // The single-connection browser reader leaves an unhandled rejection
           // when a seek cancels an in-flight read. Chunk mode handles errors.
           start, end, forceHttps: true, maxConnections: size > 8 * HEAD_BYTES ? 6 : 4,
-          // One small header chunk followed by five full chunks. This lets
-          // the parser request an end-of-file index as the opening arrives.
-          initialChunkSize: !start && size === COLD_OPENING_BYTES ? HEAD_BYTES / 2 : 2 * HEAD_BYTES,
-          chunkSizeIncrement: 1.5 * HEAD_BYTES,
+          // Smaller chunks at both ends of the opening handoff limit the
+          // wait for a single slow request. Keep regular and seek reads large.
+          ...(coldHead || continuation ? {
+            initialChunkSize: coldHead ? COLD_HEADER_BYTES : HEAD_BYTES,
+            chunkSizeIncrement: HEAD_BYTES / 2,
+            maxChunkSize: 1.25 * HEAD_BYTES
+          } : { initialChunkSize: 2 * HEAD_BYTES }),
           handleRetries: (_attempt, error, finish) => finish(error)
         });
         const finish = reason => {
@@ -253,7 +259,7 @@
       // A second request may finish out of order. Never report disjoint
       // bytes to the parser, even if the second half arrives first.
       const rest = transfer(start + cut, end, signal, {
-        target: out.subarray(cut),
+        target: out.subarray(cut), continuation: true,
         progress(n) {
           tail = n;
           if (prefix === cut) sink?.progress?.(cut + n);
@@ -296,7 +302,7 @@
     if (!transferred || available < plan[0].end) return false;
     const rate = transferred * 1000 / Math.max(1, elapsedMs);
     return plan.every(({ end, time }) => end <= available
-      || (end - available) * 1.2 / rate + 0.24 < time);
+      || (end - available) * 1.25 / rate + 0.42 < time);
   }
 
   // A short, independently decodable group around +10 can be loaded in
@@ -389,7 +395,8 @@
     const spans = [];
     let spanSize = 0;
     const keep = (at, bytes) => {
-      if (!bytes.length) return;
+      // A large opening would evict the +10 group and then itself.
+      if (!bytes.length || bytes.length > SPAN_BYTES) return;
       spans.push({ s: at, e: at + bytes.length, bytes });
       spanSize += bytes.length;
       while (spanSize > SPAN_BYTES) spanSize -= spans.shift().bytes.length;
@@ -428,7 +435,7 @@
     };
 
     io.head = async signal => {
-      if (options.megaLink && !options.target) return io.read(0, HEAD_BYTES / 2 - 1, signal);
+      if (options.megaLink && !options.target) return io.read(0, COLD_HEADER_BYTES - 1, signal);
       if (!relay) return io.read(0, (io.metadataBytes || HEAD_BYTES) - 1, signal);
       stats.requests++;
       const inner = {};
@@ -605,6 +612,11 @@
           if (destroyed || mine !== generation) continue;
           const buffered = jump.primed && rangeAt(pieces[jump.from].pts + 0.1);
           if (buffered && buffered.end >= pieces[jump.to].pts - 0.25) cursor = jump.to;
+          // The skip bytes may have arrived after the first append and
+          // been evicted before the opening finished. Reuse the held copy.
+          else if (jump.bytes && !spans.some(span => span.bytes === jump.bytes)) {
+            keep(jump.start, jump.bytes);
+          }
           jump = null;
           continue;
         }
