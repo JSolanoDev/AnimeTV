@@ -142,7 +142,7 @@
         const stream = file.download({
           // The single-connection browser reader leaves an unhandled rejection
           // when a seek cancels an in-flight read. Chunk mode handles errors.
-          start, end, forceHttps: true, maxConnections: 2, initialChunkSize: HEAD_BYTES,
+          start, end, forceHttps: true, maxConnections: 4, initialChunkSize: 2 * 1024 * 1024,
           handleRetries: (_attempt, error, finish) => finish(error)
         });
         const finish = reason => {
@@ -156,7 +156,7 @@
           } else resolve(bytes);
         };
         const abort = () => finish("aborted");
-        const timer = setTimeout(() => finish("share-timeout"), 16000);
+        const timer = setTimeout(() => finish("share-timeout"), 24000);
         signal.addEventListener("abort", abort, { once: true });
         stream.on("error", () => finish("share-unavailable"));
         stream.on("data", chunk => {
@@ -442,14 +442,17 @@
           if (mine === generation) cursor = k + 1;
           continue;
         }
-        // Group pieces into one read, bounded by bytes so request counts match
-        // the native relay chunking. The first read after a seek stays small.
-        // Until a few seconds are buffered reads stay small, and the first read
-        // after a seek always reaches the piece holding the requested time, so the
-        // target frame never waits behind a full-size read.
-        const limit = firstAfterSeek || aheadOf(video.currentTime) < START_SECONDS ? FIRST_GROUP_BYTES : GROUP_BYTES;
+        // MEGA requests have a setup cost per range. A high-bitrate opening
+        // can exhaust one piece before the next arrives. Buffer about eight
+        // seconds together, with a byte cap. Keep seeks and resumes small.
+        const opening = options.megaLink && firstAfterSeek && cursor === 0 && wanted === 0;
+        let limit = FIRST_GROUP_BYTES;
+        if (opening) limit = 24 * 1024 * 1024;
+        else if (!firstAfterSeek && options.megaLink) limit = 8 * 1024 * 1024;
+        else if (!firstAfterSeek && aheadOf(video.currentTime) >= START_SECONDS) limit = GROUP_BYTES;
         let to = cursor + 1, ranges = R.spans(movie, pieces, cursor, to);
         while (to < pieces.length && to - cursor < MAX_PIECES_PER_GROUP) {
+          if (opening && pieces[to].time >= 7.5) break;
           const wider = R.spans(movie, pieces, cursor, to + 1);
           if (cache.has(to) || fromMemory(to)) break; // appended from memory next
           const required = firstAfterSeek && pieces[to].pts <= wanted + 0.001;

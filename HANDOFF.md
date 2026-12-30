@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1092 High-bitrate MEGA startup (December 29)
+
+The two reported MP4s use roughly 24 to 28 MB in their first ten seconds. One fragment at a time could drain the buffer and trigger repeated failover. For MEGA at time zero, group about eight seconds up to a 24 MiB target, then use 8 MiB groups and four chunk connections. Keep the small first read for seeks and resumes. Allow up to 30 seconds for startup and 10 seconds for a playback stall on these shares. Ordinary direct and HLS deadlines stay unchanged. Test sustained playback through the opening as well as forward and backward seeking.
+
 ## v1091 In-app MEGA playback (December 29)
 
 Some valid MEGA embeds display a Play button that tries to open a popup. The existing adult sandbox continues to block popups. For the validated UnderHentai MEGA tab, pass the share to the same-origin player through the frame element. Keep it out of player URLs, logs and the media relay. The player loads integrity-pinned MEGAjs on demand and feeds bounded ranges to the existing MP4 remuxer and Media Source Extensions. This path also handles a start at zero and uses the app player regardless of the native engine preference. Cast and timeline thumbnails cannot use this source.

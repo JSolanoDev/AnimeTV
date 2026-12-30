@@ -72,8 +72,9 @@
   // the already-prepared fallback can take over.
   const PLAYBACK_STARTUP_DEADLINE_MS = sourceIsHls ? 6500 : 5000;
   // MEGA opens the public share and reads MP4 metadata before buffering.
-  const MEGA_STARTUP_DEADLINE_MS = 22000;
+  const MEGA_STARTUP_DEADLINE_MS = 30000;
   const PLAYBACK_STALL_DEADLINE_MS = sourceIsHls ? 7000 : 5500;
+  const MEDIA_STALL_TIMEOUT_MS = megaLink ? 10000 : PLAYBACK_STALL_DEADLINE_MS;
   const PLAYBACK_REBUFFER_WINDOW_MS = 45 * 1000;
   const PLAYBACK_REBUFFER_EVENT_LIMIT = 3;
   const PLAYBACK_REBUFFER_TOTAL_MS = 6000;
@@ -3729,7 +3730,7 @@
     }
 
     const stalledFor = Date.now() - healthLastProgressAt;
-    if (stalledFor < PLAYBACK_STALL_DEADLINE_MS) return;
+    if (stalledFor < MEDIA_STALL_TIMEOUT_MS) return;
     reportPlaybackStall("progress-watchdog", stalledFor);
   }
 
@@ -4644,7 +4645,7 @@
       if (progressed) return;
       if (!checkDirectFrames?.(video)) reportPlaybackStall(reason, Date.now() - startedAt);
     };
-    stallTimer = setTimeout(check, PLAYBACK_STALL_DEADLINE_MS);
+    stallTimer = setTimeout(check, MEDIA_STALL_TIMEOUT_MS);
   }
 
   function reportPlaybackStall(reason, elapsed) {
