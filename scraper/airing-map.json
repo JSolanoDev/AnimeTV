@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-29T21:29:56.744Z",
-  "count": 6709,
+  "generatedAt": "2026-12-30T17:56:42.918Z",
+  "count": 6710,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -245260,6 +245260,13 @@
       "franchiseSeasons": [],
       "nextAiringAt": 1799161200000,
       "nextAiringEpisodeNumber": 3
+    },
+    "animeav1-majutsu-wo-kiwamete-tabi-ni-deta-tensei-elf-moteamashita-jumyou-de-ikeru-densetsu-to-naru": {
+      "anilistId": 202503,
+      "airingStatus": "RELEASING",
+      "franchiseSeasons": [],
+      "nextAiringAt": 1799247600000,
+      "nextAiringEpisodeNumber": 2
     }
   },
   "seasonArtwork": {
