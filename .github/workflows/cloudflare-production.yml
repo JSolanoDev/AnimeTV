@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_run:
-    workflows: ["Scrape anime catalog", "Refresh Latest Release Artwork", "Refresh Adult Mode catalog"]
+    workflows: ["Scrape anime catalog", "Refresh Latest Release Artwork", "Refresh Adult Mode catalog", "Refresh VeoHentai catalog"]
     types: [completed]
     branches: [main]
 

@@ -1,4 +1,4 @@
-export const CATALOG_WORKFLOWS = new Set(["Scrape anime catalog", "Refresh Latest Release Artwork", "Refresh Adult Mode catalog"]);
+export const CATALOG_WORKFLOWS = new Set(["Scrape anime catalog", "Refresh Latest Release Artwork", "Refresh Adult Mode catalog", "Refresh VeoHentai catalog"]);
 
 export function validateProductionEvent(env, event) {
   if (env.CI !== "true" || env.GITHUB_REPOSITORY !== "JSolanoDev/AnimeTV" || env.GITHUB_REF !== "refs/heads/main") {

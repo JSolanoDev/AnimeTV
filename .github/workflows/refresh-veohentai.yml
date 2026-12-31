@@ -1,0 +1,57 @@
+name: Refresh VeoHentai catalog
+
+on:
+  schedule:
+    - cron: '52 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/refresh-veohentai.yml'
+      - 'scripts/refresh-veohentai.mjs'
+      - 'lib/veohentai.cjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scrape-catalog
+  cancel-in-progress: false
+
+jobs:
+  veohentai:
+    if: github.repository == 'JSolanoDev/AnimeTV' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: main
+          fetch-depth: 50
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install catalog dependencies
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+      - name: Refresh titles and episode references
+        run: node scripts/refresh-veohentai.mjs
+      - name: Publish changed VeoHentai inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          web=scraper/veohentai_catalog.json
+          android=android/app/src/main/assets/$web
+          cmp "$web" "$android"
+          git add -- "$web" "$android"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: update VeoHentai catalog' -- "$web" "$android"
+          for attempt in 1 2 3; do
+            git fetch --no-tags origin main
+            git rebase FETCH_HEAD
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1

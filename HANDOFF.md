@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## Daily VeoHentai catalog refresh
+
+The Refresh VeoHentai catalog workflow runs at 06:52 UTC on main, independently of the UnderHentai timer. It uses the same parser as the six-hour runtime refresh and publishes only changed title and episode data for web and Android. Failures leave the previous snapshot intact. The production workflow picks up a successful catalog update from main.
+
 ## v1102 VeoHentai in Adult Mode (December 30)
 
 The dedicated VeoHentai catalog starts from the bundled directory and episode indexes. It refreshes in memory every six hours and keeps the last inventory if the provider is unavailable. Only titles and episode references are imported. The composite adapter preserves matched show IDs, groups episodes by number, and makes the provider's HentaiPlayer iframe the first option for matching episodes. A failed embed lookup falls back to the existing adult providers. The iframe has a server switch when alternatives exist. Playback was not tested at the owner's request.
