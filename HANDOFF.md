@@ -2,6 +2,14 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1101 Episode-wide direct playback selection (December 30)
+
+Automatic UnderHentai playback checks each distinct same-origin release of the selected slug and episode alongside the adapter's matched Ocean episode. The resolver gets eight seconds at most, shortened to 2.2 seconds after the first MEGA backup responds. Manual release selection stays scoped to the requested release.
+
+Resolver preparation only collects options. On Play, the browser races small range requests for approved direct media and verifies an MP4 box or HLS header with a 2.8 second per-request limit. It keeps later verified answers in response order for playback recovery before opening MEGA. These timings measure startup availability, not sustained network speed. The existing opt-in MEGA Fast Start preference is unchanged.
+
+Tests cover scope, duplicate releases, failed lookups, cancellation, fast HTML error pages, late direct answers and backup identity. No new external player, domain or catalog was enabled.
+
 ## v1100 Direct playback before MEGA (December 30)
 
 Keep UnderHentai as the catalog and episode identity. Current clients request preferDirect=1 alongside streamorigin=direct. The server checks the existing direct providers for this release alongside the two preferred hosts. A verified ad-free StreamOrigin result still wins. When the live page provides players, removed legacy mirrors do not delay a working MEGA result. Older clients retain their previous order.

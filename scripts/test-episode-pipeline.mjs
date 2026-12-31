@@ -3713,6 +3713,84 @@ test("only matched Ocean media can precede MEGA and a failed check preserves the
   assert.deepEqual(calls, ["/api/adult/underhentai/stream"]);
 });
 
+test("all releases race within one episode and late direct answers precede MEGA", async () => {
+  const link = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const release = (id, n = 2) => ({ id, streamResolver: {
+    type: "underhentai", endpoint: "/api/adult/underhentai/stream?slug=fixture&episode=" + n + "&release=" + id
+  } });
+  const episode = { sourceOptions: [release("a"), release("b"), release("c"), release("c"),
+    release("other", 3), release("bad"), release("down")], _failedSourceIds: new Set(["bad"]) };
+  const endpoint = episode.sourceOptions[0].streamResolver.endpoint;
+  const jobs = new Map();
+  const ctx = vm.createContext({
+    URL, AbortController, setTimeout, clearTimeout, location: new URL("https://app.test/"),
+    isUnderHentaiPlayerUrl: value => value === link,
+    fetch: (url, { signal }) => new Promise((resolve, reject) => {
+      const id = new URL(url).searchParams.get("release");
+      assert.ok(!jobs.has(id));
+      jobs.set(id, body => resolve(Response.json(body)));
+      signal.addEventListener("abort", () => reject(new Error("cancelled")), { once: true });
+    })
+  });
+  vm.runInContext(section(clientSource, "let megaPreparation = null;", "async function resolveEpisodeStream("), ctx);
+  const media = id => {
+    const videoUrl = "https://cdn.streamorigin.cc/" + id + ".mp4";
+    return { videoUrl, sourceOptions: [{ type: "direct", provider: "StreamOrigin", adFree: true, videoUrl }] };
+  };
+  const start = ctx.fetchUnderHentaiPlayback(endpoint, episode);
+  assert.deepEqual([...jobs.keys()], ["a", "b", "c", "down"]);
+  jobs.get("a")({ externalUrl: link });
+  jobs.get("c")(media("fast"));
+  const first = await start;
+  assert.equal(first.releaseId, "c");
+  assert.equal(first.videoUrl, media("fast").videoUrl);
+  jobs.get("b")(media("second"));
+  jobs.get("down")(media("fast"));
+  const second = await first.nextDirect();
+  assert.equal(second.media, media("second").videoUrl);
+  assert.equal(second.id, "b");
+  const last = await second.nextDirect();
+  assert.equal(last.mega, link);
+  assert.equal(last.id, "a");
+  jobs.clear();
+  const controller = new AbortController();
+  const cancelled = ctx.fetchUnderHentaiPlayback(endpoint, episode, controller.signal);
+  controller.abort();
+  assert.equal(await cancelled, null);
+});
+
+test("after Play the fastest usable bytes win, not the fastest resolver or an HTML error", async () => {
+  const pending = new Map();
+  const endpoint = "/api/adult/underhentai/stream?episode=1&release=0";
+  const video = n => "https://cdn.streamorigin.cc/" + n + ".mp4";
+  const episode = { sourceOptions: [0, 1, 2].map(id => ({ id: String(id), streamResolver: {
+    type: "underhentai", endpoint: endpoint.slice(0, -1) + id
+  } })) };
+  const ctx = vm.createContext({
+    URL, AbortController, TextDecoder, setTimeout, clearTimeout, location: new URL("https://app.test/"),
+    isUnderHentaiPlayerUrl: () => false, streamTypeFromUrl: () => "file",
+    fetch: async (url, opts) => {
+      if (url.startsWith("https://app.test/")) {
+        const videoUrl = video(new URL(url).searchParams.get("release"));
+        return Response.json({ videoUrl, sourceOptions: [{ provider: "StreamOrigin", adFree: true, type: "direct", videoUrl }] });
+      }
+      assert.equal(opts.headers.Range, "bytes=0-1023");
+      return new Promise(resolve => pending.set(url, resolve));
+    }
+  });
+  vm.runInContext(section(clientSource, "let megaPreparation = null;", "async function resolveEpisodeStream("), ctx);
+  const prepared = await ctx.fetchUnderHentaiPlayback(endpoint, episode);
+  assert.equal(pending.size, 0);
+  const playing = prepared.pickFastest();
+  assert.equal(pending.size, 3);
+  pending.get(video(0))(new Response("<html>error page</html>"));
+  pending.get(video(2))(new Response("0000ftypisom0000", { status: 206 }));
+  const selected = await playing;
+  assert.equal(selected.releaseId, "2");
+  pending.get(video(1))(new Response("0000ftypisom0000", { status: 206 }));
+  assert.equal((await selected.nextDirect()).media, video(1));
+});
+
 test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async () => {
   const show = {}, endpoint = "/api/adult/underhentai/stream?episode=1";
   const link = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
