@@ -2,6 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1105 ZenkaiTV player and adult source selection
+
+- Adult playback now prefers the built-in player. UnderHentai and matching Ocean releases precede the VeoHentai iframe. Explicit server selection still works. The iframe remains available for exclusive releases and recovery.
+- Prepare only the selected episode's resolver on its detail page. Ocean returns verified MP4s, with compatible H.264 preferred and AV1 available on failure. The existing Fast Start preference still gates early MEGA transfer.
+- Updated controls, progress bar, portrait spacing and options. Only HLS loads its decoder in the player. Cast initializes after playback starts or after 1.5 seconds for paused sessions.
+- Web and Android assets mirrored. Tested with neutral MP4 and HLS in Chrome. The timing sample excludes upstream provider latency.
+
 ## v1104 Adult series on the home page
 
 The hero and Latest Episodes share the same list of series, ranked by the newest available release from UnderHentai and VeoHentai. The episode badge and playback target follow that release. Details and history use the original catalog entry. An explicitly numbered special cut can appear as an alternate source in that episode.

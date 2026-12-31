@@ -675,6 +675,7 @@ function comparePlaybackSources(a = {}, b = {}) {
 function playbackSourceRank(source = {}) {
   const endpoint = `${source.streamResolver?.endpoint || ""} ${source.videoUrl || ""} ${source.externalUrl || ""}`.toLowerCase();
   const label = `${source.id || ""} ${source.label || ""} ${source.streamResolver?.type || ""} ${endpoint}`.toLowerCase();
+  if (source.streamResolver?.type === "veohentai") return 100;
   if (label.includes("hentaiocean") || label.includes("hentai ocean")) return 95;
   if (label.includes("veohentai") || label.includes("hentaiplayer") || label.includes("1hanime")) return 1;
   if (label.includes("hentaila")) return 2;

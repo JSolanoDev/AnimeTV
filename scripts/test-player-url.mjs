@@ -119,8 +119,10 @@ check("versioned player navigations use the cached shell document",
   /url\.pathname === "\/player\/player\.html"[\s\S]*?readCacheEntry\(CACHE_NAME, versioned\("\.\/player\/player\.html"\)\)[\s\S]*?if \(cached\) return cached/.test(serviceWorker), true);
 check("player libraries warm while the anime detail page is open",
   /function prefetchPlayerShell\(\)[\s\S]*?artplayer@5\.4\.0\/dist\/artplayer\.js[\s\S]*?hls\.js@1\.6\.16/.test(src), true);
-check("direct files do not wait for the HLS library script",
-  /<script async src="https:\/\/cdn\.jsdelivr\.net\/npm\/hls\.js@1\.6\.16/.test(playerHtml), true);
+check("direct files skip the HLS decoder and HLS loads the pinned script",
+  !/<script[^>]+src="[^"]*hls\.js@/.test(playerHtml)
+  && playerHtml.includes('name="ztv-hls-script" content="https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js"')
+  && /if \(!sourceIsHls \|\| window\.Hls\) return Promise\.resolve\(\);[\s\S]*?script\.src = document\.querySelector\('meta\[name="ztv-hls-script"\]'\)\.content;/.test(playerJs), true);
 
 /* ---- a realistic URL stays well under the header limit ---- */
 {

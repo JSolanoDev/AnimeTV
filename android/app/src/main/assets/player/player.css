@@ -310,18 +310,15 @@ body.fit-fill .art-video {
   top: 50%;
   z-index: 20;
   transform: translate(-50%, -50%);
-  min-width: 86px;
-  padding: 0.72rem 1rem;
-  border: 1px solid rgba(24, 199, 238, 0.42);
+  min-width: 78px;
+  padding: 12px 16px;
+  border: 1px solid #cdb6ff6b;
   border-radius: 999px;
-  background:
-    linear-gradient(135deg, rgba(139, 92, 246, 0.88), rgba(24, 199, 238, 0.78)),
-    rgba(5, 6, 13, 0.8);
-  color: #fff;
-  font-size: clamp(1rem, 2vw, 1.2rem);
-  font-weight: 950;
+  background: #171224f5;
+  color: #eee9ff;
+  font: 700 16px/1.25 system-ui, sans-serif;
   text-align: center;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45), 0 0 34px rgba(139, 92, 246, 0.28);
+  box-shadow: 0 6px 22px #0004;
   pointer-events: none;
 }
 
@@ -453,24 +450,6 @@ google-cast-launcher:focus-visible {
   overflow: visible;
 }
 
-.ztv-skip-arrow {
-  stroke: currentColor;
-  stroke-width: 2.15;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.ztv-skip-value {
-  display: block;
-  color: currentColor;
-  font-size: 8px;
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
 .art-control-rewind-10:focus-visible,
 .art-control-forward-10:focus-visible,
 .art-control-next-episode:focus-visible,
@@ -480,39 +459,115 @@ google-cast-launcher:focus-visible {
   outline-offset: -4px;
 }
 
-.ztv-next-icon {
-  display: block;
-  width: 22px;
-  height: 22px;
-}
-
-.art-control-next-episode.is-disabled {
+#player .art-controls .art-control-next-episode.is-disabled {
   opacity: 0.38;
   cursor: default;
 }
 
-/* The controls sit straight on the picture. .art-bottom covers the WHOLE video,
-   so any background here (Artplayer's own included) darkens the picture every
-   time the controls appear. Shadows on the icons, text and bar keep them
-   readable over a bright scene. */
-.art-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+/* Keep the video plane clear. Only the controls need a contrast surface. */
+#player .art-bottom {
   background: none !important;
+  padding: 0 22px calc(14px + env(safe-area-inset-bottom));
+  --bar-x: 12px;
+  --bar-y: calc(10px + env(safe-area-inset-bottom));
 }
 
-.art-bottom .art-control svg,
-.art-bottom .art-control img {
-  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.8));
+#player .art-control-show .art-bottom::before {
+  content: "";
+  position: absolute;
+  inset: auto var(--bar-x) var(--bar-y);
+  height: 69px;
+  border-radius: 16px;
+  background: rgba(12, 12, 22, .87);
+  border: 1px solid #ffffff21;
+  box-shadow: 0 4px 18px #0003;
+  pointer-events: none;
 }
 
-.art-bottom .art-control,
-.ztv-player-topbar {
-  text-shadow: 0 0 1px #000, 0 0 2px #000, 0 0 3px #000, 0 1px 5px rgba(0, 0, 0, 0.9);
+#player .art-control-progress {
+  position: relative;
+  z-index: 2;
 }
 
-.art-bottom .art-control-progress-inner {
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 0 4px rgba(0, 0, 0, 0.7);
+#player .art-control-progress-inner {
+  border-radius: 6px;
+  background: #ffffff38;
 }
+
+#player .art-progress-played {
+  background: linear-gradient(90deg, #8756fa, #bf9cff);
+}
+
+#player .art-progress-indicator {
+  background: white !important;
+  box-shadow: 0 0 0 3px #9065f9;
+  transform: scale(.78);
+}
+
+#player .art-controls .art-control {
+  opacity: 1;
+  border-radius: 12px;
+  color: #fff;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+#player .art-control:not(.art-control-time):hover {
+  background: #ffffff1c;
+  color: #d7c6ff;
+}
+
+#player .art-controls .art-control:focus-visible {
+  outline: 2px solid #d0baff;
+  outline-offset: -3px;
+}
+
+#player .art-control-time {
+  font: 600 13px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+}
+
+#player .ztv-glyph,
+#player .ztv-corner-button svg,
+#player .ztv-sheet-panel svg {
+  fill: none;
+  color: inherit;
+  filter: none;
+}
+
+#player .art-control .ztv-glyph {
+  width: 24px;
+  height: 24px;
+}
+
+#player .art-control .ztv-skip-icon {
+  width: 27px;
+  height: 27px;
+}
+
+#player .art-icon-state {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #10101cdc;
+  border: 1px solid #ffffff52;
+  box-shadow: 0 4px 22px #0004;
+  color: white;
+  opacity: 1;
+}
+
+#player .art-icon-state .ztv-glyph { width: 34px; height: 34px; }
+
+#player .art-settings .ztv-glyph { width: 19px; height: 19px; }
+#player .art-settings .art-setting-item-right-tooltip { opacity: 1; color: #d4cfe2; }
+#player .art-settings {
+  bottom: calc(98px + env(safe-area-inset-bottom)) !important;
+  border-radius: 16px;
+  border: 1px solid #ffffff20;
+  background: #10101cf5 !important;
+}
+
+
 
 /* Artplayer supplies the interaction; these rules give its volume panel the
    narrow, transparent rail used by the rest of the player. */
@@ -1099,61 +1154,6 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   .ztv-sheet-panel { max-height: min(78%, 16rem); }
 }
 
-/* ── Top-bar mascot ───────────────────────────────────────────────────────
-   Fills the dead space between the episode title and the ZenkaiTV wordmark with
-   a single animated GIF - the GIF supplies the motion, so there is no JS frame
-   loop and no CSS keyframes to keep in sync with it.
-   Decorative only: no pointer events, and it sits in its own flex cell so it can
-   never squeeze the title (which keeps its own ellipsis). player.js removes it if
-   the file is missing. Hidden on narrow screens, where the bar has no spare room. */
-.ztv-mascot {
-  /* Sits still next to the wordmark. NOT flex:1 - the title block is flex:1 and
-     would otherwise have to share the free space, truncating episode names. */
-  flex: 0 0 auto;
-  margin-left: auto;             /* park it beside the brand, not mid-bar */
-  /* Fixed height so the sprite can never stretch the bar; width follows the
-     sprite, which is ~0.92 of its height. */
-  width: auto;
-  height: 64px;
-  align-self: center;
-  display: none;                 /* enabled by the width query below */
-  place-items: end center;
-  pointer-events: none;
-  user-select: none;
-  overflow: hidden;
-}
-
-.ztv-mascot-frame {
-  display: block;
-  width: auto;
-  /* Measured from the files: the character fills 198 of the 208px frame (ratio
-     0.952), i.e. almost no transparent padding. So the box height IS the
-     character height - no scaling needed, and scaling up only clipped her head
-     against the bar. Filling the bar's content height puts her at ~61px against
-     22px of title lettering, comfortably larger while the bar stays 92px. */
-  height: 100%;
-  max-height: 64px;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
-  /* Poses cross-fade into each other rather than snapping; player.js preloads
-     the next one first, so this never fades to an empty box. */
-  opacity: 1;
-  transition: opacity 180ms ease;
-}
-
-/* 720px, not 900: the player iframe is narrower than the page (the watch view
-   keeps a side panel), so it measures ~870px on a normal desktop. A 900px gate
-   hid the mascot on every desktop. Phones are far below this. */
-@media (min-width: 720px) {
-  .ztv-mascot { display: grid; }
-}
-
-/* A GIF cannot be paused from CSS, so motion-sensitive viewers simply do not
-   get it rather than getting an animation they cannot stop. */
-@media (prefers-reduced-motion: reduce) {
-  .ztv-mascot { display: none !important; }
-}
-
 /* Phones always use the compact episode/title pill beside Back. Artplayer's
    .art-mobile marker survives rotation and fullscreen, unlike a width query,
    so a landscape phone never falls back to the desktop bar or its chevron. */
@@ -1355,4 +1355,92 @@ body {
   position: absolute;
   z-index: 5;
   inset: -16px 0 -5px;
+}
+
+/* Group title and episode so they stay legible even over bright footage. */
+#player .ztv-player-topbar {
+  min-height: 0;
+  padding-top: calc(12px + env(safe-area-inset-top));
+  padding-bottom: 0;
+}
+
+#player .ztv-title-block {
+  flex: 0 1 auto;
+  border-radius: 12px;
+  background: #10101cd9;
+  padding: 6px 14px;
+}
+
+#player .ztv-title-block h1 { font: 650 16px/1.2 system-ui, sans-serif; }
+#player .ztv-kicker {
+  font: 700 10px/1.2 system-ui, sans-serif;
+  letter-spacing: .1em;
+  margin-bottom: 2px;
+  color: #ceb9ff;
+}
+
+#player .ztv-brand-wordmark { height: 36px; }
+#player .ztv-corner-button,
+#player .ztv-floating-label {
+  opacity: 1;
+  background: #10101cd9;
+}
+
+body.ztv-controls-hidden #player :is(.ztv-corner-button, .ztv-floating-label) { opacity: 0; }
+#player .ztv-corner-button:hover { background: #423461; }
+#player .ztv-corner-button svg { width: 21px; height: 21px; }
+#player .ztv-floating-ep,
+#player .ztv-sheet-row.is-checked { color: #ceb9ff; }
+#player .ztv-floating-label { font: 600 13px/1.2 system-ui, sans-serif; }
+#player .ztv-sheet-panel { font-family: system-ui, sans-serif; background: #10101c; }
+#player .ztv-sheet-row { min-height: 48px; font-weight: 550; }
+#player .ztv-sheet-row-value { color: #cdc9de; font-weight: 500; }
+#player .ztv-sheet-grip { background: #ffffff54; }
+
+@media (max-width: 760px), (max-height: 460px) {
+  #player .art-bottom { padding: 0 14px calc(9px + env(safe-area-inset-bottom)); }
+  #player .art-bottom { --bar-x: 5px; --bar-y: calc(6px + env(safe-area-inset-bottom)); }
+  #player .art-icon-state { width: 54px; height: 54px; }
+  #player .art-icon-state .ztv-glyph { width: 27px; height: 27px; }
+  #player .ztv-floating-label { max-width: calc(100% - 80px - env(safe-area-inset-right)); }
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  #player .ztv-floating-label,
+  #player .ztv-corner-back {
+    top: max(calc(12px + env(safe-area-inset-top)), calc(var(--ztv-letter, 0px) - 56px));
+  }
+  #player .art-bottom {
+    --bar-y: max(calc(6px + env(safe-area-inset-bottom)), calc(var(--ztv-letter, 0px) - 84px));
+    padding-bottom: calc(var(--bar-y) + 4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #player .art-controls .art-control, #player .art-bottom, #player .ztv-sheet-panel { transition: none; }
+}
+
+@media (min-width: 365px) and (max-width: 560px) {
+  #player .art-controls .art-control:not(.art-control-time) { min-width: 44px !important; }
+}
+@media (max-width: 364px) {
+  #player .art-bottom { padding-inline: 9px; }
+  #player .art-control-chromecast { width: 40px !important; min-width: 40px !important; }
+  #player .art-control-time { font-size: 10px !important; padding-inline: 1px !important; }
+}
+
+#player .art-notice {
+  top: auto;
+  bottom: calc(94px + env(safe-area-inset-bottom));
+  left: 14px;
+  right: auto;
+  max-width: calc(100% - 28px);
+  pointer-events: none;
+}
+
+#player .art-notice-inner {
+  background: #10101ceb;
+  border-radius: 9px;
+  padding: 7px 12px;
+  font: 600 13px/1.3 system-ui, sans-serif;
 }

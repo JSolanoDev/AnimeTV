@@ -3633,7 +3633,7 @@ test("opening reads share one bounded transfer and a cancelled reader does not c
 });
 
 test("a late ten-second group survives a large opening and is restored after eviction", async () => {
-  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const ctx = vm.createContext({ SPAN_BYTES: 16, generation: 0, destroyed: false });
   vm.runInContext(section(source, "    const spans = [];\n    let spanSize", "    io.read = async (a, b, signal, sink)")
     + `
@@ -3654,8 +3654,8 @@ test("a late ten-second group survives a large opening and is restored after evi
 });
 
 test("only a cold MEGA iframe preloads the same integrity-pinned SDK used by its reader", () => {
-  const html = readFileSync(new URL("../player/player.html", import.meta.url), "utf8");
-  const reader = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../player/player.html", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const reader = readFileSync(new URL("../player/mse-session.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const preload = section(html, "  <script>\n    // Start fetching", "  </script>").split("\n").slice(1).join("\n");
   const links = [];
   const document = { createElement: tag => ({ tag }), head: { appendChild: link => links.push(link) } };
@@ -3670,6 +3670,53 @@ test("only a cold MEGA iframe preloads the same integrity-pinned SDK used by its
   assert.equal(sdk.crossOrigin, "anonymous");
   assert.ok(reader.includes(`script.src = "${sdk.href}"`));
   assert.ok(reader.includes(`script.integrity = "${sdk.integrity}"`));
+});
+
+test("adult playback reuses the native release, then falls back to the exact embed on failure", async () => {
+  const endpoint = "/api/adult/hentaiocean/stream?episode=example-1";
+  const ocean = { type: "resolver", id: "ocean", provider: "Hentai Ocean", streamResolver: { type: "hentaiocean", endpoint } };
+  const veo = { type: "resolver", id: "veo", streamResolver: { type: "veohentai", endpoint: "/api/adult/veohentai/stream?episode=example-1" } };
+  const episode = { sourceOptions: [veo, ocean], streamResolver: ocean.streamResolver };
+  const videoUrl = "/api/source?" + new URLSearchParams({ url: "https://w1.hentaiocean.com/video/h264/test.mp4", refererHost: "hentaiocean.com" });
+  const externalUrl = "https://hentaiplayer.com/v/example1";
+  let calls = 0;
+  let online = true;
+  const show = {};
+  const ctx = vm.createContext({
+    URL, AbortController, setTimeout, clearTimeout, location: new URL("https://app.test/"),
+    state: { activeShow: show }, document: {}, navigator: {},
+    AdultMode: { isEnabled: () => true, isAdultContent: () => true },
+    getEpisodePlaybackSources: ep => sourceClassification.orderSourceOptions(ep.sourceOptions),
+    isPreferredAdultSource: () => false, isUnderHentaiPlayerUrl: () => false,
+    withAnime1vApiKey: url => url, pickPlayableUrl: p => p.videoUrl, isBlockedPlaybackUrl: () => false,
+    normalizeSubtitleTracks: () => [],
+    fetch: async () => {
+      calls++;
+      return Response.json(online ? { nativePlayer: true, videoUrl,
+        sourceOptions: [{ provider: "Hentai Ocean", type: "direct", videoUrl }] } : {});
+    },
+    fetchWithTimeout: async url => {
+      assert.equal(url, veo.streamResolver.endpoint);
+      calls++;
+      return Response.json({ externalUrl });
+    }
+  });
+  vm.runInContext(section(clientSource, "function getSelectedEpisodeSource(", "function selectEpisodePlaybackSource(")
+    + section(clientSource, "async function resolveNextAdultEpisodeSource(", "function isEmbedUrl(")
+    + "this.current = ep => underHentaiPlayers.get(ep);", ctx);
+  assert.equal(ctx.getSelectedEpisodeSource(episode).id, ocean.id);
+  ctx.prepareSelectedMega(show, episode);
+  try {
+    await ctx.resolveEpisodeStream(episode);
+    assert.equal(ctx.current(episode)?.media, videoUrl);
+    assert.equal(calls, 1);
+  } finally { ctx.clearMegaPreparation(); }
+  online = false;
+  await ctx.resolveEpisodeStream(episode);
+  assert.equal(ctx.current(episode), undefined);
+  assert.equal(episode.selectedSourceId, veo.id);
+  assert.equal(episode.externalUrl, externalUrl);
+  assert.equal(calls, 3);
 });
 
 test("only matched Ocean media can precede MEGA and a failed check preserves the same link", async () => {
@@ -3695,6 +3742,19 @@ test("only matched Ocean media can precede MEGA and a failed check preserves the
   const release = { id: "ho", streamResolver: { type: "hentaiocean", endpoint: "/api/adult/hentaiocean/stream?episode=1" } };
   const episode = { sourceOptions: [release] };
   const read = () => ctx.fetchUnderHentaiPlayback(endpoint, episode);
+  const veo = { id: "veo", type: "resolver", streamResolver: { type: "veohentai" } };
+  const own = { ...release, type: "resolver", provider: "Hentai Ocean" };
+  assert.equal(sourceClassification.orderSourceOptions([veo, own])[0].id, "ho");
+  const ocean = () => ctx.fetchUnderHentaiPlayback(release.streamResolver.endpoint, episode);
+  const h264 = proxy("https://w1.hentaiocean.com/video/h264/sample.mp4", "hentaiocean.com");
+  fallback.sourceOptions.push({ type: "direct", provider: "Hentai Ocean", codec: "avc1", videoUrl: h264 });
+  const native = await ocean();
+  assert.equal(native.videoUrl, h264);
+  assert.equal((await native.nextDirect()).media, fallback.videoUrl);
+  assert.equal(native.pickFastest, undefined, "the server already verified the MP4");
+  assert.equal(calls.length, 1);
+  fallback.sourceOptions.pop();
+  calls.length = 0;
   assert.equal((await ctx.fetchUnderHentaiPlayback(endpoint, {})).externalUrl, mega);
   assert.equal(calls.length, 1);
   const selected = ctx.underHentaiPlayerChoices(await read());
@@ -4365,6 +4425,8 @@ test("AnimeAV1 card intent warms the exact provider episode for later playback",
     [
       "/player/player.html?v=765",
       "/player/player.css?v=765",
+      "/player/mp4-remux.js?v=765",
+      "/player/mse-session.js?v=765",
       "/player/player.js?v=765",
       "https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js",
       "https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js"

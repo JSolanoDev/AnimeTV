@@ -180,11 +180,9 @@ function sourcePreferenceScore(source = {}) {
   const isAdWalled = /\bvoe\b|netu|hqq|streamsb|embedsb|\bsb\b|dood|filemoon|vidhide|mixdrop/.test(label);
   const compatibilityPenalty = browserSupportsDeclaredCodec(source) === false ? 50 : 0;
 
-  if (source.streamResolver?.type === "veohentai") return -10;
-  // Other adult sources: use a resolved direct stream before an in-page provider.
-  // Hentai Ocean is deliberately the final provider: its direct AV1/H.264 files
-  // are useful when UnderHentai has no release, but it must never displace the
-  // ad-free primary catalog merely because its resolver finished first.
+  // Prefer releases that play inside ZenkaiTV. Keep the Veo embed selectable.
+  if (source.streamResolver?.type === "underhentai") return 1;
+  if (source.streamResolver?.type === "veohentai") return 100;
   if (isHentaiOceanSource(source))       return 40 + compatibilityPenalty;
   if (isPreferredAdultSource(source))    return 0 + compatibilityPenalty;
   if (identity.includes("hentaila"))     return 1 + compatibilityPenalty;

@@ -569,9 +569,11 @@ class VeoHentaiAdultSourceAdapter extends AdultSourceAdapter {
         id: "veohentai-" + slug, label: edition ? this.name + " · " + edition : this.name, provider: this.name,
         type: "resolver", streamResolver: { type: "veohentai", endpoint }
       };
-      const backups = (ep.sourceOptions || []).filter(option => option.id !== source.id);
+      const options = (ep.sourceOptions || []).filter(option => option.id !== source.id);
       const frame = ep.image || backdrop || poster || show.image;
-      const options = edition ? [...backups, source] : [source, ...backups];
+      const firstEdition = options.findIndex(option => option.streamResolver?.type === "veohentai");
+      if (edition || firstEdition < 0) options.push(source);
+      else options.splice(firstEdition, 0, source);
       byNumber.set(number, {
         ...ep, image: frame, thumbnail: ep.thumbnail || frame,
         banner: ep.banner || backdrop || show.banner,

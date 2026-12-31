@@ -194,7 +194,7 @@
       catch (error) { /* storage unavailable - the toggle still works this session */ }
     };
 
-    // Desktop opens with the full bar - there is room for the title, the mascot
+    // Desktop opens with the full bar - there is room for the title
     // and the wordmark, so that is the better first impression. Only an explicit
     // collapse is remembered.
     let stored = false;
@@ -288,22 +288,46 @@
   }
 
   function waitForLibraries() {
+    // ArtPlayer is a preceding deferred script. Only HLS needs the extra decoder.
+    if (!window.Artplayer) return Promise.reject(new Error("ArtPlayer unavailable"));
+    if (!sourceIsHls || window.Hls) return Promise.resolve();
     return new Promise((resolve, reject) => {
-      const started = Date.now();
-      const wantsHls = streamType(sourceUrl, params.get("type")) === "m3u8";
-      const tick = () => {
-        if (window.Artplayer && (!wantsHls || window.Hls)) {
-          resolve();
-          return;
-        }
-        if (Date.now() - started > 10000) {
-          reject(new Error(wantsHls ? "ArtPlayer or hls.js timeout" : "ArtPlayer timeout"));
-          return;
-        }
-        setTimeout(tick, 40);
+      const script = document.createElement("script");
+      const timer = setTimeout(() => reject(new Error("HLS timeout")), 10000);
+      script.onload = script.onerror = () => {
+        clearTimeout(timer);
+        if (window.Hls) resolve();
+        else reject(new Error("HLS unavailable"));
       };
-      tick();
+      script.src = document.querySelector('meta[name="ztv-hls-script"]').content;
+      document.head.appendChild(script);
     });
+  }
+
+  function playerIcons() {
+    const icon = body => '<svg class="ztv-glyph" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+    const play = icon('<path fill="currentColor" stroke="none" d="M6 4.9a1.7 1.7 0 0 1 2.6-1.45l12 7.1a1.68 1.68 0 0 1 0 2.9l-12 7.1A1.7 1.7 0 0 1 6 19.1Z"/>');
+    const speaker = '<path fill="currentColor" stroke-width="1.3" d="M2.5 9h4L12 4.5v15L6.5 15h-4Z"/>';
+    return {
+      state: play, play,
+      pause: icon('<path stroke-width="4.3" d="M7.5 5.5v13m9-13v13"/>'),
+      volume: icon(speaker + '<path d="M15.5 8a5.8 5.8 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"/>'),
+      volumeClose: icon(speaker + '<path d="m16 9 6 6m0-6-6 6"/>'),
+      pip: icon('<rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor" stroke="none"/>'),
+      fullscreenOn: icon('<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>'),
+      fullscreenOff: icon('<path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/>'),
+      setting: icon('<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>'),
+      arrowRight: icon('<path d="m10 6 6 6-6 6"/>'),
+      playbackRate: icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+      aspectRatio: icon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 11V9h3m6 6h3v-2"/>')
+    };
+  }
+
+  function seekIcon(forward) {
+    const transform = forward ? 'translate(24 0) scale(-1 1)' : '';
+    return '<svg class="ztv-glyph ztv-skip-icon" viewBox="0 0 24 24" aria-hidden="true">'
+      + '<path transform="' + transform + '" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M5 3v5h5M5 8a9 9 0 1 1-1.7 7"/>'
+      + '<text x="12" y="16.6" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="750">10</text></svg>';
   }
 
   function initPlayer() {
@@ -332,7 +356,8 @@
       type,
       title,
       poster,
-      theme: "#8b5cf6",
+      theme: "#ac89ff",
+      icons: playerIcons(),
       volume: 0.8,
       autoplay: sourceIsHls || !startAt || !HTMLVideoElement.prototype.requestVideoFrameCallback,
       preload: "auto",
@@ -382,7 +407,7 @@
         name: "rewind-10",
         position: "left",
         index: 12,
-        html: '<svg class="ztv-skip-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="ztv-skip-arrow" d="M9 14 4 9l5-5"></path><path class="ztv-skip-arrow" d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path></svg><span class="ztv-skip-value" aria-hidden="true">10s</span>',
+        html: seekIcon(false),
         tooltip: "Rewind 10 seconds",
         click: (_component, event) => {
           event.stopPropagation();
@@ -393,7 +418,7 @@
         name: "forward-10",
         position: "left",
         index: 14,
-        html: '<svg class="ztv-skip-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path class="ztv-skip-arrow" d="m15 14 5-5-5-5"></path><path class="ztv-skip-arrow" d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path></svg><span class="ztv-skip-value" aria-hidden="true">10s</span>',
+        html: seekIcon(true),
         tooltip: "Forward 10 seconds",
         click: (_component, event) => {
           event.stopPropagation();
@@ -406,7 +431,7 @@
         name: "next-episode",
         position: "left",
         index: 16,
-        html: '<svg class="ztv-next-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 4 10 8-10 8z"></path><path d="M19 5v14"></path></svg>',
+        html: '<svg class="ztv-glyph" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5.8a1.4 1.4 0 0 1 2.2-1.15l10 6.2a1.35 1.35 0 0 1 0 2.3l-10 6.2A1.4 1.4 0 0 1 4 18.2Z"/><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M19 5.5v13"/></svg>',
         tooltip: "Next episode",
         click: (_component, event) => {
           event.stopPropagation();
@@ -1947,9 +1972,22 @@
     // Up front, not on click: the SDK has to be loaded and the context configured
     // before anything can know whether a receiver exists.
     if (castSupported) prepareCastHandoff();
-    if (!megaLink) initCastFramework();
+    if (!megaLink && castSupported) {
+      // Let the video start before downloading Cast. Support paused sessions too.
+      const video = art.video;
+      const startCast = () => {
+        cancel();
+        if (art?.video === video) initCastFramework();
+      };
+      const timer = setTimeout(startCast, 1500);
+      const cancel = () => {
+        clearTimeout(timer);
+        video.removeEventListener("playing", startCast);
+      };
+      video.addEventListener("playing", startCast, { once: true });
+      playerCleanups.push(cancel);
+    }
     console.log("[Cast] debug helper installed", window.location.href);
-    startMascot();
   }
 
   // ── Watching on a phone ─────────────────────────────────────────────────
@@ -2605,96 +2643,6 @@
     if (sheet.view === "root") renderSheetRoot();
     else renderSheetDetail(sheet.view);
   }
-  // ── Top-bar mascot ──────────────────────────────────────────────────────
-  // Rotates through the mascot poses in the unused middle of the title bar, so
-  // the bar looks different over time instead of showing one fixed image.
-  //
-  // Each pose may be an animated GIF or a still PNG: the loader tries .gif first
-  // and falls back to .png for the same number, so whichever the files are, it
-  // works with no code change. Poses that are missing entirely are dropped from
-  // the rotation rather than showing a gap, and if NONE resolve the whole slot
-  // removes itself so the bar is exactly as it was.
-  //
-  // Deliberately cheap: one setTimeout chain (no rAF loop), the next image is
-  // preloaded so the swap never flashes a blank box, and the timer stops while
-  // the tab is hidden.
-  const MASCOT_BASE = "/mascot/";
-  const mascotFile = (pose) => MASCOT_BASE + "frieren-full-" + pose + ".gif";
-  // Three poses, cycled in place - no walking, so she stays put beside the logo.
-  // The other sprites (running/jumping/waiting/failed) are still in mascot/ and
-  // can be added back here; only these three are shown.
-  const MASCOT_SCRIPT = [
-    { pose: "review", ms: 9000 },   // standing, reading
-    { pose: "idle",   ms: 9000 },   // sitting, head down over the book
-    { pose: "waving", ms: 6000 }    // hand raised - blowing a kiss
-  ];
-
-  function startMascot() {
-    const host = document.getElementById("ztvMascot");
-    const img = document.getElementById("ztvMascotFrame");
-    if (!host || !img) return;
-
-    const drop = () => { try { host.remove(); } catch (err) { /* already gone */ } };
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      drop();
-      return;
-    }
-
-    const missing = new Set();
-    let index = -1;
-    let timer = 0;
-    let resolvedAny = false;
-    let disposed = false;
-    let fadeTimer = 0;
-
-    // Preload a pose so the swap never flashes an empty box; null if absent.
-    const resolvePose = (pose) => new Promise((done) => {
-      const url = mascotFile(pose);
-      const probe = new Image();
-      probe.onload = () => done(url);
-      probe.onerror = () => done(null);
-      probe.src = url;
-    });
-
-    const step = async () => {
-      for (let tries = 0; tries < MASCOT_SCRIPT.length; tries++) {
-        index = (index + 1) % MASCOT_SCRIPT.length;
-        const beat = MASCOT_SCRIPT[index];
-        if (missing.has(beat.pose)) continue;
-        const url = await resolvePose(beat.pose);
-        if (disposed) return;
-        if (!url) { missing.add(beat.pose); continue; }
-        resolvedAny = true;
-
-        // Cross-fade in place - the sprite never moves from its spot.
-        img.style.opacity = "0";
-        fadeTimer = window.setTimeout(() => {
-          img.src = url;
-          img.style.opacity = "1";
-        }, 180);
-
-        timer = window.setTimeout(step, beat.ms);
-        return;
-      }
-      // Nothing resolved on a full pass: the sprites are not installed.
-      if (!resolvedAny) drop();
-    };
-
-    step();
-
-    const onVisibilityChange = () => {
-      window.clearTimeout(timer);
-      if (!document.hidden && resolvedAny) timer = window.setTimeout(step, 800);
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    playerCleanups.push(() => {
-      disposed = true;
-      window.clearTimeout(timer);
-      window.clearTimeout(fadeTimer);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    });
-  }
-
   // Archive MP4s can return a valid 206 and still lose Chrome's demuxer
   // on a second seek. Use the same validated file through the bounded relay
   // once, without tearing down the iframe or starting another provider race.

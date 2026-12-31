@@ -21,20 +21,17 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="/player/player.css?v=1104">
+  <link rel="stylesheet" href="/player/player.css?v=1105">
   <script defer src="https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js"></script>
-  <!-- HLS downloads in parallel but no longer blocks player.js from starting.
-       waitForLibraries() already gates HLS streams until this is ready, while
-       direct MP4/WebM episodes can initialize as soon as ArtPlayer arrives. -->
-  <script async src="https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js"></script>
+  <meta name="ztv-hls-script" content="https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js">
   <!-- Chromecast is driven directly by the Google Cast Web Sender framework in
        player.js. The artplayer plugin used to do this, but it assigned
        window.__onGCastApiAvailable at CLICK time and loaded the SDK then too, so
        cast state was unknowable until after the first press and every failure
        collapsed into one opaque callback. -->
-  <script defer src="/player/mp4-remux.js?v=1104"></script>
-  <script defer src="/player/mse-session.js?v=1104"></script>
-  <script defer src="/player/player.js?v=1104"></script>
+  <script defer src="/player/mp4-remux.js?v=1105"></script>
+  <script defer src="/player/mse-session.js?v=1105"></script>
+  <script defer src="/player/player.js?v=1105"></script>
 </head>
 <body>
   <main class="ztv-player-page">
@@ -48,12 +45,6 @@
         <p class="ztv-kicker" id="episodeLabel">ZenkaiTV</p>
         <h1 id="playerTitle">Video Player</h1>
       </div>
-      <!-- Mascot lives in the empty middle of the bar. Purely decorative:
-           aria-hidden, pointer-events:none, and it removes itself if the sprite
-           files are absent, so the bar is unchanged until they are added. -->
-      <div class="ztv-mascot" id="ztvMascot" aria-hidden="true">
-        <img class="ztv-mascot-frame" id="ztvMascotFrame" alt="" decoding="async">
-      </div>
       <div class="ztv-player-brand" aria-label="ZenkaiTV">
         <img class="ztv-brand-wordmark" src="/logo-wordmark-480.webp" alt="ZenkaiTV">
         <img class="ztv-brand-mark" src="/logo-mark-transparent.png" alt="" aria-hidden="true">
@@ -65,7 +56,7 @@
          collapsed, so the toggle never moves out from under your finger and back
          is always reachable. -->
     <button class="ztv-corner-button ztv-corner-back" id="backButton" type="button" aria-label="Go back">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"></path></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"></path></svg>
     </button>
     <button class="ztv-corner-button ztv-corner-toggle" id="chromeToggle" type="button" aria-label="Hide the title bar" aria-expanded="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"></path></svg>
