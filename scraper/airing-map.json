@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-30T17:56:42.918Z",
-  "count": 6710,
+  "generatedAt": "2026-12-31T15:40:19.799Z",
+  "count": 6711,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -245266,6 +245266,13 @@
       "airingStatus": "RELEASING",
       "franchiseSeasons": [],
       "nextAiringAt": 1799247600000,
+      "nextAiringEpisodeNumber": 2
+    },
+    "animeav1-sudachi-no-maoujou": {
+      "anilistId": 213497,
+      "airingStatus": "RELEASING",
+      "franchiseSeasons": [],
+      "nextAiringAt": 1799332200000,
       "nextAiringEpisodeNumber": 2
     }
   },
