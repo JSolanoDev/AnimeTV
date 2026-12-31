@@ -13687,6 +13687,7 @@ async function handleUnderHentaiStream(url, response) {
   const releaseIndex = Number(url.searchParams.get("release"));
   let embeds = [];
   let originWatchUrl = "";
+  let currentPlayers = null;
   let sourceSubtitles = "";
   let sourceAudio = "";
 
@@ -13758,7 +13759,10 @@ async function handleUnderHentaiStream(url, response) {
             const upstream = await fetchWithRetry(watchUrl.toString(), { headers: UNDERHENTAI_HEADERS }, 2);
             if (upstream.ok) {
               const liveEmbeds = parseUnderHentaiEmbeds(await upstream.text(), decodeHtmlEntities);
-              if (liveEmbeds.length) embeds = [...new Set([...liveEmbeds, ...embeds])];
+              if (liveEmbeds.length) {
+                currentPlayers = new Set(liveEmbeds);
+                embeds = [...new Set([...liveEmbeds, ...embeds])];
+              }
             }
           } catch {
             // Keep the bundled provider list when a live refresh is unavailable.
@@ -13777,6 +13781,7 @@ async function handleUnderHentaiStream(url, response) {
     const indexedEmbeds = embeds.map((embed, index) => ({ embed, index }));
     // Older players do not understand StreamOrigin's separate playback flow.
     const inApp = url.searchParams.get("streamorigin") === "direct";
+    const directFirst = inApp && url.searchParams.get("preferDirect") === "1";
     const supportsOrigin = inApp || url.searchParams.get("streamorigin") === "1";
     const preferred = [
       ...indexedEmbeds.filter(({ embed }) => supportsOrigin && isStreamOriginEmbed(embed)),
@@ -13862,10 +13867,35 @@ async function handleUnderHentaiStream(url, response) {
       }
     };
 
-    // Probe the two supported players together, then retain their preference
-    // order regardless of which host answered first. Avoid slow legacy lookups.
-    let sourceOptions = (await Promise.all(preferred.map(checkFrame))).filter(Boolean);
-    if (!sourceOptions.length) {
+    // Look for verified media on the selected release, never an external
+    // player. Don't spend the startup budget on mirrors removed from a live page.
+    const frames = Promise.all(preferred.map(checkFrame));
+    const directCandidates = directFirst ? providerTiers.flat()
+      .filter(({ embed }) => !currentPlayers || currentPlayers.has(embed))
+      .slice(0, 4) : [];
+    let sourceOptions;
+    if (directCandidates.length) {
+      const firstMedia = Promise.any(directCandidates.map(async candidate => {
+        const option = await resolveProvider(candidate);
+        if (option.type !== "direct" || !option.videoUrl) throw new Error("No direct media");
+        return { ...option, provider: option.label };
+      })).catch(() => null);
+      // Start all checks together. A stalled mirror cannot hold up a usable MEGA release.
+      let timer;
+      const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(null), 1600); });
+      try {
+        sourceOptions = (await frames).filter(Boolean);
+        if (!sourceOptions.some(option => option.videoUrl)) {
+          const media = sourceOptions.length ? await Promise.race([firstMedia, deadline]) : await firstMedia;
+          if (media) sourceOptions.unshift(media);
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } else {
+      sourceOptions = (await frames).filter(Boolean);
+    }
+    if (!sourceOptions.length && !directCandidates.length) {
       const fallbackFrames = [];
       for (const tier of providerTiers) {
         const resolved = await Promise.all(tier.map(resolveProvider));

@@ -196,7 +196,7 @@ test("the actual error handler saves resume, cleans up once and leaves usable fa
       destroy: () => calls.push("destroy") };
     const c = vm.createContext({ player, episode, frame: {}, iframe: {}, selectedSource: source,
       recoverySettings: null, sourceDirectUrl: () => "fixture.mp4",
-      skipShow: show, playbackContext: null, streamType: "file", useApkPlayer: true, streamOrigin: null, recoveringPlayback: false, _activeProgressPlayer: { player, episode },
+      skipShow: show, playbackContext: null, streamType: "file", useApkPlayer: true, adultPlayback: null, recoveringPlayback: false, _activeProgressPlayer: { player, episode },
       state: { activeShow: show, activeEpisode: { episode } }, viewerServers: new Map(), activeRecoveryPositions: new WeakMap(), redrawSideSources() {}, playbackSelectionKey: () => "neutral-key",
       console: { error() {}, warn() {} }, getSelectedEpisodeSource: () => source,
       playbackSourceHealthCache: new Map(), playbackSourceHealthKey: () => "source", recordPlaybackFamilyHealth() {},

@@ -5281,7 +5281,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1099";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1100";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -23354,9 +23354,9 @@ function adultReleaseMenu(episode, current) {
   return { current, servers: servers.filter(s => s.id === current || !episode._failedSourceIds?.has(s.id)) };
 }
 
-async function switchAdultRelease(show, episode, player, sourceId, streamOrigin = null) {
+async function switchAdultRelease(show, episode, player, sourceId, adultPlayback = null) {
   const current = player._mountedPlaybackSource?.id;
-  const megaFallback = current === sourceId && streamOrigin?.mega ? { episode, id: current, link: streamOrigin.mega } : null;
+  const megaFallback = current === sourceId && adultPlayback?.mega ? { episode, id: current, link: adultPlayback.mega } : null;
   if (state.activeShow !== show || state.activeEpisode?.episode !== episode || (current === sourceId && !megaFallback)
       || !adultReleaseMenu(episode, current).servers.some(server => server.id === sourceId)) return;
   const handoff = playbackHandoff(show, episode, player);
@@ -23371,13 +23371,13 @@ async function switchAdultRelease(show, episode, player, sourceId, streamOrigin 
 }
 
 function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
-  selectedSource = getSelectedEpisodeSource(episode), megaLink = "", streamOrigin = null) {
+  selectedSource = getSelectedEpisodeSource(episode), megaLink = "", adultPlayback = null) {
   const streamType = streamTypeFromUrl(url);
   // The player is about to request an HLS manifest itself. A parallel no-store
   // probe cannot be reused and doubles /api/source work. A source that just
   // passed the live availability check needs only a warm connection here; the
   // iframe should own the first playback request.
-  if (!megaLink && !streamOrigin) warmPlayableStream(url, {
+  if (!megaLink && !adultPlayback) warmPlayableStream(url, {
     timeoutMs: 2000,
     preconnectOnly: streamType === "hls" || hasFreshVerifiedPlaybackSource(selectedSource)
   });
@@ -23390,7 +23390,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   const spanishTrack = preferences.subtitles === "spanish-translated"
     ? null
     : preferredTrack || tracks.find((track) => isSpanishLanguage(track.language || track.label));
-  const useApkPlayer = Boolean(megaLink || streamOrigin) || state.uiPreferences.playerEngine !== "native";
+  const useApkPlayer = Boolean(megaLink || adultPlayback) || state.uiPreferences.playerEngine !== "native";
   const fit = state.uiPreferences.playerFit || "contain";
   const useNativeControls = !useApkPlayer && state.uiPreferences.playerInterface === "native";
 
@@ -23446,16 +23446,19 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         onNext: () => {
           if (!playAdjacentEpisode("next")) showToast("You've reached the last episode.");
         },
-        ...(megaLink || streamOrigin ? {
+        ...(megaLink || adultPlayback ? {
           servers: () => {
             const menu = adultReleaseMenu(episode, selectedSource?.id);
-            if (!streamOrigin) return menu;
-            if (!streamOrigin.mega) menu.servers = menu.servers.filter(s => s.id !== menu.current);
-            menu.current = "streamorigin";
-            menu.servers.unshift({ id: menu.current, label: "UnderHentai · StreamOrigin" });
+            if (!adultPlayback) return menu;
+            if (!adultPlayback.mega) menu.servers = menu.servers.filter(s => s.id !== menu.current);
+            const ocean = adultPlayback.provider === "Hentai Ocean";
+            if (ocean) menu.servers = menu.servers.filter(server => server.label !== "Hentai Ocean · Backup");
+            menu.current = "adult-direct";
+            const label = ocean ? "Hentai Ocean" : "UnderHentai · " + adultPlayback.provider;
+            menu.servers.unshift({ id: menu.current, label });
             return menu;
           },
-          onServer: (sourceId) => { switchAdultRelease(skipShow, episode, player, sourceId, streamOrigin).catch(() => {}); }
+          onServer: (sourceId) => { switchAdultRelease(skipShow, episode, player, sourceId, adultPlayback).catch(() => {}); }
         } : canPickServer(skipShow) ? {
           servers: () => viewerServerMenu(),
           onServer: (sourceId) => { switchViewerServer(sourceId).catch(() => {}); }
@@ -23556,9 +23559,9 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
 
     // A direct URL may expire or the CDN may reject browser playback.
     // Retry this same release inside the MEGA player before marking it failed.
-    if (streamOrigin?.mega && activeSource) {
+    if (adultPlayback?.mega && activeSource) {
       recoveringPlayback = true;
-      await switchAdultRelease(skipShow, episode, player, activeSource.id, streamOrigin);
+      await switchAdultRelease(skipShow, episode, player, activeSource.id, adultPlayback);
       return;
     }
     // Mark current source as failed
@@ -24104,22 +24107,75 @@ function underHentaiPlayerRequest(endpoint) {
   const url = new URL(endpoint, location.href);
   if (url.origin !== location.origin || url.pathname !== "/api/adult/underhentai/stream") return endpoint;
   url.searchParams.set("streamorigin", "direct");
+  url.searchParams.set("preferDirect", "1");
   return url.href;
 }
 
 function underHentaiPlayerChoices(payload) {
   const first = payload?.sourceOptions?.[0];
-  if (first?.provider !== "StreamOrigin") return null;
+  const provider = first?.provider;
+  if (!["StreamOrigin", "LuluStream", "ZoPlayer", "KrakenFiles", "HentaiPlayer", "Hentai Ocean"].includes(provider)) return null;
   const mega = payload.sourceOptions.find(option => isUnderHentaiPlayerUrl(option?.externalUrl))?.externalUrl || "";
   let media = "";
-  if (first.type === "direct" && first.adFree === true && first.videoUrl && first.videoUrl === payload.videoUrl) {
+  if (first.type === "direct" && first.videoUrl && first.videoUrl === payload.videoUrl) {
     try {
-      const url = new URL(first.videoUrl);
-      if (url.protocol === "https:" && !url.port && !url.username && !url.password && !url.hash
-          && /^(?:[a-z0-9-]+\.)*streamorigin\.cc$/.test(url.hostname) && /\.(mp4|m3u8)$/i.test(url.pathname)) media = url.href;
+      const url = new URL(first.videoUrl, location.origin);
+      if (provider === "StreamOrigin") {
+        if (first.adFree === true && url.protocol === "https:" && !url.port && !url.username && !url.password && !url.hash
+            && /^(?:[a-z0-9-]+\.)*streamorigin\.cc$/.test(url.hostname) && /\.(mp4|m3u8)$/i.test(url.pathname)) media = url.href;
+      } else if (first.videoUrl.startsWith("/api/source?") && url.origin === location.origin && url.pathname === "/api/source") {
+        const target = new URL(url.searchParams.get("url"));
+        const ref = url.searchParams.get("refererHost");
+        const valid = {
+          "Hentai Ocean": ref === "hentaiocean.com" && /^w[12]\.hentaiocean\.com$/.test(target.hostname)
+            && /^\/video\/(?:h264\/)?[^/]+\.mp4$/i.test(target.pathname),
+          KrakenFiles: ref === "krakenfiles.com" && /(^|\.)krakencloud\.net$/.test(target.hostname) && /^\/play\/video\//.test(target.pathname),
+          ZoPlayer: ref === "gupload.xyz" && target.hostname === ref && /\.m3u8$/i.test(target.pathname),
+          LuluStream: ["luluvdo.com", "lulustream.com", "lplaygo.com"].includes(ref) && /\.m3u8$/i.test(target.pathname),
+          HentaiPlayer: ref === "hentaiplayer.com" && /\.(mp4|m3u8)$/i.test(target.pathname)
+        };
+        if (valid[provider] && target.protocol === "https:" && !target.port && !target.username && !target.password && !target.hash) {
+          media = first.videoUrl;
+        }
+      }
     } catch { /* Use the matching MEGA release instead. */ }
   }
-  return media || mega ? { media, mega } : null;
+  return media || mega ? { provider, media, mega } : null;
+}
+
+// The adapter attaches an Ocean resolver only to an exact title and episode
+// match. Never query by display name or accept its external iframe fallback.
+async function fetchUnderHentaiPlayback(endpoint, episode, signal) {
+  const primary = fetch(underHentaiPlayerRequest(endpoint), { cache: "no-store", signal })
+    .then(response => response.ok ? response.json() : null);
+  const match = episode.sourceOptions?.find(source => source.streamResolver?.type === "hentaiocean"
+    && !episode._failedSourceIds?.has(source.id));
+  if (!match?.streamResolver.endpoint) return primary;
+  let url;
+  try { url = new URL(match.streamResolver.endpoint, location.href); } catch { return primary; }
+  if (url.origin !== location.origin || url.pathname !== "/api/adult/hentaiocean/stream" || !url.searchParams.get("episode")) return primary;
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  if (signal?.aborted) stop();
+  signal?.addEventListener("abort", stop, { once: true });
+  const timer = setTimeout(stop, 1900);
+  try {
+    const ocean = fetch(url.href, { cache: "no-store", signal: controller.signal })
+      .then(response => response.ok ? response.json() : null).catch(() => null);
+    const payload = await primary;
+    if (!isUnderHentaiPlayerUrl(payload?.externalUrl) || payload.videoUrl) return payload;
+    const alternative = await ocean;
+    if (!alternative?.nativePlayer || !underHentaiPlayerChoices(alternative)?.media
+        || alternative.sourceOptions[0].provider !== "Hentai Ocean") return payload;
+    return {
+      ...alternative,
+      sourceOptions: [alternative.sourceOptions[0], { externalUrl: payload.externalUrl }]
+    };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+    stop();
+  }
 }
 
 let megaModulePromise;
@@ -24146,8 +24202,7 @@ function prepareSelectedMega(show, episode) {
   const entry = { endpoint: url.href, show, controller: new AbortController() };
   megaPreparation = entry;
   entry.timer = setTimeout(() => { if (megaPreparation === entry) clearMegaPreparation(); }, 60000);
-  entry.payload = fetch(underHentaiPlayerRequest(entry.endpoint), { cache: "no-store", signal: entry.controller.signal })
-    .then(response => response.ok ? response.json() : null)
+  entry.payload = fetchUnderHentaiPlayback(entry.endpoint, episode, entry.controller.signal)
     .then(payload => (isUnderHentaiPlayerUrl(payload?.externalUrl) || underHentaiPlayerChoices(payload)) ? payload : null)
     .catch(() => null);
   if (state.uiPreferences.megaFastStart !== true || getResumePosition(episode) > 0) return;
@@ -24156,7 +24211,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1099")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1100")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -24190,16 +24245,16 @@ async function resolveEpisodeStream(episode) {
   const selectedBeforeResolve = getSelectedEpisodeSource(episode);
   const resolverSourceId = selectedBeforeResolve?.type === "resolver" ? selectedBeforeResolve.id : (episode.selectedSourceId || "");
   try {
-    let payload = resolverType === "underhentai" ? await selectedMegaPayload(endpoint) : null;
-    if (!payload) {
-      const request = resolverType === "underhentai" ? underHentaiPlayerRequest(endpoint) : endpoint;
-      const response = await fetch(request, { cache: "no-store" });
-      if (!response.ok) {
-        return resolverType === "underhentai"
-          ? resolveNextAdultEpisodeSource(episode, resolverSourceId)
-          : "";
-      }
+    let payload;
+    if (resolverType === "underhentai") {
+      payload = await selectedMegaPayload(endpoint) || await fetchUnderHentaiPlayback(endpoint, episode);
+      if (!payload) return resolveNextAdultEpisodeSource(episode, resolverSourceId);
+    } else {
+      const response = await fetch(endpoint, { cache: "no-store" });
+      if (!response.ok) return "";
       payload = await response.json();
+      if (resolverType === "hentaiocean" && !payload.videoUrl
+          && episode.sourceOptions?.some(source => source.streamResolver?.type === "underhentai")) return "";
     }
     const candidateUrl = pickPlayableUrl(payload);
     let url = isBlockedPlaybackUrl(candidateUrl) ? "" : candidateUrl;
@@ -24211,7 +24266,7 @@ async function resolveEpisodeStream(episode) {
     if (payload.defaultSubs || payload.defaultSubtitles) episode.defaultSubs = payload.defaultSubs || payload.defaultSubtitles;
     if (payload.hasSpanishSubtitles !== undefined) episode.hasSpanishSubtitles = payload.hasSpanishSubtitles;
     if (payload.subtitleWarning) episode.subtitleWarning = payload.subtitleWarning;
-    if (resolverType === "underhentai" && payload.sourceOptions?.[0]?.provider === "StreamOrigin") {
+    if (resolverType === "underhentai" && payload.sourceOptions?.[0]?.provider) {
       const choices = underHentaiPlayerChoices(payload);
       if (!choices) return resolveNextAdultEpisodeSource(episode, resolverSourceId);
       if (resolverSourceId) episode.selectedSourceId = resolverSourceId;
@@ -26491,7 +26546,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1099");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1100");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

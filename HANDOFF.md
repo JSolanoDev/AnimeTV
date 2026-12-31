@@ -2,6 +2,14 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1100 Direct playback before MEGA (December 30)
+
+Keep UnderHentai as the catalog and episode identity. Current clients request preferDirect=1 alongside streamorigin=direct. The server checks the existing direct providers for this release alongside the two preferred hosts. A verified ad-free StreamOrigin result still wins. When the live page provides players, removed legacy mirrors do not delay a working MEGA result. Older clients retain their previous order.
+
+When the adapter already matched an Ocean episode and UnderHentai returns MEGA, the app prefers that matched direct MP4 if ready within 1.9 seconds. A direct playback failure can retry the original MEGA release without another lookup. The external Ocean frame is excluded from this flow. No new external player or domain was enabled.
+
+The live UnderHentai sample offered only MEGA and StreamOrigin players. Old LuluStream, ZoPlayer and KrakenFiles links tested did not verify. Treat them as conditional candidates, not as measured coverage. Local browser tests exercised a matched direct MP4, simulated media failure and automatic MEGA recovery.
+
 ## v1099 In-app playback (December 30)
 
 Current clients request streamorigin=direct. The resolver probes StreamOrigin alongside MEGA and only offers a matching file explicitly marked ad_free with an HTTPS MP4 or HLS URL on streamorigin.cc or its subdomains. It reads bounded public metadata without running the provider's scripts. Unknown formats and ad-enabled or missing URLs fall through to MEGA. The legacy streamorigin=1 response remains for older clients.

@@ -3478,7 +3478,7 @@ test("6c. AnimeAV1 source results expand matches beyond visible local titles", (
 async function neutralRelease(links, probe, direct = "", query = "") {
   const issued = [];
   const context = vm.createContext({
-    URL, ...require("../lib/underhentai-embeds.cjs"),
+    URL, setTimeout, clearTimeout, ...require("../lib/underhentai-embeds.cjs"),
     readUnderHentaiDetails: () => ({ bySlug: new Map() }),
     underHentaiDetailCache: new Map([["neutral", { data: {
       episodes: [{ number: 2, sourceOptions: [{ embeds: links }] }]
@@ -3539,6 +3539,24 @@ test("StreamOrigin in-app mode requires matching ad-free media or selects MEGA",
     assert.equal(payload.sourceOptions.length, 1);
   }
   assert.doesNotMatch(clientSource, /data-stream-origin|renderUnderHentaiPlayers/);
+});
+
+test("verified direct players take priority and retain the MEGA release as backup", async () => {
+  const mega = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const mirror = "https://lplaygo.com/e/neutral";
+  const direct = "/api/source?" + new URLSearchParams({ url: "https://cdn.test/media.m3u8", refererHost: "lplaygo.com" });
+  const probe = async () => new Response("OK", { headers: { "Content-Type": "text/html" } });
+  const mode = "&streamorigin=direct&preferDirect=1";
+  const good = await neutralRelease([mega, mirror], probe, direct, mode);
+  assert.equal(good.payload.videoUrl, direct);
+  assert.equal(good.payload.sourceOptions[0].provider, "LuluStream");
+  assert.equal(good.payload.sourceOptions[1].externalUrl, mega);
+  assert.equal(good.payload.externalUrl, "");
+  const failed = await neutralRelease([mega, mirror], probe, "", mode);
+  assert.equal(failed.payload.externalUrl, mega);
+  assert.equal(failed.payload.sourceOptions.length, 1);
+  const noMedia = await neutralRelease([mirror], probe, "", mode);
+  assert.equal(noMedia.status, 404);
 });
 
 test("StreamOrigin is preferred with MEGA next and no legacy host lookup on success", async () => {
@@ -3652,6 +3670,47 @@ test("only a cold MEGA iframe preloads the same integrity-pinned SDK used by its
   assert.equal(sdk.crossOrigin, "anonymous");
   assert.ok(reader.includes(`script.src = "${sdk.href}"`));
   assert.ok(reader.includes(`script.integrity = "${sdk.integrity}"`));
+});
+
+test("only matched Ocean media can precede MEGA and a failed check preserves the same link", async () => {
+  const endpoint = "/api/adult/underhentai/stream?episode=1";
+  const mega = "https://mega.nz/embed/neutral1#" + "x".repeat(43);
+  const proxy = (url, refererHost) => "/api/source?" + new URLSearchParams({ url, refererHost });
+  const make = (provider, videoUrl) => ({ nativePlayer: true, videoUrl, sourceOptions: [{ type: "direct", provider, videoUrl }] });
+  let fallback = make("Hentai Ocean", proxy("https://w1.hentaiocean.com/video/sample.mp4", "hentaiocean.com"));
+  let primary = { externalUrl: mega };
+  const calls = [];
+  const ctx = vm.createContext({
+    URL, AbortController, setTimeout, clearTimeout, location: new URL("https://app.test/"),
+    isUnderHentaiPlayerUrl: value => value === mega,
+    fetch: async url => {
+      const request = new URL(url);
+      calls.push(request.pathname);
+      if (request.pathname === "/api/adult/hentaiocean/stream") return Response.json(fallback);
+      assert.equal(request.searchParams.get("preferDirect"), "1");
+      return Response.json(primary);
+    }
+  });
+  vm.runInContext(section(clientSource, "let megaPreparation = null;", "async function resolveEpisodeStream("), ctx);
+  const release = { id: "ho", streamResolver: { type: "hentaiocean", endpoint: "/api/adult/hentaiocean/stream?episode=1" } };
+  const episode = { sourceOptions: [release] };
+  const read = () => ctx.fetchUnderHentaiPlayback(endpoint, episode);
+  assert.equal((await ctx.fetchUnderHentaiPlayback(endpoint, {})).externalUrl, mega);
+  assert.equal(calls.length, 1);
+  const selected = ctx.underHentaiPlayerChoices(await read());
+  assert.equal(selected.mega, mega);
+  assert.equal(selected.media, fallback.videoUrl);
+  primary = make("LuluStream", proxy("https://cdn.test/media.m3u8", "lplaygo.com"));
+  assert.equal(ctx.underHentaiPlayerChoices(await read()).media, primary.videoUrl);
+  primary = { externalUrl: mega };
+  fallback = make("Hentai Ocean", proxy("https://w1.hentaiocean.com.invalid/video/sample.mp4", "hentaiocean.com"));
+  assert.equal((await read()).externalUrl, mega);
+  fallback = { externalUrl: "https://embed.test/" };
+  assert.equal((await read()).externalUrl, mega);
+  release.streamResolver.endpoint = "https://other.test/api/adult/hentaiocean/stream?episode=1";
+  calls.length = 0;
+  assert.equal((await read()).externalUrl, mega);
+  assert.deepEqual(calls, ["/api/adult/underhentai/stream"]);
 });
 
 test("MEGA preparation is opt-in, episode-specific and cancelled on exit", async () => {

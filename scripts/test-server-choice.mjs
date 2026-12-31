@@ -446,7 +446,7 @@ function breaks(c, { picked = "beta", replaced = "alpha", found = null, context 
     player: { ...c.controller, currentTime: 52, addEventListener: (_name, fn) => { onError = fn; }, destroy: () => events.push("closed") },
     selectedSource: beta, getSelectedEpisodeSource: () => beta, iframe: {}, skipShow: c.show, recoverySettings: null, lastPlaybackPosition: 0,
     playbackContext: context, isPlaybackAttemptCurrent: () => c.state.activeEpisode.episode.id === "e5", streamType: "file", useApkPlayer: true,
-    streamOrigin: c.streamOrigin || null, recoveringPlayback: false, _activeProgressPlayer: null, console: { error() {}, warn() {} },
+    adultPlayback: c.adultPlayback || null, recoveringPlayback: false, _activeProgressPlayer: null, console: { error() {}, warn() {} },
     recordPlaybackFamilyHealth() {}, saveWatchProgress() {}, renderPlayerPopupMessage() {},
     findRuntimePlaybackFallback: async () => { events.push("search"); return found && c.episode.sourceOptions.find((source) => source.id === found); },
     selectEpisodePlaybackSource: (_episode, id) => events.push(`select ${id}`), showToast: (text) => events.push(text), renderPlaybackError: () => events.push("error screen")
@@ -457,7 +457,7 @@ function breaks(c, { picked = "beta", replaced = "alpha", found = null, context 
 
 test("an unavailable StreamOrigin URL retries the same release on MEGA once", async () => {
   const c = page();
-  c.streamOrigin = { mega: "fixture" };
+  c.adultPlayback = { mega: "fixture" };
   const calls = [];
   c.switchAdultRelease = (show, episode, player, id, choice) => {
     assert.equal(show, c.show);
