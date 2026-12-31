@@ -250,3 +250,19 @@ test("adult selector thumbnails use sharper wide artwork and their preload URL m
   const regular = { adult: false, image: artwork("poster") };
   assert.equal(h.ctx.carouselIndicatorImageUrl(regular), `${regular.image}?w=180&q=72`);
 });
+
+test("adult home surfaces share one series per release and keep the latest chapter target", () => {
+  const h = harness();
+  const first = show("first", { title: "Series A", underReleases: [{ number: 1, publishedAt: "2025-02-01" }],
+    veoEpisodes: [{ number: 1, publishedAt: "2025-02-02" }, { number: 2, publishedAt: "2025-02-05" }] });
+  const second = show("second", { title: "Series B", underReleases: [{ number: 3, publishedAt: "2025-02-04" }] });
+  h.catalog.push(second, first, show("duplicate", { title: "Series A", veoEpisodes: [{ number: 1, publishedAt: "2025-02-03" }] }));
+  Object.assign(h.ctx, { visibleShows: () => h.catalog, AdultSourceAdapter: { titleKey: s => s.toLowerCase() } });
+  h.ctx.state.shows = h.catalog;
+  vm.runInContext(section("let adultReleaseRanking =", "// ── AnimeAV1"), h.ctx);
+  const cards = h.ctx.adultLatestEpisodeCards();
+  assert.deepEqual(Array.from(cards, row => row.id), ["first", "second"]);
+  assert.deepEqual(Array.from(h.ctx.recentReleaseCarouselShows(), row => row._adultReleaseEpisode), [2, 3]);
+  assert.equal(cards[0]._adultCatalogShow, first);
+  assert.equal(first._adultReleaseEpisode, undefined);
+});

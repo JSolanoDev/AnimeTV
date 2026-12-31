@@ -152,6 +152,7 @@ function loaderHarness({ cached = null, fails = false } = {}) {
     readResponseCache: () => null, readDurableAdultCatalog: async () => cached,
     writeDurableAdultCatalog: async () => true, writeResponseCache() {},
     isolateAdultSourceMetadata: x => x, render() {},
+    resetReleaseCarouselLineup() { c.state.carouselIndex = 0; },
     window: { setTimeout() {} },
     setSourceStatus: status => statuses.push(status), catalogStatusLabel: () => "Fixture catalog",
     localStorage: { removeItem() {} },
@@ -170,6 +171,7 @@ test("cold loading replaces misleading cards with dedicated entries without dele
   assert.ok(h.c.state.shows.some(x => x.id === "regular"), "mode switching must not delete regular records");
   assert.ok(h.c.state.shows.some(x => x.id === "metadata-only"));
   assert.equal(h.requests(), 1);
+  assert.equal(h.c.state.carouselIndex, 0);
 });
 
 test("total outage shows unavailable rather than unrelated cards and does not mark data fresh", async () => {
