@@ -17,7 +17,9 @@ async function readPage(path) {
   }
 }
 
-const snapshot = await provider.loadCatalog(readPage, previous);
+const snapshot = await provider.loadCatalog(readPage, previous, {
+  fullListing: process.argv.includes("--full") || !previous.items.some(item => item.episodes.some(ep => ep.backdrop))
+});
 const episodeCount = rows => rows.reduce((sum, row) => sum + row.episodes.length, 0);
 const count = episodeCount(snapshot.items);
 const unique = new Set(snapshot.items.flatMap(row => row.episodes.map(ep => ep.slug)));

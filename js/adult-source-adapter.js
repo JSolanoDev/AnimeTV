@@ -517,13 +517,38 @@ class VeoHentaiAdultSourceAdapter extends AdultSourceAdapter {
 
   async listLatest() {
     const payload = await this._requestCatalog(new URL(this.baseUrl + "/catalog", window.location.href));
-    return payload.items.map(({ slug, title, episodes }) => ({
-      id: "adult-veohentai-" + slug, adultId: "veohentai:" + slug, slug, title,
-      source: this.name, adultSource: this.name, isAdult: true, adult: true,
-      genre: "Hentai", genres: ["Hentai"], adultDetailsLoaded: false,
-      episode: episodes.length, episodeCount: episodes.length, totalEpisodes: episodes.length,
-      latestAiredEp: episodes.length, veoEpisodes: episodes, episodes: [], seasons: []
-    }));
+    return payload.items.map(({ slug, title, episodes }) => {
+      const latest = Math.max(...episodes.map(ep => ep.number));
+      const count = new Set(episodes.map(ep => ep.number)).size;
+      const card = {
+        id: "adult-veohentai-" + slug, adultId: "veohentai:" + slug, slug, title,
+        source: this.name, adultSource: this.name, isAdult: true, adult: true,
+        genre: "Hentai", genres: ["Hentai"], adultDetailsLoaded: false,
+        episode: latest, episodeCount: count, totalEpisodes: count,
+        latestAiredEp: latest, veoEpisodes: episodes, episodes: [], seasons: []
+      };
+      return this.withArtwork(card, episodes);
+    });
+  }
+
+  withArtwork(show, references) {
+    const recent = [...references].sort((a, b) =>
+      String(b.publishedAt || "").localeCompare(a.publishedAt || "") || b.number - a.number);
+    const veoPoster = recent.find(ep => ep.poster)?.poster || "";
+    const veoBackdrop = recent.find(ep => ep.backdrop)?.backdrop || "";
+    const studio = recent.find(ep => ep.studio)?.studio;
+    const poster = show.adultPortraitCover || show.image || veoPoster;
+    const banner = show.highQualityBackground || show.banner || veoBackdrop;
+    return {
+      ...show, veoPoster, veoBackdrop,
+      ...(studio && !show.studios?.length ? { studios: [studio], brand: studio } : {}),
+      image: show.image || poster, cover: show.cover || poster, poster: show.poster || poster,
+      coverImage: show.coverImage || poster, thumbnail: show.thumbnail || poster,
+      mainWallpaper: show.mainWallpaper || poster, adultPortraitCover: poster,
+      banner, backdrop: show.backdrop || banner, highQualityBackground: banner,
+      adultBackground: show.adultBackground || banner,
+      images: { poster, cover: poster, thumbnail: poster, banner, backdrop: banner, ...show.images }
+    };
   }
 
   async search(query) {
@@ -533,18 +558,26 @@ class VeoHentaiAdultSourceAdapter extends AdultSourceAdapter {
 
   attachEpisodes(show, references) {
     const byNumber = new Map((show.episodes || []).map(ep => [Number(ep.number || ep.episode), ep]));
-    for (const { number, slug } of references) {
+    show = this.withArtwork(show, references);
+    for (const { number, slug, poster, backdrop, edition } of references) {
       const ep = byNumber.get(number) || {
         id: show.slug + "-s1-e" + number, season: 1, number, episode: number,
         title: "Episode " + number, server: this.name
       };
       const endpoint = this.baseUrl + "/stream?episode=" + encodeURIComponent(slug);
       const source = {
-        id: "veohentai-" + slug, label: this.name, provider: this.name,
+        id: "veohentai-" + slug, label: edition ? this.name + " · " + edition : this.name, provider: this.name,
         type: "resolver", streamResolver: { type: "veohentai", endpoint }
       };
       const backups = (ep.sourceOptions || []).filter(option => option.id !== source.id);
-      byNumber.set(number, { ...ep, locked: false, sourceOptions: [source, ...backups] });
+      const frame = ep.image || backdrop || poster || show.image;
+      const options = edition ? [...backups, source] : [source, ...backups];
+      byNumber.set(number, {
+        ...ep, image: frame, thumbnail: ep.thumbnail || frame,
+        banner: ep.banner || backdrop || show.banner,
+        screenshots: ep.screenshots?.length ? ep.screenshots : (backdrop ? [backdrop] : []),
+        locked: false, sourceOptions: options
+      });
     }
     const episodes = [...byNumber.values()].sort((a, b) => a.number - b.number);
     const season = show.seasons?.[0] || { season: 1, title: "Season 1", sourceTitle: show.title };
@@ -552,7 +585,8 @@ class VeoHentaiAdultSourceAdapter extends AdultSourceAdapter {
       ...show, episodes, veoEpisodes: references, adultDetailsLoaded: true,
       episode: episodes.length, totalEpisodes: episodes.length, episodeCount: episodes.length,
       latestAiredEp: episodes.at(-1)?.number || 0,
-      seasons: [{ ...season, episodes, playable: true }, ...(show.seasons || []).slice(1)]
+      seasons: [{ image: show.image, banner: show.banner, highQualityBackground: show.highQualityBackground,
+        ...season, episodes, playable: true }, ...(show.seasons || []).slice(1)]
     };
   }
 }
@@ -702,12 +736,34 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     const key = text => AdultSourceAdapter.titleKey(text).replace(/\s+/g, "");
     const canonical = new Map();
     const aliases = new Map();
+    const bySlug = new Map();
     const merged = [];
-    for (const item of [...items, ...veoItems]) {
+    // An explicitly numbered special cut is an alternate source of the same
+    // episode. Preserve real sequels with a number in their series title.
+    const baseKeys = new Set(veoItems.map(item => key(item.title)));
+    const variants = [];
+    const series = veoItems.filter(item => {
+      const cut = item.title.match(/^(.+?)\s*:?\s+(?:episode|episodio)\s+(\d+)\s*[-–—:]\s*(.+)$/i);
+      if (!cut || !baseKeys.has(key(cut[1])) || item.veoEpisodes.length !== 1) return true;
+      variants.push({ ...item, title: cut[1],
+        veoEpisodes: [{ ...item.veoEpisodes[0], number: Number(cut[2]), edition: cut[3] }] });
+      return false;
+    });
+    for (const item of [...items, ...series, ...variants]) {
       const title = key(item.title) || item.id;
       const matches = new Set(this._keys(item).map(key).map(k => aliases.get(k)).filter(Boolean));
       let target = canonical.get(title);
       if (!target && item.veoEpisodes && matches.size === 1) target = [...matches][0];
+      if (!target && item.veoEpisodes && item.slug) target = bySlug.get(item.slug);
+      // An ellipsis in the directory can be a truncated series name. Only
+      // accept one full match, at a word boundary, across existing series.
+      if (!target && item.veoEpisodes && /(?:\.{3}|…)$/.test(item.title)) {
+        const prefix = AdultSourceAdapter.titleKey(item.title);
+        if (prefix.length >= 16) {
+          const full = merged.filter(row => this._keys(row).some(name => name.startsWith(prefix + " ")));
+          if (full.length === 1) target = full[0];
+        }
+      }
       if (!target) {
         target = { ...item };
         merged.push(target);
@@ -719,11 +775,13 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
         if (item.veoEpisodes) {
           const refs = [...(target.veoEpisodes || []), ...item.veoEpisodes];
           target.veoEpisodes = [...new Map(refs.map(ep => [ep.slug, ep])).values()];
+          Object.assign(target, this.veo.withArtwork(target, target.veoEpisodes));
           const count = Math.max(target.episodeCount || 0, new Set(refs.map(ep => ep.number)).size);
           target.episode = target.episodeCount = target.totalEpisodes = target.latestAiredEp = count;
         }
       }
       canonical.set(title, target);
+      if (item.slug) bySlug.set(item.slug, bySlug.has(item.slug) && bySlug.get(item.slug) !== target ? null : target);
       for (const alias of this._keys(item).map(key)) {
         if (!alias) continue;
         aliases.set(alias, aliases.has(alias) && aliases.get(alias) !== target ? null : target);

@@ -2788,9 +2788,9 @@ async function hydrateAdultCinematicArtwork(show) {
   if (adultCinematicFlights.has(flightKey)) return adultCinematicFlights.get(flightKey);
 
   const request = (async () => {
-    const sourceBackdrop = String(show.hentaiOceanBackdrop || "").trim();
+    const sourceBackdrop = String(show.veoBackdrop || show.hentaiOceanBackdrop || "").trim();
     if (sourceBackdrop && await preloadCinematicBackdrop(sourceBackdrop, false)) {
-      const artwork = { url: sourceBackdrop, source: "Hentai Ocean" };
+      const artwork = { url: sourceBackdrop, source: show.veoBackdrop ? "VeoHentai" : "Hentai Ocean" };
       applyAdultCinematicArtwork(show, artwork);
       writeResponseCache(adultCinematicCacheKey(show), artwork);
       show._adultCinematicResolved = true;
@@ -2823,7 +2823,9 @@ async function hydrateAdultCinematicArtwork(show) {
 }
 
 function warmAdultCinematicBackdrops(items = []) {
-  const targets = items.slice(0, 6);
+  const recent = adultSourceOrderedShows(8);
+  const targets = (recent.length ? recent : items.slice(0, 8)).map(card => card._adultCatalogShow || card)
+    .filter(show => !show.veoBackdrop && !show.adultCinematicBackdrop);
   let cursor = 0;
   const worker = async () => {
     while (cursor < targets.length) await hydrateAdultCinematicArtwork(targets[cursor++]);
@@ -2881,7 +2883,7 @@ async function loadAdultCatalog(force = false) {
     if (loadedItems.length) return loadedItems;
   }
   const adapter = AdultSourceRegistry.get();
-  const cacheKey = `adult-catalog:${adapter.name}:multi-source-v15`;
+  const cacheKey = `adult-catalog:${adapter.name}:multi-source-v15-series-art`;
   const applyAdultItems = (items = [], labelPrefix = adapter.name) => {
     const adultItems = Array.isArray(items)
       ? items.filter(isSourceItem).map(isolateAdultSourceMetadata)
@@ -2889,8 +2891,8 @@ async function loadAdultCatalog(force = false) {
     const regularItems = state.shows.filter((item) => !isSourceItem(item));
     state.shows = [...regularItems, ...adultItems];
     if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
+      resetReleaseCarouselLineup();
       state.isLoadingCatalog = false;
-      state.carouselIndex = 0;
       setSourceStatus(catalogStatusLabel(`${labelPrefix} adult catalog`, adultItems));
       render();
       window.setTimeout(() => warmAdultCinematicBackdrops(adultItems), 120);
@@ -3682,36 +3684,43 @@ function latestEpisodeReleases(limit = HOME_CARD_LIMIT) {
   return result;
 }
 
+// Both home surfaces use one entry per series, ordered by the most recent
+// available episode from either provider. Keep library records untouched.
+let adultReleaseRanking = null;
 function adultLatestEpisodeCards(limit = HOME_CARD_LIMIT) {
-  const shows = visibleShows();
   const now = Date.now();
-  const releases = new Map();
-  for (const show of shows) {
-    const record = ep => {
-      if (!ep.publishedAt) return;
-      const timestamp = Date.parse(ep.publishedAt);
-      const number = Number(ep.number);
-      if (!Number.isFinite(timestamp) || timestamp > now || !Number.isInteger(number) || number < 1) return;
-      const key = show.id + ":" + number;
-      if (!releases.has(key) || releases.get(key).timestamp < timestamp) {
-        releases.set(key, { show, number, timestamp });
-      }
-    };
-    show.underReleases?.forEach(record);
-    show.veoEpisodes?.forEach(record);
+  const key = JSON.stringify([state.search, state.filter, Math.floor(now / 60000)]);
+  if (adultReleaseRanking?.shows !== state.shows || adultReleaseRanking?.key !== key) {
+    const shows = visibleShows();
+    const releases = new Map();
+    for (const show of shows) {
+      const series = AdultSourceAdapter.titleKey(show.title).replace(/\s+/g, "") || show.id;
+      const record = ep => {
+        const timestamp = Date.parse(ep.publishedAt);
+        const number = Number(ep.number);
+        if (!Number.isFinite(timestamp) || timestamp > now || !Number.isInteger(number) || number < 1) return;
+        const current = releases.get(series);
+        if (!current || timestamp > current.timestamp || (timestamp === current.timestamp && number > current.number)) {
+          releases.set(series, { show, number, timestamp });
+        }
+      };
+      show.underReleases?.forEach(record);
+      show.veoEpisodes?.forEach(record);
+    }
+    const ranked = [...releases.values()]
+      .sort((a, b) => b.timestamp - a.timestamp || a.show.sourceOrder - b.show.sourceOrder)
+      .slice(0, HOME_CARD_LIMIT)
+      .map(({ show, number }) => Object.assign(Object.create(show), {
+        _adultReleaseEpisode: number, _adultCatalogShow: show
+      }));
+    adultReleaseRanking = { shows: state.shows, key, cards: ranked.length ? ranked : shows };
   }
-  if (!releases.size) return shows.slice(0, limit);
-  return [...releases.values()]
-    .sort((a, b) => b.timestamp - a.timestamp || a.show.sourceOrder - b.show.sourceOrder || b.number - a.number)
-    .slice(0, limit)
-    .map(({ show, number }) => ({ ...show, _adultReleaseEpisode: number, _adultCatalogShow: show }));
+  return adultReleaseRanking.cards.slice(0, limit);
 }
 
 function adultSourceOrderedShows(limit = HOME_CARD_LIMIT) {
-  if (typeof AdultMode === "undefined") return [];
-  if (!AdultMode.isEnabled()) return [];
-  // visibleShows already applies provenance, release order, search and genre.
-  return visibleShows().slice(0, limit);
+  if (typeof AdultMode === "undefined" || !AdultMode.isEnabled()) return [];
+  return adultLatestEpisodeCards(limit);
 }
 
 // ── AnimeAV1 "Últimos Episodios" feed ─────────────────────────────────────────
@@ -4215,8 +4224,9 @@ function hqImage(url) {
 
 function isRetiredAdultArtwork(url = "") {
   try {
-    const host = new URL(String(url || "").trim(), location.href).hostname.toLowerCase();
-    return host === "veohentai.com" || host === "www.veohentai.com";
+    const parsed = new URL(String(url || "").trim(), location.href);
+    return /^(?:www\.)?veohentai\.com$/i.test(parsed.hostname)
+      && !(parsed.protocol === "https:" && /^\/media\/\d{4}\/\d{2}\//.test(parsed.pathname));
   } catch {
     return false;
   }
@@ -4726,6 +4736,7 @@ function getWatchPosterArtwork(show = {}, season = null) {
     show.cover,
     show.coverImage,
     show.thumbnail,
+    show.veoPoster,
     season?.image,
     show.images?.banner,
     show.images?.backdrop,
@@ -4786,6 +4797,7 @@ function getCardPosterCandidates(show = {}) {
   ];
   if (isAdultCatalogShow(show)) {
     candidates.push(
+      show.veoPoster,
       show.underHentaiBackdrop,
       show.adultBackground,
       show.images?.backdrop,
@@ -4898,6 +4910,7 @@ function underHentaiBackdropCandidates(show = {}, season = null) {
   ];
   return [
     show.adultCinematicBackdrop,
+    show.veoBackdrop,
     season?.highQualityBackground,
     show.highQualityBackground,
     show.underHentaiBackdrop,
@@ -5131,7 +5144,7 @@ function adultCarouselArtworkCandidates(show = {}) {
   // Never stretch a cover or a shallow banner into a cinematic hero. Reuse the
   // dimensions of images already requested; do not probe the catalog again.
   const candidates = [...new Set([
-    show.adultCinematicBackdrop, show.hentaiOceanBackdrop, show.tmdbBackdrop,
+    show.adultCinematicBackdrop, show.veoBackdrop, show.hentaiOceanBackdrop, show.tmdbBackdrop,
     show.highQualityBackground, show.underHentaiBackdrop, show.adultBackground,
     show.images?.backdrop, show.images?.banner, show.backdrop, show.banner,
     show.heroImage, show.wideImage, show.landscapeImage
@@ -5306,7 +5319,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1103";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1104";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5346,7 +5359,7 @@ function renderCarousel() {
     && (!isAdultCatalogShow(show) || show._adultCarouselSelectedArtwork === carouselResolvedBackdropArtwork(show))) {
     // A newly confirmed slot or episode can arrive without changing the title.
     // Refresh its text/target without restarting the decoded backdrop or trailer.
-    if (!isAdultCatalogShow(show)) updateReleaseCarouselMeta(show);
+    updateReleaseCarouselMeta(show);
     return;
   }
   _carouselPaintedId = String(show.id || "");
@@ -5620,7 +5633,7 @@ function updateReleaseCarouselMeta(show) {
   const confirmedDate = instant ? new Date(instant) : null;
   const heroDay = confirmedDate ? formatAiringWeekday(confirmedDate)
     : (["Local", "TBA", ""].includes(String(show.day || "").trim()) ? "" : show.day);
-  const releaseEpisode = Number(show._av1Episode || show.latestAiredEp || show.episode || 0);
+  const releaseEpisode = Number(show._adultReleaseEpisode || show._av1Episode || show.latestAiredEp || show.episode || 0);
   const meta = [
     releaseEpisode > 0 ? `EP ${releaseEpisode}` : "",
     showHasLatinoDub(show) ? "LATINO" : "",
@@ -5772,7 +5785,7 @@ function scheduleCarouselIndicatorHydration(items = []) {
 }
 
 function simpleCarouselText(show) {
-  const episodeNumber = Number(show?._av1Episode || show?.latestAiredEp || show?.episode || 0);
+  const episodeNumber = Number(show?._adultReleaseEpisode || show?._av1Episode || show?.latestAiredEp || show?.episode || 0);
   const clean = show.description || (episodeNumber > 0
     ? `Episode ${episodeNumber} is now available on ZenkaiTV.`
     : "A recent anime release, now available on ZenkaiTV.");
@@ -7425,7 +7438,7 @@ function cardTemplate(show, index = 0) {
         </span>
       `;
   return `
-    <a class="show-card focusable" href="${escapeHtml(show._adultReleaseEpisode ? episodePathForShow(show, 1, show._adultReleaseEpisode) : animePathForShow(show))}" style="--card-index: ${index}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}"${sourceIntentAttrs} aria-label="Open ${title}${show._adultReleaseEpisode ? ", " + cardEpisodeLabel(show) : ""}">
+    <a class="show-card focusable" href="${escapeHtml(animePathForShow(show))}" style="--card-index: ${index}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}"${sourceIntentAttrs} aria-label="Open ${title}${show._adultReleaseEpisode ? ", " + cardEpisodeLabel(show) : ""}">
       <span class="thumb-art" style="${artStyle}" data-artwork-title="${title}">
         ${image}
         ${showHasLatinoDub(show) ? '<span class="latino-pill">LATINO</span>' : ""}
@@ -23396,7 +23409,7 @@ function adultReleaseMenu(episode, current) {
     if (source.type !== "resolver") continue;
     const type = source.streamResolver?.type;
     if (type === "underhentai") servers.push({ id: source.id, label: "UnderHentai · MEGA " + (++release) });
-    if (type === "veohentai") servers.push({ id: source.id, label: "VeoHentai" });
+    if (type === "veohentai") servers.push({ id: source.id, label: source.label || "VeoHentai" });
     if (type === "hentaiocean") servers.push({ id: source.id, label: "Hentai Ocean · Backup" });
   }
   return { current, servers: servers.filter(s => s.id === current || !episode._failedSourceIds?.has(s.id)) };
@@ -24379,7 +24392,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1103")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1104")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -24923,7 +24936,7 @@ function openCarouselShow() {
     episodeNumber: carouselOpen.dataset.openEpisode || target.episodeNumber,
     // Carousel "Play" is an explicit play action — allow the source picker to open.
     playIntent: true,
-    showRef: current
+    showRef: current._adultCatalogShow || current
   });
 }
 
@@ -26740,7 +26753,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1103");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1104");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

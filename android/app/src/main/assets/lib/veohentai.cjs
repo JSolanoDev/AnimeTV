@@ -5,21 +5,27 @@ const slugPattern = /^(?:[a-z0-9_-]|%[a-f0-9]{2})+$/i;
 const seriesKey = slug => slug.replace(/-(?:episodio|episode)-\d+$/i, "");
 const cleanTitle = title => title.replace(/\s*:?\s*(?:episodio|episode)\s+\d+$/i, "").trim();
 
-// The listing carries the original publication time. Sitemap lastmod can
-// change on an edit, so it must never promote an old episode.
-async function publicationDates(read) {
-  const html = await read("/explorar/");
-  const dates = new Map();
-  for (const block of html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
-    const chunk = JSON.parse(block[1]);
-    for (const [, slug, stamp] of chunk.matchAll(/"slug":"([^"]+)","title":(?:[^{}]{1,1500}?)"publishedAt":"([^"]+)"/g)) {
-      if (slugPattern.test(slug) && Number.isFinite(Date.parse(stamp))) dates.set(slug, stamp);
+function mediaUrl(path) {
+  if (!path || typeof path !== "string") return "";
+  try {
+    const url = new URL(path, base + "/media/");
+    if (url.origin === base && /^\/media\/\d{4}\/\d{2}\/[^/]+\.(?:jpe?g|png|webp|avif)$/i.test(url.pathname)) {
+      return url.origin + url.pathname;
     }
-  }
-  return dates;
+  } catch { /* Ignore invalid provider artwork. */ }
+  return "";
 }
 
-async function loadCatalog(read, previous) {
+// Only parse the listing data. The provider can split it across script tags.
+function listingMetadata(html) {
+  const data = [...html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)]
+    .map(block => JSON.parse(block[1])).join("");
+  const match = data.match(/"initial":(\[[\s\S]*?\]),"page":\d+,"pageCount":(\d+)/);
+  if (!match) throw new Error("VeoHentai listing unavailable");
+  return { entries: JSON.parse(match[1]), pages: Number(match[2]) };
+}
+
+async function loadCatalog(read, previous, { fullListing = false } = {}) {
   const [directory, index] = await Promise.all([read("/directorio-hentai/"), read("/sitemap.xml")]);
   const $ = require("cheerio").load(directory);
   const series = new Map();
@@ -36,17 +42,19 @@ async function loadCatalog(read, previous) {
   const paths = [...index.matchAll(/<loc>https:\/\/veohentai\.com(\/sitemaps\/episodes-\d+\.xml)<\/loc>/g)];
   if (!series.size || !paths.length) throw new Error("VeoHentai index unavailable");
   const unassigned = new Map();
-  const episodeSlug = /<loc>https:\/\/veohentai\.com\/ver\/([^/]+)\/<\/loc>/g;
+  const episodeSlug = /<url>\s*<loc>https:\/\/veohentai\.com\/ver\/([^/]+)\/<\/loc>([\s\S]*?)<\/url>/g;
   for (const [, path] of paths) {
     const page = await read(path);
     const links = [...page.matchAll(episodeSlug)];
     if (!links.length) throw new Error("Empty VeoHentai episode index");
-    for (const [, slug] of links) {
+    for (const [, slug, metadata] of links) {
       if (!slugPattern.test(slug)) throw new Error("Unexpected VeoHentai episode path");
       const number = Number(slug.match(/-(?:episodio|episode)-(\d+)$/i)?.[1] || 1);
       const item = series.get(seriesKey(slug));
-      if (item) item.episodes.push({ number, slug });
-      else unassigned.set(slug, { number, slug });
+      const poster = mediaUrl(metadata.match(/<image:loc>([^<]+)<\/image:loc>/)?.[1]);
+      const episode = { number, slug, poster };
+      if (item) item.episodes.push(episode);
+      else unassigned.set(slug, episode);
     }
   }
 
@@ -64,14 +72,35 @@ async function loadCatalog(read, previous) {
     }
   }
   if (unassigned.size) throw new Error("Unassigned VeoHentai episodes: " + unassigned.size);
-  const published = await publicationDates(read).catch(() => new Map());
-  const known = new Map((previous?.items || []).flatMap(item => item.episodes.map(ep => [ep.slug, ep.publishedAt])));
+  const known = new Map((previous?.items || []).flatMap(item => item.episodes.map(ep => [ep.slug, ep])));
+  const listing = new Map();
+  // The first import reads every page. Normal syncs reuse saved artwork and
+  // fetch just the latest page, plus any overflow in a large batch of releases.
+  let pages = 1;
+  for (let page = 1; page <= pages; page++) {
+    if (page > 1) await new Promise(resolve => setTimeout(resolve, 300));
+    try {
+      const result = listingMetadata(await read(page === 1 ? "/explorar/" : "/explorar/?pagina=" + page));
+      pages = Math.min(result.pages, 150);
+      for (const row of result.entries) listing.set(row.slug, row);
+      if (!fullListing && result.entries.some(row => known.has(row.slug))) break;
+    } catch (error) {
+      if (fullListing) throw error;
+      break;
+    }
+  }
   const observedAt = new Date().toISOString();
   const items = Array.from(series.values(), ({ slug, title, episodes }) => {
     for (const ep of episodes) {
-      const date = published.get(ep.slug) || known.get(ep.slug)
-        || (known.size && !known.has(ep.slug) ? observedAt : "");
+      const row = listing.get(ep.slug);
+      const prior = known.get(ep.slug);
+      const date = Number.isFinite(Date.parse(row?.publishedAt)) ? row.publishedAt
+        : prior?.publishedAt || (known.size && !prior ? observedAt : "");
       if (date) ep.publishedAt = date;
+      ep.poster = mediaUrl(row?.featured?.path) || ep.poster || prior?.poster || "";
+      ep.backdrop = mediaUrl(row?.backdrop?.path) || prior?.backdrop || "";
+      const studio = row?.studio?.name || prior?.studio;
+      if (studio) ep.studio = studio;
     }
     episodes.sort((a, b) => a.number - b.number);
     return { slug, title, episodes };

@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1104 Adult series on the home page
+
+The hero and Latest Episodes share the same list of series, ranked by the newest available release from UnderHentai and VeoHentai. The episode badge and playback target follow that release. Details and history use the original catalog entry. An explicitly numbered special cut can appear as an alternate source in that episode.
+
+The VeoHentai refresh stores current /media/ poster and backdrop references per episode. The regular refresh keeps past artwork and updates the latest listing. Use node scripts/refresh-veohentai.mjs --full to refresh all listing pages. Legacy /wp-content/uploads/ images stay excluded. Shared series retain their existing covers and alternate providers. The normal catalog is unchanged.
+
 ## v1103 Adult Latest Episodes
 
 Adult Mode now builds the home rail from episode dates rather than the order of series in the library. VeoHentai uses publication times from the recent listing and retains them across refreshes. UnderHentai uses available release calendar entries plus newly observed episode numbers from detail refreshes. New mirrors do not count as new episodes. Cards are keyed by merged series ID and episode number, and open the corresponding chapter. The regular home rail, library and hero keep their existing ordering.
