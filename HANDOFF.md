@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1102 VeoHentai in Adult Mode (December 30)
+
+The dedicated VeoHentai catalog starts from the bundled directory and episode indexes. It refreshes in memory every six hours and keeps the last inventory if the provider is unavailable. Only titles and episode references are imported. The composite adapter preserves matched show IDs, groups episodes by number, and makes the provider's HentaiPlayer iframe the first option for matching episodes. A failed embed lookup falls back to the existing adult providers. The iframe has a server switch when alternatives exist. Playback was not tested at the owner's request.
+
 ## v1101 Episode-wide direct playback selection (December 30)
 
 Automatic UnderHentai playback checks each distinct same-origin release of the selected slug and episode alongside the adapter's matched Ocean episode. The resolver gets eight seconds at most, shortened to 2.2 seconds after the first MEGA backup responds. Manual release selection stays scoped to the requested release.

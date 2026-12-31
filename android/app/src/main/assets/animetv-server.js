@@ -1024,6 +1024,11 @@ function handleRequest(request, response) {
     return;
   }
 
+  if (url.pathname === "/api/adult/veohentai/catalog" || url.pathname === "/api/adult/veohentai/stream") {
+    handleVeoHentai(url, response);
+    return;
+  }
+
   if (url.pathname === "/api/adult/hentaiocean/catalog") {
     handleHentaiOceanCatalog(url, response);
     return;
@@ -1747,7 +1752,7 @@ function checkRateLimit(request, url) {
   }
   // Catalog reads are cacheable and happen during startup. Keep them separate
   // from metadata/detail traffic so a busy page cannot starve its own catalog.
-  if (url.pathname === "/api/catalog" || /^\/api\/adult\/(?:underhentai|hentaiocean)\/catalog$/.test(url.pathname)) {
+  if (url.pathname === "/api/catalog" || /^\/api\/adult\/(?:underhentai|hentaiocean|veohentai)\/catalog$/.test(url.pathname)) {
     const catalogLimit = Math.max(600, RATE_LIMIT_API_MAX_REQUESTS * 5);
     const key = `${getClientIp(request)}:adult-catalog`;
     const now = Date.now();
@@ -12963,6 +12968,31 @@ function readVeoHentaiDetails() {
     veoHentaiDetailsSnapshot = { source: "VeoHentai", generatedAt: null, items: [], bySlug: new Map() };
   }
   return veoHentaiDetailsSnapshot;
+}
+
+async function handleVeoHentai(url, response) {
+  try {
+    const provider = require("./lib/veohentai.cjs");
+    const { snapshot, slugs } = provider.catalog(readVeoHentaiCatalog);
+    if (url.pathname.endsWith("/catalog")) {
+      sendJson(response, { ok: true, adultOnly: true, ...snapshot }, 200, {
+        "Cache-Control": "public, max-age=900, stale-while-revalidate=3600"
+      });
+      return;
+    }
+    const slug = url.searchParams.get("episode");
+    if (!slugs.has(slug)) {
+      sendJson(response, { ok: false, error: "Unknown VeoHentai episode." }, 404);
+      return;
+    }
+    const externalUrl = await provider.playerFor(slug);
+    if (!externalUrl) throw new Error("No embedded player");
+    sendJson(response, { ok: true, externalUrl, externalType: "iframe" }, 200, {
+      "Cache-Control": "private, max-age=600"
+    });
+  } catch {
+    sendJson(response, { ok: false, error: "VeoHentai is temporarily unavailable." }, 502);
+  }
 }
 
 function readVeoHentaiCatalog() {

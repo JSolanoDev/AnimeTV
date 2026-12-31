@@ -180,7 +180,8 @@ function sourcePreferenceScore(source = {}) {
   const isAdWalled = /\bvoe\b|netu|hqq|streamsb|embedsb|\bsb\b|dood|filemoon|vidhide|mixdrop/.test(label);
   const compatibilityPenalty = browserSupportsDeclaredCodec(source) === false ? 50 : 0;
 
-  // Adult catalog: use a resolved direct stream before an in-page provider.
+  if (source.streamResolver?.type === "veohentai") return -10;
+  // Other adult sources: use a resolved direct stream before an in-page provider.
   // Hentai Ocean is deliberately the final provider: its direct AV1/H.264 files
   // are useful when UnderHentai has no release, but it must never displace the
   // ad-free primary catalog merely because its resolver finished first.

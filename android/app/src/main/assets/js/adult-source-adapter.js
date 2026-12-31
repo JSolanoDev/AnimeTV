@@ -509,6 +509,53 @@ class HentaiOceanAdultSourceAdapter extends AdultSourceAdapter {
   }
 }
 
+class VeoHentaiAdultSourceAdapter extends AdultSourceAdapter {
+  constructor() {
+    super({ name: "VeoHentai", baseUrl: "/api/adult/veohentai" });
+  }
+
+  async listLatest() {
+    const payload = await this._requestCatalog(new URL(this.baseUrl + "/catalog", window.location.href));
+    return payload.items.map(({ slug, title, episodes }) => ({
+      id: "adult-veohentai-" + slug, adultId: "veohentai:" + slug, slug, title,
+      source: this.name, adultSource: this.name, isAdult: true, adult: true,
+      genre: "Hentai", genres: ["Hentai"], adultDetailsLoaded: false,
+      episode: episodes.length, episodeCount: episodes.length, totalEpisodes: episodes.length,
+      latestAiredEp: episodes.length, veoEpisodes: episodes, episodes: [], seasons: []
+    }));
+  }
+
+  async search(query) {
+    const key = AdultSourceAdapter.titleKey(query);
+    return (await this.listLatest()).filter(item => AdultSourceAdapter.titleKey(item.title).includes(key));
+  }
+
+  attachEpisodes(show, references) {
+    const byNumber = new Map((show.episodes || []).map(ep => [Number(ep.number || ep.episode), ep]));
+    for (const { number, slug } of references) {
+      const ep = byNumber.get(number) || {
+        id: show.slug + "-s1-e" + number, season: 1, number, episode: number,
+        title: "Episode " + number, server: this.name
+      };
+      const endpoint = this.baseUrl + "/stream?episode=" + encodeURIComponent(slug);
+      const source = {
+        id: "veohentai-" + slug, label: this.name, provider: this.name,
+        type: "resolver", streamResolver: { type: "veohentai", endpoint }
+      };
+      const backups = (ep.sourceOptions || []).filter(option => option.id !== source.id);
+      byNumber.set(number, { ...ep, locked: false, sourceOptions: [source, ...backups] });
+    }
+    const episodes = [...byNumber.values()].sort((a, b) => a.number - b.number);
+    const season = show.seasons?.[0] || { season: 1, title: "Season 1", sourceTitle: show.title };
+    return {
+      ...show, episodes, veoEpisodes: references, adultDetailsLoaded: true,
+      episode: episodes.length, totalEpisodes: episodes.length, episodeCount: episodes.length,
+      latestAiredEp: episodes.at(-1)?.number || 0,
+      seasons: [{ ...season, episodes, playable: true }, ...(show.seasons || []).slice(1)]
+    };
+  }
+}
+
 class CompositeAdultSourceAdapter extends AdultSourceAdapter {
   constructor(adapters = []) {
     const usable = adapters.filter((adapter) => adapter instanceof AdultSourceAdapter);
@@ -516,6 +563,8 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     this.adapters = usable;
     this.primary = usable[0] || new NullAdultSourceAdapter();
     this.hentaiOcean = usable.find((adapter) => adapter instanceof HentaiOceanAdultSourceAdapter) || null;
+    this.veo = usable.find(adapter => adapter instanceof VeoHentaiAdultSourceAdapter);
+    this._veoMatches = new Map();
     this._oceanCatalog = [];
     this._oceanTitleIndex = new Map();
     this._indexedOceanCatalog = null;
@@ -524,6 +573,9 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
   }
 
   restoreCatalog(items = []) {
+    for (const item of items) {
+      if (item.veoEpisodes?.length) this._veoMatches.set(item.adultId, item);
+    }
     for (const adapter of this.adapters) {
       if (this._catalogsBySource.has(adapter)) continue;
       const restored = items.filter((item) => item?.isAdult === true && item.adultSource === adapter.name);
@@ -643,7 +695,46 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     };
   }
 
-  _mergeCatalogs(primaryItems = [], oceanItems = []) {
+  _mergeVeo(items, veoItems) {
+    // Keep established IDs for favorites and history. Only use unambiguous
+    // aliases, preserving season numbers and other meaningful title suffixes.
+    const key = text => AdultSourceAdapter.titleKey(text).replace(/\s+/g, "");
+    const canonical = new Map();
+    const aliases = new Map();
+    const merged = [];
+    for (const item of [...items, ...veoItems]) {
+      const title = key(item.title) || item.id;
+      const matches = new Set(this._keys(item).map(key).map(k => aliases.get(k)).filter(Boolean));
+      let target = canonical.get(title);
+      if (!target && item.veoEpisodes && matches.size === 1) target = [...matches][0];
+      if (!target) {
+        target = { ...item };
+        merged.push(target);
+      } else {
+        target.aliases = [...new Set([...(target.aliases || []), item.title, ...(item.aliases || [])])];
+        if (item.adultSource === this.hentaiOcean?.name && !target.hentaiOceanSlug) {
+          target.hentaiOceanSlug = item.slug;
+        }
+        if (item.veoEpisodes) {
+          const refs = [...(target.veoEpisodes || []), ...item.veoEpisodes];
+          target.veoEpisodes = [...new Map(refs.map(ep => [ep.slug, ep])).values()];
+          const count = Math.max(target.episodeCount || 0, new Set(refs.map(ep => ep.number)).size);
+          target.episode = target.episodeCount = target.totalEpisodes = target.latestAiredEp = count;
+        }
+      }
+      canonical.set(title, target);
+      for (const alias of this._keys(item).map(key)) {
+        if (!alias) continue;
+        aliases.set(alias, aliases.has(alias) && aliases.get(alias) !== target ? null : target);
+      }
+    }
+    for (const item of merged) {
+      if (item.veoEpisodes?.length) this._veoMatches.set(item.adultId, item);
+    }
+    return merged;
+  }
+
+  _mergeCatalogs(primaryItems = [], oceanItems = [], veoItems = []) {
     this._oceanCatalog = oceanItems;
     const claimedOceanIds = new Set();
     const merged = primaryItems.map((item) => {
@@ -654,7 +745,8 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     oceanItems.forEach((item) => {
       if (!claimedOceanIds.has(item.id)) merged.push(item);
     });
-    return merged.map((item, sourceOrder) => ({ ...item, sourceOrder }));
+    const catalog = this.veo ? this._mergeVeo(merged, veoItems) : merged;
+    return catalog.map((item, sourceOrder) => ({ ...item, sourceOrder }));
   }
 
   async listLatest(page = 1, options = {}) {
@@ -674,11 +766,12 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     const primaryItems = catalogs[0] || [];
     const oceanIndex = this.adapters.indexOf(this.hentaiOcean);
     const oceanItems = oceanIndex >= 0 ? catalogs[oceanIndex] || [] : [];
-    if (!primaryItems.length && !oceanItems.length) {
+    const veoItems = catalogs[this.adapters.indexOf(this.veo)] || [];
+    if (!primaryItems.length && !oceanItems.length && !veoItems.length) {
       const message = results.map((result) => result.status === "rejected" ? result.reason?.message : "").find(Boolean);
       throw new Error(message || "Adult catalogs are unavailable");
     }
-    return this._mergeCatalogs(primaryItems, oceanItems);
+    return this._mergeCatalogs(primaryItems, oceanItems, veoItems);
   }
 
   async search(query, page = 1) {
@@ -686,11 +779,19 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     const primaryItems = results[0]?.status === "fulfilled" ? results[0].value : [];
     const oceanIndex = this.adapters.indexOf(this.hentaiOcean);
     const oceanItems = oceanIndex >= 0 && results[oceanIndex]?.status === "fulfilled" ? results[oceanIndex].value : [];
-    return this._mergeCatalogs(primaryItems, oceanItems);
+    const veoItems = results[this.adapters.indexOf(this.veo)]?.value || [];
+    return this._mergeCatalogs(primaryItems, oceanItems, veoItems);
   }
 
-  async getDetails(id) {
+  async getDetails(id, card = null) {
     const rawId = String(id || "");
+    const match = card?.veoEpisodes?.length ? card : this._veoMatches.get(rawId);
+    if (!this.veo || !match) return this._existingDetails(rawId);
+    const existing = rawId.startsWith("veohentai:") ? null : await this._existingDetails(rawId).catch(() => null);
+    return this.veo.attachEpisodes(existing || match, match.veoEpisodes);
+  }
+
+  async _existingDetails(rawId) {
     if (/^(?:hentaiocean:|adult-hentaiocean-)/.test(rawId) && this.hentaiOcean) {
       return this.hentaiOcean.getDetails(rawId);
     }
@@ -699,7 +800,9 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
     if (!this._oceanCatalog.length && this.hentaiOcean) {
       this._oceanCatalog = await this.hentaiOcean.listLatest(1).catch(() => []);
     }
-    const oceanMatch = this._findExactOceanMatch(details);
+    const matchedSlug = this._veoMatches.get(rawId)?.hentaiOceanSlug;
+    const oceanMatch = this._findExactOceanMatch(details)
+      || (matchedSlug && this._oceanCatalog.find(item => item.slug === matchedSlug));
     const enriched = this._enrich(details, oceanMatch);
     if (!oceanMatch || !this.hentaiOcean) return enriched;
     const oceanDetails = await this.hentaiOcean.getDetails(oceanMatch.id).catch(() => null);
@@ -738,7 +841,8 @@ const AdultSourceRegistry = (function () {
 
 AdultSourceRegistry.register(new CompositeAdultSourceAdapter([
   new UnderHentaiAdultSourceAdapter(),
-  new HentaiOceanAdultSourceAdapter()
+  new HentaiOceanAdultSourceAdapter(),
+  new VeoHentaiAdultSourceAdapter()
 ]));
 
 if (typeof window !== "undefined") {
@@ -746,6 +850,7 @@ if (typeof window !== "undefined") {
   window.NullAdultSourceAdapter = NullAdultSourceAdapter;
   window.UnderHentaiAdultSourceAdapter = UnderHentaiAdultSourceAdapter;
   window.HentaiOceanAdultSourceAdapter = HentaiOceanAdultSourceAdapter;
+  window.VeoHentaiAdultSourceAdapter = VeoHentaiAdultSourceAdapter;
   window.CompositeAdultSourceAdapter = CompositeAdultSourceAdapter;
   window.AdultSourceRegistry = AdultSourceRegistry;
 }
@@ -756,6 +861,7 @@ if (typeof module !== "undefined" && module.exports) {
     NullAdultSourceAdapter,
     UnderHentaiAdultSourceAdapter,
     HentaiOceanAdultSourceAdapter,
+    VeoHentaiAdultSourceAdapter,
     CompositeAdultSourceAdapter,
     AdultSourceRegistry
   };
