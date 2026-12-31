@@ -13013,10 +13013,10 @@ async function handleVeoHentai(url, response) {
       sendJson(response, { ok: false, error: "Unknown VeoHentai episode." }, 404);
       return;
     }
-    const externalUrl = await provider.playerFor(slug);
-    if (!externalUrl) throw new Error("No embedded player");
-    sendJson(response, { ok: true, externalUrl, externalType: "iframe" }, 200, {
-      "Cache-Control": "private, max-age=600"
+    const playback = await provider.playbackFor(slug);
+    if (!playback) throw new Error("No playable episode source");
+    sendJson(response, { ok: true, ...playback }, 200, {
+      "Cache-Control": playback.videoUrl ? "private, no-store" : "private, max-age=300"
     });
   } catch {
     sendJson(response, { ok: false, error: "VeoHentai is temporarily unavailable." }, 502);

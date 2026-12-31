@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1106 VeoHentai episode delivery
+
+- When the episode player explicitly publishes a video source, pass the original HLS playlist or highest labeled MP4/WebM rendition to ZenkaiTV. Keep any original frame as the same-episode fallback. No extra media probe or transcoding.
+- Iframe-only episodes still require the provider. Both HentaiPlayer and NHPlayer /v/ embeds appeared in the live catalog. Six sampled exclusive episodes provided only frames. Native support was exercised with fixtures, not a provider-supplied playback API.
+- Share concurrent episode lookups and briefly cache stable iframe addresses only. Keep the app and Android assets synchronized.
+
 ## v1105 ZenkaiTV player and adult source selection
 
 - Adult playback now prefers the built-in player. UnderHentai and matching Ocean releases precede the VeoHentai iframe. Explicit server selection still works. The iframe remains available for exclusive releases and recovery.

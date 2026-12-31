@@ -114,11 +114,56 @@ async function readPage(path) {
   return response.text();
 }
 
-async function playerFor(slug) {
-  if (!slugPattern.test(slug)) return "";
-  const html = await readPage("/ver/" + slug + "/");
-  const src = require("cheerio").load(html)(".episode-player iframe").first().attr("src") || "";
-  return /^https:\/\/hentaiplayer\.com\/v\/[a-zA-Z0-9_-]+\/?$/.test(src) ? src : "";
+// Only use sources published as media for the episode itself. Embedded players
+// remain separate browsing contexts. Never treat an iframe URL as a video.
+function playbackFromPage(html, slug) {
+  if (!slugPattern.test(slug)) return null;
+  const $ = require("cheerio").load(html);
+  const container = $(".episode-player").first();
+  const src = container.find("iframe[src]").first().attr("src") || "";
+  const externalUrl = /^https:\/\/(?:hentaiplayer|nhplayer)\.com\/v\/[a-zA-Z0-9_-]+\/?$/.test(src) ? src : "";
+  const video = container.find("video").first();
+  const sources = video.attr("src") ? [video[0]] : video.children("source[src]").toArray();
+  const candidates = [];
+  for (const element of sources) {
+    try {
+      const url = new URL($(element).attr("src"), base + "/ver/" + slug + "/");
+      if (!/^https:\/\/(?:veohentai|hentaiplayer|nhplayer)\.com$/.test(url.origin)
+          || url.username || url.password || url.hash || !/\.(?:m3u8|mp4|webm)$/i.test(url.pathname)) continue;
+      const height = Number.parseInt($(element).attr("data-height") || $(element).attr("label"), 10);
+      candidates.push({ url: url.href, adaptive: /\.m3u8$/i.test(url.pathname), height: height > 0 ? height : 0 });
+    } catch { /* Invalid tags cannot displace the embed. */ }
+  }
+  // Keep the master playlist intact. For fixed renditions use the highest
+  // advertised resolution, retaining document order when heights are unknown.
+  candidates.sort((a, b) => Number(b.adaptive) - Number(a.adaptive) || b.height - a.height);
+  const videoUrl = candidates[0]?.url || "";
+  if (!videoUrl && !externalUrl) return null;
+  return {
+    ...(videoUrl ? { videoUrl, nativePlayer: true } : {}),
+    ...(externalUrl ? { externalUrl, externalType: "iframe" } : {})
+  };
+}
+
+// A details hover, Play and another tab may all request the same release.
+// Share in-flight work and briefly cache only stable embed addresses.
+const lookups = new Map();
+const embeds = new Map();
+async function playbackFor(slug, read = readPage) {
+  if (!slugPattern.test(slug)) return null;
+  const cached = embeds.get(slug);
+  if (cached?.until > Date.now()) return cached.result;
+  if (lookups.has(slug)) return lookups.get(slug);
+  const pending = read("/ver/" + slug + "/").then(html => {
+    const result = playbackFromPage(html, slug);
+    if (result?.externalUrl && !result.videoUrl) {
+      if (embeds.size >= 512) embeds.delete(embeds.keys().next().value);
+      embeds.set(slug, { result, until: Date.now() + 300000 });
+    }
+    return result;
+  }).finally(() => lookups.delete(slug));
+  lookups.set(slug, pending);
+  return pending;
 }
 
 // Serve the bundled inventory immediately, including on a cold container.
@@ -143,5 +188,5 @@ function catalog(readSnapshot) {
   return inventory;
 }
 
-module.exports = { catalog, playerFor, loadCatalog, readPage };
+module.exports = { catalog, playbackFor, playbackFromPage, loadCatalog, readPage };
 

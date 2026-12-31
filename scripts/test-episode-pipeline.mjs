@@ -3672,6 +3672,78 @@ test("only a cold MEGA iframe preloads the same integrity-pinned SDK used by its
   assert.ok(reader.includes(`script.integrity = "${sdk.integrity}"`));
 });
 
+test("Veo episode markup selects original media and never resolves ads or arbitrary frames", () => {
+  const { playbackFromPage } = require("../lib/veohentai.cjs");
+  const embed = "https://nhplayer.com/v/original_1/";
+  const page = (media, frame = embed) => playbackFromPage(
+    '<video src="/ads.mp4"></video><div class="episode-player">' + media + '<iframe src="' + frame + '"></iframe></div>', "example-1");
+  const mp4 = '<source src="/media/low.mp4" label="480p"><source src="/media/high.mp4" label="1080p">';
+  assert.equal(page("<video>" + mp4 + "</video>").videoUrl, "https://veohentai.com/media/high.mp4");
+  const adaptive = page('<video>' + mp4 + '<source src="/media/master.m3u8?language=es&amp;v=2"></video>');
+  assert.equal(adaptive.videoUrl, "https://veohentai.com/media/master.m3u8?language=es&v=2");
+  assert.equal(adaptive.externalUrl, embed);
+  assert.equal(adaptive.nativePlayer, true);
+  assert.deepEqual(page(""), { externalUrl: embed, externalType: "iframe" });
+  for (const url of ["https://veohentai.com.bad.test/a.mp4", "https://user@veohentai.com/a.mp4",
+    "https://nhplayer.com/v/nope", "http://veohentai.com/a.mp4", "javascript:alert(1)"]) {
+    assert.equal(page('<video src="' + url + '"></video>', "https://nhplayer.com.invalid/v/id"), null);
+  }
+});
+
+test("Veo shares the selected release lookup and never caches direct media or a failure", async () => {
+  const { playbackFor } = require("../lib/veohentai.cjs");
+  let reads = 0;
+  const read = async path => {
+    reads++;
+    if (path === "/ver/example-play-1/") return '<div class="episode-player"><iframe src="https://nhplayer.com/v/embed1/"></iframe></div>';
+    if (path === "/ver/example-play-2/") return '<div class="episode-player"><video src="/sample.mp4"></video></div>';
+    throw new Error("temporary");
+  };
+  await Promise.all([playbackFor("example-play-1", read), playbackFor("example-play-1", read)]);
+  assert.equal((await playbackFor("example-play-1", read)).externalUrl, "https://nhplayer.com/v/embed1/");
+  assert.equal(reads, 1);
+  await playbackFor("example-play-2", read);
+  await playbackFor("example-play-2", read);
+  assert.equal(reads, 3);
+  await assert.rejects(playbackFor("example-play-3", read), /temporary/);
+  await assert.rejects(playbackFor("example-play-3", read), /temporary/);
+  assert.equal(reads, 5);
+});
+
+test("exclusive Veo playback uses the prepared native URL and retains its own exact fallback", async () => {
+  const videoUrl = "https://veohentai.com/media/master.m3u8?variant=original";
+  const externalUrl = "https://nhplayer.com/v/neutral/";
+  const endpoint = "/api/adult/veohentai/stream?episode=example-1";
+  const source = { id: "veo", type: "resolver", streamResolver: { type: "veohentai", endpoint } };
+  const show = {};
+  const episode = { sourceOptions: [source], streamResolver: source.streamResolver };
+  let calls = 0;
+  const ctx = vm.createContext({
+    URL, AbortController, setTimeout, clearTimeout, location: new URL("https://app.test/"),
+    state: { activeShow: show }, document: {}, navigator: {},
+    AdultMode: { isEnabled: () => true, isAdultContent: () => true },
+    getSelectedEpisodeSource: () => source, withAnime1vApiKey: url => url,
+    fetchWithTimeout: async url => {
+      calls++;
+      assert.equal(new URL(url).pathname, "/api/adult/veohentai/stream");
+      return Response.json({ videoUrl, externalUrl, nativePlayer: true });
+    }
+  });
+  vm.runInContext(section(clientSource, "let megaPreparation = null;", "function isEmbedUrl(")
+    + "this.current = ep => underHentaiPlayers.get(ep);", ctx);
+  ctx.prepareSelectedMega(show, episode);
+  try {
+    await ctx.resolveEpisodeStream(episode);
+    assert.equal(ctx.current(episode).media, videoUrl);
+    assert.equal(ctx.current(episode).veoEmbed, externalUrl);
+    assert.equal(episode.externalUrl, "");
+    assert.equal(calls, 1);
+    assert.equal(ctx.veoPlaybackChoice({ externalUrl, videoUrl }).media, undefined);
+    assert.equal(ctx.veoPlaybackChoice({ externalUrl, nativePlayer: true, videoUrl: "https://bad.test/fake.mp4" }).veoEmbed, externalUrl);
+    assert.equal(ctx.veoPlaybackChoice({ externalUrl: "https://nhplayer.com/v/1/?redirect=1" }), null);
+  } finally { ctx.clearMegaPreparation(); }
+});
+
 test("adult playback reuses the native release, then falls back to the exact embed on failure", async () => {
   const endpoint = "/api/adult/hentaiocean/stream?episode=example-1";
   const ocean = { type: "resolver", id: "ocean", provider: "Hentai Ocean", streamResolver: { type: "hentaiocean", endpoint } };
