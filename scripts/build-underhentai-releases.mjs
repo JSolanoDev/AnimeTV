@@ -36,7 +36,11 @@ async function main() {
   }
   throwIfUnavailable();
   for (const year of Object.keys(years)) years[year] = attachReleaseCatalog(years[year], catalog.items, details.items);
-  const payload = { source: "UnderHentai", generatedAt: new Date().toISOString(), years };
+  const additions = details.items.flatMap(item => (item.episodes || [])
+    .filter(ep => ep.firstAvailableAt && ep.sourceOptions?.length)
+    .map(ep => ({ slug: item.slug, episode: Number(ep.number || ep.episode), date: ep.firstAvailableAt })));
+  const payload = { source: "UnderHentai", generatedAt: new Date().toISOString(), years,
+    ...(additions.length ? { additions } : {}) };
   const body = `${JSON.stringify(payload, null, 2)}\n`;
   for (const output of OUTPUTS) {
     await mkdir(dirname(output), { recursive: true });

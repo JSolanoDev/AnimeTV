@@ -214,6 +214,7 @@ class UnderHentaiAdultSourceAdapter extends AdultSourceAdapter {
     const officialTitle = String(item.officialTitle || "").trim();
     const brand = String(item.brand || "").trim();
     return {
+      ...(item.underReleases?.length ? { underReleases: item.underReleases } : {}),
       id: `adult-underhentai-${item.slug}`,
       adultId: item.slug,
       slug: item.slug,

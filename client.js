@@ -2556,7 +2556,7 @@ function parseAdultAiredDate(aired = "") {
   return best;
 }
 
-// Rank for the Latest Episodes rail / library grid in adult mode.
+// Rank for the library and hero carousel in adult mode.
 // Primary:   sourceOrder ascending (position on the source website = newest first).
 // Secondary: most recent date parsed from the "aired" string (descending).
 function adultShowRank(show) {
@@ -3682,6 +3682,31 @@ function latestEpisodeReleases(limit = HOME_CARD_LIMIT) {
   return result;
 }
 
+function adultLatestEpisodeCards(limit = HOME_CARD_LIMIT) {
+  const shows = visibleShows();
+  const now = Date.now();
+  const releases = new Map();
+  for (const show of shows) {
+    const record = ep => {
+      if (!ep.publishedAt) return;
+      const timestamp = Date.parse(ep.publishedAt);
+      const number = Number(ep.number);
+      if (!Number.isFinite(timestamp) || timestamp > now || !Number.isInteger(number) || number < 1) return;
+      const key = show.id + ":" + number;
+      if (!releases.has(key) || releases.get(key).timestamp < timestamp) {
+        releases.set(key, { show, number, timestamp });
+      }
+    };
+    show.underReleases?.forEach(record);
+    show.veoEpisodes?.forEach(record);
+  }
+  if (!releases.size) return shows.slice(0, limit);
+  return [...releases.values()]
+    .sort((a, b) => b.timestamp - a.timestamp || a.show.sourceOrder - b.show.sourceOrder || b.number - a.number)
+    .slice(0, limit)
+    .map(({ show, number }) => ({ ...show, _adultReleaseEpisode: number, _adultCatalogShow: show }));
+}
+
 function adultSourceOrderedShows(limit = HOME_CARD_LIMIT) {
   if (typeof AdultMode === "undefined") return [];
   if (!AdultMode.isEnabled()) return [];
@@ -3907,7 +3932,7 @@ function buildAnimeAv1ReleaseCards(limit = HOME_CARD_LIMIT, { applyUiFilters = t
 
 function buildLatestEpisodesList(limit = HOME_CARD_LIMIT) {
   if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
-    return adultSourceOrderedShows(limit);
+    return adultLatestEpisodeCards(limit);
   }
   const nowMs = Date.now();
   const releaseTimeOf = (show) => {
@@ -5281,7 +5306,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1102";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1103";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -7400,7 +7425,7 @@ function cardTemplate(show, index = 0) {
         </span>
       `;
   return `
-    <a class="show-card focusable" href="${escapeHtml(animePathForShow(show))}" style="--card-index: ${index}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}"${sourceIntentAttrs} aria-label="Open ${title}">
+    <a class="show-card focusable" href="${escapeHtml(show._adultReleaseEpisode ? episodePathForShow(show, 1, show._adultReleaseEpisode) : animePathForShow(show))}" style="--card-index: ${index}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}"${sourceIntentAttrs} aria-label="Open ${title}${show._adultReleaseEpisode ? ", " + cardEpisodeLabel(show) : ""}">
       <span class="thumb-art" style="${artStyle}" data-artwork-title="${title}">
         ${image}
         ${showHasLatinoDub(show) ? '<span class="latino-pill">LATINO</span>' : ""}
@@ -7418,6 +7443,7 @@ function cardTemplate(show, index = 0) {
 // AIRED episode (not the planned total — Jikan overwrites that in the merge),
 // for finished series it's the real total. Falls back gracefully.
 function cardEpisodeNumber(show = {}) {
+  if (show._adultReleaseEpisode) return show._adultReleaseEpisode;
   const status = String(show.status || "").toUpperCase();
   // "RELEASING" (AniList) / "Currently Airing" (Jikan) = airing. Must NOT match
   // "Finished Airing", so don't use a loose includes("AIRING").
@@ -7462,6 +7488,7 @@ function cardEpisodeLabel(show = {}) {
 }
 
 function getCardTarget(show) {
+  if (show._adultReleaseEpisode) return { seasonNumber: 1, episodeNumber: show._adultReleaseEpisode };
   const feedEpisode = parseEpisodeNumber(show._av1Episode);
   const seasonNumber = feedEpisode !== null && Number(show.canonicalSeasonNumber) > 0
     ? Number(show.canonicalSeasonNumber)
@@ -10011,7 +10038,7 @@ function renderSettings() {
           <span class="settings-stat" id="settingsCatalogStatus">${escapeHtml(state.catalogStatus || "Syncing anime metadata…")}</span>
         </div>
         <div class="settings-line">
-          <span>Adult catalog <small>Sync current UnderHentai releases and title artwork</small></span>
+          <span>Adult catalog <small>Sync UnderHentai and VeoHentai episodes</small></span>
           <button class="secondary-action focusable" data-refresh-adult-catalog type="button">Refresh</button>
         </div>
 
@@ -10469,7 +10496,11 @@ function _render() {
       updateLibraryAutoLoader(0, 0);
     }
   } else {
-    if (isHome) renderCards(latestGrid, buildLatestEpisodesList(state.homeCardLimit || HOME_INITIAL_CARD_LIMIT));
+    if (isHome) {
+      const limit = typeof AdultMode !== "undefined" && AdultMode.isEnabled()
+        ? HOME_CARD_LIMIT : state.homeCardLimit || HOME_INITIAL_CARD_LIMIT;
+      renderCards(latestGrid, buildLatestEpisodesList(limit));
+    }
     if (isLibrary) {
       const libraryFiltered = sortLibraryShows(
         catalogShows()
@@ -18836,7 +18867,8 @@ function warmVisibleShowMetadata(shows = state.shows, limit = HOME_INITIAL_CARD_
   const queue = [...new Map(
     prioritized
       .filter((show) => show)
-      .map((show) => [String(show.id || getShowKey(show)), show])
+      // Several release cards can refer to one series. Hydrate the catalog record.
+      .map((show) => [String(show.id || getShowKey(show)), show._adultCatalogShow || show])
   ).values()].slice(0, warmLimit);
   const queueKey = `${state.route}:${queue.map((show) => String(show.id || getShowKey(show))).join(",")}`;
   if (visibleMetadataWarmActiveKey === queueKey) return;
@@ -24347,7 +24379,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1102")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1103")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -26708,7 +26740,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1102");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1103");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

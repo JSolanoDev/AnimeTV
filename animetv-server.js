@@ -12123,6 +12123,30 @@ function applyUnderHentaiPortraitArtwork(item = {}) {
   };
 }
 
+function underHentaiRecentEpisodes() {
+  const bySlug = new Map();
+  try {
+    const { years, additions = [] } = require("./scraper/underhentai_releases.json");
+    const now = Date.now();
+    const calendar = Object.values(years).flat().filter(entry => entry.available);
+    const recent = [...additions, ...calendar]
+      .filter(entry => Date.parse(entry.date) <= now && entry.episode > 0)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.episode - a.episode);
+    const seen = new Set();
+    for (const { slug, episode, date } of recent) {
+      const key = slug + ":" + episode;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!bySlug.has(slug)) bySlug.set(slug, []);
+      bySlug.get(slug).push({ number: episode, publishedAt: date });
+      if (seen.size >= 108) break;
+    }
+  } catch {
+    // The main catalog is still useful if the calendar is temporarily missing.
+  }
+  return bySlug;
+}
+
 function readUnderHentaiCatalog() {
   try {
     let payload;
@@ -12132,7 +12156,11 @@ function readUnderHentaiCatalog() {
       payload = JSON.parse(fs.readFileSync(UNDERHENTAI_CATALOG_FILE, "utf8"));
     }
     const storedItems = Array.isArray(payload.items) ? payload.items : [];
-    const items = storedItems.filter(isSafeAdultMetadata).map(applyUnderHentaiPortraitArtwork);
+    const recent = underHentaiRecentEpisodes();
+    const items = storedItems.filter(isSafeAdultMetadata).map(item => {
+      const card = applyUnderHentaiPortraitArtwork(item);
+      return recent.has(item.slug) ? { ...card, underReleases: recent.get(item.slug) } : card;
+    });
     return {
       ...payload,
       excludedForSafety: Number(payload.excludedForSafety || 0) + (storedItems.length - items.length),

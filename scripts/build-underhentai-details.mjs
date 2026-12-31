@@ -262,11 +262,22 @@ async function main() {
   );
   throwIfUnavailable();
   const parsedBySlug = new Map(parsed.filter(Boolean).map((item) => [item.slug, item]));
+  const observedAt = new Date().toISOString();
   const details = items
     .map((item) => {
       const detail = parsedBySlug.get(item.slug) || existingBySlug.get(item.slug);
       if (!detail) return null;
       const episodes = (detail.episodes || []).map(gallery.cleanSnapshotEpisode);
+      // A second release or a new mirror of the same episode is not a premiere.
+      const prior = new Map((existingBySlug.get(item.slug)?.episodes || [])
+        .filter(ep => ep.sourceOptions?.length)
+        .map(ep => [Number(ep.number || ep.episode), ep.firstAvailableAt]));
+      for (const ep of episodes) {
+        const number = Number(ep.number || ep.episode);
+        if (!ep.sourceOptions?.length || !number) continue;
+        const firstAvailableAt = prior.get(number) || (existingBySlug.size && !prior.has(number) ? observedAt : "");
+        if (firstAvailableAt) ep.firstAvailableAt = firstAvailableAt;
+      }
       const screenshots = uniqueImages(episodes.flatMap(episode => episode.screenshots));
       const titleArtwork = bestArtwork(
         item.mainWallpaper,

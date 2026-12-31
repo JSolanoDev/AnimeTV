@@ -5,7 +5,21 @@ const slugPattern = /^(?:[a-z0-9_-]|%[a-f0-9]{2})+$/i;
 const seriesKey = slug => slug.replace(/-(?:episodio|episode)-\d+$/i, "");
 const cleanTitle = title => title.replace(/\s*:?\s*(?:episodio|episode)\s+\d+$/i, "").trim();
 
-async function loadCatalog(read) {
+// The listing carries the original publication time. Sitemap lastmod can
+// change on an edit, so it must never promote an old episode.
+async function publicationDates(read) {
+  const html = await read("/explorar/");
+  const dates = new Map();
+  for (const block of html.matchAll(/self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)/g)) {
+    const chunk = JSON.parse(block[1]);
+    for (const [, slug, stamp] of chunk.matchAll(/"slug":"([^"]+)","title":(?:[^{}]{1,1500}?)"publishedAt":"([^"]+)"/g)) {
+      if (slugPattern.test(slug) && Number.isFinite(Date.parse(stamp))) dates.set(slug, stamp);
+    }
+  }
+  return dates;
+}
+
+async function loadCatalog(read, previous) {
   const [directory, index] = await Promise.all([read("/directorio-hentai/"), read("/sitemap.xml")]);
   const $ = require("cheerio").load(directory);
   const series = new Map();
@@ -50,7 +64,15 @@ async function loadCatalog(read) {
     }
   }
   if (unassigned.size) throw new Error("Unassigned VeoHentai episodes: " + unassigned.size);
+  const published = await publicationDates(read).catch(() => new Map());
+  const known = new Map((previous?.items || []).flatMap(item => item.episodes.map(ep => [ep.slug, ep.publishedAt])));
+  const observedAt = new Date().toISOString();
   const items = Array.from(series.values(), ({ slug, title, episodes }) => {
+    for (const ep of episodes) {
+      const date = published.get(ep.slug) || known.get(ep.slug)
+        || (known.size && !known.has(ep.slug) ? observedAt : "");
+      if (date) ep.publishedAt = date;
+    }
     episodes.sort((a, b) => a.number - b.number);
     return { slug, title, episodes };
   });
@@ -82,7 +104,7 @@ function catalog(readSnapshot) {
   if (!inventory) inventory = inventoryFor(readSnapshot());
   if (!pending && Date.now() >= refreshAt) {
     refreshAt = Date.now() + 6 * 60 * 60 * 1000;
-    pending = loadCatalog(readPage).then(snapshot => {
+    pending = loadCatalog(readPage, inventory.snapshot).then(snapshot => {
       inventory = inventoryFor(snapshot);
     }).catch(error => {
       refreshAt = Date.now() + 15 * 60 * 1000;
