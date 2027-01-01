@@ -2,6 +2,37 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1184 · Web release
+
+Integrated the app-polish changes up to v1183, the newer catalog artwork and the Android asset mirror. Home now shares the same dark palette, poster breakpoints, typography and navigation across modes. In adult mode the weekly and all-time charts come from VeoHentai, with one card per series and links to the ranked episodes. A failed chart request can be retried. The 18+ confirmation remains in place.
+
+The public HLS lookup is restricted to 240 episode matches. The provider may change availability. The existing embedded option remains available where supplied. Another 58 series were linked to their matching catalog entries. Keep the adult catalog cache at v16 or higher. Player error strings and timer must be ready before the initial missing-source check.
+
+## Historical V3 notes (v1172)
+
+Same look as the v1108 polish round (top bar on wide screens, purple accent, category rows on Home), which is also still uncommitted.
+
+- **Video previews** (`js/video-previews.js`): official AniList trailers, muted, on the hero, the detail page and on card hover, plus a Trailers row. YouTube no-cookie embeds driven by postMessage. Videos whose owner forbids embedding (errors 100/101/150) are remembered and skipped. Off in adult mode, with reduced motion, and through Settings > Video previews. Trailer lookups: a failed request is never stored as "no trailer"; "none" expires after 7 days.
+- **Player**: violet accent, Spanish text (`ui=es`), keys M / F / Shift+N / Shift+P, and a "Next episode" card for the last 15 s. `autoNext` goes in from the app; `complete` comes back with `stay` when the viewer cancelled.
+- **Settings**: six sections, all in English and Spanish, side navigation on desktop. `renderSettings` skips identical markup, so background catalog updates no longer steal focus. Ctrl+K, / and Ctrl+, now work.
+- **Continue Watching**: one card per anime (`continueWatchingItems`, memoized), the next episode after a finished one, time left, remove with Undo. Removing keeps episodes watched through a local `dismissed` flag that is not synced. `--continue-height` in index.html is the row's measured height: update it with the card.
+- **Whole pictures**: `fitArtworkToFrame` shows artwork whole over a blurred copy when filling the frame would cut more than 7.5%. The hero keeps 16:9 against the right edge; on phones it sits above the text. Posters used as detail backdrops (`is-poster-fit`) still fill the screen on purpose.
+- **Logo and opening screen**: the mark is inline SVG; both wordmark files were redrawn with that mark. The splash rules live in index.html and again at the end of styles.css: change both.
+- **Font**: the CSS asks for Inter, but no Inter file has ever shipped, so each system shows its own font. Bundling it needs the owner's approval for the download.
+- **Season 9003**: the sort position of an unnumbered "Final Season" (9000) leaked into the next season's number. Fixed in `season-normalization.js`.
+- **One poster size for every page** (`fitColumns` in client.js, sets `--cols` and `.short-names`): the fewest columns that let two whole rows (three on an upright tablet, two columns on a phone) into the window. It depends on the window alone. Its rem constants mirror the V3 row rules in styles.css: change both.
+- **One screen at a time** (`fitScreens`, called on resize and by a ResizeObserver): `fitHomeScreens` packs the Home rows, `fitListScreens` the rows of Library/Favorites/Schedule/Releases, `fitAboutScreens` the text of Settings > About. Stops carry `.is-screen-start`; `settleScreen` waits until the page rests, then finishes a short scroll at the next stop and a long or fast one at the nearest. CSS `scroll-snap-type:y` is deliberately not used: `proximity` pulls each wheel step back in Chrome. The last screen borrows rows from the one before, so no row stands alone.
+- **Names of sections**: `#listTitle` shows the page, month or day under the top bar once its heading is gone (`--list-title` is the room kept for it). Settings up to 980px keeps its tabs there instead.
+- **Room left over** (`placePageShelf`, `#pageShelf`): the space a list's first screen leaves is filled with a row of wide pictures (top rated, recently saved / more like your favorites, coming up next), as large as fits. It goes above a list that continues and below one that fits whole. Too little room becomes even air between the controls (inline `translate`).
+- **Library filters** are open by default when a whole row still fits under them (`fitLibraryFilters`); the viewer's own choice is kept in `anime-tv-library-filters`. Toggling fits and animates in one frame: do not go back to changing `display` and waiting for the observer, it flashes.
+- **Controls over pictures are solid** (`--control`, `--control-edge`); search box and filters share surface, height and type, and the search box never changes shape.
+- **Page picture** spans the full width and fades by stepped masks; an overlay narrower than the page shows as a vertical line.
+- **Long names**: `splitCardTitle` (js/utils.js) moves season and part to the details line; names take two lines, three on the focused card.
+- **Releases** for both sides: `/api/anilist/releases?year=` and `/api/anilist/upcoming` share one 6 h cache. AniList was chosen because Jikan timed out and AnimeSchedule needs a token.
+- **Colours**: violet = selected and actions, crimson = adult only, neutral for the rest.
+- **Footer**: the original slim one, on Home and in Settings > About.
+- Not verified: a real TV, phone or the Android build; signed-in sync of removals; real stream playback; ESLint (not installed).
+
 ## v1106 VeoHentai episode delivery
 
 - When the episode player explicitly publishes a video source, pass the original HLS playlist or highest labeled MP4/WebM rendition to ZenkaiTV. Keep any original frame as the same-episode fallback. No extra media probe or transcoding.

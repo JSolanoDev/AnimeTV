@@ -22,6 +22,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { createEnrichmentBudget } from "./lib/enrichment-budget.mjs";
+import { isOtherKindOfWork } from "./lib/anime-work.mjs";
+import { shareFamilyArtwork } from "./lib/family-artwork.mjs";
+import { addSeasonArtwork, tmdbSeasons } from "./lib/season-artwork.mjs";
 import { readPublishedArtworkIds, regularArtworkPriority } from "./lib/regular-artwork-priority.mjs";
 
 const { diamondEntryScope } = createRequire(import.meta.url)("../js/season-normalization.js");
@@ -584,6 +587,7 @@ async function resolveOne(item, existing = null) {
           const candidateKey = `${r.media_type || (typeParam ? "movie" : "tv")}:${r.id}`;
           if (seen.has(candidateKey)) continue;
           seen.add(candidateKey);
+          if (isOtherKindOfWork(r)) continue; // the drama or film of the same name
           candidates.push(r);
         }
         if (candidates.length) break;
@@ -727,6 +731,7 @@ async function main() {
           metadataCover: result.metadataCover || existing?.metadataCover || item.image || "",
           ...(args.includes("--mark-checked") ? { artworkCheckedAt: new Date().toISOString() } : {})
         };
+        if (result.tmdbBackdrop) delete map[item.id].tmdbBackdropFrom; // its own at last
         if (result.status === "ok") ok++;
         else if (result.status === "rejected") rejected++;
         else none++;
@@ -745,6 +750,14 @@ async function main() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   if (budget.expired()) console.log("Time budget reached; saving progress for the next run.");
 
+  let airing = {};
+  try { airing = JSON.parse(fs.readFileSync(path.join(root, "scraper", "airing-map.json"), "utf8")).entries || {}; } catch { /* names alone still join a family */ }
+  // A few seasons a night get a picture of their own; the rest keep sharing until then.
+  if (!budget.expired()) {
+    const { asked, done: answered } = await addSeasonArtwork(map, airing, { getSeasons: (id) => tmdbSeasons(id, BASE, getJson), fetchImpl: fetch, concurrency: 2, limit: 40 });
+    console.log(`seasons with their own picture: ${answered.filter((work) => work.backdrop).length}/${asked}`);
+  }
+  console.log(`shared within a series: ${shareFamilyArtwork(map, items, airing).length}`);
   saveProgress();
   const okTotal = Object.values(map).filter((v) => v.status === "ok").length;
   console.log(`\nwrote ${OUT}`);

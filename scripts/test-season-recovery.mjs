@@ -1679,7 +1679,7 @@ test("episode names from the second provider are asked for again when our server
     SHOW_EXTRAS_MISSING_EPISODE_RETRY_MS: 300000, readShowExtrasCache: () => null, writes: 0, writeShowExtrasCache() { c.writes += 1; }
   });
   vm.runInContext(section(clientSource, "const _showExtrasFailedAt =", "const ANIME_METADATA_CACHE_PREFIX ="), c);
-  vm.runInContext(section(clientSource, "function expectedPlayableMetadataEpisode(", "function trailerEmbedUrl("), c);
+  vm.runInContext(section(clientSource, "function expectedPlayableMetadataEpisode(", "const APP_ROUTES = ["), c);
   const [failures, keys] = vm.runInContext("[_showExtrasFailedAt, showExtrasKeys]", c);
   const failedAt = show => Math.max(0, ...keys(show).map(key => failures.get(key) || 0));
   const show = { id: "fixture", malId: 5, anilistId: 777, sourceEpisodeCount: 2 };
@@ -1821,7 +1821,7 @@ test("half an answer given during the pause is used but never remembered", async
     SHOW_EXTRAS_MISSING_EPISODE_RETRY_MS: 300000, readShowExtrasCache: () => null, writes: 0, writeShowExtrasCache() { c.writes += 1; }
   });
   vm.runInContext(section(clientSource, "const _showExtrasFailedAt =", "const ANIME_METADATA_CACHE_PREFIX ="), c);
-  vm.runInContext(section(clientSource, "function expectedPlayableMetadataEpisode(", "function trailerEmbedUrl("), c);
+  vm.runInContext(section(clientSource, "function expectedPlayableMetadataEpisode(", "const APP_ROUTES = ["), c);
   const [failures, onlyPaused] = vm.runInContext("[_showExtrasFailedAt, _showExtrasOnlyPaused]", c);
   const media = { media: { id: 777, idMal: 5, bannerImage: "", streamingEpisodes: [] } };
   const paused = { ok: false, unavailable: true, reason: "cooldown", retryAfterMs: 9000, data: [] };

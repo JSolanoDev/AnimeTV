@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { CompositeAdultSourceAdapter, UnderHentaiAdultSourceAdapter, HentaiOceanAdultSourceAdapter } = require("../js/adult-source-adapter.js");
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const utils = readFileSync(new URL("../js/utils.js", import.meta.url), "utf8");
 const normalize = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
@@ -1150,7 +1150,7 @@ test("local-only retired files cannot change the production catalog total", asyn
     assert.equal(responseHeaders["Cache-Control"], "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
     assert.equal(responseHeaders["Vercel-CDN-Cache-Control"], "public, s-maxage=300, stale-while-revalidate=600");
   }
-  assert.match(client, /multi-source-v15/, "retired browser snapshots must not be restored after upgrading");
+  assert.match(client, /multi-source-v16-series-aliases/, "retired browser snapshots must not be restored after upgrading");
 });
 
 test("catalog cold builds reuse the bundled snapshot instead of fan-out metadata calls", () => {
@@ -1498,7 +1498,7 @@ test("adult episode list builds screenshot groups only when Gallery is opened", 
   const groups = section(client, "const adultEpisodeGalleryGroups", "// Chunking/pagination");
   let visited = 0;
   const c = vm.createContext({
-    isAdultDetailShow: true, show: {},
+    isAdultDetailShow: true, show: {}, playerWords: (english) => english,
     seasons: [{ season: 1, episodes: Array.from({ length: 24 }, () => ({
       screenshots: Array(8).fill("fixture.png")
     })) }],
@@ -1554,7 +1554,7 @@ test("Continue Watching holds its place before the first render, and only when i
   // The held space is real, and the first render hands over to the row itself.
   assert.match(html, /:root\[data-continue="regular"\] body\[data-route="home"\] #continueWatching\.is-hidden,:root\[data-continue="adult"\] body\[data-route="home"\] #continueWatchingAdult\.is-hidden\{display:block;visibility:hidden;min-height:var\(--continue-height\)\}/);
   const removed = [];
-  const c = vm.createContext({ state: { route: "home", shows: [] }, getContinueWatchingList: () => [], document: {
+  const c = vm.createContext({ state: { route: "home", shows: [] }, continueWatchingItems: () => [], document: {
     documentElement: { removeAttribute: (name) => removed.push(name) }, querySelector: () => null } });
   vm.runInContext(section(client, "function renderContinueWatching(", "\n}\n") + "\n}", c);
   c.renderContinueWatching();

@@ -4186,30 +4186,9 @@ test("17. mobile route application preserves Season 2 Episode 3", () => {
   assert.equal(c.state.activeEpisode.episode.id, "s2e3");
 });
 
-test("phone gallery lightboxes stay disabled at 760px and below", () => {
-  const isDisabledAt = (innerWidth, clientWidth = innerWidth) => {
-    const sandbox = vm.createContext({
-      Math,
-      Number,
-      window: { innerWidth },
-      document: { documentElement: { clientWidth } }
-    });
-    vm.runInContext(
-      section(clientSource, "function isPhoneGalleryPopupDisabled(", "function stopActivePlayback("),
-      sandbox
-    );
-    return sandbox.isPhoneGalleryPopupDisabled();
-  };
-
-  assert.equal(isDisabledAt(390), true);
-  assert.equal(isDisabledAt(760), true);
-  assert.equal(isDisabledAt(761), false);
-  assert.equal(isDisabledAt(390, 1024), false);
-  assert.equal(
-    (clientSource.match(/if \(isPhoneGalleryPopupDisabled\(\)\) return;/g) || []).length,
-    2,
-    "both adult gallery thumbnail handlers must block phone lightboxes"
-  );
+test("every gallery opens the one picture viewer, on phones too", () => {
+  assert.equal((clientSource.match(/\bopenPictureViewer\(/g) || []).length, 3, "one definition, two callers");
+  assert.doesNotMatch(clientSource, /isPhoneGalleryPopupDisabled|ep-gallery-lightbox/);
 });
 
 test("18. Cast candidates start with the selected source from the active episode", () => {
@@ -5254,4 +5233,44 @@ test("a backup discovered while late primary fragments are being verified still 
   failPrimary(null);
   assert.equal((await result)?.id, "backup");
   assert.deepEqual(checked, ["primary", "backup"]);
+});
+
+test("adult charts retain provider order, one entry per title and its exact episode", () => {
+  const { rankingEntries } = require("../lib/veohentai.cjs");
+  const weekly = rankingEntries('<a href="/ver/a-2/"><span><i class="lucide-eye"></i>1,2 mil vistas</span></a><a href="/ver/a-2/"></a><a href="/ver/a-1/"></a><a href="/ver/b-1/"></a>');
+  assert.equal(weekly.length, 3);
+  assert.equal(weekly[0].views, "1,2 mil");
+  const c = { AdultSourceAdapter: { titleKey: text => text.toLowerCase() } };
+  vm.runInNewContext(section(clientSource, "function joinAdultRankings(", "function renderAdultShelves("), c);
+  const shows = [{ title: "A", veoEpisodes: [{ slug: "a-2", number: 2 }, { slug: "a-1", number: 1 }] },
+    { title: "B", veoEpisodes: [{ slug: "b-1", number: 1 }] }];
+  const cards = c.joinAdultRankings(shows, { weekly }, "weekly", 10);
+  assert.deepEqual(Array.from(cards, card => [card.title, card._weeklyRank, card._adultReleaseEpisode]), [["A", 1, 2], ["B", 2, 1]]);
+  assert.equal(shows[0]._weeklyRank, undefined);
+});
+
+test("matched HLS releases keep the same episode and fall back to the original player", async () => {
+  const { alternativeFor } = require("../lib/veohentai.cjs");
+  const slug = "soredemo-tsuma-wo-aishiteru-episodio-1";
+  const standard = "https://octopusmanifest.org/example/index.m3u8";
+  const vp9 = "https://octopusmanifest.org/example/vp9.m3u8";
+  const read = src => async url => {
+    assert.equal(url.searchParams.get("episode"), "episodio-1");
+    return { ok: true, json: async () => ({ success: true, data: { sources: [{ src }], fallbackSources: [{ label: "VP9", src: vp9 }] } }) };
+  };
+  assert.equal(alternativeFor("unknown-episode"), null);
+  for (const bad of [standard + "?token=x", "https://octopusmanifest.org.invalid/path.m3u8", "http://octopusmanifest.org/a.m3u8"]) {
+    assert.equal(await alternativeFor(slug, read(bad)), null);
+  }
+  const payload = await alternativeFor(slug, read(standard));
+  const externalUrl = "https://hentaiplayer.com/v/example/e";
+  const c = { URL };
+  vm.runInNewContext(section(clientSource, "function veoPlaybackChoice(", "function underHentaiPlayerRequest("), c);
+  assert.equal(c.veoPlaybackChoice(payload).media, standard);
+  c.MediaSource = { isTypeSupported: () => true };
+  const choice = c.veoPlaybackChoice({ ...payload, externalUrl });
+  assert.equal(choice.media, vp9);
+  assert.equal((await choice.nextDirect()).media, standard);
+  assert.equal(choice.veoEmbed, externalUrl);
+  assert.equal(c.veoPlaybackChoice({ ...payload, externalUrl, videoUrl: "https://example.org/a.m3u8" }).veoEmbed, externalUrl);
 });

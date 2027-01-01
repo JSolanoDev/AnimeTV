@@ -62,13 +62,15 @@ async function named() {
   check("the still fades in", shown.some((f) => f.opacity > 0.05 && f.opacity < 0.95));
   const first = shown.findIndex((f) => !f.fallback && f.opacity > 0.95);
   check("once shown it never blinks", first >= 0 && shown.slice(first).every((f) => f.opacity > 0.9));
+  await page.waitForFunction(() => !document.querySelector("#epRows .ep-thumb.img-ready > .ep-thumb-ghost"), null, { timeout: 12000 }).catch(() => {});
+  // Rows out of view have not asked for their picture yet and keep their quiet tile.
   // A redraw keeps the very same picture elements and the focused row.
   const kept = await page.evaluate(() => {
     const row = document.querySelectorAll("#epRows .ep-row")[2]; row.focus();
     const before = [...document.querySelectorAll("#epRows .ep-thumb-img")];
     renderEpisodeList(state.activeShow, { hydrateExtras: false });
     const after = [...document.querySelectorAll("#epRows .ep-thumb-img")];
-    return { same: before.length > 0 && before.every((img, i) => img === after[i]), focus: document.activeElement === document.querySelectorAll("#epRows .ep-row")[2], extra: document.querySelectorAll("#epRows .is-new-text, #epRows .ep-thumb-ghost").length };
+    return { same: before.length > 0 && before.every((img, i) => img === after[i]), focus: document.activeElement === document.querySelectorAll("#epRows .ep-row")[2], extra: document.querySelectorAll("#epRows .is-new-text, #epRows .ep-thumb.img-ready > .ep-thumb-ghost").length };
   });
   check("a redraw keeps the pictures and the focus", kept.same && kept.focus && kept.extra === 0, JSON.stringify(kept));
   await page.screenshot({ path: `${outDir}/named.png` });
@@ -87,7 +89,8 @@ async function failing() {
   const page = await open("hotel-inhumans-2nd-season", { season: -1 });
   const done = await settled(page);
   const last = await page.evaluate(() => window.__frames.at(-1));
-  check("if the stills never come, the fallback picture is shown", done && last.fallback, JSON.stringify(last));
+  const pictures = await page.evaluate(() => [...document.querySelectorAll("#epRows .ep-thumb-img")].map((img) => img.currentSrc || img.src));
+  check("if the stills never come, no two episodes wear the same picture", done && pictures.length > 1 && new Set(pictures).size === pictures.length, JSON.stringify(last));
   await page.context().close();
 }
 async function recovered() {

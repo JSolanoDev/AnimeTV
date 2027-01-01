@@ -630,7 +630,7 @@ function buildSeasonListFromAniListFranchise(show, showsMap, getDetailSeasons, m
   const entries = franchise.groups.flatMap(group => group.items || []);
   const groups = entries.some(entry => SeasonNormalization.jojoEntryScope(entry))
     ? SeasonNormalization.normalizeFranchise(entries).groups : franchise.groups;
-  for (const group of groups) {
+  for (const group of SeasonNormalization.separateWorks(groups)) {
     // A group is current if any of its items match the current show
     const isCurrent = group.items.some(item =>
       franchiseEntryMatches(item, show) ||
@@ -680,13 +680,17 @@ function buildSeasonListFromAniListFranchise(show, showsMap, getDetailSeasons, m
 
     result.push({
       id: group.id,
-      season: group.seasonNumber || result.length + 1,
+      season: group.seasonNumber || group.slot + 1,
       part: group.partNumber,
       type: group.type,
       title: group.title,
       sourceTitle: isCurrent ? show.title : (mainItem.title || matchedShow?.title || group.title),
       image: isCurrent ? (show.image || mainItem.image) : (matchedShow?.image || mainItem.image || show.image),
       format: mainItem.format,
+      entryTitle: mainItem.romajiTitle || mainItem.title || "",
+      englishTitle: mainItem.englishTitle || "",
+      startedAt: SeasonNormalization.releasedAt(mainItem),
+      duration: mainItem.duration || matchedShow?.duration || null,
       formatBadge: group.type !== 'main' ? (group.type === 'movie' ? 'Movie' : group.type === 'recap' ? 'Recap' : 'Special') : '',
       status: mainItem.status,
       year: group.yearStart,

@@ -593,6 +593,69 @@ class VeoHentaiAdultSourceAdapter extends AdultSourceAdapter {
   }
 }
 
+// Verified short names and original titles. Resolve only to a unique existing
+// series, leaving numbered sequels, alternate cuts and unmatched episodes alone.
+const VEO_SERIES_ALIASES = new Map([
+  ["3ping-lovers", "3ping-lovers-ippu-nisai-no-sekai-e-youkoso-the-animation"],
+  ["a-beautiful-greed-nulu-nulu", "zton-jingai-animation-a-beautiful-greed-nulu-nulu"],
+  ["anata-wa-watashi-no-mono", "anata-wa-watashi-no-mono-do-s-kanojo-to-do-m-kareshi"],
+  ["ane-koi", "ane-koi-suki-kirai-daisuki"],
+  ["anejiru", "ane-jiru-the-animation-shirakawa-san-shimai-ni-omakase"],
+  ["arisa", "moke-moke-taishou-dendou-musume-arisa"],
+  ["bichiku-beach", "bi-chiku-beach-nangoku-nyuujoku-satsueikai"],
+  ["bondage-game", "bondage-game-shinsou-no-reijou-tachi"],
+  ["bubble-de-house-de-the-animation", "bubble-de-house-de-marumarumaru-the-animation"],
+  ["buta-no-gotoki", "buta-no-gotoki-sanzoku-ni-torawarete-shojo-o-ubawareru-kyonyuu-himekishi-onna-senshi-zettai-chinpo-nanka-ni-maketari-shinai-the-animation"],
+  ["eromanga-mitai-na-koi-shiyou", "eromanga-mitai-na-koi-shiyou-lets-fall-in-love-the-ero-manga"],
+  ["furifure", "furifure-the-animation-seifuku-datenshi-no-kagai-jugyou"],
+  ["furueru-kuchibiru-fuzzy-lips", "furueru-kuchibiru"],
+  ["furyou-ni-hamerarete-jusei-suru-kyonyuu-okaasan", "furyou-ni-hamerarete-jusei-suru-kyonyuu-okaasan-iki-jigoku-ni-ochita-kazoku-no-game-the-animation"],
+  ["hamehara-sore-sekuhara-desu", "hamehara"],
+  ["hatsu-inu-2-the-animation", "hatsu-inu-2-the-animation-strange-kind-of-woman-again"],
+  ["hyakkiya-tantei-jimusho-hyakkiya-hikari-no-youkai-jikenbo", "karada-de-kaiketsu-hyakkiya-tantei-jimusho-hyakkiya-hikari-no-youkai-jikenbo"],
+  ["iinari-saimin-kanojo", "iinari-saimin-kanojo-reizoku-sennou-nama-hame-seikatsu"],
+  ["iyashite-agerun-saiyuuki-karma-saiyuki", "iyashite-agerun-saiyuuki"],
+  ["jitaku-keibiin-2", "jitaku-keibiin-2-haibara-ke-no-ketsuzoku"],
+  ["junk-landa", "junk-land-the-animation"],
+  ["kateikyoushi-no-onee-san-2", "kateikyoushi-no-onee-san-2-the-animation-h-no-hensachi-agechaimasu"],
+  ["kiken-na-mori", "kiken-na-mori-onigokko"],
+  ["la-blue-girl", "injuu-gakuen-la-blue-girl"],
+  ["makai-kishi-ingrid-re", "makai-kishi-ingrid-re-mesu-buta-dorei-ni-ochita-makai-kishi"],
+  ["mama-katsu-midareru-mama-tachi-no-himitsu", "mama-katsu"],
+  ["mashou-no-nie-3-hakudaku-no-umi-ni-shizumu-injoku-no-reiki", "mashou-no-nie-3"],
+  ["miboujin-nikki", "miboujin-nikki-the-animation-akogare-no-ano-hito-to-hitotsu-yane-no-shita"],
+  ["newmanoid-cam", "newmanoid-cam-cam-castin"],
+  ["nightmare-x-deathscythe", "nightmare-x-deathscythe-hangyaku-no-resonance"],
+  ["nikutai-teni-body-transfer", "nikutai-teni"],
+  ["nosewasure", "nosewasure-the-animation-onna-kyoushi-chuuzenji-ayano-no-inutsu-na-kore-kara"],
+  ["nudist-beach-ni-shuugakuryokou", "nudist-beach-ni-shuugakuryokou-de-the-animation"],
+  ["one-%e2%86%92-shota-%e2%86%90-one-the-animation", "oneshota-the-animation"],
+  ["otoko-no-ko-ojou-sama", "otoko-no-ko-ojou-sama-hikaru-to-ayana-no-himitsu"],
+  ["otome-chibaku-yuugi", "otome-chibaku-yuugi-kutsujoku-baigaeshi-adv"],
+  ["otome-wa-boku-ni-koi-shiteru-trinkle-stars-the-animation-2022", "otome-wa-boku-ni-koi-shiteru-trinkle-stars-the-animation"],
+  ["ova-iinchou-wa-saimin-appli-o-shinjiteru", "iinchou-wa-saimin-appli-o-shinjiteru"],
+  ["ova-isekai-yarisaa", "isekai-yarisaa"],
+  ["ova-jashin-shoukan-inran-kyonyuu-oyako-ikenie-gishiki", "jashin-shoukan-inran-kyonyuu-oyako-ikenie-gishiki"],
+  ["ova-oshikake-bakunyuu-gyaru-harem-seikatsu", "oshikake-bakunyuu-gyaru-harem-seikatsu"],
+  ["ova-yuugao", "yuugao"],
+  ["papa-love", "papa-love-papa-to-icha-ero-shitai-musume-tachi-to-hitotsu-yane-no-shita-de"],
+  ["runes-pharmacy", "runes-pharmacy-tiara-tou-no-okusuriya-san"],
+  ["saimin-class", "saimin-class-joshi-zenin-shiranai-uchi-ni-ninshin-shitemashita"],
+  ["sakuramiya-shimai-no-netorare-kiroku", "sakuramiya-shimai-no-netorare-kiroku-yurisis"],
+  ["seito-kaichou-hikaru", "seito-kaichou-hikaru-koukai-shojo-soushitsu"],
+  ["shabura-rental-ecchi-na-onee", "shabura-rental-ecchi-na-onee-san-to-no-eroero-rental-obenkyou-the-animation"],
+  ["shiiba-san-no-ura-no-kao", "shiiba-san-no-ura-no-kao-with-imouto-lip"],
+  ["shiiku-x-kanojo-tenshi-no-kousoku-hen", "shiiku-x-kanojo"],
+  ["shikoyaka-naru-toki-mo-hameru", "shikoyaka-naru-toki-mo-hameru-toki-mo"],
+  ["shinsei-futanari-idol-dekatama-kei", "shinsei-futanari-idol-dekatama-kei-shasei-no-utage-wa-chouzetsu-max"],
+  ["spocon", "spocon-sportswear-complex"],
+  ["succubus-appli-gakuen-sai", "succubus-appli-gakuen-saimin"],
+  ["taimanin-asagi-3-saikyou-no-taimanin", "taimanin-asagi-3"],
+  ["toriko-no-kusari", "toriko-no-kusari-shojo-tachi-o-kegasu-midara-na-kusabi"],
+  ["toshoshitsu-no-kanojo-the-animation", "toshoshitsu-no-kanojo-seiso-na-kimi-ga-ochiru-made-the-animation"],
+  ["yokujou-bazooka", "yokujou-bazooka-the-animation-tappuri-koi-no-ippatsu-de"]
+]);
+
 class CompositeAdultSourceAdapter extends AdultSourceAdapter {
   constructor(adapters = []) {
     const usable = adapters.filter((adapter) => adapter instanceof AdultSourceAdapter);
@@ -611,7 +674,13 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
 
   restoreCatalog(items = []) {
     for (const item of items) {
-      if (item.veoEpisodes?.length) this._veoMatches.set(item.adultId, item);
+      if (item.veoEpisodes?.length) {
+        this._veoMatches.set(item.adultId, item);
+        for (const ep of item.veoEpisodes) {
+          const slug = ep.slug?.replace(/-(?:episodio|episode)-\d+$/i, "");
+          if (slug && VEO_SERIES_ALIASES.get(slug) === item.slug) this._veoMatches.set("veohentai:" + slug, item);
+        }
+      }
     }
     for (const adapter of this.adapters) {
       if (this._catalogsBySource.has(adapter)) continue;
@@ -757,6 +826,14 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
       let target = canonical.get(title);
       if (!target && item.veoEpisodes && matches.size === 1) target = [...matches][0];
       if (!target && item.veoEpisodes && item.slug) target = bySlug.get(item.slug);
+      if (!target && item.veoEpisodes) {
+        const alias = VEO_SERIES_ALIASES.get(item.slug);
+        const candidate = alias && bySlug.get(alias);
+        if (candidate && !candidate.veoEpisodes?.length
+            && item.veoEpisodes.every(ep => ep.number > 0 && ep.number <= candidate.episodeCount)) {
+          target = candidate;
+        }
+      }
       // An ellipsis in the directory can be a truncated series name. Only
       // accept one full match, at a word boundary, across existing series.
       if (!target && item.veoEpisodes && /(?:\.{3}|…)$/.test(item.title)) {
@@ -770,6 +847,7 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
         target = { ...item };
         merged.push(target);
       } else {
+        if (item.veoEpisodes && item.adultId) this._veoMatches.set(item.adultId, target);
         target.aliases = [...new Set([...(target.aliases || []), item.title, ...(item.aliases || [])])];
         if (item.adultSource === this.hentaiOcean?.name && !target.hentaiOceanSlug) {
           target.hentaiOceanSlug = item.slug;
@@ -846,9 +924,10 @@ class CompositeAdultSourceAdapter extends AdultSourceAdapter {
 
   async getDetails(id, card = null) {
     const rawId = String(id || "");
-    const match = card?.veoEpisodes?.length ? card : this._veoMatches.get(rawId);
+    const match = this._veoMatches.get(rawId) || (card?.veoEpisodes?.length ? card : null);
     if (!this.veo || !match) return this._existingDetails(rawId);
-    const existing = rawId.startsWith("veohentai:") ? null : await this._existingDetails(rawId).catch(() => null);
+    const canonicalId = match.adultId || rawId;
+    const existing = canonicalId.startsWith("veohentai:") ? null : await this._existingDetails(canonicalId).catch(() => null);
     return this.veo.attachEpisodes(existing || match, match.veoEpisodes);
   }
 

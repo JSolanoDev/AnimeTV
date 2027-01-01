@@ -30,7 +30,7 @@ function page({ sources = [direct("alpha"), direct("beta"), direct("gamma")], ad
   const frame = { dataset: { playbackSourceId: "alpha" } };
   const controller = { currentTime: 40, volume: 0.5, muted: false, playbackRate: 1.25, subtitleVisibility: true, paused: false,
     syncServers: (notice = "") => log.push(`list: ${notice}`), play: () => log.push("play") };
-  const c = vm.createContext({
+  const c = vm.createContext({ playerWords: (english) => english,
     log, episode, show, frame, controller, clock: 0, waits: 0, language: "sub", casting: false, answers: {}, options: [], mounted: null,
     onScreen: controller,
     state: { activeShow: show, activeEpisode: { episode }, playIntent: true },
@@ -538,7 +538,7 @@ test("the pick remembers which server it replaced, if one was on screen", async 
 function controllerOf(options) {
   const posted = [], listeners = {};
   const contentWindow = { postMessage: (message) => posted.push(JSON.parse(message)) };
-  const c = vm.createContext({
+  const c = vm.createContext({ playerWords: (english) => english,
     Event, window: { addEventListener: (name, fn) => { listeners[name] = fn; }, removeEventListener() {} },
     document: { querySelector: () => null, createDocumentFragment: () => new EventTarget() }, state: { uiPreferences: {} },
     postApkPlayerCommand: (frame, command, value) => frame.contentWindow.postMessage(JSON.stringify({ vcmd: command, val: value })),
@@ -586,7 +586,8 @@ test("a player that may not change servers is never told about them", () => {
 // ── The player's own menu ──
 function menu() {
   const sent = [], rows = [], removed = [], shown = [], reachable = [], classes = new Set(), on = {};
-  const c = vm.createContext({
+  const c = vm.createContext({ playerWords: (english) => english,
+    tr: (english) => english,
     sent, rows, removed, shown, reachable, classes, on, serverMenu: null, drawnServerMenu: "", sheet: 0,
     openOptionsSheet() {}, makeControlAccessible: (name, press) => { reachable.push(name); assert.equal(press, c.openOptionsSheet); },
     send: (command, value) => sent.push(value === undefined ? command : `${command} ${value}`),

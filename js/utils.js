@@ -6,10 +6,14 @@ function readUiPreferences() {
     motion: true,
     focusGlow: true,
     autoplayHero: true,
+    autoplayNext: true,
+    videoPreviews: true,
     defaultVolume: 0.1,
     playerFit: "contain",
     playerEngine: "apk",
     playerQuality: 0,
+    worksOrder: "type", // seasons, films and OVAs: "type" | "release"
+    playerView: "window", // "window" (framed, episodes beside it) | "cinema"
     metadataDetail: true,
     subtitleTranslation: true,
     titleLanguage: "romaji",  // "english" | "romaji"
@@ -516,16 +520,24 @@ function pickGenre(genres = []) {
   return normalized[0] || "anime";
 }
 
+// The marks a synopsis brings written as HTML: "she&rsquo;s".
+const DESCRIPTION_ENTITIES = {
+  nbsp: " ", quot: '"', apos: "'", lsquo: "\u2018", rsquo: "\u2019", ldquo: "\u201c", rdquo: "\u201d", hellip: "\u2026",
+  ndash: "\u2013", mdash: "\u2014", lt: "<", gt: ">", eacute: "\u00e9", times: "\u00d7", deg: "\u00b0", hearts: "\u2665"
+};
+
 function cleanDescription(value, maxLength = 320) {
   if (!value) return "";
   // Strip HTML safely (incl. entities), collapse whitespace.
   const text = String(value)
     .replace(/<br\s*\/?>/gi, " ")
     .replace(/<\/?[^>]+(>|$)/g, "")
-    .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/&([a-z]+);/gi, (entity, name) => DESCRIPTION_ENTITIES[name.toLowerCase()] ?? entity)
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (entity, code) => {
+      const point = /^x/i.test(code) ? parseInt(code.slice(1), 16) : Number(code);
+      return point > 31 && point < 0x110000 ? String.fromCodePoint(point) : "";
+    })
     .replace(/\s+/g, " ")
     .trim();
   if (text.length <= maxLength) return text;
@@ -1004,4 +1016,24 @@ if (typeof module !== "undefined" && module.exports) {
     canFollowSeasonLink,
     canGroupAsSeason
   };
+}
+
+// A card shows the name and, apart, which season it is, so that two lines are
+// enough for the part that tells one anime from another:
+// "Yozakura-san Chi no Daisakusen 2nd Season Part 2" -> that name, "S2 Part 2".
+function splitCardTitle(title, language = "en") {
+  const spanish = language === "es";
+  let name = String(title || "").replace(/\s*\((?:TV|ONA|OVA)\)/gi, "").trim();
+  let season = "";
+  let part = "";
+  for (let pass = 0; pass < 2; pass += 1) {
+    const found = name.match(/^(.*\S)[\s:,\-\u2013(]+(?:(\d{1,2})(?:st|nd|rd|th) season|(?:season|temporada) (\d{1,2})|(?:part|cour|parte) (\d{1,2}))\)?$/i);
+    if (!found) break;
+    name = found[1].replace(/[\s:,\-\u2013]+$/, "");
+    if (found[4]) part = part || found[4];
+    else season = season || found[2] || found[3];
+  }
+  const partLabel = part && `${spanish ? "Parte" : "Part"} ${part}`;
+  if (season && part) return { name, season: `${spanish ? "T" : "S"}${season} ${partLabel}` };
+  return { name, season: season ? `${spanish ? "Temporada" : "Season"} ${season}` : partLabel };
 }

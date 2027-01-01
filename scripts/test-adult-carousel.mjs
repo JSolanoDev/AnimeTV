@@ -87,7 +87,7 @@ test("regular carousel refreshes a changed episode and clock without replacing i
   h.ctx.formatAiringWeekday = () => "Tue";
   h.ctx.formatAiringClock = () => "9:00 PM";
   h.ctx.renderCarousel();
-  assert.match(h.ctx.carouselMeta.textContent, /EP 2 \| Tue \| 9:00 PM/);
+  assert.match(h.ctx.carouselMeta.textContent, /EP 2\s+·\s+Tue\s+·\s+9:00 PM/);
   assert.equal(h.ctx.carouselBackdropImage.src, originalSrc);
   assert.equal(h.ctx.carouselBackdropImage.onload, originalLoad);
 });

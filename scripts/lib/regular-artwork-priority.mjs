@@ -13,5 +13,8 @@ export function readPublishedArtworkIds(root) {
 export function regularArtworkPriority(item, entries, publishedIds) {
   if (entries[item.id]?.status === "identity-repaired") return 3;
   if (publishedIds && !publishedIds.has(item.id)) return 2;
-  return !entries[item.id]?.status ? 1 : 0;
+  // A row that only got its identity ("offline-db") was never looked up at all. Behind
+  // the rejected ones, which are tried again every night, its turn never came.
+  const { status, tmdbBackdrop, tmdbBackdropFrom } = entries[item.id] || {};
+  return !status || ((!tmdbBackdrop || tmdbBackdropFrom) && ["offline-db", "seeded", "error"].includes(status)) ? 1 : 0;
 }

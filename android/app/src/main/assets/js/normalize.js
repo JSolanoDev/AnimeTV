@@ -131,6 +131,7 @@ function normalizeExternalShow(item, source, index) {
     // The title poster for every show that resolved - see getWatchPosterArtwork
     // and getCardPosterCandidates, both of which rank it above the scraped cover.
     tmdbPoster: item.tmdbPoster || "",
+    tmdbPosterBorrowed: Boolean(item.tmdbPosterBorrowed),
     tmdbId: item.tmdbId || null,
     tmdbFranchiseFallback: Boolean(item.tmdbFranchiseFallback),
     tmdbFranchiseCarrierSeason: item.tmdbFranchiseCarrierSeason || null,
@@ -1139,7 +1140,7 @@ function mergeSeasons(current = [], incoming = []) {
 
 function countLoadedEpisodes(shows = []) {
   if (!Array.isArray(shows)) return 0;
-  return shows.reduce((total, show) => total + getLoadedEpisodeCount(show), 0);
+  return shows.reduce((total, show) => total + Math.floor(getLoadedEpisodeCount(show)), 0);
 }
 
 function getLoadedEpisodeCount(show = {}) {

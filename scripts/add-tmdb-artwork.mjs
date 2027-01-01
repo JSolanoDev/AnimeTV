@@ -8,7 +8,10 @@
 // Those 114 rows are the ones that render as a bare title over a cropped poster,
 // because .is-poster-fit is the fallback when there is no wide art at all.
 //
-//   node scripts/add-tmdb-artwork.mjs --db <offline-db.jsonl> [--write] [--limit N]
+//   node scripts/add-tmdb-artwork.mjs [--db <offline-db.jsonl>] [--write] [--limit N]
+//     [--concurrency N] [--catalog]   (--catalog: only the titles that can be watched)
+//     [--family]   (asks nobody: only shares the pictures of a series among its titles)
+//     [--seasons]  (only gives each later season a picture and a cover of its own)
 //
 // Conservative on purpose: a wrong backdrop is more visible than a missing one, so
 // a match must clear the title bar AND, when both years are known, agree on year.
@@ -16,6 +19,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
+import { shareFamilyArtwork } from "./lib/family-artwork.mjs";
+import { isAnimeWork } from "./lib/anime-work.mjs";
+import { addSeasonArtwork, tmdbSeasons } from "./lib/season-artwork.mjs";
 
 const root = path.resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const MAP = path.join(root, "scraper", "artwork-map.json");
@@ -26,7 +32,10 @@ const argOf = (n, d) => { const i = args.indexOf(n); return i >= 0 && args[i + 1
 const DB = argOf("--db", "");
 const BASE = String(argOf("--base", "https://zenkaitv.com")).replace(/\/$/, "");
 const WRITE = args.includes("--write");
+const CONCURRENCY = Math.max(1, Math.min(8, Number(argOf("--concurrency", "1")) || 1));
+const CATALOG_ONLY = args.includes("--catalog");
 const LIMIT = Number(argOf("--limit", "0")) || 0;
+const ONLY = new Set(argOf("--only", "").split(",").filter(Boolean)); // these rows alone
 const MIN = Number(argOf("--min", "80"));
 const TMDB_IMG = "https://image.tmdb.org/t/p/original";
 
@@ -152,20 +161,35 @@ const scraped = (JSON.parse(fs.readFileSync(SRC, "utf8")).items || [])
   .filter((i) => String(i.source || "").toLowerCase().includes("animeav1") || String(i.siteUrl || "").includes("animeav1.com/media/"));
 const titleOf = new Map(scraped.map((s) => [s.id, s.title]));
 
-let todo = Object.keys(entries).filter((k) => !entries[k].tmdbBackdrop);
+let todo = Object.keys(entries).filter((k) => (!entries[k].tmdbBackdrop || entries[k].tmdbBackdropFrom) && !args.includes("--family") && !args.includes("--seasons") && (!CATALOG_ONLY || titleOf.has(k)));
+if (ONLY.size) todo = todo.filter((k) => ONLY.has(k));
 if (LIMIT) todo = todo.slice(0, LIMIT);
 console.log(`rows without a backdrop: ${todo.length}`);
 
+// What this catalogue has is anime. TMDB says so itself (genre 16, from Japan, China
+// or Korea), which rules out the live-action film and the unrelated namesake.
+const isAnime = isAnimeWork;
+// "Touch: Sebangou no Nai Ace" belongs to "Touch"; "Love Hina" does not belong to
+// "Love". A short name only covers a longer title up to a mark that closes it.
+const closesName = (title, name) => {
+  const at = tmdbName(name).split(" ").length;
+  const words = String(title || "").trim().split(/\s+/);
+  return isSpecific(name) || /[:!?~.)\-–—]$/.test(words[at - 1] || "") || /^(?:[-–—:~(]|ova\b|ona\b|movie\b|specials?\b|season\b|\d|[ivx]+\b)/i.test(words.slice(at).join(" "));
+};
+
 let ok = 0, weak = 0, none = 0;
-for (let i = 0; i < todo.length; i++) {
-  const slug = todo[i];
+let cursor = 0;
+await Promise.all(Array.from({ length: CONCURRENCY }, async () => { while (cursor < todo.length) await resolveRow(todo[cursor++]); }));
+
+async function resolveRow(slug) {
   const e = entries[slug];
   const scrapedTitle = titleOf.get(slug) || e.meta?.romajiTitle || "";
-  if (!scrapedTitle) { none++; continue; }
+  if (!scrapedTitle) { none++; return; }
   // All aliases are kept: filtering short ones out cost real matches (the English
   // synonym "True Beauty" is only 11 characters). Precision comes from the
   // directional prefix rule in score(), not from discarding names here.
-  const alias = names.get(`a${e.anilistId}`) || names.get(`m${e.malId}`) || [];
+  const alias = [...new Set([...(names.get(`a${e.anilistId}`) || names.get(`m${e.malId}`) || []),
+    e.meta?.englishTitle, e.meta?.romajiTitle, e.meta?.nativeTitle].filter(Boolean))];
   const isMovie = String(e.meta?.format || "").toUpperCase() === "MOVIE";
   const year = e.meta?.year || null;
 
@@ -190,9 +214,10 @@ for (let i = 0; i < todo.length; i++) {
       const url = `${BASE}/api/tmdb/search?q=${encodeURIComponent(q)}${isMovie ? "&type=movie" : ""}`;
       const payload = await getJson(url);
       for (const r of (payload?.results || [])) {
-        if (!r.backdrop_path) continue;
+        if (!r.backdrop_path || !isAnime(r)) continue;
         const rNames = [r.name, r.title, r.original_name, r.original_title];
         let s = score(scoreNames, rNames);
+        if (s === 88 && !scoreNames.some((own) => rNames.some((name) => name && (baseTitle(own).startsWith(tmdbName(name)) ? tmdbName(name) && closesName(own, name) : tmdbName(name).startsWith(baseTitle(own)) && isSpecific(own))))) s = 60;
         const rYear = Number(String(r.first_air_date || r.release_date || "").slice(0, 4)) || null;
         // Year is corroboration, not identity: TMDB dates the FRANCHISE from season 1,
         // so a later season legitimately disagrees. Only reward agreement.
@@ -211,7 +236,7 @@ for (let i = 0; i < todo.length; i++) {
   // anything with its own entry still wins on its own name.
   if (!best || best.s < MIN) {
     const bases = [...alias.filter(looksEnglish).map(franchiseBase), franchiseBase(scrapedTitle)]
-      .map((s) => s.trim()).filter((s) => s.length > 2);
+      .map((s) => s.trim()).filter((s) => s.length > 3); // "Sin" or "K" name too many things
     // Pull in the PARENT entry's own names. Without this the franchise pass can
     // only query the romaji base, which for several franchises TMDB does not index
     // at all - "Boku no Hero Academia" returns zero results, "My Hero Academia" is
@@ -234,21 +259,39 @@ for (let i = 0; i < todo.length; i++) {
     if (fq.length) await runQueries(fq, true);
   }
 
-  if (!best) { none++; continue; }
-  if (best.s < MIN) { weak++; console.log(`  weak ${String(best.s).padStart(3)}  ${scrapedTitle.slice(0, 40).padEnd(40)} -> ${String(best.r.name || best.r.title).slice(0, 34)}`); continue; }
-  e.tmdbId = best.r.id;
+  if (!best) { none++; return; }
+  if (best.s < MIN) { weak++; console.log(`  weak ${String(best.s).padStart(3)}  ${scrapedTitle.slice(0, 40).padEnd(40)} -> ${String(best.r.name || best.r.title).slice(0, 34)}`); return; }
   e.tmdbBackdrop = TMDB_IMG + best.r.backdrop_path;
-  if (best.r.poster_path) e.tmdbPoster = TMDB_IMG + best.r.poster_path;
-  if (e.status !== "ok") e.status = "ok";
+  delete e.tmdbBackdropFrom;
+  // A special shown with the picture of its series keeps its own cover, and never takes
+  // the series' identity: that would bring the series' episodes along.
+  const bestYear = Number(String(best.r.first_air_date || best.r.release_date || "").slice(0, 4)) || null;
+  const sequel = baseTitle(scrapedTitle) !== norm(scrapedTitle);
+  const own = !best.franchisePass && best.s >= 100 && (!year || !bestYear || sequel || Math.abs(year - bestYear) <= 1);
+  if (own) {
+    e.tmdbId = best.r.id;
+    if (best.r.poster_path) e.tmdbPoster = TMDB_IMG + best.r.poster_path;
+    e.status = "ok";
+  } else e.status = "franchise-backdrop";
   ok++;
-  console.log(`  ${String(best.s).padStart(3)}${best.franchisePass ? " F" : "  "} ${scrapedTitle.slice(0, 42).padEnd(42)} -> ${String(best.r.name || best.r.title).slice(0, 36).padEnd(36)} ${String(best.r.first_air_date || best.r.release_date || "").slice(0, 4)}`);
+  console.log(`  ${String(best.s).padStart(3)}${best.franchisePass ? " F" : own ? " =" : "  "} ${scrapedTitle.slice(0, 42).padEnd(42)} -> ${String(best.r.name || best.r.title).slice(0, 36).padEnd(36)} ${String(best.r.first_air_date || best.r.release_date || "").slice(0, 4)}`);
 }
 
 console.log(`\nmatched   : ${ok}`);
 console.log(`below bar : ${weak}`);
 console.log(`no result : ${none}`);
 
+let airing = {};
+try { airing = JSON.parse(fs.readFileSync(path.join(root, "scraper", "airing-map.json"), "utf8")).entries || {}; } catch { /* names alone still join a family */ }
+
+if (args.includes("--seasons")) {
+  const { asked, done } = await addSeasonArtwork(entries, airing, { getSeasons: (id) => tmdbSeasons(id, BASE, getJson), concurrency: CONCURRENCY, limit: LIMIT || Infinity });
+  console.log(`seasons   : ${done.length}/${asked} answered, ${done.filter((work) => work.poster).length} covers`);
+}
+
+console.log(`shared    : ${shareFamilyArtwork(entries, scraped, airing).length}`);
+
 if (!WRITE) { console.log("\n(dry run - pass --write to apply)"); process.exit(0); }
 raw.entries = entries;
-fs.writeFileSync(MAP, JSON.stringify(raw, null, 2));
+fs.writeFileSync(MAP, JSON.stringify(raw));
 console.log(`\nwrote ${MAP}`);

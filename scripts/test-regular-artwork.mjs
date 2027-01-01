@@ -188,7 +188,10 @@ test("newly seeded offline identities have priority over repeated old artwork mi
   const published = new Set(["old", "repair"]);
   assert.ok(regularArtworkPriority({ id: "new" }, entries, published) > regularArtworkPriority({ id: "old" }, entries, published));
   assert.ok(regularArtworkPriority({ id: "repair" }, entries, published) > regularArtworkPriority({ id: "new" }, entries, published));
-  assert.equal(regularArtworkPriority({ id: "new" }, entries, null), 0);
+  // Never looked up goes first even without the published list; borrowed still counts as missing.
+  assert.equal(regularArtworkPriority({ id: "new" }, entries, null), 1);
+  assert.equal(regularArtworkPriority({ id: "a" }, { a: { status: "seeded", tmdbBackdrop: "x", tmdbBackdropFrom: "b" } }, null), 1);
+  assert.equal(regularArtworkPriority({ id: "a" }, { a: { status: "seeded", tmdbBackdrop: "x" } }, null), 0);
 });
 
 test("daily regular workflow makes artwork readiness a required gate before sync, validation and publication", async () => {

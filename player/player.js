@@ -27,13 +27,20 @@
   // and one param, nothing else. episodeKey stamps which episode they belong to so a
   // late postMessage for the PREVIOUS episode cannot apply to this one.
   const SEGMENT_DEFS = [
-    { key: "intro", label: "Skip Opening" },
-    { key: "outro", label: "Skip Ending" }
+    { key: "intro", label: params.get("ui") === "es" ? "Saltar opening" : "Skip Opening" },
+    { key: "outro", label: params.get("ui") === "es" ? "Saltar ending" : "Skip Ending" }
   ];
   let segments = parseSegmentsFromParams(params);
   let segmentsEpisodeKey = String(params.get("episodeKey") || params.get("episode") || "");
   let activeSegmentKey = null;
   let skipLayer = null;
+  // "Next episode" card: a countdown over the last seconds that can be refused.
+  const UP_NEXT_SECONDS = 15;
+  let autoNext = true;
+  let upNext = null;
+  let upNextDismissed = false;
+  const SPANISH = params.get("ui") === "es";
+  const tr = (english, spanish) => (SPANISH ? spanish : english);
   let skipButton = null;
   const isEmbeddedPlayer = window.parent && window.parent !== window;
   // This episode's servers, as the page last sent them. See receiveServers().
@@ -42,6 +49,19 @@
   let art = null;
   const playerCleanups = [];
   let hls = null;
+  let errorTimer = 0;
+  const PLAYER_TEXT_ES = {
+    "No video source": "No hay vídeo", "This player did not receive a playable video URL.": "No ha llegado ningún vídeo que se pueda reproducir.",
+    "Player failed to load": "El reproductor no ha cargado", "ArtPlayer or hls.js could not be loaded. Check your connection and retry.": "Revisa tu conexión y vuelve a intentarlo.",
+    "Video failed to load": "No se puede reproducir", "This stream could not be played. Try another source or retry this episode.": "Este servidor no responde bien. Prueba otro o vuelve a intentarlo.",
+    "HLS is not supported": "Formato no compatible", "This browser cannot play HLS streams and hls.js is not available.": "Este navegador no puede reproducir este vídeo.",
+    "Source unavailable": "Servidor no disponible", "This server is not responding. Choose another available source.": "Este servidor no responde. Elige otro.",
+    "Network is too slow": "La conexión va muy lenta", "The stream kept timing out. Retry this source or choose another server.": "El vídeo no llega a tiempo. Vuelve a intentarlo o elige otro servidor.",
+    "Stream could not recover": "El vídeo se ha interrumpido", "The video stream is not responding correctly. Try another source.": "Este servidor no responde bien. Prueba otro.",
+    "HLS stream failed": "No se puede reproducir", "The HLS stream could not be loaded. Try another source.": "El vídeo no ha cargado. Prueba otro servidor.",
+    "Stream is taking too long": "El vídeo tarda demasiado", "The server is buffering too slowly. Trying another verified source.": "Este servidor va muy lento. Probando otro.",
+    "Stream stopped responding": "El vídeo se ha detenido", "This server cannot sustain smooth playback. Trying another verified source.": "Este servidor no mantiene el ritmo. Probando otro."
+  };
   let statusTimer = null;
   let startupTimer = null;
   let stallTimer = null;
@@ -86,7 +106,6 @@
   let healthLastProgressAt = 0;
   let rebufferStartedAt = 0;
   let rebufferHistory = [];
-  let lastSeekToast = 0;
   let artworkFrameCaptured = false;
   // Streams report their renditions once, in HLS MANIFEST_PARSED. The phone
   // options sheet is built from this list, so an empty array means "this stream
@@ -121,7 +140,16 @@
   if (fit === "fill" || fit === "2") document.body.classList.add("fit-fill");
 
   elements.back.addEventListener("click", goBack);
-  elements.home.addEventListener("click", () => { window.location.href = "/"; });
+  // Inside the app the page around it has the list of servers.
+  elements.home.addEventListener("click", () => {
+    if (isEmbeddedPlayer) goBack();
+    else window.location.href = "/";
+  });
+  elements.home.textContent = isEmbeddedPlayer ? tr("Back", "Volver") : tr("Home", "Inicio");
+  elements.retry.textContent = tr("Retry", "Reintentar");
+  elements.back.setAttribute("aria-label", tr("Go back", "Volver"));
+  elements.loading.querySelector("strong").textContent = tr("Getting the video ready", "Preparando el vídeo");
+  elements.loading.dataset.changing = tr("Trying another server", "Probando otro servidor");
   wireChromeToggle();
   elements.retry.addEventListener("click", () => {
     hideError();
@@ -129,6 +157,10 @@
   });
 
   window.addEventListener("message", onParentCommand);
+  // Known before the first frame, so the title bar does not flash by.
+  try {
+    if (window.parent !== window && window.parent.document.body.classList.contains("player-window")) showView({ windowed: true, fits: true });
+  } catch (error) { /* another origin: the page will say */ }
   window.addEventListener("keydown", onKeydown, true);
   document.addEventListener("visibilitychange", onPlaybackVisibilityChange);
   // The "..." control is CSS-hidden above 760px, where the desktop gear takes
@@ -167,9 +199,9 @@
   // "Season 3 Episode 10" -> "S3 · E10". The parent sends the long form for the
   // title bar; the floating strip has room for neither it nor a second line.
   function shortEpisodeLabel() {
-    const seasonEpisode = episode.match(/season\s*(\d+)[^\d]*episode\s*(\d+)/i);
+    const seasonEpisode = episode.match(/(?:season|temporada)\s*(\d+)[^\d]*episod(?:e|io)\s*(\d+)/i);
     if (seasonEpisode) return `S${seasonEpisode[1]} · E${seasonEpisode[2]}`;
-    const episodeOnly = episode.match(/episode\s*(\d+)/i);
+    const episodeOnly = episode.match(/episod(?:e|io)\s*(\d+)/i);
     return episodeOnly ? `E${episodeOnly[1]}` : "";
   }
 
@@ -233,15 +265,10 @@
     });
   }
 
-  // ── Line the chrome up with the picture, not the player box ──────────────
-  // object-fit: contain means the video rarely fills its container: whenever the
-  // stream's ratio differs from the player's there are black bars down the sides
-  // (or top and bottom). The chrome was anchored to the container, so on a wide
-  // window the title and the wordmark sat out on that black instead of on the
-  // image - measured 156px of it either side at 1200x500.
-  //
-  // The contained rect cannot be expressed in CSS, so it is computed here and
-  // published as two custom properties the stylesheet anchors to.
+  // ── Where the picture ends ───────────────────────────────────────────────
+  // object-fit: contain leaves bars whenever the stream and the window do not have
+  // the same shape. The contained rect cannot be expressed in CSS, so it is computed
+  // here: the light around the picture and the phone layout are placed with it.
   function syncPictureInsets() {
     const root = document.documentElement;
     const video = art?.video;
@@ -279,6 +306,54 @@
     art.on("video:resize", syncPictureInsets);
   }
 
+  // ── Light around the picture ─────────────────────────────────────────────
+  // In a window the bars beside the picture take its own colours, soft and dim, the
+  // way a lit room would. Full screen stays black, like a cinema. It costs a 32x18
+  // drawing a few times a second, and nothing at all when there are no bars.
+  const AMBIENT_KEY = "ztv-ambient-light";
+  let drawAmbient = null;
+  function ambientEnabled() {
+    try { return localStorage.getItem(AMBIENT_KEY) !== "off"; } catch (error) { return true; }
+  }
+  function setAmbientEnabled(on) {
+    try { localStorage.setItem(AMBIENT_KEY, on ? "on" : "off"); } catch (error) { /* Only for this visit. */ }
+    drawAmbient?.();
+  }
+  function startAmbientLight() {
+    const player = art?.template?.$player;
+    const canvas = document.createElement("canvas");
+    const pen = canvas.getContext?.("2d", { alpha: false });
+    if (!player || !pen) return;
+    canvas.width = 32;
+    canvas.height = 18;
+    canvas.className = "ztv-ambient";
+    canvas.setAttribute("aria-hidden", "true");
+    player.prepend(canvas);
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let lit = false;
+    const barSize = (name) => parseFloat(document.documentElement.style.getPropertyValue(name)) || 0;
+    drawAmbient = () => {
+      const video = art?.video;
+      const wanted = Boolean(video && video.readyState >= 2 && ambientEnabled() && !still?.matches
+        && !document.fullscreenElement && !art.fullscreen
+        && Math.max(barSize("--ztv-pillar"), barSize("--ztv-letter")) >= 12);
+      if (wanted) {
+        try {
+          // Each drawing only tints the one before it, so a cut fades instead of flashing.
+          pen.globalAlpha = lit ? 0.16 : 1;
+          pen.filter = "blur(1.5px)";
+          pen.drawImage(video, 0, 0, canvas.width, canvas.height);
+        } catch (error) { /* No picture to take colours from. */ }
+      }
+      lit = wanted;
+      player.classList.toggle("has-ambient", wanted);
+    };
+    const timer = setInterval(() => {
+      if (!document.hidden && (!art?.video?.paused || !lit)) drawAmbient?.();
+    }, 120);
+    playerCleanups.push(() => { clearInterval(timer); drawAmbient = null; canvas.remove(); });
+  }
+
   function firstParam(...keys) {
     for (const key of keys) {
       const value = params.get(key);
@@ -310,6 +385,7 @@
     const speaker = '<path fill="currentColor" stroke-width="1.3" d="M2.5 9h4L12 4.5v15L6.5 15h-4Z"/>';
     return {
       state: play, play,
+      loading: '<svg class="ztv-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="20" pathLength="100"/></svg>',
       pause: icon('<path stroke-width="4.3" d="M7.5 5.5v13m9-13v13"/>'),
       volume: icon(speaker + '<path d="M15.5 8a5.8 5.8 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"/>'),
       volumeClose: icon(speaker + '<path d="m16 9 6 6m0-6-6 6"/>'),
@@ -337,7 +413,7 @@
     const transport = document.createElement("div");
     transport.className = "ztv-transport";
     transport.setAttribute("role", "group");
-    transport.setAttribute("aria-label", "Playback");
+    transport.setAttribute("aria-label", tr("Playback", "Reproducción"));
     const icons = playerIcons();
     const button = (label, html, press) => {
       const el = document.createElement("button");
@@ -352,17 +428,17 @@
       transport.appendChild(el);
       return el;
     };
-    button("Rewind 10 seconds", seekIcon(false), () => seekBy(-10));
-    const center = button("Play", icons.play, () => {
+    button(tr("Rewind 10 seconds", "Retroceder 10 segundos"), seekIcon(false), () => seekBy(-10));
+    const center = button(tr("Play", "Reproducir"), icons.play, () => {
       if (art.video.paused) art.video.play().catch(() => showPlayerControls());
       else art.video.pause();
     });
     center.className = "ztv-transport-play";
-    button("Forward 10 seconds", seekIcon(true), () => seekBy(10));
+    button(tr("Forward 10 seconds", "Avanzar 10 segundos"), seekIcon(true), () => seekBy(10));
     root.appendChild(transport);
     const update = () => {
       const paused = art.video.paused;
-      const label = paused ? "Play" : "Pause";
+      const label = paused ? tr("Play", "Reproducir") : tr("Pause", "Pausar");
       center.setAttribute("aria-label", label);
       center.innerHTML = paused ? icons.play : icons.pause;
       root.querySelector(".art-control-playAndPause")?.setAttribute("aria-label", label);
@@ -404,7 +480,9 @@
       type,
       title,
       poster,
-      theme: "#36c5ff",
+      theme: "#8f6bff",
+      lang: SPANISH ? "es" : "en",
+      i18n: { [SPANISH ? "es" : "en"]: controlTexts() },
       icons: playerIcons(),
       volume: 0.8,
       autoplay: sourceIsHls || !startAt || !HTMLVideoElement.prototype.requestVideoFrameCallback,
@@ -415,6 +493,17 @@
       autoMini: false,
       screenshot: false,
       setting: true,
+      settings: [{
+        name: "ztv-ambient",
+        html: tr("Ambient light", "Luz ambiental"),
+        icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="7" y="8" width="10" height="8" rx="1.5" style="fill:none"/><path d="M3.5 7v10M20.5 7v10M8 4.5h8M8 19.5h8"/></svg>',
+        switch: ambientEnabled(),
+        onSwitch(item) {
+          const on = !item.switch;
+          setAmbientEnabled(on);
+          return on;
+        }
+      }],
       loop: false,
       flip: true,
       playbackRate: true,
@@ -456,7 +545,7 @@
         position: "left",
         index: 12,
         html: seekIcon(false),
-        tooltip: "Rewind 10 seconds",
+        tooltip: tr("Rewind 10 seconds", "Retroceder 10 segundos"),
         click: (_component, event) => {
           event.stopPropagation();
           seekBy(-10);
@@ -467,7 +556,7 @@
         position: "left",
         index: 14,
         html: seekIcon(true),
-        tooltip: "Forward 10 seconds",
+        tooltip: tr("Forward 10 seconds", "Avanzar 10 segundos"),
         click: (_component, event) => {
           event.stopPropagation();
           seekBy(10);
@@ -480,7 +569,7 @@
         position: "left",
         index: 16,
         html: '<svg class="ztv-glyph" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 5.8a1.4 1.4 0 0 1 2.2-1.15l10 6.2a1.35 1.35 0 0 1 0 2.3l-10 6.2A1.4 1.4 0 0 1 4 18.2Z"/><path stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M19 5.5v13"/></svg>',
-        tooltip: "Next episode",
+        tooltip: tr("Next episode", "Siguiente episodio"),
         click: (_component, event) => {
           event.stopPropagation();
           requestNextEpisode();
@@ -488,12 +577,26 @@
       });
     }
     playerOptions.controls.push({
+      name: "ztv-signature", position: "right", index: 1,
+      html: '<img class="ztv-signature" src="/logo-wordmark-480.webp" alt="ZenkaiTV">'
+    });
+    playerOptions.controls.push({
       name: "ztv-rate", position: "right", index: 18,
       html: '<span class="ztv-rate">1×</span>',
-      tooltip: "Playback speed",
+      tooltip: tr("Playback speed", "Velocidad"),
       click: (control, event) => {
         event.stopPropagation();
         openOptionsSheet("speed");
+      }
+    });
+    playerOptions.controls.push({
+      name: "ztv-view", position: "right", index: 65,
+      html: '<span class="ztv-view"><svg class="ztv-glyph ztv-view-cinema" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="2"/></svg>'
+        + '<svg class="ztv-glyph ztv-view-window" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="2"/><path d="M15.500 5v14"/></svg></span>',
+      tooltip: tr("Cinema mode", "Modo cine"),
+      click: (_component, event) => {
+        event.stopPropagation();
+        send("view");
       }
     });
     // Phone-only overflow. The bar keeps transport + volume + fullscreen; every
@@ -506,7 +609,7 @@
       position: "right",
       index: 35,
       html: playerOptions.icons.setting,
-      tooltip: "More options",
+      tooltip: tr("More options", "Más opciones"),
       click: (_component, event) => {
         event.stopPropagation();
         toggleOptionsSheet();
@@ -2021,11 +2124,15 @@
     // and never receives the desktop header toggle.
     syncChromeForDevice();
     followControlVisibility();
+    wireTapToSeek();
     wireTapToHideControls();
     wireTimelinePreview();
+    wireClock();
     watchPictureInsets();
+    startAmbientLight();
     syncNextEpisodeControl();
     mountSkipLayer();
+    mountUpNext();
     wireServerMenu();
     // Up front, not on click: the SDK has to be loaded and the context configured
     // before anything can know whether a receiver exists.
@@ -2106,7 +2213,7 @@
   function attachChromeToPlayer() {
     const player = art?.template?.$player;
     if (!player) return;
-    ["#playerTopbar", "#backButton", "#chromeToggle", "#floatingLabel"].forEach((selector) => {
+    ["#playerTopbar", "#backButton", "#chromeToggle", "#floatingLabel", "#loadingState", "#errorState"].forEach((selector) => {
       const node = document.querySelector(selector);
       if (node && node.parentElement !== player) player.appendChild(node);
     });
@@ -2254,6 +2361,7 @@
         open: () => control.classList.add("is-volume-open"),
         close: () => control.classList.remove("is-volume-open")
       });
+      mountVolumeSlider(control);
     }
 
     // Settings opens on click only - Artplayer's own handler does that. All this
@@ -2288,7 +2396,7 @@
   // player still displays a subtitle when one is passed (adult sources force
   // Spanish); there is just no picker for something with nothing to pick.
 
-  const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const ASPECTS = [
     { id: "default", label: "Default" },
     { id: "4:3", label: "4:3" },
@@ -2430,7 +2538,7 @@
     };
     const row = art.setting.update({
       name: "ztv-server",
-      html: "Server",
+      html: tr("Server", "Servidor"),
       icon: SERVER_ICON,
       width: 300,
       tooltip: asText(serverMenuValue()),
@@ -2458,21 +2566,21 @@
     if (hlsLevels.length > 1) {
       menus.push({
         id: "quality",
-        label: "Quality",
+        label: tr("Quality", "Calidad"),
         options: qualityOptions(),
         current: () => currentQualityId(),
         apply: (id) => { if (hls) hls.currentLevel = Number(id); }
       });
     } else if (hlsLevels.length === 1 && Number(hlsLevels[0].height) > 0) {
       // One rendition: state it, don't build a selector with a single choice.
-      menus.push({ id: "quality", label: "Quality", info: levelLabel(hlsLevels[0]) });
+      menus.push({ id: "quality", label: tr("Quality", "Calidad"), info: levelLabel(hlsLevels[0]) });
     }
 
     // High up: a phone held upright shows two rows of this sheet at a time.
     if (serverMenu?.servers.length > 1) {
       menus.push({
         id: "server",
-        label: "Server",
+        label: tr("Server", "Servidor"),
         info: serverMenu.checking ? "Checking..." : "",
         options: serverMenu.servers,
         current: () => serverMenu.current,
@@ -2482,7 +2590,7 @@
 
     menus.push({
       id: "speed",
-      label: "Playback speed",
+      label: tr("Playback speed", "Velocidad"),
       options: SPEEDS.map((rate) => ({ id: String(rate), label: rate === 1 ? "Normal (1x)" : `${rate}x` })),
       current: () => String(art?.playbackRate ?? 1),
       apply: (id) => { if (art) art.playbackRate = Number(id); }
@@ -2490,7 +2598,7 @@
 
     menus.push({
       id: "aspect",
-      label: "Aspect ratio",
+      label: tr("Aspect ratio", "Formato de imagen"),
       options: ASPECTS,
       current: () => String(art?.aspectRatio || "default"),
       apply: (id) => { if (art) art.aspectRatio = id; }
@@ -2499,7 +2607,7 @@
     if (pipSupported()) {
       menus.push({
         id: "pip",
-        label: "Picture-in-picture",
+        label: tr("Picture-in-picture", "Imagen en imagen"),
         action: () => { togglePip(); closeOptionsSheet(); }
       });
     }
@@ -3257,6 +3365,8 @@
       send("play", getStatus());
       startStatusLoop();
     });
+    // The icon in the middle already says it: no label in the corner as well.
+    ["play", "pause"].forEach((name) => art.on(name, () => requestAnimationFrame(() => { if (art?.notice) art.notice.show = ""; })));
     art.on("video:pause", () => {
       clearStallWatchdog();
       cancelRebufferObservation();
@@ -3292,7 +3402,10 @@
     });
     art.on("video:ended", () => {
       cancelRebufferObservation();
-      send("complete", getStatus());
+      // Without its countdown the next episode waits for the viewer.
+      const stay = hasNextEpisode && (upNextDismissed || !autoNext);
+      if (upNext) upNext.card.hidden = true;
+      send("complete", { ...getStatus(), stay });
       stopStatusLoop();
     });
     art.on("video:timeupdate", () => {
@@ -3309,6 +3422,7 @@
       }
       captureArtworkFrame(video);
       syncSkipSegments(position);
+      if (typeof syncUpNext === "function") syncUpNext(position);
       send("time", getStatus());
     });
     art.on("video:ratechange", () => send("time", getStatus()));
@@ -3794,6 +3908,16 @@
     send("resolution", `${video.videoWidth}x${video.videoHeight}`);
   }
 
+  // The page says where the video is: in its frame, with the title and the
+  // episodes around it, or over the whole window with a bar of its own.
+  function showView(view) {
+    const root = document.documentElement;
+    root.classList.toggle("ztv-in-page", Boolean(view?.windowed));
+    root.classList.toggle("ztv-can-cinema", Boolean(view?.fits));
+    const button = document.querySelector("#player .ztv-view")?.closest(".art-control");
+    button?.setAttribute("aria-label", view?.windowed ? tr("Cinema mode (T)", "Modo cine (T)") : tr("With episodes (T)", "Con episodios (T)"));
+  }
+
   function onParentCommand(event) {
     let data = event.data;
     try {
@@ -3807,6 +3931,14 @@
     if (command === "hasNext") {
       hasNextEpisode = Boolean(value);
       syncNextEpisodeControl();
+      return;
+    }
+    if (command === "view") {
+      showView(value);
+      return;
+    }
+    if (command === "autoNext") {
+      autoNext = Boolean(value);
       return;
     }
     if (command === "segments") {
@@ -3839,6 +3971,7 @@
     if (command === "subtitleVisibility" && !forceSubtitles && art?.option?.subtitle?.url && art.subtitle) {
       art.subtitle.show = Boolean(value);
     }
+    if (command === "key") { runKey(value?.key, Boolean(value?.shift), Boolean(value?.repeat)); return; }
     if (command === "speed") video.playbackRate = Number(value) || 1;
     if (command === "volume") video.volume = Math.max(0, Math.min(1, Number(value) || 0));
     if (command === "muted") video.muted = Boolean(value);
@@ -3863,30 +3996,167 @@
       else renderSheetRoot();
       return;
     }
-    if (!art?.video || optionsSheetOpen()) return;
-    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
-        && !event.target?.closest?.("button, [role=button], .art-settings")
-        && !isCasting() && /^[jkl]$/i.test(event.key)) {
-      event.preventDefault();
-      event.stopPropagation();
-      const key = event.key.toLowerCase();
-      if (key === "k") {
-        if (art.video.paused) art.video.play().catch(() => showPlayerControls());
-        else art.video.pause();
-      } else seekBy(key === "l" ? 10 : -10);
-      showPlayerControls();
-      return;
-    }
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    if (!art?.video || optionsSheetOpen() || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target?.closest?.(".art-settings")) return;
+    // Space and Enter belong to the button that has the focus; the slider keeps its arrows.
+    const onButton = Boolean(event.target?.closest?.("button, [role=button]"));
+    const onSlider = event.target?.type === "range";
+    if (event.key === " " && onButton) return;
+    if (onSlider && /^(Arrow|Home|End|Page)/.test(event.key)) return;
+    if (!runKey(event.key, event.shiftKey, event.repeat)) return;
     event.preventDefault();
     event.stopPropagation();
-    seekBy(event.key === "ArrowRight" ? 10 : -10);
+  }
+
+  // Every shortcut, from this frame or sent by the page around it. True if it was one.
+  // The same keys as the players people already know; Settings lists them.
+  function runKey(name, shift = false, repeat = false) {
+    if (!art?.video) return false;
+    const video = art.video;
+    const key = String(name).length === 1 ? String(name).toLowerCase() : String(name);
+    if (key === "ArrowRight" || key === "ArrowLeft") { seekBy(key === "ArrowRight" ? 10 : -10); return true; }
+    if (key === "ArrowUp" || key === "ArrowDown") {
+      if (isCasting()) return false;
+      changeVolume(key === "ArrowUp" ? 0.05 : -0.05);
+      return true;
+    }
+    if (key === "<" || key === ">") {
+      if (isCasting()) return false;
+      stepSpeed(key === ">" ? 1 : -1);
+      return true;
+    }
+    // Shift guards the two that leave the episode.
+    if (key === "n" || key === "p") {
+      if (!shift || repeat) return false;
+      if (key === "n") requestNextEpisode();
+      else send("previous", getStatus());
+      return true;
+    }
+    if (shift) return false;
+    if (key === "j" || key === "l") { if (isCasting()) return false; seekBy(key === "l" ? 10 : -10); return true; }
+    if (/^[0-9]$/.test(key) || key === "Home") {
+      const duration = timelineDuration();
+      if (!(duration > 0)) return false;
+      jumpTo(key === "Home" ? 0 : duration * Number(key) / 10);
+      return true;
+    }
+    if ((key === "," || key === ".") && video.paused && !isCasting()) {
+      video.currentTime = Math.max(0, video.currentTime + (key === "." ? 1 : -1) / 24);
+      return true;
+    }
+    if (repeat) return false;
+    if (key === " " || key === "k") {
+      if (isCasting()) return false;
+      if (video.paused) video.play().catch(() => showPlayerControls());
+      else video.pause();
+      showPlayerControls();
+      return true;
+    }
+    if (key === "t" && document.documentElement.classList.contains("ztv-can-cinema")) { send("view"); return true; }
+    if (key === "f") { art.fullscreen = !art.fullscreen; return true; }
+    if (key === "m") { if (isCasting()) return false; toggleMute(); return true; }
+    if (key === "s" && segmentAt(video.currentTime)) { skipSegment(); return true; }
+    if (key === "c" && art.option?.subtitle?.url && !forceSubtitles) {
+      art.subtitle.show = !art.subtitle.show;
+      showCue(CUE_ICONS.captions, art.subtitle.show ? tr("Subtitles on", "Subtítulos activados") : tr("Subtitles off", "Subtítulos desactivados"));
+      return true;
+    }
+    return false;
+  }
+
+  // ── Volume ──────────────────────────────────────────────────────────────
+  function setVolume(value) {
+    const next = Math.max(0, Math.min(1, Math.round(value * 100) / 100));
+    art.volume = next;
+    art.muted = next === 0;
+    art.notice.show = "";
+  }
+
+  function changeVolume(step) {
+    setVolume((art.muted ? 0 : art.volume) + step);
+    cueVolume();
+  }
+
+  function toggleMute() {
+    // Coming back from a volume of zero has to be heard.
+    if (art.muted && !(art.volume > 0)) art.volume = 0.3;
+    art.muted = !art.muted;
+    art.notice.show = "";
+    cueVolume();
+  }
+
+  function cueVolume() {
+    const level = art.muted ? 0 : art.volume;
+    showCue(level ? playerIcons().volume : playerIcons().volumeClose, `${Math.round(level * 100)}%`, level);
+  }
+
+  // One line that opens beside its button, on the way of the pointer and off the
+  // picture. A native slider: dragging, the keyboard and screen readers come with it.
+  function mountVolumeSlider(control) {
+    const slider = document.createElement("input");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.className = "ztv-volume";
+    slider.setAttribute("aria-label", tr("Volume", "Volumen"));
+    const sync = () => {
+      const level = Math.round((art?.muted ? 0 : Number(art?.volume) || 0) * 100);
+      slider.value = String(level);
+      slider.style.setProperty("--level", `${level}%`);
+      slider.setAttribute("aria-valuetext", `${level}%`);
+    };
+    slider.addEventListener("input", () => { setVolume(Number(slider.value) / 100); sync(); });
+    ["click", "pointerdown", "mousedown"].forEach((type) => slider.addEventListener(type, (event) => event.stopPropagation()));
+    // After the mouse, the arrows go back to moving the video.
+    slider.addEventListener("pointerup", () => slider.blur());
+    control.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      changeVolume(event.deltaY < 0 ? 0.05 : -0.05);
+    }, { passive: false });
+    control.append(slider);
+    art.on("video:volumechange", sync);
+    sync();
+  }
+
+  const SPEED_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+  function stepSpeed(direction) {
+    const now = Number(art.video.playbackRate) || 1;
+    const next = direction > 0 ? SPEED_STEPS.find((rate) => rate > now + 0.01) : SPEED_STEPS.filter((rate) => rate < now - 0.01).pop();
+    if (next) art.video.playbackRate = next;
+    showCue(CUE_ICONS.speed, `${next || now}×`);
+  }
+
+  // ── What a key just did ─────────────────────────────────────────────────
+  // Small, at the top, inside the player so that it is there in full screen too.
+  const CUE_ICONS = {
+    speed: '<svg class="ztv-glyph" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4.6 18a9 9 0 1 1 14.8 0M12 14l4-5"/></svg>',
+    captions: '<svg class="ztv-glyph" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 12h5M15 12h2M7 15.5h2M12 15.5h5"/></svg>'
+  };
+  let cue = null;
+  function showCue(icon, text, level = null) {
+    const root = art?.template?.$player;
+    if (!root) return;
+    if (!cue || !root.contains(cue)) {
+      cue = document.createElement("div");
+      cue.className = "ztv-cue";
+      cue.setAttribute("role", "status");
+      cue.innerHTML = "<i></i><b></b><span></span>";
+      root.appendChild(cue);
+    }
+    cue.children[0].innerHTML = icon;
+    cue.children[1].hidden = level === null;
+    cue.children[1].style.setProperty("--level", `${Math.round((level || 0) * 100)}%`);
+    cue.children[2].textContent = text;
+    cue.classList.add("is-visible");
+    clearTimeout(cue.timer);
+    const shown = cue;
+    cue.timer = setTimeout(() => shown.classList.remove("is-visible"), 900);
   }
 
   function isEditableTarget(target) {
     if (!target) return false;
     const tag = String(target.tagName || "").toLowerCase();
-    return tag === "input" || tag === "textarea" || tag === "select" || target.isContentEditable;
+    return (tag === "input" && target.type !== "range") || tag === "textarea" || tag === "select" || target.isContentEditable;
   }
 
   function seekBy(delta) {
@@ -3897,20 +4167,26 @@
     const position = currentPlaybackTime();
     const nextTime = Math.max(0, Math.min(duration, position + delta));
     if (nextTime === position) return;
+    jumpTo(nextTime, delta);
+  }
+
+  // Every jump that is not a drag: ten seconds, a tenth of the episode or its start.
+  function jumpTo(nextTime, delta = 0) {
     // Pictures are for the pointer only: arrow keys and the 10 s buttons move the
     // bar and the clock, and put away a card the mouse left open.
     showPlayerControls();
     if (!timelineDragging) hideTimelinePreview();
     if (isCasting()) {
       castSeek(nextTime);
-      showSeekToast(delta);
+      if (delta) showSeekCue(delta);
       return;
     }
     try {
       armSeekRecoveryGrace();
       if (!retargetRecovery?.(nextTime)) art.seek = nextTime;
+      art.notice.show = ""; // the bar, the clock and the cue already say it
       hideLoading();
-      showSeekToast(delta);
+      if (delta) showSeekCue(delta);
       send("seek", getStatus());
     } catch (error) {
       console.warn("[ZenkaiPlayer] Seek failed", error);
@@ -4610,21 +4886,88 @@
     window.addEventListener("blur", () => release(false));
   }
 
-  function showSeekToast(delta) {
-    const now = Date.now();
-    if (now - lastSeekToast < 80) return;
-    lastSeekToast = now;
-    let toast = document.getElementById("seekToast");
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "seekToast";
-      toast.className = "ztv-seek-toast";
-      document.body.appendChild(toast);
+  // On the side it goes to, adding up while the presses go on: 10, 20, 30 s.
+  let seekCue = null;
+  function showSeekCue(delta) {
+    const root = art?.template?.$player;
+    if (!root) return;
+    if (!seekCue || !root.contains(seekCue.node)) {
+      const node = document.createElement("div");
+      node.className = "ztv-seek-cue";
+      node.setAttribute("role", "status");
+      node.innerHTML = '<svg viewBox="0 0 60 24" aria-hidden="true"><path d="m8 4 8 8-8 8M26 4l8 8-8 8M44 4l8 8-8 8"/></svg><span></span>';
+      root.appendChild(node);
+      seekCue = { node, total: 0, forward: true, until: 0, timer: 0 };
     }
-    toast.textContent = `${delta > 0 ? "+" : ""}${delta}s`;
-    toast.hidden = false;
-    clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => { toast.hidden = true; }, 650);
+    const now = Date.now();
+    const forward = delta > 0;
+    seekCue.total = now < seekCue.until && seekCue.forward === forward ? seekCue.total + Math.abs(delta) : Math.abs(delta);
+    seekCue.forward = forward;
+    seekCue.until = now + 900;
+    seekCue.node.lastChild.textContent = tr(`${seekCue.total} seconds`, `${seekCue.total} segundos`);
+    seekCue.node.className = `ztv-seek-cue is-visible ${forward ? "is-forward" : "is-back"}`;
+    const arrows = seekCue.node.firstChild;
+    arrows.replaceWith(arrows.cloneNode(true)); // the chevrons run again on every press
+    clearTimeout(seekCue.timer);
+    seekCue.timer = setTimeout(() => seekCue.node.classList.remove("is-visible"), 700);
+  }
+
+  // Two quick taps on a side move ten seconds, and each further tap ten more. The
+  // middle keeps what it did. Before the other tap listeners, so they never see these.
+  function wireTapToSeek() {
+    const player = art?.template?.$player;
+    if (!player) return;
+    let last = { side: 0, at: 0, running: false };
+    player.addEventListener("click", (event) => {
+      if (event.pointerType ? event.pointerType !== "touch" : !isPhonePlayer()) return;
+      if (art?.isLock || event.target?.closest?.("button, .art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-transport, .ztv-up-next, .ztv-error")) return;
+      const box = player.getBoundingClientRect();
+      const across = (event.clientX - box.left) / box.width;
+      const side = across < 0.35 ? -1 : across > 0.65 ? 1 : 0;
+      const now = Date.now();
+      const running = Boolean(side) && last.side === side && now - last.at < (last.running ? 700 : 300);
+      last = { side, at: now, running };
+      if (!running) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      seekBy(side * 10);
+    }, true);
+  }
+
+  // The clock tells what is left when it is pressed, and remembers it.
+  const CLOCK_KEY = "ztv-clock-left";
+  function wireClock() {
+    const clock = elements.player.querySelector(".art-control-time");
+    if (!clock) return;
+    let left = false;
+    try { left = localStorage.getItem(CLOCK_KEY) === "1"; } catch (error) { /* Shows the usual clock. */ }
+    // Written the way the player writes it, so nothing changes width.
+    const spell = window.Artplayer?.utils?.secondToTime || formatPreviewClock;
+    const usual = (now, duration) => `${spell(now)} / ${spell(duration)}`;
+    const paint = () => {
+      const duration = timelineDuration();
+      if (!left || !(duration > 0)) return;
+      clock.textContent = `-${usual(Math.max(0, duration - currentPlaybackTime()), duration)}`;
+    };
+    ["video:timeupdate", "video:seeking", "video:loadedmetadata", "video:progress", "video:durationchange"].forEach((name) => art.on(name, paint));
+    // The bar and the clock go to the new place at once, not when its picture arrives.
+    art.on("video:seeking", () => {
+      const duration = timelineDuration();
+      if (!(duration > 0) || timelineDragging || isCasting()) return;
+      const now = currentPlaybackTime();
+      art.emit("setBar", "played", Math.min(1, now / duration));
+      if (!left) clock.textContent = usual(now, duration);
+    });
+    const press = () => {
+      left = !left;
+      try { localStorage.setItem(CLOCK_KEY, left ? "1" : "0"); } catch (error) { /* Only for this visit. */ }
+      if (left) paint();
+      else clock.textContent = usual(currentPlaybackTime(), timelineDuration() || 0);
+    };
+    clock.addEventListener("click", (event) => { event.stopPropagation(); press(); });
+    makeControlAccessible("time", press);
+    clock.setAttribute("aria-label", tr("Time. Press to see what is left", "Tiempo. Pulsa para ver lo que queda"));
+    paint();
   }
 
   function armStartupWatchdog() {
@@ -4918,6 +5261,10 @@
   function onSkipClick(event) {
     event.preventDefault();
     event.stopPropagation();
+    skipSegment();
+  }
+
+  function skipSegment() {
     const hit = segmentAt(art?.video?.currentTime || 0);
     if (!hit || !art?.video) return;
     // Routed, not direct: while casting this has to move the RECEIVER, otherwise
@@ -4932,6 +5279,57 @@
     activeSegmentKey = null;
     skipLayer.classList.remove("is-visible");
     if (art.video.paused) art.video.play?.().catch(() => {});
+  }
+
+  function mountUpNext() {
+    const root = art?.template?.$player;
+    if (!root) return;
+    const card = document.createElement("div");
+    card.className = "ztv-up-next";
+    card.hidden = true;
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", tr("Next episode", "Siguiente episodio"));
+    const text = document.createElement("p");
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "ztv-up-next-play";
+    play.innerHTML = '<span class="ztv-up-next-fill" aria-hidden="true"></span><span class="ztv-up-next-label"></span>';
+    play.querySelector(".ztv-up-next-label").textContent = tr("Play now", "Ver ahora");
+    play.addEventListener("click", (event) => { event.stopPropagation(); requestNextEpisode(); });
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.className = "ztv-up-next-cancel";
+    cancel.textContent = tr("Cancel", "Cancelar");
+    cancel.addEventListener("click", (event) => {
+      event.stopPropagation();
+      upNextDismissed = true;
+      syncUpNext(art?.video?.currentTime || 0);
+    });
+    card.append(text, play, cancel);
+    root.appendChild(card);
+    upNext = { card, text, play, cancel, left: -1 };
+  }
+
+  // Runs on every timeupdate, and touches the page once a second at most.
+  function syncUpNext(position) {
+    if (!upNext) return;
+    const duration = Number(art?.video?.duration);
+    const left = duration - position;
+    if (left > UP_NEXT_SECONDS * 2) upNextDismissed = false;
+    const visible = hasNextEpisode && !upNextDismissed && !isCasting()
+      && duration > 120 && left > 0 && left <= UP_NEXT_SECONDS;
+    if (upNext.card.hidden === visible) {
+      upNext.card.hidden = !visible;
+      art?.template?.$player?.classList.toggle("ztv-has-up-next", visible);
+    }
+    if (!visible) { upNext.left = -1; return; }
+    const seconds = Math.ceil(left);
+    if (seconds === upNext.left) return;
+    upNext.left = seconds;
+    upNext.text.textContent = autoNext
+      ? tr(`Next episode in ${seconds}`, `Siguiente episodio en ${seconds}`)
+      : tr("Next episode", "Siguiente episodio");
+    upNext.card.style.setProperty("--up-next", autoNext ? String(1 - (left - 1) / UP_NEXT_SECONDS) : "0");
   }
 
   // ── Chromecast ──────────────────────────────────────────────────────────
@@ -5062,22 +5460,55 @@
     } catch (error) {}
   }
 
+  function playerText(text) {
+    return SPANISH ? PLAYER_TEXT_ES[text] || text : text;
+  }
+
+  // The words of the controls. "Show Setting" and "PIP Mode" are the library's own.
+  function controlTexts() {
+    const words = {
+      "Play": ["Play", "Reproducir"], "Pause": ["Pause", "Pausar"], "Mute": ["Mute", "Silenciar"], "Volume": ["Volume", "Volumen"],
+      "Show Setting": ["Settings", "Ajustes"], "Hide Setting": ["Close settings", "Cerrar ajustes"],
+      "PIP Mode": ["Picture in picture", "Imagen en imagen"], "Exit PIP Mode": ["Exit picture in picture", "Salir de imagen en imagen"],
+      "Fullscreen": ["Full screen", "Pantalla completa"], "Exit Fullscreen": ["Exit full screen", "Salir de pantalla completa"],
+      "Play Speed": ["Speed", "Velocidad"], "Aspect Ratio": ["Picture size", "Tamaño de imagen"], "Video Flip": ["Flip picture", "Voltear imagen"],
+      "Normal": ["Normal", "Normal"], "Default": ["Original", "Original"], "Horizontal": ["Horizontal", "Horizontal"], "Vertical": ["Vertical", "Vertical"],
+      "Reconnect": ["Reconnecting", "Reconectando"], "Video Load Failed": ["The video did not load", "El vídeo no ha cargado"],
+      "PIP Not Supported": ["Picture in picture is not available", "Imagen en imagen no disponible"],
+      "Fullscreen Not Supported": ["Full screen is not available", "Pantalla completa no disponible"]
+    };
+    return Object.fromEntries(Object.entries(words).map(([key, [en, es]]) => [key, SPANISH ? es : en]));
+  }
+
   function showLoading() {
     elements.loading.hidden = false;
   }
 
   function hideLoading() {
-    if (!pendingPreview) elements.loading.hidden = true;
+    if (pendingPreview) return;
+    elements.loading.hidden = true;
+    // There is a picture: the artwork gives way to it.
+    art?.template?.$player?.classList.add("ztv-has-picture");
   }
 
   function showError(errorTitle, message) {
     elements.loading.hidden = true;
-    elements.errorTitle.textContent = errorTitle;
-    elements.errorMessage.textContent = message;
+    elements.errorTitle.textContent = playerText(errorTitle);
+    elements.errorMessage.textContent = playerText(message);
     elements.error.hidden = false;
+    // The page around it changes to the next server by itself. Its viewer is told so,
+    // and only meets the error when nothing came of it.
+    clearTimeout(errorTimer);
+    document.body.classList.toggle("ztv-changing-source", isEmbeddedPlayer);
+    errorTimer = setTimeout(() => {
+      document.body.classList.remove("ztv-changing-source");
+      document.body.classList.add("ztv-error-shown");
+    }, isEmbeddedPlayer ? 4000 : 0);
   }
 
   function hideError() {
+    clearTimeout(errorTimer);
+    document.body.classList.remove("ztv-changing-source", "ztv-error-shown");
     elements.error.hidden = true;
   }
 
@@ -5098,6 +5529,9 @@
     // role, a tab stop and Enter/Space by hand. "ztv-more" belongs here too, or
     // it is unreachable by keyboard and closeOptionsSheet cannot return focus.
     ["rewind-10", "forward-10", "next-episode", "ztv-more", "ztv-rate"].forEach((name) => makeControlAccessible(name));
+    const volume = elements.player.querySelector(".art-control-volume");
+    volume?.setAttribute("role", "group");
+    volume?.setAttribute("aria-label", tr("Volume", "Volumen"));
   }
 
   function makeControlAccessible(name, press) {
@@ -5109,12 +5543,12 @@
     if (name === "ztv-rate") {
       control.setAttribute("aria-haspopup", "dialog");
       control.setAttribute("aria-expanded", "false");
-      control.setAttribute("aria-label", "Playback speed");
+      control.setAttribute("aria-label", tr("Playback speed", "Velocidad"));
     }
     if (name === "ztv-more" || name === "setting") {
       control.setAttribute("aria-haspopup", "dialog");
       control.setAttribute("aria-expanded", "false");
-      control.setAttribute("aria-label", name === "setting" ? "Player options" : "More options");
+      control.setAttribute("aria-label", name === "setting" ? tr("Player options", "Opciones") : tr("More options", "Más opciones"));
     }
     control.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -5130,7 +5564,7 @@
     if (!control) return;
     control.classList.toggle("is-disabled", !hasNextEpisode);
     control.setAttribute("aria-disabled", hasNextEpisode ? "false" : "true");
-    control.setAttribute("aria-label", hasNextEpisode ? "Next episode" : "No next episode");
+    control.setAttribute("aria-label", hasNextEpisode ? tr("Next episode", "Siguiente episodio") : tr("No next episode", "No hay más episodios"));
   }
 
   function requestNextEpisode() {
@@ -5170,7 +5604,7 @@
     // These controls belong to the page, not the disposable Artplayer tree.
     const page = document.querySelector(".ztv-player-page");
     if (page) {
-      ["#playerTopbar", "#backButton", "#chromeToggle", "#floatingLabel"].forEach((selector) => {
+      ["#playerTopbar", "#backButton", "#chromeToggle", "#floatingLabel", "#loadingState", "#errorState"].forEach((selector) => {
         const node = document.querySelector(selector);
         if (node && node.parentElement !== page) page.appendChild(node);
       });

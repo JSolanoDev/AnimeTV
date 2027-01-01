@@ -102,7 +102,7 @@ async function minifyDir(dir) {
 async function buildStatic() {
   writeHomepageBootstrap();
   const vercelAnalytics = process.env.VERCEL === "1";
-  const assetFiles = [...files, "client.js", ...["js", "player", "mascot"].flatMap((directory) =>
+  const assetFiles = [...files, "client.js", ...["js", "player", "mascot", "install"].flatMap((directory) =>
     existsSync(directory) ? listStaticFiles(directory).map((file) => directory + "/" + file) : [])];
   const inputsSha256 = buildInputHash([...assetFiles, "package.json", "scripts/build-static.mjs",
     "scripts/build-homepage-bootstrap.mjs", "scripts/static-build-artifacts.mjs"], {
@@ -138,6 +138,8 @@ async function buildStatic() {
     // existed locally but 404'd in production - the whole slot would have removed
     // itself on the deployed site while looking fine on the dev server.
     copyDir(join(sourceDir, "mascot"), join(outDir, "mascot"));
+    // The pictures the browser shows when it offers to install the app.
+    copyDir(join(sourceDir, "install"), join(outDir, "install"));
 
     console.log(`Minifying ${outDir}...`);
     const { jsSaved, cssSaved } = await minifyDir(outDir);

@@ -431,13 +431,9 @@ try {
       const detail = await page.goto(origin + "/anime/" + slug, { waitUntil: "domcontentloaded", timeout: 30000 });
       const t = detail?.request().timing();
       row.document = t ? { start: t.startTime, headersMs: t.responseStart, status: detail.status() } : null;
-      const tab = page.locator('#episodeList [data-detail-tab="episodes"]');
       const entry = page.locator('#episodeList [data-season-index="0"][data-episode-index="' + (ep - 1) + '"]').first();
-      await tab.waitFor({ state: "attached", timeout: 22000 });
-      // On compact screens the Episodes tab is hidden when its rows are already visible.
-      if (!await entry.isVisible() && await tab.isVisible() && await tab.getAttribute("aria-selected") !== "true") {
-        await tab.click();
-      }
+      await entry.waitFor({ state: "attached", timeout: 22000 });
+      await entry.scrollIntoViewIfNeeded();
       await entry.waitFor({ timeout: 22000 });
       await page.evaluate(() => {
         window.validation = [];

@@ -141,7 +141,9 @@ const SeasonNormalization = (function() {
       // Determine target group ID and label
       const { groupId, groupTitle, seasonNumber, partNumber, groupType } = determineGroup(item, groups, currentMainSeasonNumber, isStandalone);
       
-      if (groupType === TYPE_MAIN && seasonNumber) {
+      // FINAL_SEASON_SORT is a sort position, not a count: numbering the next
+      // entry from it put "Season 9003" on screen.
+      if (groupType === TYPE_MAIN && seasonNumber && seasonNumber < FINAL_SEASON_SORT) {
         currentMainSeasonNumber = Math.max(currentMainSeasonNumber, seasonNumber);
       }
 
@@ -397,6 +399,10 @@ const SeasonNormalization = (function() {
     return { seasonNumber, partNumber, isFinalSeason, isFinalChapters, isRecap, isSpecial, arcName };
   }
 
+  // A "Final Season" with no number in its title is, by definition, after every
+  // numbered one. Large rather than Infinity so it survives arithmetic and JSON.
+  const FINAL_SEASON_SORT = 9000;
+
   function determineGroup(item, existingGroups, currentMaxSeason, isStandalone = false) {
     if (item.displaySeasonTitle) {
       return { groupId: `season-${item.seasonNumber}${item.partNumber ? `-part-${item.partNumber}` : ""}`,
@@ -407,9 +413,6 @@ const SeasonNormalization = (function() {
     if (item.type === TYPE_MOVIE && !item.seasonNumber) {
       return { groupId: 'movies', groupTitle: 'Movies', groupType: TYPE_MOVIE };
     }
-    // A "Final Season" with no number in its title is, by definition, after every
-    // numbered one. Large rather than Infinity so it survives arithmetic and JSON.
-    const FINAL_SEASON_SORT = 9000;
     if (item.type === TYPE_RECAP) {
       return { groupId: 'recaps', groupTitle: 'Recaps / Summaries', groupType: TYPE_RECAP };
     }
@@ -487,8 +490,158 @@ const SeasonNormalization = (function() {
     return { groupId: `season-${nextSeason}`, groupTitle: `Season ${nextSeason}`, seasonNumber: nextSeason, groupType: TYPE_MAIN };
   }
 
+  // ── One row per work ───────────────────────────────────────────────────────
+  // The groups above carry the season numbers that routes, progress and providers
+  // use, and they stay as they are. To choose what to watch, a film is a film and
+  // not one of "Movies": every entry of a group gets its own row.
+  const isSeries = (item) => /^TV$/i.test(item.format || "") && Number(item.episodeCount || item.episodes) >= 8
+    || /^ONA$/i.test(item.format || "") && item.mainline !== false
+    && Number(item.episodeCount || item.episodes) >= 6
+    && (Number(item.duration) ? Number(item.duration) >= 15 : Number(item.episodeCount || item.episodes) >= 10);
+
+  function workType(item, group) {
+    if (group.type === TYPE_RECAP) return TYPE_RECAP;
+    if (/^MOVIE$/i.test(item.format || "")) return TYPE_MOVIE;
+    if (group.type !== TYPE_MAIN) return isSeries(item) ? TYPE_MAIN : TYPE_SPECIAL;
+    const extra = /^(OVA|SPECIAL)$/i.test(item.format || "");
+    return extra && group.items.some((other) => /^(TV|TV_SHORT|ONA)$/i.test(other.format || "")) ? TYPE_SPECIAL : TYPE_MAIN;
+  }
+
+  function separateWorks(groups) {
+    return (groups || []).flatMap((group, slot) => {
+      const items = group.items || [];
+      if (!items.length || items.some((item) => jojoEntryScope(item))) return [{ ...group, slot }];
+      return items.map((item) => ({
+        ...group,
+        slot,
+        items: [item],
+        type: workType(item, group),
+        groupEpisodeCount: group.episodeCount,
+        episodeCount: items.length > 1 ? (item.episodeCount || Number(item.episodes) || 0) : group.episodeCount,
+        yearStart: items.length > 1 ? (item.seasonYear || item.startDate?.year || item.yearStart || null) : group.yearStart
+      }));
+    });
+  }
+
+  // Two accounts of one franchise (the relations baked with the catalogue, and the
+  // ones read live): the seasons come from the one that knows more of them, and the
+  // films and OVAs only the other one has join them. `live` wins a draw of seasons
+  // when it has more in all.
+  function joinAccounts(live, baked) {
+    const known = (list) => (list || []).flatMap((row) => row.items || [row]);
+    const seasons = (list) => known((list || []).filter((row) => !row.type || row.type === TYPE_MAIN)).length;
+    const base = known(live).length > known(baked).length && seasons(live) >= seasons(baked) ? live : (known(baked).length ? baked : live);
+    const ids = new Set(known(base).flatMap((item) => [item.anilistId && `a${item.anilistId}`, item.malId && `m${item.malId}`]).filter(Boolean));
+    const isNew = (item) => (item.anilistId || item.malId) && !ids.has(`a${item.anilistId}`) && !ids.has(`m${item.malId}`);
+    const extras = (base === live ? baked : live) || [];
+    return [...(base || []), ...extras.flatMap((row) => {
+      if (!row.type || row.type === TYPE_MAIN) return [];
+      if (!row.items) return isNew(row) ? [row] : [];
+      const items = row.items.filter(isNew);
+      return items.length ? [{ ...row, items }] : [];
+    })];
+  }
+
+  const SEASON_WORDS = /^[\s:;,.\-–—~!?°'’"()[\]]*(?:(?:the\s+)?(?:(?:season|part|cour)\s*\d+|\d+(?:st|nd|rd|th)\s+(?:season|part|cour)|i{1,3}|iv|v|vi{1,3}|ix|x|\d{1,2}|tv|movie)[\s:;,.\-–—()]*)*$/i;
+
+  // When a work came out: the day, or the middle of its year.
+  function releasedAt(item = {}) {
+    const { year, month, day } = item.startDate || {};
+    return Number(item.startedAt) || (year && month ? Date.UTC(year, month - 1, day || 1) : 0);
+  }
+
+  // What a title adds to the name of its series: "Kimetsu no Yaiba: Yuukaku-hen"
+  // is "Yuukaku-hen" in the list of Kimetsu no Yaiba. "" when it adds nothing.
+  function ownName(title, baseTitle) {
+    const clean = String(title || "").replace(/\s*\(TV\)\s*$/i, "").trim();
+    const key = (word) => word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const words = clean.split(/\s+/);
+    const base = String(baseTitle || "").replace(/\s*\(TV\)\s*$/i, "").trim().split(/\s+/);
+    let shared = 0;
+    while (shared < words.length && shared < base.length && key(words[shared]) === key(base[shared])) shared++;
+    const rest = words.slice(shared).join(" ");
+    if (shared && SEASON_WORDS.test(rest)) return "";
+    // "… IV: Shin Shou Meikyuu-hen": the number goes, the name stays.
+    const [, numbered = ""] = shared === base.length
+      && rest.match(/^(?:season\s*\d+|\d+(?:st|nd|rd|th)\s+season|i{1,3}|iv|vi{0,3}|ix|x|\d{1,2})\s*[:\-–—]\s*(.+)$/i) || [];
+    if (numbered.replace(/[^\p{L}\p{N}]/gu, "").length > 2) return numbered.trim();
+    const parted = shared && (/[:;\-–—]$/.test(words[shared - 1]) || /^[-–—:~[(]/.test(rest)
+      || (shared === base.length && /^movie\b/i.test(rest)));
+    if (!parted) return clean;
+    const name = rest.replace(/^movie\s*[:\-–—]\s*/i, "").replace(/^[\s:;~\-–—]+/, "").trim();
+    return name.replace(/[^\p{L}\p{N}]/gu, "").length > 2 ? name : clean;
+  }
+
+  // The rows in the order they came out, each with its kind and two names: the
+  // number of the season, when it is really its own, and what it is called.
+  function describeWorks(rows, titleOf = (row) => row.entryTitle || row.sourceTitle || row.title) {
+    const when = (row) => Number(row.startedAt) || (row.year ? Date.UTC(row.year, 6, 1) : Infinity);
+    const sorted = rows.map((row, index) => ({ row, index }))
+      .sort((a, b) => (when(a.row) - when(b.row) || 0) || a.index - b.index).map(({ row }) => row);
+    const main = (row) => !row.type || row.type === TYPE_MAIN;
+    // The parts of one season keep the order of their numbers, whatever their dates say.
+    sorted.forEach((row, index) => {
+      if (!main(row) || !Number(row.part)) return;
+      for (let next = index + 1; next < sorted.length; next++) {
+        const other = sorted[next];
+        if (main(other) && other.season === sorted[index].season && Number(other.part) < Number(sorted[index].part)) {
+          [sorted[index], sorted[next]] = [other, sorted[index]];
+        }
+      }
+    });
+    const baseTitle = titleOf(sorted.find(main) || sorted[0] || {});
+    const counts = {};
+    const described = sorted.map((row) => {
+      const title = titleOf(row);
+      const name = ownName(title, baseTitle);
+      const label = String(row.title || "");
+      if (!main(row)) {
+        const word = row.type === TYPE_MOVIE ? "Movie" : row.type === TYPE_RECAP ? "Recap"
+          : /^OVA$/i.test(row.format || "") ? "OVA" : "Special";
+        counts[word] = (counts[word] || 0) + 1;
+        return { ...row, kind: row.type, number: "", name: name || title, word, place: counts[word] };
+      }
+      const [, numbered = "", named = ""] = label.match(/^(Season \d+(?: Part \d+)?)(?:\s*[:–-]\s*(.+))?$/) || [];
+      if (named) return { ...row, kind: TYPE_MAIN, number: numbered, name: named };
+      // Two with one number: it belongs to the one whose title says it, or to the first.
+      const twins = numbered ? sorted.filter((other) => main(other) && other.title === row.title) : [row];
+      const owner = twins.find((other) => hasExplicitSeasonMarker(titleOf(other)) && titleOf(other).startsWith(baseTitle.split(/\s+/)[0]) && !ownName(titleOf(other), baseTitle)) || twins[0];
+      if (!numbered || owner !== row) {
+        return { ...row, kind: TYPE_MAIN, number: "", name: nameFinal(row, sorted) || name || title || label };
+      }
+      // "MF Ghost 2nd Season" is the third of Initial D by no count of its own.
+      const [, ordinal, plain] = name.match(/\b(\d+)(?:st|nd|rd|th)\s+season\b|\bseason\s*(\d+)\b/i) || [];
+      if ((ordinal || plain) && Number(ordinal || plain) !== Number(row.season)) return { ...row, kind: TYPE_MAIN, number: "", name };
+      return { ...row, kind: TYPE_MAIN, number: numbered, name: name === title && sorted.find(main) === row ? "" : name };
+    }).map((row) => row.word && counts[row.word] === 1 ? { ...row, place: 0 } : row);
+
+    // A count that goes back (Season 3, then Season 2) says nothing: the names do.
+    const numbers = described.filter((row) => row.kind === TYPE_MAIN && row.number).map((row) => Number(row.number.match(/\d+/)[0]));
+    const climbs = numbers.every((number, index) => !index || number >= numbers[index - 1]);
+    // Where the others go by a whole title of their own, the first one does too.
+    const ownTitles = described.some((row) => row.kind === TYPE_MAIN && row.name && row.name === titleOf(row) && row.name !== baseTitle);
+    return described.map((row) => {
+      if (row.kind !== TYPE_MAIN) return row;
+      const name = row.name || (ownTitles && titleOf(row) === baseTitle ? baseTitle : "");
+      return { ...row, name, number: climbs || !name ? row.number : "" };
+    });
+  }
+
+  // "Final Season Part 2" is a name of its own, when the title says final too and
+  // no other entry has the same.
+  function nameFinal(row, rows) {
+    const label = String(row.title || "");
+    return /^final/i.test(label) && /final season|kanketsu/i.test(`${row.entryTitle || ""} ${row.sourceTitle || ""}`)
+      && rows.filter((other) => other.title === label).length === 1 ? label : "";
+  }
+
   return {
     normalizeFranchise,
+    separateWorks,
+    describeWorks,
+    releasedAt,
+    joinAccounts,
+    ownName,
     parseTitle,
     jojoEntryScope,
     diamondEntryScope,

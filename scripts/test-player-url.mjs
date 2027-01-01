@@ -109,10 +109,13 @@ check("phone players always show the compact title pill",
 check("landscape phones resync chrome after Artplayer device detection",
   /const onPhone = isPhonePlayer\(\) \|\| Boolean\(phone\?\.matches\);/.test(playerJs)
     && /attachChromeToPlayer\(\);[\s\S]{0,320}?syncChromeForDevice\(\);/.test(playerJs), true);
-check("source resolution uses the current player loader without provider copy",
-  /class="ztv-stream-loader"[\s\S]*?Loading stream\.\.\.[\s\S]*?:\s*`<div class="play-symbol"/.test(src), true);
-check("source resolution loader stays compact and quick",
-  /\.ztv-stream-loader-mark\s*>\s*span[\s\S]*?animation:\s*ztv-stream-loader-spin\s+0\.82s/.test(appCss), true);
+check("every wait for a video is the same one, without provider copy",
+  /function playerWaitLayer\([\s\S]*?class="player-ring"/.test(src)
+    && /isLoading \? playerWaitLayer\(\)/.test(src)
+    && /useApkPlayer \? playerWaitLayer\("is-over"\)/.test(src)
+    && !/ztv-stream-loader|vid-loader-ring|Loading stream\.\.\./.test(src + appCss), true);
+check("the wait over the new player lifts when it can play, fails or takes too long",
+  /function liftPlayerWait\([\s\S]*?setTimeout\(lift, 8000\)[\s\S]*?\["canplay", "error"\]/.test(src), true);
 check("the service worker pre-caches first-play app assets",
   /versioned\("\.\/player\/player\.html"\)[\s\S]*?versioned\("\.\/player\/player\.css"\)[\s\S]*?versioned\("\.\/player\/player\.js"\)/.test(serviceWorker), true);
 check("versioned player navigations use the cached shell document",

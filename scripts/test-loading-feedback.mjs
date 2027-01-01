@@ -3,7 +3,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 function section(start, end) {
@@ -29,7 +29,7 @@ test("an episode press survives list refreshes and leaving the detail cancels th
     },
     rendered
   });
-  vm.runInContext(section("let deferredEpisodeListRender =", "  const restoreSeasonMenu =") + "rendered.push(options); }", c);
+  vm.runInContext(section("let deferredEpisodeListRender =", "  if (!options.onlyIfChanged) hideAdultGalleryPanel") + "rendered.push(options); }", c);
   const flush = () => {
     const pending = [...timers.values()];
     timers.clear();
@@ -52,120 +52,12 @@ test("an episode press survives list refreshes and leaving the detail cancels th
   assert.equal(rendered.length, 1);
 });
 
-function seasonMenuHarness(anchor = { top: 600, bottom: 640, left: 280, width: 160 }) {
-  const listeners = new Map();
-  const windowListeners = new Map();
-  const document = {
-    documentElement: { clientWidth: 1280 }, activeElement: null,
-    addEventListener: (name, callback) => listeners.set(name, callback),
-    removeEventListener: (name, callback) => { if (listeners.get(name) === callback) listeners.delete(name); }
-  };
-  const item = (label) => ({ label, focus(options) { document.activeElement = this; this.focusOptions = options; }, scrollIntoView() {} });
-  const items = [item("Season 1"), item("Season 2")];
-  const selector = { append(element) { element.parentElement = this; }, contains: (element) => element === button || element === menu };
-  const buttonEvents = new Map();
-  const button = {
-    ...item("selector"), parentElement: selector, attrs: {},
-    getBoundingClientRect: () => anchor,
-    setAttribute(name, value) { this.attrs[name] = value; },
-    addEventListener: (name, callback) => buttonEvents.set(name, callback)
-  };
-  const menu = {
-    hidden: true, style: {}, offsetWidth: 230, scrollHeight: 340, parentElement: selector,
-    contains: (element) => element === menu || items.includes(element),
-    querySelector: (query) => query === ".is-selected" ? items[1] : items[0],
-    querySelectorAll: () => items,
-    addEventListener() {}
-  };
-  const overlay = { append(element) { element.parentElement = this; } };
-  const c = vm.createContext({ document, overlay, refreshFocusables() {}, window: {
-    innerHeight: 720,
-    addEventListener: (name, callback) => windowListeners.set(name, callback),
-    removeEventListener: (name, callback) => { if (windowListeners.get(name) === callback) windowListeners.delete(name); },
-    clearTimeout() {}, setTimeout() {}
-  } });
-  vm.runInContext(section("let activeSeasonMenuClose =", "function renderEpisodeList("), c);
-  const close = c.bindSeasonMenu(button, menu);
-  const click = () => buttonEvents.get("click")({ stopPropagation() {} });
-  return { c, document, button, menu, items, selector, overlay, listeners, windowListeners, click, close };
-}
-
-test("season menu opens above its trigger and remains inside phone/tablet/desktop viewports", () => {
-  const { c } = seasonMenuHarness();
-  for (const [width, height] of [[320, 568], [390, 844], [844, 390], [768, 1024], [1024, 768], [1280, 720], [1920, 1080]]) {
-    const anchor = { left: width - 160, width: 150, top: height - 100, bottom: height - 60 };
-    const box = c.seasonMenuPlacement(anchor, { width, height }, { width: 240, height: 342 });
-    assert.equal(box.opensAbove, true);
-    assert.ok(box.top >= 8 && box.left >= 8);
-    assert.ok(box.left + box.width <= width - 8);
-    assert.ok(box.top + box.height < anchor.top);
-  }
-});
-
-test("season menu uses available height above desktop header and falls below only at the screen edge", () => {
-  const { c } = seasonMenuHarness();
-  const desktop = c.seasonMenuPlacement({ top: 158, bottom: 198, left: 1000, width: 160 }, { width: 1280, height: 720 }, { width: 240, height: 342 });
-  assert.equal(desktop.opensAbove, true);
-  assert.equal(desktop.top, 8);
-  assert.equal(desktop.height, 144);
-  const edge = c.seasonMenuPlacement({ top: 12, bottom: 52, left: 0, width: 140 }, { width: 320, height: 568 }, { width: 400, height: 342 });
-  assert.equal(edge.opensAbove, false);
-  assert.equal(edge.top, 58);
-  assert.equal(edge.width, 304);
-});
-
-test("season menu escapes sidebar clipping and focuses the selected season without page scrolling", () => {
-  const h = seasonMenuHarness();
-  h.click();
-  assert.equal(h.menu.parentElement, h.overlay);
-  assert.equal(h.document.activeElement, h.items[1]);
-  assert.equal(h.items[1].focusOptions.preventScroll, true);
-  assert.equal(h.button.attrs["aria-expanded"], "true");
-  assert.equal(h.menu.style.top, "252px");
-  h.close();
-  assert.equal(h.menu.hidden, true);
-  assert.equal(h.menu.parentElement, h.selector);
-  assert.equal(h.listeners.size, 0);
-  assert.equal(h.windowListeners.size, 0);
-});
-
-test("season menu Escape stays in details; arrow/Home/End navigation reaches every option", () => {
-  const h = seasonMenuHarness();
-  h.click();
-  const event = (key) => ({ key, target: h.document.activeElement, preventDefault() {}, stopPropagation() { this.stopped = true; } });
-  for (const [key, expected] of [["Home", 0], ["ArrowDown", 1], ["ArrowUp", 0], ["End", 1]]) {
-    const e = event(key);
-    h.listeners.get("keydown")(e);
-    assert.equal(h.document.activeElement, h.items[expected]);
-    assert.equal(e.stopped, true);
-  }
-  const escape = event("Escape");
-  h.listeners.get("keydown")(escape);
-  assert.equal(escape.stopped, true);
-  assert.equal(h.document.activeElement, h.button);
-  assert.equal(h.menu.hidden, true);
-});
-
-test("season menu ignores its own scrolling/clicks and cleans up on outside click, resize or rerender", () => {
-  for (const reason of ["outside", "resize", "render", "scroll", "fullscreen"]) {
-    const h = seasonMenuHarness();
-    h.click();
-    h.listeners.get("pointerdown")({ target: h.items[0] });
-    h.listeners.get("scroll")({ target: h.menu });
-    assert.equal(h.menu.hidden, false);
-    if (reason === "outside") h.listeners.get("pointerdown")({ target: {} });
-    if (reason === "resize") h.windowListeners.get("resize")();
-    if (reason === "render") h.c.dismissSeasonMenu();
-    if (reason === "scroll") h.listeners.get("scroll")({ target: {} });
-    if (reason === "fullscreen") h.listeners.get("fullscreenchange")();
-    assert.equal(h.menu.hidden, true, reason);
-    assert.equal(h.listeners.size, 0, reason);
-    assert.equal(h.windowListeners.size, 0, reason);
-  }
-  assert.match(section("function renderEpisodeList(", "const isAdultSourceShow ="), /dismissSeasonMenu\(\)/);
-  assert.match(section("function renderEpisodeList(", "const isAdultSourceShow ="), /dataset\.showKey === getShowKey\(show\)/);
-  assert.match(client, /if \(restoreSeasonMenu && seasonMenu\) seasonBtn\.click\(\)/);
-  assert.match(section("function closeShow(", "function handleWatchBack("), /dismissSeasonMenu\(\)/);
+test("the seasons open inside the panel, in the place of the episodes", () => {
+  const list = section("function renderEpisodeList(", "function episodeDisplaySubtitle(");
+  assert.match(list, /data-season-toggle[^>]*aria-controls="seasonPane" aria-expanded="\$\{tab === "seasons"\}"/);
+  assert.match(list, /showSeasons\(tab !== "seasons"\)/);
+  assert.match(list, /event\.key !== "Escape"/);
+  assert.doesNotMatch(list, /ep-season-menu|data-season-nav/);
 });
 
 function historyRouteHarness(active = true) {
@@ -239,7 +131,6 @@ function closeShowHarness() {
     setPlayerCinemaOpen: () => {},
     setWatchDetailLoading: () => {},
     hideAdultGalleryPanel: () => {},
-    dismissSeasonMenu: () => calls.push(["dismiss-season-menu"]),
     refreshFocusables: () => {},
     renderCarousel: () => {},
     resumeVisibleMetadataWarm: () => {},
@@ -278,7 +169,7 @@ test("an old animated close cannot erase a show reopened by Forward", () => {
   timers[0]();
   assert.equal(c.overlay.hidden, false);
   assert.equal(c.state.activeShow.id, "show-2");
-  assert.match(section("async function openShow(", "function selectedEpisodeMatchesTarget("), /overlay\.hidden = false;\s*overlay\.classList\.remove\("is-closing"\)/);
+  assert.match(section("async function openShow(", "function selectedEpisodeMatchesTarget("), /overlay\.hidden = false;\s*(?:if \(typeof coverPage === "function"\) coverPage\(true\);\s*)?overlay\.classList\.remove\("is-closing"\)/);
 });
 
 test("Back can immediately finish a close already animating without rewriting history", () => {
@@ -370,6 +261,18 @@ test("install recommendation uses the native PWA event without API work", () => 
   assert.match(client, /data-install-app/);
   assert.match(feature, /deferredInstallPrompt = event/);
   assert.doesNotMatch(feature, /\bfetch\s*\(/);
+});
+
+test("the browser gets real pictures of the app for its install window, of the size it is told", () => {
+  const manifest = JSON.parse(readFileSync("manifest.webmanifest", "utf8"));
+  assert.ok(manifest.description);
+  for (const form of ["wide", "narrow"]) assert.equal(manifest.screenshots.filter((shot) => shot.form_factor === form).length, 3);
+  for (const shot of manifest.screenshots) {
+    const bytes = readFileSync(shot.src.slice(1));
+    let at = 2;
+    while (bytes[at + 1] < 0xc0 || bytes[at + 1] > 0xc2) at += 2 + bytes.readUInt16BE(at + 2);
+    assert.equal(`${bytes.readUInt16BE(at + 7)}x${bytes.readUInt16BE(at + 5)}`, shot.sizes);
+  }
 });
 
 test("leave the browser install promotion available on every route and retain the Settings action", () => {
@@ -488,7 +391,7 @@ test("Latest Episodes click opens its selected episode without autoplay", () => 
     openShow: (id, target) => opened.push({ id, target }),
     preloadOpenShow: () => {}
   });
-  vm.runInContext(section("let _openButtonsDelegated = false;", "function openCarouselShow()"), c);
+  vm.runInContext(section("let _openButtonsDelegated = false;", "function openCarouselShow("), c);
   c.wireOpenButtons();
   const click = (latest) => {
     const button = {
@@ -1099,7 +1002,7 @@ test("loading feedback respects the app's reduced-motion preference", () => {
 });
 
 test("release posters share the cached-image ready and fallback lifecycle", () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const releases = readFileSync(new URL("../js/adult-releases.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(client, /class="schedule-thumb-img release-poster-img"/);
@@ -1646,7 +1549,7 @@ test("manual carousel selection warms only the intended final-art preview and he
   const render = section("function renderCarousel()", "let _carouselDotsHtml");
   const indicators = section("function carouselIndicatorArtwork(", "function simpleCarouselText(");
   assert.match(render, /const hiResArt = carouselResolvedBackdropArtwork\(show\);/);
-  assert.match(indicators, /return getCardPosterCandidates\(show\)\[0\] \|\| carouselArtworkOrPoster\(show\);/);
+  assert.match(indicators, /return carouselResolvedBackdropArtwork\(show\) \|\| getCardPosterCandidates\(show\)\[0\] \|\| carouselArtworkOrPoster\(show\);/);
   assert.match(indicators, /const delivered = imageDeliveryUrl\(art, 180, 72\);/);
   assert.match(indicators, /: carouselIndicatorDeliveredUrl\(art\);/);
   assert.match(indicators, /preloadArtworkImage\(url, 180, 72, false, carouselIndicatorDeliveredUrl\(url\)\)/);

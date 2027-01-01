@@ -514,5 +514,14 @@ check("TV franchise keeps its arc-subtitled season as main",
 check("TV franchise still files an ONA side story as an extra",
   (bleach.find((g) => g.type === "special")?.items || []).some((e) => /Memories in the Rain/.test(e.title)));
 
+// "Final Season" sorts at 9000. The entry after it must not be numbered from that.
+const afterFinal = SeasonNormalization.normalizeFranchise([
+  { title: "Neutral Show", format: "TV", seasonYear: 2001, episodes: 12 },
+  { title: "Neutral Show Final Season", format: "TV", seasonYear: 2003, episodes: 12 },
+  { title: "Neutral Show: Return", format: "TV", seasonYear: 2005, episodes: 12 }
+]).groups;
+check("an entry after an unnumbered Final Season gets a real season number",
+  !afterFinal.some((g) => /Season 9\d{3}/.test(g.title)) && afterFinal.some((g) => g.title === "Final Season"));
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);

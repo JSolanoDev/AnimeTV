@@ -1024,7 +1024,7 @@ function handleRequest(request, response) {
     return;
   }
 
-  if (url.pathname === "/api/adult/veohentai/catalog" || url.pathname === "/api/adult/veohentai/stream") {
+  if (url.pathname === "/api/adult/veohentai/catalog" || url.pathname === "/api/adult/veohentai/stream" || url.pathname === "/api/adult/veohentai/rankings") {
     handleVeoHentai(url, response);
     return;
   }
@@ -1297,6 +1297,16 @@ function handleRequest(request, response) {
 
   if (url.pathname === "/api/anilist/trailers") {
     handleAniListTrailers(url, response);
+    return;
+  }
+
+  if (url.pathname === "/api/anilist/releases") {
+    handleAniListReleases(url, response);
+    return;
+  }
+
+  if (url.pathname === "/api/anilist/upcoming") {
+    handleAniListUpcoming(response);
     return;
   }
 
@@ -1911,6 +1921,8 @@ module.exports.applyAnimeNeonAvailability = applyAnimeNeonAvailability;
 module.exports.cleanServerDescription = cleanDescription;
 module.exports.compactCatalogPayload = compactCatalogPayload;
 module.exports.findArtworkDescription = findArtworkDescription;
+module.exports.selectUpcomingTrailers = selectUpcomingTrailers;
+module.exports.selectUpcomingReleases = selectUpcomingReleases;
 
 async function handleDailyRefresh(url, response) {
   const force = url.searchParams.get("force") === "1";
@@ -3824,6 +3836,11 @@ function readArtworkMap() {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(root, "scraper", "artwork-map.json"), "utf8"));
     _artworkMapCache = raw && raw.entries ? raw.entries : null;
+    // A later season has its own cover. Behind its page stays the official wide picture of
+    // the series: TMDB has none per season, and a scene of an episode is no cover.
+    for (const art of Object.values(_artworkMapCache || {})) {
+      if (art.seasonPoster) art.tmdbPoster = art.seasonPoster;
+    }
   } catch {
     _artworkMapCache = null; // not built yet - the client chain still resolves at runtime
   }
@@ -4168,12 +4185,28 @@ function readScrapedRegularCatalogItems({ inventoryOnly = false } = {}) {
               : undefined
           } : {})
         };
-      }).map(applyAvailability);
+      }).map(applyAvailability).map(markBorrowedPosters);
     } catch {
       // Try the previous daily snapshot.
     }
   }
   return [];
+}
+
+// TMDB has one poster for a whole series, so every season would show the same picture.
+// The first of them keeps it; the others say it is borrowed and lead with their own cover.
+function markBorrowedPosters(item, index, items) {
+  const owners = markBorrowedPosters.owners?.items === items ? markBorrowedPosters.owners.map : new Map();
+  if (markBorrowedPosters.owners?.items !== items) {
+    const weight = (row) => (/movie|ova|special/i.test(String(row.format || "")) ? 1e5 : 0) + (Number(row.year) || 9999);
+    for (const row of items) {
+      const known = row.tmdbPoster && owners.get(row.tmdbPoster);
+      if (row.tmdbPoster && (!known || weight(row) < weight(known))) owners.set(row.tmdbPoster, row);
+    }
+    markBorrowedPosters.owners = { items, map: owners };
+  }
+  if (!item.tmdbPoster || owners.get(item.tmdbPoster) === item) return item;
+  return /anilist|myanimelist/.test(String(item.coverImageLarge || "")) ? { ...item, tmdbPosterBorrowed: true } : item;
 }
 
 function handleScrapedCatalog(reqUrl, response) {
@@ -11139,6 +11172,17 @@ query($ids:[Int]){
   }
 }`;
 
+const ANILIST_UPCOMING_GQL = `
+query($page:Int){
+  Page(page:$page,perPage:50){
+    pageInfo{ hasNextPage }
+    media(type:ANIME,status:NOT_YET_RELEASED,isAdult:false,sort:POPULARITY_DESC){
+      id title{ romaji english } format season seasonYear countryOfOrigin genres
+      startDate{ year month day } trailer{ id site } coverImage{ extraLarge }
+    }
+  }
+}`;
+
 const ANILIST_SEARCH_GQL = `
 query($search:String,$isAdult:Boolean){
   Page(page:1,perPage:5){
@@ -11230,13 +11274,73 @@ query ($page: Int!) {
     }
   }
 }`;
+// Every episode dated in the days around now, with the length of its anime: what tells
+// a break, a last episode and a premiere apart from an ordinary week.
+const ANILIST_WEEK_GQL = `
+query ($page: Int!, $from: Int!, $to: Int!) {
+  Page(page: $page, perPage: 50) {
+    pageInfo { hasNextPage }
+    airingSchedules(airingAt_greater: $from, airingAt_lesser: $to, sort: TIME) {
+      airingAt episode
+      media {
+        id idMal status episodes format isAdult genres
+        title { romaji english } coverImage { extraLarge } bannerImage trailer { id site }
+      }
+    }
+  }
+}`;
+const WEEK_PAGES = 10;
+
+// One row per anime: its last dated episode already out and the next one to come.
+function groupAiringWeek(schedules, nowMs) {
+  const rows = new Map();
+  (Array.isArray(schedules) ? schedules : []).forEach((entry) => {
+    const media = entry?.media;
+    const at = Number(entry?.airingAt) * 1000;
+    const episode = Number(entry?.episode);
+    if (!media?.id || media.isAdult || media.format === "MUSIC" || !(at > 0) || !(episode > 0)) return;
+    if (!rows.has(media.id)) {
+      rows.set(media.id, {
+        anilistId: media.id, malId: media.idMal || null, status: media.status || "", episodes: media.episodes || null,
+        format: media.format || "", genres: (media.genres || []).slice(0, 3),
+        romajiTitle: media.title?.romaji || "", englishTitle: media.title?.english || "",
+        poster: media.coverImage?.extraLarge || "", banner: media.bannerImage || "", trailerId: youtubeTrailerId(media), last: null, next: null
+      });
+    }
+    const row = rows.get(media.id);
+    if (at <= nowMs) { if (!row.last || at >= row.last.at) row.last = { at, episode }; }
+    else if (!row.next || at < row.next.at) row.next = { at, episode };
+  });
+  return [...rows.values()];
+}
+
+// Null unless every page answered: an anime missing from half a week has not ended.
+async function loadAiringWeek() {
+  const now = Date.now();
+  const from = Math.floor(now / 1000) - 8 * 86400;
+  const to = Math.floor(now / 1000) + 8 * 86400;
+  const schedules = [];
+  try {
+    for (let page = 1; page <= WEEK_PAGES; page += 1) {
+      const payload = await fetchAniListJson(ANILIST_WEEK_GQL, { page, from, to }, 14000);
+      const found = payload?.data?.Page;
+      if (!Array.isArray(found?.airingSchedules)) return null;
+      schedules.push(...found.airingSchedules);
+      if (!found.pageInfo?.hasNextPage) return schedules.length ? { at: now, media: groupAiringWeek(schedules, now) } : null;
+    }
+  } catch (error) {
+    log("warn", "AniList week fetch failed", { error: error.message });
+  }
+  return null;
+}
+
 const ANILIST_AIRING_TTL_MS = 10 * 60 * 1000;
-const anilistAiringCache = { data: null, ts: 0 };
+const anilistAiringCache = { data: null, week: null, ts: 0 };
 
 async function handleAniListAiring(url, response) {
   const now = Date.now();
   if (anilistAiringCache.data && now - anilistAiringCache.ts < ANILIST_AIRING_TTL_MS) {
-    sendJson(response, { ok: true, items: anilistAiringCache.data, cached: true }, 200, ANILIST_AIRING_CACHE_HEADERS);
+    sendJson(response, { ok: true, items: anilistAiringCache.data, week: anilistAiringCache.week, cached: true }, 200, ANILIST_AIRING_CACHE_HEADERS);
     return;
   }
   try {
@@ -11264,11 +11368,12 @@ async function handleAniListAiring(url, response) {
         }
         if (!payload?.data?.Page?.pageInfo?.hasNextPage) break;
       }
+      anilistAiringCache.week = await loadAiringWeek() || anilistAiringCache.week;
       anilistAiringCache.data = collected;
       anilistAiringCache.ts = Date.now();
       return collected;
     });
-    sendJson(response, { ok: true, items }, 200, ANILIST_AIRING_CACHE_HEADERS);
+    sendJson(response, { ok: true, items, week: anilistAiringCache.week }, 200, ANILIST_AIRING_CACHE_HEADERS);
   } catch (err) {
     log("warn", "AniList airing fetch failed", { error: err.message });
     // Serve the last good answer rather than nothing: a stale schedule beats an
@@ -11279,6 +11384,7 @@ async function handleAniListAiring(url, response) {
       stale: hasStale,
       unavailable: true,
       items: anilistAiringCache.data || [],
+      week: anilistAiringCache.week,
       retryAfterMs: Math.max(ANILIST_FAILURE_TTL_MS, Number(err.retryAfterMs || 0))
     }, 200, hasStale ? METADATA_STALE_CACHE_HEADERS : ANILIST_UNAVAILABLE_CACHE_HEADERS);
   }
@@ -11364,6 +11470,127 @@ async function handleAniListTrailers(url, response) {
       error: err.message,
       retryAfterMs: Math.max(ANILIST_FAILURE_TTL_MS, Number(err.retryAfterMs || 0))
     }, 200, ANILIST_UNAVAILABLE_CACHE_HEADERS);
+  }
+}
+
+// Still to come: without at least a year there is nothing to announce, and a date
+// that has passed means the entry is waiting for AniList to mark it as released.
+function isStillToCome(item, now) {
+  const today = [now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate()];
+  const { year, month, day } = item?.startDate || {};
+  if (!year) return false;
+  if (year !== today[0]) return year > today[0];
+  if (!month || month !== today[1]) return !month || month > today[1];
+  return !day || day >= today[2];
+}
+
+function youtubeTrailerId(item) {
+  return item?.trailer?.site === "youtube" && /^[\w-]{6,20}$/.test(item.trailer.id || "") ? item.trailer.id : "";
+}
+
+// In AniList's order of popularity.
+function selectUpcomingTrailers(media, now = new Date()) {
+  return (Array.isArray(media) ? media : []).filter((item) => isStillToCome(item, now) && youtubeTrailerId(item)).slice(0, 24);
+}
+
+// The calendar: one row per anime, in order of date. A date keeps only the parts
+// that are known ("2027-04"), and sorts after the full dates of its month or year.
+function selectUpcomingReleases(media, now = new Date()) {
+  const seen = new Set();
+  const pad = (value) => String(value).padStart(2, "0");
+  return (Array.isArray(media) ? media : []).filter((item) => {
+    if (!isStillToCome(item, now) || item.format === "MUSIC" || seen.has(item.id)) return false;
+    return seen.add(item.id);
+  }).map((item) => {
+    const { year, month, day } = item.startDate;
+    return {
+      id: `anilist-${item.id}`, anilistId: item.id,
+      title: item.title?.english || item.title?.romaji || "",
+      englishTitle: item.title?.english || "", romajiTitle: item.title?.romaji || "",
+      countryOfOrigin: item.countryOfOrigin || "", format: item.format || "", genres: (item.genres || []).slice(0, 3),
+      date: [year, month && pad(month), month && day && pad(day)].filter(Boolean).join("-"),
+      season: !month && item.seasonYear === year ? item.season || "" : "",
+      poster: item.coverImage?.extraLarge || "", trailerId: youtubeTrailerId(item)
+    };
+  }).filter((item) => item.title).sort((a, b) => `${a.date}~`.localeCompare(`${b.date}~`, "en"));
+}
+
+// Leave out videos that were removed or that their owner only allows on YouTube,
+// and take the 1280px picture where there is one. A check that cannot be made
+// keeps the trailer: the app handles a blocked video by itself.
+async function checkUpcomingTrailer(item) {
+  const id = item.trailer.id;
+  const status = (target, method) => fetch(target, { method, signal: AbortSignal.timeout(4000) })
+    .then(async (answer) => { await answer.body?.cancel(); return answer.status; }, () => 0);
+  const [embed, large] = await Promise.all([
+    status(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, "GET"),
+    status(`https://i.ytimg.com/vi/${id}/maxresdefault.jpg`, "HEAD")
+  ]);
+  if ([400, 401, 403, 404].includes(embed)) return null;
+  return { ...item, trailerImage: `https://i.ytimg.com/vi/${id}/${large === 200 ? "maxresdefault" : "mqdefault"}.jpg`, hd: large === 200 };
+}
+
+const UPCOMING_TTL_MS = 6 * 60 * 60 * 1000;
+const UPCOMING_PAGES = 5;
+let upcomingMedia = { media: [], ts: 0 };
+let upcomingTrailers = { media: [], ts: 0 };
+
+// Both the Coming Soon row and the release calendar read this one list.
+async function loadUpcomingMedia() {
+  if (Date.now() - upcomingMedia.ts < UPCOMING_TTL_MS) return upcomingMedia.media;
+  return anilistCoalesce("upcoming-media", async () => {
+    const media = [];
+    for (let page = 1; page <= UPCOMING_PAGES; page += 1) {
+      try {
+        const payload = await fetchAniListJson(ANILIST_UPCOMING_GQL, { page }, 12000);
+        media.push(...(payload?.data?.Page?.media || []));
+        if (!payload?.data?.Page?.pageInfo?.hasNextPage) break;
+      } catch (error) {
+        // The first page holds the best known anime; the rest is a bonus.
+        if (!media.length) throw error;
+        log("warn", "AniList upcoming list is incomplete", { page, error: error.message });
+        return media;
+      }
+    }
+    upcomingMedia = { media, ts: Date.now() };
+    return media;
+  });
+}
+
+async function handleAniListReleases(url, response) {
+  const thisYear = new Date().getUTCFullYear();
+  const year = Number(url.searchParams.get("year")) || thisYear;
+  const answer = (media) => {
+    const all = selectUpcomingReleases(media);
+    const years = [...new Set([thisYear, year, ...all.map((item) => Number(item.date.slice(0, 4)))])].sort();
+    return { year, years, generatedAt: new Date(upcomingMedia.ts || Date.now()).toISOString(), items: all.filter((item) => item.date.startsWith(String(year))) };
+  };
+  try {
+    sendJson(response, answer(await loadUpcomingMedia()), 200, ANILIST_SEARCH_CACHE_HEADERS);
+  } catch (err) {
+    log("warn", "AniList releases fetch failed", { error: err.message });
+    if (upcomingMedia.media.length) sendJson(response, answer(upcomingMedia.media), 200, ANILIST_UNAVAILABLE_CACHE_HEADERS);
+    else sendJson(response, { ok: false, unavailable: true }, 200, ANILIST_UNAVAILABLE_CACHE_HEADERS);
+  }
+}
+
+async function handleAniListUpcoming(response) {
+  if (Date.now() - upcomingTrailers.ts < UPCOMING_TTL_MS) {
+    sendJson(response, { ok: true, media: upcomingTrailers.media }, 200, ANILIST_SEARCH_CACHE_HEADERS);
+    return;
+  }
+  try {
+    const media = await anilistCoalesce("upcoming-trailers", async () => {
+      const found = selectUpcomingTrailers(await loadUpcomingMedia());
+      const checked = (await Promise.all(found.map(checkUpcomingTrailer))).filter(Boolean);
+      upcomingTrailers = { media: checked, ts: Date.now() };
+      return checked;
+    });
+    sendJson(response, { ok: true, media }, 200, ANILIST_SEARCH_CACHE_HEADERS);
+  } catch (err) {
+    log("warn", "AniList upcoming fetch failed", { error: err.message });
+    // As with the other AniList lookups, an outage there is not a fault here.
+    sendJson(response, { ok: false, media: upcomingTrailers.media, unavailable: true }, 200, ANILIST_UNAVAILABLE_CACHE_HEADERS);
   }
 }
 
@@ -13001,6 +13228,13 @@ function readVeoHentaiDetails() {
 async function handleVeoHentai(url, response) {
   try {
     const provider = require("./lib/veohentai.cjs");
+    if (url.pathname.endsWith("/rankings")) {
+      const rows = await provider.rankings();
+      sendJson(response, { ok: true, adultOnly: true, ...rows }, 200, {
+        "Cache-Control": "public, max-age=300, stale-while-revalidate=900"
+      });
+      return;
+    }
     const { snapshot, slugs } = provider.catalog(readVeoHentaiCatalog);
     if (url.pathname.endsWith("/catalog")) {
       sendJson(response, { ok: true, adultOnly: true, ...snapshot }, 200, {
@@ -13013,7 +13247,7 @@ async function handleVeoHentai(url, response) {
       sendJson(response, { ok: false, error: "Unknown VeoHentai episode." }, 404);
       return;
     }
-    const playback = await provider.playbackFor(slug);
+    const playback = await provider.episodePlayback(slug);
     if (!playback) throw new Error("No playable episode source");
     sendJson(response, { ok: true, ...playback }, 200, {
       "Cache-Control": playback.videoUrl ? "private, no-store" : "private, max-age=300"

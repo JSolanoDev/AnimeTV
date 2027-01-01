@@ -21,7 +21,7 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="/player/player.css?v=1107">
+  <link rel="stylesheet" href="/player/player.css?v=1184">
   <script defer src="https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js"></script>
   <meta name="ztv-hls-script" content="https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js">
   <!-- Chromecast is driven directly by the Google Cast Web Sender framework in
@@ -29,9 +29,9 @@
        window.__onGCastApiAvailable at CLICK time and loaded the SDK then too, so
        cast state was unknowable until after the first press and every failure
        collapsed into one opaque callback. -->
-  <script defer src="/player/mp4-remux.js?v=1107"></script>
-  <script defer src="/player/mse-session.js?v=1107"></script>
-  <script defer src="/player/player.js?v=1107"></script>
+  <script defer src="/player/mp4-remux.js?v=1184"></script>
+  <script defer src="/player/mse-session.js?v=1184"></script>
+  <script defer src="/player/player.js?v=1184"></script>
 </head>
 <body>
   <main class="ztv-player-page">
@@ -44,10 +44,6 @@
       <div class="ztv-title-block">
         <p class="ztv-kicker" id="episodeLabel">ZenkaiTV</p>
         <h1 id="playerTitle">Video Player</h1>
-      </div>
-      <div class="ztv-player-brand" aria-label="ZenkaiTV">
-        <img class="ztv-brand-wordmark" src="/logo-wordmark-480.webp" alt="ZenkaiTV">
-        <img class="ztv-brand-mark" src="/logo-mark-transparent.png" alt="" aria-hidden="true">
       </div>
     </header>
 
@@ -72,14 +68,10 @@
     <section class="ztv-player-shell" aria-label="Video player">
       <div id="player" class="ztv-artplayer"></div>
       <div class="ztv-loading" id="loadingState" aria-live="polite">
-        <div class="ztv-loader-mark" aria-hidden="true">
-          <span></span>
-          <span></span>
-        </div>
-        <strong>Loading stream...</strong>
+        <strong>Getting the video ready</strong>
       </div>
       <div class="ztv-error" id="errorState" role="alert" hidden>
-        <div class="ztv-error-play" aria-hidden="true"></div>
+        <svg class="ztv-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="13" rx="2.5"></rect><path d="M8 21h8M12 8v3.6M12 14.2v.1"></path></svg>
         <strong id="errorTitle">No video source</strong>
         <p id="errorMessage">Choose a playable server and try again.</p>
         <div class="ztv-error-actions">

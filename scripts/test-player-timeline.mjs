@@ -7,7 +7,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-const src = fs.readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
+const src = fs.readFileSync(new URL("../player/player.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 function take(signature) {
   const start = src.indexOf(`  ${signature}`);
   assert.ok(start >= 0, `player.js lost ${signature}`);

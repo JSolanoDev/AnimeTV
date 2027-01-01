@@ -1,6 +1,8 @@
 {
   "name": "ZenkaiTV",
   "short_name": "ZenkaiTV",
+  "id": "/",
+  "description": "Watch anime in its own window: new episodes every day, your list, and every show right where you left it.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -19,6 +21,50 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/install/wide-home.jpg",
+      "sizes": "1600x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Home"
+    },
+    {
+      "src": "/install/wide-anime.jpg",
+      "sizes": "1600x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Every season and episode"
+    },
+    {
+      "src": "/install/wide-releases.jpg",
+      "sizes": "1600x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "What is coming"
+    },
+    {
+      "src": "/install/phone-home.jpg",
+      "sizes": "800x1720",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Home"
+    },
+    {
+      "src": "/install/phone-anime.jpg",
+      "sizes": "800x1720",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Every season and episode"
+    },
+    {
+      "src": "/install/phone-releases.jpg",
+      "sizes": "800x1720",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "What is coming"
     }
   ]
 }

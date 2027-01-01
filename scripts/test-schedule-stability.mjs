@@ -719,6 +719,7 @@ test("the existing airing refresh preserves the provider clock without an additi
   const at = now + 86400000;
   let metadataCalls = 0;
   let providerCalls = 0;
+  let weekCalls = 0;
   let result;
   class ClockDate extends Date { static now() { return now; } }
   const animeYTProvider = require("../lib/animeyt-provider.cjs").createProvider({
@@ -731,6 +732,7 @@ test("the existing airing refresh preserves the provider clock without an additi
     ANILIST_AIRING_TTL_MS: 600000, anilistAiringCache: { data: null, ts: 0 },
     ANILIST_AIRING_GQL: "fixture", ANILIST_AIRING_CACHE_HEADERS: {},
     anilistCoalesce: async (_key, task) => task(),
+    loadAiringWeek: async () => { weekCalls++; return null; },
     fetchAniListJson: async () => {
       metadataCalls++;
       return { data: { Page: { pageInfo: { hasNextPage: false }, media: [{
@@ -750,5 +752,66 @@ test("the existing airing refresh preserves the provider clock without an additi
   await context.handleAniListAiring(null, {});
   assert.equal(result.cached, true);
   assert.equal(metadataCalls, 1);
+  assert.equal(weekCalls, 1);
   assert.equal(providerCalls, 0);
+});
+
+test("the week keeps what airs, drops what ended or paused and announces premieres", () => {
+  const now = new Date(2027, 0, 1, 12).getTime();
+  const hours = (count) => now + count * 3600000;
+  const row = (anilistId, romajiTitle, episodes, last, next) => ({ anilistId, romajiTitle, englishTitle: "", episodes, status: "RELEASING", genres: [], poster: "p", trailerId: "", last, next });
+  const context = vm.createContext({
+    Date: class extends Date { constructor(...args) { super(...(args.length ? args : [now])); } static now() { return now; } },
+    _airingWeek: { at: now, media: [
+      row(1, "Weekly", 24, { at: hours(-170), episode: 5 }, { at: hours(20), episode: 6 }),
+      row(2, "Ended", 12, { at: hours(-90), episode: 12 }, null),
+      row(3, "Out today", 12, { at: hours(-3), episode: 4 }, { at: hours(165), episode: 5 }),
+      row(4, "Out today and over", 12, { at: hours(-3), episode: 12 }, null),
+      row(5, "Last one to come", 12, { at: hours(-120), episode: 11 }, { at: hours(48), episode: 12 }),
+      row(6, "New Show", 12, null, { at: hours(70), episode: 1 }),
+      row(7, "Same weekday next week", 12, null, { at: hours(168), episode: 1 }),
+      row(8, "Battle [Re] Zekkai No Ku", 12, { at: hours(-72), episode: 12 }, null),
+      row(9, "Film", 1, null, { at: hours(30), episode: 1 })
+    ] },
+    formatAiringWeekday: (date) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][date.getDay()],
+    formatAiringClock: (date) => `${date.getHours()}:00`
+  });
+  vm.runInContext(section(client, "const SCHEDULE_DAY_MS", "function revealSelectedScheduleDay("), context);
+  const of = (show) => context.scheduleEpisodeOf(show);
+  assert.equal(of({ anilistId: 1 }).episode, 6);
+  assert.equal(of({ anilistId: 2 }), null);
+  assert.equal(of({ anilistId: 3 }).episode, 4);
+  assert.equal(of({ anilistId: 4 }), null);
+  assert.equal(of({ anilistId: 5 }).finale, true);
+  assert.equal(of({ anilistId: 99 }), null, "on a break: nothing dated this week");
+  assert.equal(of({ title: "Battle [Re]: Zekkai no Kuu" }), null, "ended under another spelling");
+  assert.equal(of({ title: "Unknown", lastEpisodeAt: new Date(hours(-100)).toISOString() }), undefined);
+  assert.equal(of({ title: "Unknown", lastEpisodeAt: new Date(hours(-400)).toISOString() }), null);
+  assert.equal(of({ anilistId: 99, animeytScheduleAt: hours(10) }), undefined, "a dated provider event stands");
+  const premieres = context.schedulePremieres([{ anilistId: 1, title: "Weekly" }]);
+  assert.equal(premieres.map((show) => show.title).join(), "New Show,Film");
+  assert.equal(premieres[0].day, "Mon");
+  assert.equal(context.schedulePremieres([{ title: "New show!" }]).length, 1, "never twice once the catalog has it");
+  // An answer from before the last episode went out.
+  context._airingWeek = { at: now, media: [row(5, "Last", 12, null, { at: hours(-1), episode: 12 })] };
+  assert.equal(of({ anilistId: 5 }), null);
+  // Without the week, the slots of the catalog are all there is.
+  context._airingWeek = null;
+  assert.equal(of({ anilistId: 2 }), undefined);
+  assert.equal(context.schedulePremieres([]).length, 0);
+});
+
+test("the server groups the dated episodes and never answers with half a week", () => {
+  const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
+  const context = vm.createContext({ youtubeTrailerId: () => "" });
+  vm.runInContext(section(server, "function groupAiringWeek(", "// Null unless every page"), context);
+  const media = { id: 1, episodes: 12, title: { romaji: "A" } };
+  const rows = context.groupAiringWeek([
+    { airingAt: 10, episode: 3, media }, { airingAt: 20, episode: 4, media }, { airingAt: 40, episode: 6, media }, { airingAt: 30, episode: 5, media },
+    { airingAt: 30, episode: 1, media: { id: 2, isAdult: true } }, { airingAt: 30, episode: 1, media: { id: 3, format: "MUSIC" } }, null
+  ], 25000);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].last.episode, 4);
+  assert.equal(rows[0].next.episode, 5);
+  assert.match(section(server, "async function loadAiringWeek(", "const ANILIST_AIRING_TTL_MS"), /return null;\s*}\s*$/);
 });

@@ -199,7 +199,7 @@ const retried = (what) => async () => {
   const page = await open(count, { size: [1280, 720], extra: chunk ? {} : { seasons, episodes: seasons[0].episodes }, down: (at) => away && /^\/api\/(tmdb|jikan|anilist)\//.test(at) });
   await still(page);
   if (chunk) { await focus(page, '[data-chunk-index="0"]'); await keys(page, "ArrowRight", 9); await page.keyboard.press("Enter"); }
-  else { await focus(page, '[data-detail-tab="seasons"]'); await page.keyboard.press("Enter"); await still(page, 300); await keys(page, "ArrowDown", 5); }
+  else { await focus(page, '[data-season-toggle]'); await page.keyboard.press("Enter"); await still(page, 300); await keys(page, "ArrowDown", 5); }
   await still(page, 600);
   const rest = () => page.evaluate((s) => { const box = document.querySelector(s), a = document.activeElement; return { scrolled: Math.round(box.scrollLeft + box.scrollTop), focused: box.contains(a) ? a.dataset.chunkIndex || a.dataset.seasonCard : "" }; }, chunk ? ".ep-chunks-container" : ".season-card-grid");
   const before = await rest(), start = Date.now(); away = false;
@@ -223,7 +223,7 @@ const kept = (how) => async () => {
 };
 const cases = [
   play([1600, 900], 24, "mouse"), play([1366, 768], 12, "mouse"), play([1920, 1080], 24, "keys"), neighbours, tablet, upright("phone", [390, 844]), upright("tablet with a video", [820, 1180]), retried("hundreds"), retried("seasons"),
-  fromCard(24, '[data-detail-tab="seasons"]', '[data-detail-tab="episodes"]', "Seasons tab"), fromCard(230, '[data-chunk-index="0"]', '[data-chunk-index="2"]', "another hundred"),
+  fromCard(230, '[data-chunk-index="0"]', '[data-chunk-index="2"]', "another hundred"),
   servers("Back"), servers("Escape"), kept("wheel"), kept("keys"), renumbered
 ];
 // Four at a time: more would only wait for each other.

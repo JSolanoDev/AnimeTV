@@ -549,7 +549,10 @@ let _carouselMemoId = "";
   _carouselMemoId = memo.id ? String(memo.id) : "";
   if (memo.title) {
     const titleEl = document.querySelector("#carouselTitle");
-    if (titleEl) titleEl.textContent = memo.title;
+    if (titleEl) {
+      titleEl.textContent = memo.title;
+      sizeTitle(titleEl, String(memo.title));
+    }
   }
 })();
 // The splash used to come down almost as soon as it went up: loadAnimeSources()
@@ -566,7 +569,7 @@ function hideAppLoader() {
   _appLoaderHidden = true;
   if (_appLoaderTimer) { window.clearTimeout(_appLoaderTimer); _appLoaderTimer = 0; }
   appLoader.classList.add("is-hidden");
-  window.setTimeout(() => appLoader.remove(), 260);
+  window.setTimeout(() => appLoader.remove(), 480);
 }
 
 // Only the bare home page has a hero worth waiting for. A deep link such as
@@ -638,10 +641,9 @@ function applySidebarState() {
 }
 
 function applyUiPreferences() {
-  const resolvedTheme = state.theme === "system"
-    ? (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")
-    : state.theme;
-  document.body.dataset.theme = resolvedTheme;
+  // One dark design for everyone: no setting chooses another, so a "light" kept from an
+  // old version would only leave that person with a page they cannot change back.
+  document.body.dataset.theme = "dark";
   document.body.classList.toggle("reduce-motion", !state.uiPreferences.motion);
   document.body.classList.toggle("soft-focus", !state.uiPreferences.focusGlow);
   document.body.classList.toggle("hero-paused", !state.uiPreferences.autoplayHero);
@@ -727,17 +729,34 @@ function applyAppLanguage() {
   navLabel("releases", "navReleases");
   navLabel("favorites", "navFavorites");
   navLabel("settings", "navSettings");
+  if (typeof translateLibraryFilters === "function") translateLibraryFilters();
+  document.querySelectorAll("#randomButton, #randomToggle").forEach((button) => {
+    button.dataset.tip = state.appLanguage === "es" ? "Anime al azar" : "Random anime";
+    button.setAttribute("aria-label", button.dataset.tip);
+  });
   setText(".carousel-info .eyebrow", "featuredNow");
   if (!carouselTitle.textContent || /loading|cargando/i.test(carouselTitle.textContent)) carouselTitle.textContent = t("loadingAnime");
   if (!carouselText.textContent || /fetching|buscando/i.test(carouselText.textContent)) carouselText.textContent = t("fetchingAnime");
   if (!carouselMeta.textContent || /loading|cargando/i.test(carouselMeta.textContent)) carouselMeta.textContent = t("loading");
   carouselOpen.querySelector("span:last-child").textContent = t("play");
-  setText("#latest .section-heading h2", "latestEpisodes");
-  setText("#library .section-heading h2", "animeLibrary");
+  if (!document.getElementById("latest")?.classList.contains("adult-shelf")) {
+    setText("#latest .section-heading h2", "latestEpisodes");
+  }
+  setText("#continueWatching .section-heading h2", "continueWatching");
+  setText("#continueWatchingAdult .section-heading h2", "continueWatching");
+  setText("#clearContinueBtn", "clear");
+  setText("#clearContinueBtnAdult", "clear");
+  if (!state.search) setText("#library .section-heading h2", "animeLibrary");
   setText("#schedule .schedule-page-heading h1", "weeklySchedule");
   setText("#anipubSummary", "anipubSummary");
   setText("#favorites .section-heading h2", "favorites");
-  setText("#emptyFavorites", "emptyFavorites");
+  if (!state.search) setText("#libraryIntro", "libraryIntro");
+  setText("#scheduleIntro", "scheduleIntro");
+  setText("#favoritesIntro", "favoritesIntro");
+  setText("#emptyFavoritesText", "emptyFavorites");
+  setText("#emptyFavoritesTitle", "emptyFavoritesTitle");
+  setText("#emptyFavoritesBrowse", "browseAnime");
+  setText("#carouselDetails", "details");
   setText("#sources .section-heading h2", "sourcesAddons");
   setText("#settings .section-heading h2", "settingsTitle");
   setText("#settingsSummary", "settingsSummary");
@@ -746,7 +765,7 @@ function applyAppLanguage() {
   setPlaceholder(searchInputLibrary, "searchAnime");
   setPlaceholder(searchInputAniPub, "searchAniPub");
   updateFilterButtons();
-  if (fakePlay) fakePlay.textContent = t("play");
+  if (typeof syncPlayLabel === "function") syncPlayLabel(); else if (fakePlay) fakePlay.textContent = t("play");
   if (castButton) castButton.textContent = t("cast");
   setFavoriteButtonState(Boolean(state.activeShow && isFavoriteShow(state.activeShow)));
   if (state.activeShow && overlay && !overlay.hidden) renderWatchDescription(state.activeShow);
@@ -1340,6 +1359,7 @@ async function loadDirectCatalogFallback() {
 // function invocation plus a large transfer from every page load.
 const CATALOG_AIRING_REFRESH_MS = 60 * 60 * 1000;
 let _catalogAiringRows = [];
+let _airingWeek = null;
 let _catalogAiringAttemptAt = 0;
 let _catalogAiringPending = null;
 
@@ -1353,6 +1373,7 @@ async function loadCatalogAiringRows() {
       if (!response.ok) return _catalogAiringRows;
       const payload = await response.json();
       if (Array.isArray(payload?.items) && payload.items.length) _catalogAiringRows = payload.items;
+      if (Array.isArray(payload?.week?.media) && payload.week.media.length) _airingWeek = payload.week;
     } catch { /* Keep the last good schedule; retry on the hourly cadence. */ }
     return _catalogAiringRows;
   })();
@@ -1828,10 +1849,16 @@ function persistSmartSource(source) {
 
 // normalizeSourceUrl and isOnlineSource are defined in js/utils.js
 
-function removeSource(sourceId) {
+async function removeSource(sourceId) {
   const source = state.localSources.find((item) => item.id === sourceId);
   if (!source) return;
-  const confirmed = window.confirm(`Remove "${source.name || "this source"}" from ZenkaiTV?`);
+  const es = state.appLanguage === "es";
+  const name = source.name || (es ? "esta fuente" : "this source");
+  const confirmed = await askViewer({
+    title: es ? `\u00bfQuitar ${name}?` : `Remove ${name}?`,
+    text: es ? "Su cat\u00e1logo dejar\u00e1 de aparecer en ZenkaiTV." : "Its catalog will no longer appear in ZenkaiTV.",
+    yes: es ? "Quitar fuente" : "Remove source"
+  });
   if (!confirmed) return;
 
   if (source.custom) {
@@ -2011,17 +2038,17 @@ function openSmartSourceModal() {
   const backdrop = document.createElement("div");
   backdrop.className = "ss-modal-backdrop smart-source-backdrop";
   backdrop.innerHTML = `
-    <div class="ss-modal" role="dialog" aria-modal="true" aria-label="Add a source">
-      <button class="ss-modal-close focusable" type="button" aria-label="Close">✕</button>
-      <h3>Add a Source</h3>
-      <p class="ss-modal-sub">Paste any link — a website, an episode page, a direct video, or an API. ZenkaiTV figures out what to do.</p>
+    <div class="ss-modal" role="dialog" aria-modal="true" aria-label="${playerWords("Add a source", "Añadir una fuente")}">
+      <button class="ss-modal-close focusable" type="button" aria-label="${playerWords("Close", "Cerrar")}">✕</button>
+      <h3>${playerWords("Add a source", "Añadir una fuente")}</h3>
+      <p class="ss-modal-sub">${playerWords("Paste a link: a website, an episode, a video or an API. ZenkaiTV works out the rest.", "Pega un enlace: una web, un episodio, un vídeo o una API. ZenkaiTV se encarga del resto.")}</p>
       <input class="ss-modal-input focusable" type="url" inputmode="url" autocomplete="off" spellcheck="false"
-             placeholder="anime site, episode URL, .mp4 / .m3u8, or API endpoint…">
+             placeholder="https://…" aria-label="${playerWords("Link", "Enlace")}">
       <div class="ss-modal-detect" hidden></div>
       <div class="ss-modal-progress" hidden></div>
       <div class="ss-modal-actions">
-        <button class="ss-btn ss-btn-ghost focusable" type="button" data-ss-cancel>Cancel</button>
-        <button class="ss-btn ss-btn-primary focusable" type="button" data-ss-confirm disabled>Add</button>
+        <button class="ss-btn ss-btn-ghost focusable" type="button" data-ss-cancel>${playerWords("Cancel", "Cancelar")}</button>
+        <button class="ss-btn ss-btn-primary focusable" type="button" data-ss-confirm disabled>${playerWords("Add", "Añadir")}</button>
       </div>
     </div>`;
   document.body.appendChild(backdrop);
@@ -2048,15 +2075,26 @@ function openSmartSourceModal() {
     const value = input.value.trim();
     if (!value) { detect.hidden = true; confirmBtn.disabled = true; current = null; return; }
     const analysis = smartIntegrator.analyzeInput(value);
-    const plan = smartIntegrator.describePlan(analysis);
+    const host = SmartSource.domainOf(analysis.url || "") || "";
+    const spanish = state.appLanguage === "es" && {
+      direct_playable_url: ["Vídeo directo", "Se añade este archivo como una sola fuente."],
+      anime_episode_page: ["Un episodio", `Se añade solo este episodio de ${host}.`],
+      anime_series_page: ["Una serie", `Se buscan todos sus episodios en ${host}.`],
+      full_website_domain: ["Una web entera", `Se buscan todos los anime de ${host}. Tarda uno o dos minutos.`],
+      api_endpoint: ["Un catálogo", "Se usa esta dirección como catálogo."],
+      addon_repo: ["Un complemento", "Se instala y se une su catálogo."],
+      unsupported: ["No se puede usar", "Prueba con otro enlace."]
+    };
+    const words = spanish && (spanish[analysis.type] || ["Enlace no reconocido", "Prueba con otro enlace."]);
+    const plan = words ? { title: words[0], detail: words[1] } : smartIntegrator.describePlan(analysis);
     current = analysis;
     detect.hidden = false;
     detect.className = `ss-modal-detect ss-type-${analysis.type}`;
-    detect.innerHTML = `<span class="ss-detect-icon">${plan.icon}</span><span class="ss-detect-text"><strong>${escapeHtml(plan.title)}</strong><small>${escapeHtml(plan.detail)}</small></span>`;
+    detect.innerHTML = `<span class="ss-detect-text"><strong>${escapeHtml(plan.title)}</strong><small>${escapeHtml(plan.detail)}</small></span>`;
     const blocked = analysis.type === "unsupported" || analysis.type === "unknown";
     confirmBtn.disabled = blocked;
-    confirmBtn.textContent = analysis.type === "full_website_domain" ? "Crawl & Add"
-      : (analysis.type === "anime_series_page" || analysis.type === "anime_episode_page") ? "Fetch & Add" : "Add";
+    confirmBtn.textContent = analysis.type === "full_website_domain" ? playerWords("Scan and add", "Explorar y añadir")
+      : playerWords("Add", "Añadir");
   };
   input.addEventListener("input", updateDetect);
 
@@ -2075,11 +2113,11 @@ function openSmartSourceModal() {
     detect.hidden = true;
     progress.hidden = false;
     progress.innerHTML = `<div class="ss-merge">
-      <p>“${escapeHtml(dup.name || SmartSource.domainOf(dup.url || ""))}” already exists for this site.</p>
+      <p>“${escapeHtml(dup.name || SmartSource.domainOf(dup.url || ""))}” ${playerWords("is already here for this site.", "ya existe para esta web.")}</p>
       <div class="ss-merge-actions">
-        <button class="ss-btn ss-btn-primary focusable" data-ss-merge="replace">Replace</button>
-        <button class="ss-btn ss-btn-ghost focusable" data-ss-merge="separate">Add separate</button>
-        <button class="ss-btn ss-btn-ghost focusable" data-ss-merge="cancel">Cancel</button>
+        <button class="ss-btn ss-btn-primary focusable" data-ss-merge="replace">${playerWords("Replace", "Sustituir")}</button>
+        <button class="ss-btn ss-btn-ghost focusable" data-ss-merge="separate">${playerWords("Keep both", "Dejar las dos")}</button>
+        <button class="ss-btn ss-btn-ghost focusable" data-ss-merge="cancel">${playerWords("Cancel", "Cancelar")}</button>
       </div></div>`;
     progress.querySelectorAll("[data-ss-merge]").forEach((button) => button.addEventListener("click", () => {
       progress.innerHTML = "";
@@ -2093,30 +2131,29 @@ function openSmartSourceModal() {
     confirmBtn.disabled = true; cancelBtn.disabled = true; closeBtn.disabled = true;
     input.disabled = true; detect.hidden = true;
     progress.hidden = false; progress.innerHTML = "";
-    setProgress("Working…");
+    setProgress(playerWords("Working…", "Trabajando…"));
     try {
       const source = await smartIntegrator.addSmartSource(input.value.trim(), { onProgress: setProgress, resolveMerge });
-      setProgress(`✅ Added “${source?.name || "source"}”.`);
-      showToast(`Added ${source?.name || "source"}`);
+      setProgress(playerWords(`Added “${source?.name || "source"}”.`, `Añadida: “${source?.name || "fuente"}”.`));
+      showToast(playerWords(`Added ${source?.name || "source"}`, `Añadida: ${source?.name || "fuente"}`));
       window.setTimeout(() => backdrop.remove(), 800);
     } catch (err) {
       busy = false;
       input.disabled = false; closeBtn.disabled = false; cancelBtn.disabled = false; confirmBtn.disabled = false;
       if (err.code === "CANCELLED") { progress.hidden = true; updateDetect(); return; }
       if (err.code === "CRAWLER_UNAVAILABLE") {
-        setProgress("⚠️ Crawler backend isn't connected yet.");
-        setProgress("Set localStorage 'zenkaitv-crawl-endpoint' to your scraper URL, or define window.ZenkaiScraper.crawl().");
+        setProgress(playerWords("This kind of page needs a scanner that is not connected.", "Este tipo de página necesita un explorador que no está conectado."));
         const offer = document.createElement("button");
         offer.className = "ss-btn ss-btn-primary focusable ss-offer";
-        offer.textContent = "Add as basic catalog source instead";
+        offer.textContent = playerWords("Add it as a catalog instead", "Añadirla como catálogo");
         offer.addEventListener("click", () => {
-          try { addBasicAddonSource(current.url); showToast("Source added"); backdrop.remove(); }
-          catch (e2) { setProgress(`❌ ${e2.message}`); }
+          try { addBasicAddonSource(current.url); showToast(playerWords("Source added", "Fuente añadida")); backdrop.remove(); }
+          catch (e2) { setProgress(e2.message); }
         });
         progress.appendChild(offer);
         return;
       }
-      setProgress(`❌ ${err.message || "Could not add this source."}`);
+      setProgress(err.message || playerWords("Could not add this source.", "No se pudo añadir esta fuente."));
     }
   });
 
@@ -2351,7 +2388,7 @@ function sortLibraryShows(shows) {
 
 function updateLibraryResultCount(count) {
   if (!libraryResultCount) return;
-  libraryResultCount.textContent = `${count.toLocaleString()} Result${count === 1 ? "" : "s"}`;
+  libraryResultCount.textContent = `${count.toLocaleString()} ${state.appLanguage === "es" ? "resultado" : "Result"}${count === 1 ? "" : "s"}`;
 }
 
 let libraryAutoLoadObserver = null;
@@ -2883,7 +2920,7 @@ async function loadAdultCatalog(force = false) {
     if (loadedItems.length) return loadedItems;
   }
   const adapter = AdultSourceRegistry.get();
-  const cacheKey = `adult-catalog:${adapter.name}:multi-source-v15-series-art`;
+  const cacheKey = `adult-catalog:${adapter.name}:multi-source-v16-series-aliases`;
   const applyAdultItems = (items = [], labelPrefix = adapter.name) => {
     const adultItems = Array.isArray(items)
       ? items.filter(isSourceItem).map(isolateAdultSourceMetadata)
@@ -2976,54 +3013,77 @@ function syncAdultModeChrome() {
   document.body.classList.toggle("adult-mode", on);
   const badge = document.querySelector("#adultModeBadge");
   if (badge) badge.hidden = !on;
-  const randomToggle = document.querySelector("#adultRandomToggle");
-  if (randomToggle) randomToggle.hidden = !on;
   const headerToggle = document.querySelector("#adultModeToggleHeader");
   if (headerToggle) {
     headerToggle.classList.toggle("is-active", on);
     headerToggle.setAttribute("aria-pressed", on ? "true" : "false");
   }
-  const releasesNav = document.querySelector('.main-nav [data-route="releases"]');
-  if (releasesNav) releasesNav.hidden = !on;
   if (on && state.route === "schedule") setRoute("releases");
-  if (!on && state.route === "releases") setRoute("home");
 }
 
 // 18+ age-confirmation gate shown the first time adult mode is enabled.
 // Resolves true only on an explicit "I am 18+" confirmation.
 function confirmAdultMode() {
+  const words = (english, spanish) => (state.appLanguage === "es" ? spanish : english);
+  return askViewer({
+    kind: "is-adult",
+    mark: "18+",
+    title: words("Are you 18 or older?", "¿Tienes 18 años o más?"),
+    text: words("This section is for adults only. While it is on, the rest of the catalog is hidden. You can turn it off at any time.", "Esta sección es solo para adultos. Mientras está activa, el resto del catálogo se oculta. Puedes desactivarla cuando quieras."),
+    yes: words("Yes, I am 18 or older", "Sí, tengo 18 o más")
+  });
+}
+
+// Every yes-or-no question of the app. It says what will happen, its button names the
+// action, and it opens on Cancel. Resolves true only when the action itself is chosen.
+// more: what goes between the text and the buttons. only: nothing to choose, one button.
+function askViewer({ title, text, yes, kind = "", mark = "", pictures = [], more = "", no = "", only = false }) {
   return new Promise((resolve) => {
-    document.querySelector(".adult-confirm-backdrop")?.remove();
+    document.querySelector(".ask-backdrop")?.remove();
+    const opener = document.activeElement;
     const backdrop = document.createElement("div");
-    backdrop.className = "ss-modal-backdrop adult-confirm-backdrop";
+    backdrop.className = "ss-modal-backdrop ask-backdrop";
     backdrop.innerHTML = `
-      <div class="ss-modal adult-confirm" role="alertdialog" aria-modal="true" aria-labelledby="adultConfirmTitle">
-        <span class="adult-confirm-mark" aria-hidden="true">18+</span>
-        <h3 id="adultConfirmTitle">Enable 18+ Mode?</h3>
-        <p class="ss-modal-sub">Hentai mode will hide all regular anime and show only adult content. This is intended for adults only.<br><strong>Are you 18 or older?</strong></p>
+      <div class="ss-modal ask-window ${kind}" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" aria-describedby="askText">
+        ${pictures.length ? `<div class="ask-pictures" aria-hidden="true">${pictures.map((url) => `<img src="${escapeHtml(url)}" alt="" decoding="async" referrerpolicy="no-referrer">`).join("")}</div>` : ""}
+        ${mark ? `<span class="ask-mark" aria-hidden="true">${escapeHtml(mark)}</span>` : ""}
+        <h3 id="askTitle">${escapeHtml(title)}</h3>
+        <p class="ss-modal-sub" id="askText">${escapeHtml(text)}</p>
+        ${more}
         <div class="ss-modal-actions">
-          <button class="ss-btn ss-btn-ghost focusable" type="button" data-adult-cancel>No, cancel</button>
-          <button class="ss-btn ss-btn-primary adult-confirm-yes focusable" type="button" data-adult-confirm>Yes, I am 18+</button>
+          ${only ? "" : `<button class="ss-btn ss-btn-ghost focusable" type="button" data-ask="no">${escapeHtml(no || (state.appLanguage === "es" ? "Cancelar" : "Cancel"))}</button>`}
+          <button class="ss-btn ss-btn-primary focusable" type="button" data-ask="yes">${escapeHtml(yes)}</button>
         </div>
       </div>`;
     document.body.appendChild(backdrop);
 
+    const buttons = [...backdrop.querySelectorAll("button")];
     let done = false;
     const finish = (value) => {
       if (done) return;
       done = true;
       document.removeEventListener("keydown", onKey, true);
-      backdrop.remove();
+      backdrop.classList.add("is-leaving");
+      setTimeout(() => backdrop.remove(), 160);
+      if (opener?.isConnected) opener.focus?.({ preventScroll: true });
       resolve(value);
     };
+    // The keyboard and the remote stay in the question until it is answered.
     const onKey = (event) => {
-      if (event.key === "Escape") { event.preventDefault(); finish(false); }
+      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(false); return; }
+      if (event.key !== "Tab" && !/^Arrow/.test(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const at = buttons.indexOf(document.activeElement);
+      const back = event.shiftKey || event.key === "ArrowLeft" || event.key === "ArrowUp";
+      const next = event.key === "Tab" ? (at + (back ? -1 : 1) + buttons.length) % buttons.length : back ? 0 : buttons.length - 1;
+      buttons[next].focus();
     };
     document.addEventListener("keydown", onKey, true);
     backdrop.addEventListener("click", (event) => { if (event.target === backdrop) finish(false); });
-    backdrop.querySelector("[data-adult-cancel]").addEventListener("click", () => finish(false));
-    backdrop.querySelector("[data-adult-confirm]").addEventListener("click", () => finish(true));
-    backdrop.querySelector("[data-adult-confirm]")?.focus?.();
+    backdrop.querySelector("[data-ask='no']")?.addEventListener("click", () => finish(false));
+    backdrop.querySelector("[data-ask='yes']").addEventListener("click", () => finish(true));
+    buttons[0].focus({ preventScroll: true });
     if (typeof refreshFocusables === "function") refreshFocusables();
   });
 }
@@ -3780,7 +3840,7 @@ function makeAv1OnlyShow(item) {
     id: `animeav1-${item.slug}`,
     title: item.title,
     romajiTitle: item.title,
-    image: item.tmdbPoster || item.coverImageLarge || animeAv1ArtworkVariant(sourceImage, "poster") || sourceImage,
+    image: (item.tmdbPosterBorrowed ? "" : item.tmdbPoster) || item.coverImageLarge || animeAv1ArtworkVariant(sourceImage, "poster") || sourceImage,
     banner: item.banner || animeAv1ArtworkVariant(sourceImage, "backdrop") || "",
     coverImageLarge: item.coverImageLarge || "",
     tmdbBackdrop: item.tmdbBackdrop || "",
@@ -3790,6 +3850,7 @@ function makeAv1OnlyShow(item) {
     broadcastTime: item.broadcastTime || "",
     broadcastTimezone: item.broadcastTimezone || "",
     tmdbPoster: item.tmdbPoster || "",
+    tmdbPosterBorrowed: Boolean(item.tmdbPosterBorrowed),
     tmdbId: item.tmdbId || null,
     anilistId: item.anilistId || null,
     malId: item.malId || null,
@@ -4712,6 +4773,13 @@ function getCarouselArtwork(show = {}) {
     .filter((value) => value && value !== poster && !isArtworkLowQuality(value, "backdrop")));
 }
 
+// A strip (1900 x 400) over a tall screen is blown up two or three times. There the cover,
+// whole and at its own size, looks better: see "composed" in placeArtwork.
+function stripIsTooShort(url) {
+  return typeof window !== "undefined" && window.innerWidth > 860 && window.innerHeight > 640
+    && /\/media\/anime\/banner\/|cdn\.animeav1\.com\/backdrops\//.test(String(url || ""));
+}
+
 // Best vertical poster/card art: TMDB season poster → TMDB show poster →
 // AniList extraLarge/large cover → existing cover. (Pre-player poster chain.)
 function getWatchPosterArtwork(show = {}, season = null) {
@@ -4726,7 +4794,7 @@ function getWatchPosterArtwork(show = {}, season = null) {
     // images.poster - which for a scraped row is whatever the source supplied -
     // meant the sharpest art available sat unused behind it.
     show.tmdbSeasonPoster,
-    show.tmdbPoster,
+    show.tmdbPosterBorrowed ? show.coverImageLarge : show.tmdbPoster,
     show.images?.poster,
     show.images?.cover,
     show.images?.thumbnail,
@@ -4783,7 +4851,7 @@ function getCardPosterCandidates(show = {}) {
     typeof SeasonNormalization !== "undefined" ? SeasonNormalization.diamondEntryScope?.(show)?.posterUrl : "",
     curated?.poster,
     show.tmdbSeasonPoster,
-    show.tmdbPoster,
+    show.tmdbPosterBorrowed ? "" : show.tmdbPoster,
     show.coverImageLarge,
     show.images?.poster,
     show.images?.cover,
@@ -4991,8 +5059,9 @@ function getWatchBackdropArtwork(show = {}, season = null) {
   // background while metadata enrichment finishes.
   const paintedCarouselArt = hqImage(String(show._paintedCarouselArtwork || "").trim());
   if (paintedCarouselArt) return paintedCarouselArt;
+  const strips = typeof stripIsTooShort === "function" && !isAdultCatalogShow(show) ? stripIsTooShort : () => false;
   const carouselArt = getCarouselArtwork(show);
-  if (carouselArt && !isArtworkLowQuality(carouselArt, "backdrop")) return carouselArt;
+  if (carouselArt && !strips(carouselArt) && !isArtworkLowQuality(carouselArt, "backdrop")) return carouselArt;
   const adultArt = pickImage(underHentaiBackdropCandidates(show, season)
     .filter((url) => !isArtworkLowQuality(url, "backdrop")));
   if (adultArt) return adultArt;
@@ -5031,7 +5100,8 @@ function getWatchBackdropArtwork(show = {}, season = null) {
     show.coverImage,
     show.image
   ].map((value) => hqImage(String(value || "").trim()));
-  return pickImage(candidates.filter((url) => !isArtworkLowQuality(url, "backdrop")));
+  const usable = candidates.filter((url) => !isArtworkLowQuality(url, "backdrop"));
+  return pickImage(usable.filter((url) => !strips(url))) || pickImage(usable);
 }
 
 // Pick the first usable image, skipping known-broken URLs when the resolver is
@@ -5319,7 +5389,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1107";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1184";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5612,6 +5682,7 @@ function renderCarousel() {
     if (addPreload) document.head.appendChild(lcp);
   }
   carouselTitle.textContent = getShowTitle(show);
+  if (typeof sizeTitle === "function") sizeTitle(carouselTitle, carouselTitle.textContent);
   carouselText.textContent = simpleCarouselText(show);
   // Same derived clock as the Schedule, so one timestamp reads identically on
   // both surfaces instead of the carousel printing a stale 24-hour string.
@@ -5626,21 +5697,27 @@ function renderCarousel() {
   // have all been painted. This exact object remains the click target even if an
   // auto-advance render starts between pointerdown and click.
   _carouselPaintedShow = show;
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
+}
+
+function weekdayInAppLanguage(day) {
+  const index = typeof weekdayIndexFromName === "function" && typeof scheduleDayName === "function" ? weekdayIndexFromName(day) : undefined;
+  return index === undefined ? day : scheduleDayName((index + 6) % 7, "short");
 }
 
 function updateReleaseCarouselMeta(show) {
   const instant = isAdultCatalogShow(show) ? 0 : confirmedCarouselAiringInstant(show);
   const confirmedDate = instant ? new Date(instant) : null;
-  const heroDay = confirmedDate ? formatAiringWeekday(confirmedDate)
-    : (["Local", "TBA", ""].includes(String(show.day || "").trim()) ? "" : show.day);
+  const heroDay = confirmedDate ? weekdayInAppLanguage(formatAiringWeekday(confirmedDate))
+    : (["Local", "TBA", ""].includes(String(show.day || "").trim()) ? "" : weekdayInAppLanguage(show.day));
   const releaseEpisode = Number(show._adultReleaseEpisode || show._av1Episode || show.latestAiredEp || show.episode || 0);
   const meta = [
-    releaseEpisode > 0 ? `EP ${releaseEpisode}` : "",
+    typeof cardKind === "function" && cardKind(show) !== "main" ? cardEpisodeLabel(show) : releaseEpisode > 0 ? `EP ${releaseEpisode}` : "",
     showHasLatinoDub(show) ? "LATINO" : "",
     heroDay,
     confirmedDate ? formatAiringClock(confirmedDate) : showAiringTimeText(show),
-    (show.genre || "").toUpperCase()
-  ].filter(Boolean).join(" | ");
+    (typeof catalogWord === "function" ? catalogWord : String)(String(show.genre || "").replace(/^./, (letter) => letter.toUpperCase()))
+  ].filter(Boolean).join("  ·  ");
   if (carouselMeta.textContent !== meta) carouselMeta.textContent = meta;
   const target = getCardTarget(show);
   carouselOpen.dataset.openShow = String(show.id || "");
@@ -5655,6 +5732,7 @@ function updateReleaseCarouselMeta(show) {
     delete carouselOpen.dataset.openProviderEpisode;
   }
   _carouselPaintedShow = show;
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
 }
 
 let _carouselDotsHtml = null;
@@ -5662,7 +5740,8 @@ let _carouselIntentWarmTimer = null;
 
 function carouselIndicatorArtwork(show = {}) {
   if (isAdultCatalogShow(show)) return carouselResolvedBackdropArtwork(show);
-  return getCardPosterCandidates(show)[0] || carouselArtworkOrPoster(show);
+  // The strip is landscape, like the banner it selects; a poster loses two thirds.
+  return carouselResolvedBackdropArtwork(show) || getCardPosterCandidates(show)[0] || carouselArtworkOrPoster(show);
 }
 
 // The strip thumbnail is 7.2rem wide (5.5rem on small screens). TMDB has no
@@ -5869,6 +5948,7 @@ function artworkDimensionsAreUseful(img, role) {
   if (!width || !height) return false;
   const ratio = width / height;
   if (role === "poster") return width >= 180 && height >= 250 && ratio >= 0.48 && ratio <= 0.9;
+  if (role === "episode" && /screenshots(?:%2F|\/)\d+/i.test(img.currentSrc || img.src || "")) return width >= 160 && ratio >= 1.22 && ratio <= 2.5;
   if (role === "episode") return width >= 240 && height >= 120 && ratio >= 1.22 && ratio <= 2.5;
   if (role === "banner") return width >= 1200 && height >= 320 && ratio >= 2.4 && ratio <= 5.2;
   if (role === "backdrop") return width >= 960 && height >= 480 && ratio >= 1.35 && ratio <= 2.6;
@@ -5987,7 +6067,7 @@ function applyArtworkPlaceholder(img) {
       empty.className = "ep-thumb-empty";
       const kicker = document.createElement("span");
       kicker.className = "ep-thumb-empty-kicker";
-      kicker.textContent = thumb.dataset.artworkKicker || "Episode";
+      kicker.textContent = String(thumb.dataset.artworkKicker || "").replace(/^\D+(?=\d)/, "");
       const copy = document.createElement("span");
       copy.className = "ep-thumb-empty-copy";
       copy.textContent = title;
@@ -6053,6 +6133,80 @@ function handleArtworkImageError(img) {
 
 document.addEventListener("error", (event) => handleArtworkImageError(event.target), true);
 
+// Frames have one shape and artwork has many. A close match fills the frame; any
+// other picture is shown whole, over a blurred copy of itself, never cut.
+const ARTWORK_FRAMES = { "thumb-poster": 2 / 3, "release-poster-img": 0.7, "ep-thumb-img": 16 / 9, "continue-img": 16 / 9 };
+const ARTWORK_CROP_LIMIT = 0.075;
+
+function fitArtworkToFrame(img) {
+  const frame = Object.keys(ARTWORK_FRAMES).find((name) => img.classList.contains(name));
+  if (!frame || !img.naturalHeight || !img.parentElement) return;
+  const shape = img.naturalWidth / img.naturalHeight / ARTWORK_FRAMES[frame];
+  const cut = 1 - Math.min(shape, 1 / shape);
+  const whole = cut > ARTWORK_CROP_LIMIT;
+  const old = img.parentElement.querySelector(":scope > .art-fill");
+  img.classList.toggle("is-whole", whole);
+  if (!whole) { old?.remove(); return; }
+  const fill = old || document.createElement("img");
+  fill.className = "art-fill";
+  fill.alt = "";
+  fill.referrerPolicy = "no-referrer";
+  fill.dataset.imgFallback = "1"; // decoration: no retries, no placeholder
+  fill.src = img.currentSrc || img.src;
+  if (!old) img.before(fill);
+}
+
+// Some episode pictures are a black or plain frame, caught before the scene began. TMDB
+// lets its pixels be read only when asked to, so its tiny copy is the one that is measured.
+const _blankPictures = new Map();
+
+function isBlankPicture(img) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 24;
+  canvas.height = 14;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(img, 0, 0, 24, 14);
+  const { data } = context.getImageData(0, 0, 24, 14);
+  const light = [];
+  for (let i = 0; i < data.length; i += 4) light.push(data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722);
+  return isBlankLight(light);
+}
+
+function isBlankLight(light) {
+  const mean = light.reduce((sum, value) => sum + value, 0) / light.length;
+  const contrast = Math.sqrt(light.reduce((sum, value) => sum + (value - mean) ** 2, 0) / light.length);
+  return contrast < 5 || (mean < 10 && contrast < 12);
+}
+
+function pictureBlankness(img) {
+  const src = img.currentSrc || img.src;
+  if (!_blankPictures.has(src)) {
+    const tmdb = /^(https:\/\/image\.tmdb\.org\/t\/p\/)[^/]+(\/.+)$/.exec(src);
+    const readable = src.startsWith(location.origin + "/");
+    _blankPictures.set(src, (async () => {
+      try {
+        if (readable) return isBlankPicture(img);
+        if (!tmdb) return false;
+        const probe = new Image();
+        probe.crossOrigin = "anonymous";
+        probe.src = `${tmdb[1]}w92${tmdb[2]}`;
+        await probe.decode();
+        return isBlankPicture(probe);
+      } catch { return false; } // not readable: believe the picture
+    })());
+  }
+  return _blankPictures.get(src);
+}
+
+async function rejectBlankEpisodePicture(img) {
+  const src = img.currentSrc || img.src;
+  if (!(await pictureBlankness(img)) || !img.isConnected || (img.currentSrc || img.src) !== src) return;
+  markCurrentArtworkCandidateLowQuality(img, "episode");
+  if (advanceArtworkCandidate(img)) return;
+  img.dataset.imgFallback = "1";
+  applyArtworkPlaceholder(img);
+}
+
 function markArtworkReady(img) {
   if (!(img instanceof HTMLImageElement) || img.dataset.imgFallback) return;
   if (!img.naturalWidth) return;
@@ -6077,6 +6231,8 @@ function markArtworkReady(img) {
     }
     return;
   }
+  if (typeof fitArtworkToFrame === "function") fitArtworkToFrame(img);
+  if (role === "episode" && typeof rejectBlankEpisodePicture === "function") rejectBlankEpisodePicture(img);
   if (img._startFade) return img._startFade();
   img.classList.add("img-ready");
   img.closest(".thumb-art, .ep-thumb, .release-poster")?.classList.add("img-ready");
@@ -6097,7 +6253,7 @@ document.addEventListener("load", (event) => {
   const img = event.target;
   if (img instanceof HTMLImageElement && (img.classList.contains("thumb-poster") || img.classList.contains("ep-thumb-img") || img.classList.contains("release-poster-img"))) {
     markArtworkReady(img);
-  }
+  } else if (img instanceof HTMLImageElement && img.classList.contains("continue-img")) fitArtworkToFrame(img);
 }, true);
 
 function moveCarousel(step) {
@@ -6125,6 +6281,8 @@ function restartCarouselTimer() {
     // it is in downloads pictures only to throw them away.
     if (["none", "bootstrap", "cache"].includes(state.catalogTier) && performance.now() < CAROUSEL_STARTUP_HOLD_MS) return;
     // A picture still on its way gets one more turn, then the banner goes on.
+    // The trailer moves the banner on itself when it ends.
+    if (typeof VideoPreviews !== "undefined" && VideoPreviews.holdsHero()) return;
     if (carouselPicturePending() && !waitedForPicture) { waitedForPicture = true; return; }
     moveCarousel(1);
   }, CAROUSEL_ADVANCE_MS);
@@ -6135,6 +6293,11 @@ const CAROUSEL_STARTUP_HOLD_MS = 30000;
 function stopCarouselTimer() {
   window.clearInterval(carouselTimer);
   carouselTimer = null;
+}
+
+// Lets the moving previews follow whatever is on screen now.
+function syncVideoPreviews() {
+  if (typeof VideoPreviews !== "undefined") queueMicrotask(VideoPreviews.sync);
 }
 
 function carouselPicturePending() {
@@ -6153,18 +6316,25 @@ function carouselPictureShown() {
 // opening a show stops the current trailer. Trailers come from AniList and are
 // only fetched for the on-air carousel pool (≤ a couple dozen ids), then cached.
 
-const CAROUSEL_IMAGE_HOLD_MS = 2600;   // show the cover this long before the video
 const CAROUSEL_ADVANCE_MS    = 7000;  // auto-advance dwell per slide
 const _trailerCache = new Map();       // anilistId(str) -> {id, site} | null | undefined
-const _TRAILER_LS_PREFIX = "zenkaitv-trailer:";
-let _trailerFetchInFlight = false;
+const _TRAILER_LS_PREFIX = "zenkaitv-trailer:v2:";
+const TRAILER_MISSING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+let _trailerQueue = Promise.resolve();
 
+// "No trailer" is a fact about today: new shows get one later, so it expires.
 function _readTrailerCache(id) {
   const key = String(id);
   if (_trailerCache.has(key)) return _trailerCache.get(key);
   try {
     const raw = localStorage.getItem(_TRAILER_LS_PREFIX + key);
-    if (raw !== null) { const v = JSON.parse(raw); _trailerCache.set(key, v); return v; }
+    if (raw !== null) {
+      const saved = JSON.parse(raw);
+      if (saved?.none && Date.now() - saved.none > TRAILER_MISSING_TTL_MS) return undefined;
+      const value = saved?.id ? saved : null;
+      _trailerCache.set(key, value);
+      return value;
+    }
   } catch { /* storage may be unavailable */ }
   return undefined; // not yet known
 }
@@ -6172,34 +6342,41 @@ function _readTrailerCache(id) {
 function _writeTrailerCache(id, value) {
   const key = String(id);
   _trailerCache.set(key, value);
-  try { localStorage.setItem(_TRAILER_LS_PREFIX + key, JSON.stringify(value)); } catch { /* ignore */ }
+  try { localStorage.setItem(_TRAILER_LS_PREFIX + key, JSON.stringify(value || { none: Date.now() })); } catch { /* ignore */ }
 }
 
-async function fetchAniListTrailers(ids) {
-  const need = [...new Set(ids.map(String))].filter((id) => _readTrailerCache(id) === undefined);
-  if (!need.length || _trailerFetchInFlight) return;
-  _trailerFetchInFlight = true;
+// AniList ids can carry stray whitespace, which the embedded player rejects.
+function normalizeTrailer(trailer) {
+  const id = String(trailer?.id || "").trim();
+  if (!/^[\w-]{5,24}$/.test(id)) return null;
+  return { id, site: String(trailer.site || "youtube").trim().toLowerCase() };
+}
+
+function fetchAniListTrailers(ids) {
+  // One request at a time; a caller that arrives meanwhile asks for what is
+  // still missing afterwards instead of being turned away.
+  const run = () => requestAniListTrailers(ids);
+  _trailerQueue = _trailerQueue.then(run, run);
+  return _trailerQueue;
+}
+
+async function requestAniListTrailers(ids) {
+  const need = [...new Set(ids.map(String))].filter((id) => _readTrailerCache(id) === undefined).slice(0, 50);
+  if (!need.length) return;
+  // A failed lookup says nothing about the trailer: leave it out for this visit
+  // only, and never write it down as "has none".
+  const skipForNow = () => need.forEach((id) => _trailerCache.set(id, null));
   // Through our own proxy, never straight to AniList: the browser cannot read
   // that response (no Access-Control-Allow-Origin), so a direct call is a
   // guaranteed CORS failure that only ever produced console noise.
   try {
     const res = await fetch(`/api/anilist/trailers?ids=${need.map(Number).join(",")}`);
-    if (!res.ok) { need.forEach((id) => _writeTrailerCache(id, null)); return; }
-    const json = await res.json();
-    const media = json?.media || [];
-    const seen = new Set();
-    media.forEach((m) => {
-      seen.add(String(m.id));
-      const tr = m.trailer && m.trailer.id
-        ? { id: m.trailer.id, site: String(m.trailer.site || "youtube").toLowerCase() }
-        : null;
-      _writeTrailerCache(m.id, tr);
-    });
-    need.forEach((id) => { if (!seen.has(id)) _writeTrailerCache(id, null); });
+    const json = res.ok ? await res.json() : null;
+    if (!json?.ok) { skipForNow(); return; }
+    const found = new Map((json.media || []).map((media) => [String(media.id), normalizeTrailer(media.trailer)]));
+    need.forEach((id) => _writeTrailerCache(id, found.get(id) || null));
   } catch {
-    need.forEach((id) => _writeTrailerCache(id, null));
-  } finally {
-    _trailerFetchInFlight = false;
+    skipForNow();
   }
 }
 
@@ -7029,18 +7206,6 @@ async function fetchAniListShowExtras(show) {
   }
 }
 
-function trailerEmbedUrl(trailer) {
-  if (!trailer || !trailer.id) return "";
-  if (trailer.site === "dailymotion") {
-    return `https://www.dailymotion.com/embed/video/${encodeURIComponent(trailer.id)}?autoplay=1&mute=1&controls=0&ui-logo=0&ui-start-screen-info=0&queue-enable=0`;
-  }
-  // default: YouTube (privacy-enhanced, muted, looping, chrome-free).
-  // enablejsapi lets us listen for onError so non-embeddable videos fall back
-  // to the cover image instead of showing YouTube's error screen.
-  const id = encodeURIComponent(trailer.id);
-  return `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&mute=1&controls=0&loop=1&playlist=${id}&modestbranding=1&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1`;
-}
-
 const APP_ROUTES = ["home", "library", "schedule", "releases", "favorites", "settings", "sources", "profile", "not-found"];
 const ROUTE_SLUG_ALIASES = {
   "demon-slayer": ["kimetsu-no-yaiba", "kimetsu-no-yaiba-yuukaku-hen", "kimetsu-no-yaiba-katanakaji-no-sato-hen"],
@@ -7209,21 +7374,29 @@ function findShowBySlugOrId(value) {
 }
 
 function ensureNotFoundSection() {
+  const words = (english, spanish) => (state.appLanguage === "es" ? spanish : english);
   let section = document.getElementById("not-found");
-  if (section) return section;
-  section = document.createElement("section");
+  const isNew = !section;
+  section ||= document.createElement("section");
   section.id = "not-found";
-  section.className = "content-band is-hidden";
-  section.dataset.section = "not-found";
-  section.setAttribute("aria-hidden", "true");
+  if (isNew) {
+    section.className = "content-band is-hidden";
+    section.dataset.section = "not-found";
+    section.setAttribute("aria-hidden", "true");
+  }
   section.innerHTML = `
-    <div class="section-heading">
-      <span></span>
-      <h2>Page Not Found</h2>
+    <div class="empty-state">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>
+      <strong role="heading" aria-level="2">${words("This page is not here", "Esta p\u00e1gina no est\u00e1 aqu\u00ed")}</strong>
+      <span>${words("The address may have changed, or it was typed wrong.", "Puede que la direcci\u00f3n haya cambiado o est\u00e9 mal escrita.")}</span>
+      <div class="empty-actions">
+        <button class="primary-action focusable" type="button" data-lost="home">${words("Go to Home", "Ir a Inicio")}</button>
+        <button class="secondary-action focusable" type="button" data-lost="library">${words("Browse anime", "Explorar anime")}</button>
+      </div>
     </div>
-    <p class="empty-state">This ZenkaiTV page does not exist yet.</p>
   `;
-  document.querySelector("main")?.appendChild(section);
+  section.querySelectorAll("[data-lost]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.lost)));
+  if (isNew) document.querySelector("main")?.appendChild(section);
   return section;
 }
 
@@ -7352,14 +7525,18 @@ function cardTemplate(show, index = 0) {
   const title = escapeHtml(rawTitle);
   const showHue = getStableShowHue(show);
   const artStyle = `--thumb-a: ${colors[0]}; --thumb-b: ${colors[1]}; --episode-hue: ${showHue}`;
-  const meta = cardMeta(show, isFavorite);
+  const meta = show._weeklyRank
+    ? (state.appLanguage === "es" ? "Episodio " : "Episode ") + show._adultReleaseEpisode
+    : cardMeta(show, isFavorite);
   const target = getCardTarget(show);
   const sourceIntentSlug = String(show._av1Slug || show.animeAv1Slug || "").trim();
   const sourceIntentEpisode = show._av1ProviderEpisode;
   const sourceIntentAttrs = sourceIntentSlug
     ? ` data-open-provider-slug="${escapeHtml(sourceIntentSlug)}"${sourceIntentEpisode !== undefined && sourceIntentEpisode !== null ? ` data-open-provider-episode="${escapeHtml(String(sourceIntentEpisode))}"` : ""}`
     : "";
-  const posterCandidates = getCardPosterCandidates(show);
+  const posterCandidates = show._shelfImage
+    ? [...new Set([show._shelfImage, ...getCardPosterCandidates(show)])]
+    : getCardPosterCandidates(show);
   const adultPosterOptions = (url) => (
     isAdultCatalogShow(show) && /^https:\/\/static\.underhentai\.net\//i.test(String(url || ""))
       ? { aspectRatio: 2 / 3, fit: "cover" }
@@ -7419,7 +7596,7 @@ function cardTemplate(show, index = 0) {
     : "";
   // Above-the-fold posters load eagerly, but the hero remains the only
   // high-priority image so LCP is not delayed by a dozen competing card fetches.
-  const eager = Number(index) < 7;
+  const eager = !show._adultShelf && Number(index) < 7;
   // Above-the-fold posters were eager but had no priority hint, so they queued
   // behind lazy/low-priority artwork. Mark them high so the first visible row
   // paints as early as possible.
@@ -7437,16 +7614,20 @@ function cardTemplate(show, index = 0) {
           <span class="poster-placeholder-copy">${title}</span>
         </span>
       `;
+  const label = typeof splitCardTitle === "function" ? splitCardTitle(getShowTitle(show), state.appLanguage) : { name: getShowTitle(show), season: "" };
   return `
     <a class="show-card focusable" href="${escapeHtml(animePathForShow(show))}" style="--card-index: ${index}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}"${sourceIntentAttrs} aria-label="Open ${title}${show._adultReleaseEpisode ? ", " + cardEpisodeLabel(show) : ""}">
       <span class="thumb-art" style="${artStyle}" data-artwork-title="${title}">
         ${image}
         ${showHasLatinoDub(show) ? '<span class="latino-pill">LATINO</span>' : ""}
-        <span class="episode-pill">${cardEpisodeLabel(show)}</span>
+        ${show._weeklyRank
+          ? `<span class="adult-position" aria-hidden="true">${String(show._weeklyRank).padStart(2, "0")}</span>`
+          : `<span class="episode-pill" data-kind="${cardKind(show)}">${cardEpisodeLabel(show)}</span>`}
+        ${show._viewLabel ? `<span class="adult-views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>${escapeHtml(show._viewLabel)}</span>` : ""}
       </span>
       <span>
-        <span class="show-title">${title}</span>
-        <span class="show-meta">${escapeHtml(meta)}</span>
+        <span class="show-title" title="${title}">${escapeHtml(label.name)}</span>
+        <span class="show-meta">${label.season ? `<b>${escapeHtml(label.season)}</b>${meta ? " \u00b7 " : ""}` : ""}${escapeHtml(meta)}</span>
       </span>
     </a>
   `;
@@ -7497,7 +7678,15 @@ function cardEpisodeNumber(show = {}) {
 
 function cardEpisodeLabel(show = {}) {
   const n = cardEpisodeNumber(show);
+  // A film or an OVA says what it is; how many episodes only matters when there are more.
+  const kind = cardKind(show);
+  if (kind !== "main") return kind !== "movie" && n > 1 ? `${workKindWord(kind)} \u00b7 ${n} EP` : workKindWord(kind);
   return n > 0 ? `EP ${n}` : "EP TBA";
+}
+
+// The adult catalog is all OVAs: saying it on every card would tell nothing.
+function cardKind(show = {}) {
+  return typeof workKind !== "function" || show._adultReleaseEpisode || isAdultCatalogShow(show) ? "main" : workKind(show);
 }
 
 function getCardTarget(show) {
@@ -7516,14 +7705,14 @@ function getCardTarget(show) {
   };
 }
 
-function cardMeta(show, isFavorite = false) {
-  const pieces = [show.genre?.toUpperCase()].filter(Boolean);
+// The episode is already on the artwork, so the line below only says what the
+// title is and how it is rated.
+function cardMeta(show) {
+  const genre = String(show.genre || "").toLowerCase().replace(/(^|[\s-])\p{L}/gu, (letter) => letter.toUpperCase());
+  const pieces = [typeof catalogWord === "function" ? catalogWord(genre) : genre].filter(Boolean);
   if (show.score) pieces.push(`${show.score}%`);
   if (isAdultCatalogShow(show) && show.year) pieces.push(String(show.year));
-  const epLabel = cardEpisodeLabel(show);
-  pieces.push(epLabel);
-  if (isFavorite) pieces.push("FAVORITE");
-  return pieces.join(" | ");
+  return pieces.join(" · ");
 }
 
 function renderCards(container, list) {
@@ -7535,7 +7724,7 @@ function renderCards(container, list) {
   // state + available poster art) actually change.
   const signature = list
     .map((show) => {
-      const posterKey = getCardPosterCandidates(show)[0] || "";
+      const posterKey = [show._shelfImage || getCardPosterCandidates(show)[0], show._weeklyRank, show._viewLabel].join(":");
       const favorite = isFavoriteShow(show);
       return `${show.id}:${getShowTitle(show)}:${cardEpisodeLabel(show)}:${favorite ? 1 : 0}:${showHasLatinoDub(show) ? 1 : 0}:${cardMeta(show, favorite)}:${posterKey}`;
     })
@@ -7683,6 +7872,98 @@ function scheduleDayName(index, width = "long") {
   return value ? value.charAt(0).toLocaleUpperCase(locale) + value.slice(1) : "";
 }
 
+// --- What really airs this week ----------------------------------------------
+// A catalog row keeps its weekly slot after the anime ends or stops for months. The
+// dated episodes of the week (see loadAiringWeek in the server) decide who stays.
+const SCHEDULE_DAY_MS = 86400000;
+let _airingWeekIndex = { week: null, byId: new Map(), byName: new Map() };
+// "Zekkai no Kuu" and "Zekkai No Ku" are the same name written by two sources.
+const airingNameKey = (title) => String(title || "").toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "").replace(/(.)\1+/gu, "$1");
+
+function airingWeekIndex(now = Date.now()) {
+  if (!_airingWeek || now - Number(_airingWeek.at) > SCHEDULE_DAY_MS) return null;
+  if (_airingWeekIndex.week !== _airingWeek) {
+    const byId = new Map();
+    const byName = new Map();
+    _airingWeek.media.forEach((row) => {
+      byId.set(String(row.anilistId), row);
+      [row.romajiTitle, row.englishTitle].map(airingNameKey).filter(Boolean).forEach((name) => byName.set(name, row));
+    });
+    _airingWeekIndex = { week: _airingWeek, byId, byName };
+  }
+  return _airingWeekIndex;
+}
+
+// The days shown: from the start of today to the end of the sixth day after it, so a
+// weekday never means two dates.
+function scheduleWindow(now = Date.now()) {
+  const start = new Date(now).setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 7);
+  return { start, end: end.getTime() };
+}
+
+// The episode of the week of one dated row, or null when none is left to show.
+function airingWeekEpisode(row, now = Date.now()) {
+  const { start, end } = scheduleWindow(now);
+  // The answer may be an hour old: what was to come may be out by now.
+  const out = row.next && row.next.at <= now ? row.next : row.last;
+  const coming = row.next && row.next.at > now && row.next.at < end ? row.next : null;
+  const total = Number(row.episodes) || 0;
+  const isLast = (episode) => total > 0 && episode.episode >= total;
+  if (out && isLast(out)) return null;
+  const shown = out && out.at >= start ? out : coming;
+  return shown && { ...shown, premiere: shown.episode === 1, finale: total > 1 && isLast(shown) };
+}
+
+// undefined: nothing better is known than the slot of the catalog.
+function scheduleEpisodeOf(show, now = Date.now()) {
+  const index = airingWeekIndex(now);
+  if (!index) return undefined;
+  const names = [show.title, show.romajiTitle, show.englishTitle].map(airingNameKey).filter(Boolean);
+  const row = index.byId.get(String(show.anilistId || "")) || (show.anilistId ? null : names.map((name) => index.byName.get(name)).find(Boolean));
+  // A dated event of the provider that serves it stands by itself.
+  const provided = Number(show.animeytScheduleAt || 0) > now;
+  if (row) return airingWeekEpisode(row, now) || (provided && !/FINISHED|CANCELLED/.test(row.status) ? undefined : null);
+  if (provided) return undefined;
+  if (show.anilistId) return null;
+  // Unknown to AniList: it stays while its episodes keep arriving.
+  const arrived = Date.parse(show.lastEpisodeAt || "");
+  return Number.isFinite(arrived) && now - arrived > 9 * SCHEDULE_DAY_MS ? null : undefined;
+}
+
+// On arrival the week is asked for. Its answer changes who is in the list, so for a
+// moment the list waits instead of showing one thing and then another.
+let _scheduleOpenedAt = 0;
+function scheduleIsWaiting(count) {
+  if (state.route !== "schedule" || !window.releaseSkeleton || AdultMode.isEnabled()) return false;
+  if (!_scheduleOpenedAt) {
+    _scheduleOpenedAt = Date.now();
+    setTimeout(() => { if (state.route === "schedule") renderSchedule(); }, 3100);
+  }
+  return Date.now() - _scheduleOpenedAt < (count ? 3000 : 8000) && !airingWeekIndex();
+}
+
+// First episodes of the week whose anime the catalog does not have yet.
+function schedulePremieres(known, now = Date.now()) {
+  const index = airingWeekIndex(now);
+  if (!index) return [];
+  const ids = new Set(known.map((show) => String(show.anilistId || "")));
+  const names = new Set(known.flatMap((show) => [show.title, show.romajiTitle, show.englishTitle].map(airingNameKey)));
+  return [...index.byId.values()].map((row) => {
+    if (ids.has(String(row.anilistId)) || [row.romajiTitle, row.englishTitle].some((title) => title && names.has(airingNameKey(title)))) return null;
+    const episode = airingWeekEpisode(row, now);
+    if (!episode?.premiere) return null;
+    const date = new Date(episode.at);
+    return {
+      id: `premiere-${row.anilistId}`, anilistId: row.anilistId, title: row.romajiTitle || row.englishTitle,
+      romajiTitle: row.romajiTitle, englishTitle: row.englishTitle, genres: row.genres, image: row.poster, banner: row.banner,
+      trailerId: row.trailerId, episode: 1, nextAiringAt: episode.at, day: formatAiringWeekday(date), time: formatAiringClock(date),
+      toCome: true, airingEpisode: episode
+    };
+  }).filter(Boolean);
+}
+
 function revealSelectedScheduleDay() {
   if (!scheduleDays || scheduleDays.offsetParent === null) return;
   const selected = scheduleDays.querySelector('[aria-pressed="true"]');
@@ -7705,6 +7986,25 @@ function getSchedulePosterCandidates(show) {
     .filter((url) => url && (typeof ImageResolver === "undefined" || !ImageResolver.isImageFailed(url)));
 }
 
+// "Jan 4" on a premiere, "Final episode" on the last one.
+function scheduleCardNote(show) {
+  const episode = show.airingEpisode;
+  if (episode?.premiere) {
+    const date = new Intl.DateTimeFormat(scheduleLocale(), { month: "short", day: "numeric" }).format(new Date(episode.at));
+    return { text: `${t("schedulePremiere")} \u00b7 ${date}`, tone: "is-soon" };
+  }
+  return episode?.finale ? { text: t("scheduleFinale"), tone: "is-upcoming" } : { text: t("scheduleAiring"), tone: "is-available" };
+}
+
+// The episode that airs, when it follows the last one of the catalog: otherwise the
+// two count differently and the card keeps the number the anime page shows.
+function scheduleEpisodeLabel(show) {
+  const episode = show.airingEpisode;
+  if (show.toCome) return `${t("episodeShort")} 1`;
+  return episode && episode.at > Date.now() && episode.episode === Number(show.episode) + 1 && /^EP \d+$/.test(cardEpisodeLabel(show))
+    ? `${t("episodeShort")} ${episode.episode}` : cardEpisodeLabel(show);
+}
+
 function scheduleCardTemplate(show, index) {
   const target = getCardTarget(show);
   const title = getShowTitle(show);
@@ -7720,21 +8020,27 @@ function scheduleCardTemplate(show, index) {
     ? `<img referrerpolicy="no-referrer" class="schedule-thumb-img release-poster-img" src="${escapeHtml(deliveredCandidates[0])}" alt="" width="259" height="370" loading="${onScreen && index < 12 ? "eager" : "lazy"}" fetchpriority="${onScreen && index < 6 ? "high" : "auto"}" decoding="async"${fallbackData}>`
     : "";
   const time = scheduleAiringTimeText(show);
+  const note = scheduleCardNote(show);
+  // A premiere has no page yet: it plays its trailer, if there is one.
+  const tag = !show.toCome ? "a" : show.trailerId ? "button" : "article";
+  const action = !show.toCome
+    ? `href="${escapeHtml(animePathForShow(show))}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}" aria-label="Open ${escapeHtml(title)}"`
+    : show.trailerId ? `type="button" data-trailer="${escapeHtml(show.trailerId)}" data-trailer-url="${escapeHtml(trailerWatchUrl({ id: show.trailerId, site: "youtube" }))}" aria-label="${escapeHtml(`${t("trailer")}: ${title}`)}"` : "";
   return `
-    <a class="release-card schedule-card focusable" href="${escapeHtml(animePathForShow(show))}" data-open-show="${escapeHtml(show.id)}" data-open-season="${target.seasonNumber}" data-open-episode="${target.episodeNumber}" aria-label="Open ${escapeHtml(title)}">
+    <${tag} class="release-card schedule-card${tag === "article" ? "" : " focusable"}" ${action}>
       <div class="release-poster schedule-poster" data-artwork-title="${escapeHtml(title)}">
         ${poster}
-        <span class="release-episode">${escapeHtml(cardEpisodeLabel(show))}</span>
-        <span class="release-open"><span class="release-icon release-icon-arrow-up-right" aria-hidden="true"></span></span>
+        <span class="release-episode" data-kind="${typeof cardKind === "function" ? cardKind(show) : "main"}">${escapeHtml(scheduleEpisodeLabel(show))}</span>
+        ${show.toCome ? (show.trailerId ? '<span class="trailer-card-play" aria-hidden="true"></span>' : "") : '<span class="release-open"><span class="release-icon release-icon-arrow-up-right" aria-hidden="true"></span></span>'}
       </div>
       <div class="release-card-copy">
         <div class="release-card-meta">
           <time>${time ? escapeHtml(time) : escapeHtml(t("scheduleTimeTba"))}</time>
-          <span class="release-status is-available">${escapeHtml(t("scheduleAiring"))}</span>
+          <span class="release-status ${note.tone}">${escapeHtml(note.text)}</span>
         </div>
         <h3 title="${escapeHtml(title)}">${escapeHtml(title)}</h3>
       </div>
-    </a>`;
+    </${tag}>`;
 }
 
 function renderSchedule() {
@@ -7768,6 +8074,14 @@ function renderSchedule() {
         // Exclude shows that have definitively ended
         if (status === "FINISHED" || status === "CANCELLED") return false;
         if (status.includes("FINISH")) return false; // catches "Finished Airing" from MAL
+        const episode = typeof scheduleEpisodeOf === "function" ? scheduleEpisodeOf(show) : undefined;
+        if (episode === null) return false;
+        show.airingEpisode = episode;
+        if (episode && !(Number(show.animeytScheduleAt) > 0)) {
+          const date = new Date(episode.at);
+          show.day = formatAiringWeekday(date);
+          show.time = formatAiringClock(date);
+        }
         return true;
       })
       .sort((a, b) => {
@@ -7809,7 +8123,9 @@ function renderSchedule() {
           }
         }
       });
-    return [...seen.values()];
+    const airing = [...seen.values()];
+    const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+    return adult || typeof schedulePremieres !== "function" ? airing : [...airing, ...schedulePremieres(airing)];
   })();
   if (!_schedFresh) _scheduleMemo = { key: _schedKey, at: _schedNow, value: airingShows };
 
@@ -7830,6 +8146,13 @@ function renderSchedule() {
     if (weekday === undefined) return;
     showsByDay[(weekday + 6) % 7].push(show);
   });
+  // Through the day, by the clock of the viewer.
+  const clock = (show) => {
+    const at = Number(show.animeytScheduleAt) || Number(show.airingEpisode?.at) || Number(show.nextAiringAt) || 0;
+    const date = new Date(at);
+    return at ? date.getHours() * 60 + date.getMinutes() : 1440;
+  };
+  showsByDay.forEach((shows) => shows.sort((a, b) => clock(a) - clock(b)));
   const totalShows = showsByDay.reduce((count, shows) => count + shows.length, 0);
 
   if (!_scheduleControlsWired && scheduleDays) {
@@ -7849,7 +8172,9 @@ function renderSchedule() {
   // post-navigation metadata-enrichment burst; without this guard every one of
   // those renders tore down and recreated all ~84 schedule <img> elements
   // (re-decoding artwork each time) — a major cause of the Schedule freeze.
+  const waiting = typeof scheduleIsWaiting === "function" && scheduleIsWaiting(totalShows);
   const scheduleSig = JSON.stringify([
+    waiting,
     todayIdx,
     _scheduleSelectedDay,
     state.appLanguage,
@@ -7858,7 +8183,8 @@ function renderSchedule() {
       show.id,
       show.day,
       scheduleAiringTimeText(show),
-      cardEpisodeLabel(show),
+      scheduleEpisodeLabel(show),
+      show.airingEpisode?.premiere, show.airingEpisode?.finale,
       getShowTitle(show),
       getSchedulePosterCandidates(show)
     ])
@@ -7902,6 +8228,10 @@ function renderSchedule() {
     scheduleTimeZone.textContent = [t("scheduleLocalTime"), zone].filter(Boolean).join(" · ");
   }
 
+  if (waiting) {
+    scheduleList.innerHTML = window.releaseSkeleton();
+    return;
+  }
   if (!visibleCount) {
     scheduleList.innerHTML = `<div class="releases-empty schedule-empty-state"><span class="release-icon release-icon-calendar-days" aria-hidden="true"></span><p>${escapeHtml(t("scheduleNoEpisodes"))}</p></div>`;
     return;
@@ -9684,6 +10014,221 @@ function isAniPubShow(show) {
 // flashing on the home page. Every sibling renderer already memoizes this way.
 let _addonSectionsHtml = null;
 
+// Home shelves drawn from the regular catalogue that is already in memory: no
+// extra request. They are rebuilt only when the line-up can really differ, since
+// render() runs many times while the catalogue is being enriched.
+const DISCOVER_SHELF_SIZE = 20;
+let _discoverKey = "";
+
+function discoverFranchiseKey(show) {
+  return getShowTitle(show).toLowerCase()
+    .replace(/\b(?:season|part|cour)\s*\d+|\b\d+(?:st|nd|rd|th)\s+season\b|\b(?:ii|iii|iv|v)\b|\b(?:movie|ova|ona|special)\b/g, " ")
+    .split(/[:\u2013\u2014]| - /)[0].replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function discoverShelves(shows) {
+  const ranked = shows
+    .filter((show) => Number(show.score) > 0 && getCardPosterCandidates(show).length)
+    .sort((a, b) => Number(b.score) - Number(a.score));
+  const used = new Set();
+  const take = (matches) => {
+    const items = [];
+    for (const show of ranked) {
+      if (items.length === DISCOVER_SHELF_SIZE) break;
+      const key = discoverFranchiseKey(show) || String(show.id);
+      if (used.has(key) || !matches(show)) continue;
+      used.add(key);
+      items.push(show);
+    }
+    return items;
+  };
+  const shelves = [{ id: "top", title: t("topRated"), items: take(() => true) }];
+  for (const genre of ["action", "fantasy", "romance", "comedy"]) {
+    shelves.push({ id: genre, genre, title: t(genre), items: take((show) => showGenres(show).includes(genre)) });
+  }
+  return shelves.filter((shelf) => shelf.items.length >= 6);
+}
+
+// Only use measured episode rankings. Associate a row with a known series
+// before rendering it, so a changed slug cannot add a second catalog title.
+let adultRankData = null;
+let adultRankRequest = null;
+let adultRanksAfter = 0;
+let adultRankFailed = false;
+
+function joinAdultRankings(shows, data, kind, limit) {
+  const episodes = new Map();
+  for (const show of shows) {
+    for (const ep of show.veoEpisodes || []) episodes.set(ep.slug, { show, ep });
+  }
+  const seen = new Set();
+  const result = [];
+  for (const row of data[kind] || []) {
+    const match = episodes.get(row.slug);
+    if (!match) continue;
+    const { show, ep } = match;
+    const key = AdultSourceAdapter.titleKey(show.title).replace(/\s+/g, "") || show.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(Object.assign(Object.create(show), {
+      _adultCatalogShow: show, _adultReleaseEpisode: ep.number,
+      _adultShelf: kind, _weeklyRank: kind === "weekly" ? result.length + 1 : 0,
+      _shelfImage: kind === "weekly" ? ep.backdrop || show.highQualityBackground || show.banner : ep.poster,
+      _viewLabel: row.views
+    }));
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
+function renderAdultShelves(latest) {
+  const root = document.querySelector("#adultRankings");
+  const section = document.querySelector("#latest");
+  if (!root || !section) return;
+  const enabled = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  const es = state.appLanguage === "es";
+  section.classList.toggle("adult-shelf", enabled);
+  if (!enabled) {
+    root.replaceChildren();
+    section.classList.remove("is-expanded");
+    section.querySelector(".shelf-more")?.remove();
+    section.querySelector("h2").textContent = t("latestEpisodes");
+    return;
+  }
+  if (!adultRankRequest && Date.now() >= adultRanksAfter) {
+    adultRanksAfter = Date.now() + 60000;
+    adultRankFailed = false;
+    adultRankRequest = fetchWithTimeout("/api/adult/veohentai/rankings", { cache: "default" }, 9000)
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (!Array.isArray(data?.weekly) || !Array.isArray(data.popular)) throw new Error("Missing rankings");
+        if (data.weekly.length || data.popular.length) {
+          adultRankData = data;
+          adultRanksAfter = Date.now() + (data.weekly.length && data.popular.length ? 1800000 : 60000);
+        } else adultRankFailed = true;
+      }).catch(() => { adultRankFailed = true; }).finally(() => {
+        adultRankRequest = null;
+        if (state.route === "home" && AdultMode.isEnabled()) render();
+      });
+  }
+  const heading = (band, grid, title) => {
+    const header = band.querySelector(".section-heading");
+    header.querySelector("h2").textContent = title;
+    band.setAttribute("aria-label", title);
+    if (header.dataset.shelfLanguage === state.appLanguage && header.querySelector(".shelf-more")) return;
+    header.dataset.shelfLanguage = state.appLanguage;
+    for (const arrow of band.querySelectorAll(".rail-arrow")) {
+      const prev = arrow.dataset.scrollDir === "-1";
+      const action = prev ? (es ? "Anterior" : "Previous") : (es ? "Siguiente" : "Next");
+      arrow.setAttribute("aria-label", action + " · " + title);
+    }
+    header.querySelector(".shelf-more")?.remove();
+    const more = document.createElement("button");
+    more.className = "shelf-more focusable";
+    more.type = "button";
+    more.setAttribute("aria-controls", grid.id);
+    header.appendChild(more);
+    const update = () => {
+      const open = band.classList.contains("is-expanded");
+      more.setAttribute("aria-expanded", String(open));
+      more.textContent = open ? (es ? "Ver menos" : "Show less") : t("seeAll");
+      more.setAttribute("aria-label", more.textContent + " · " + title);
+    };
+    more.onclick = () => {
+      band.classList.toggle("is-expanded");
+      grid.scrollLeft = 0;
+      update();
+      refitAfterRender();
+      refreshFocusables();
+    };
+    update();
+  };
+  heading(section, latestGrid, es ? "Episodios recientes" : "Latest Episodes");
+  if (!adultRankData && adultRankFailed) {
+    root.innerHTML = `<div class="empty-state" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9m8 11V4m8 16v-7"/></svg>
+      <strong>${es ? "Clasificaciones no disponibles" : "Rankings unavailable"}</strong>
+      <span>${es ? "No pudimos cargar las listas de popularidad. Vuelve a intentarlo." : "We couldn't load the charts. Try again."}</span>
+      <button class="focusable" type="button">${es ? "Reintentar" : "Try again"}</button></div>`;
+    root.querySelector("button").onclick = () => { adultRanksAfter = 0; render(); };
+    return;
+  }
+  root.querySelector(".empty-state")?.remove();
+  const views = new Map([...(adultRankData?.popular || []), ...(adultRankData?.recent || [])].map(row => [row.slug, row.views]));
+  latest.forEach((card, index) => {
+    const ep = card.veoEpisodes?.find(entry => entry.number === card._adultReleaseEpisode);
+    if (ep) latest[index] = Object.assign(Object.create(card), { _viewLabel: views.get(ep.slug), _shelfImage: ep.poster });
+  });
+  const shows = visibleShows();
+  for (const [kind, limit, title] of [
+    ["weekly", 10, es ? "Top 10 de la semana" : "Top 10 this week"],
+    ["popular", 36, es ? "Más vistos" : "Most watched"]
+  ]) {
+    const cards = adultRankData ? joinAdultRankings(shows, adultRankData, kind, limit) : [];
+    let band = root.querySelector("." + kind);
+    if (!cards.length && adultRankData) { band?.remove(); continue; }
+    if (!band) {
+      band = document.createElement("section");
+      band.className = "content-band discover-band adult-shelf " + kind;
+      band.innerHTML = `<div class="section-heading"><h2></h2></div><div class="rail-shell">
+        <button type="button" class="rail-arrow rail-arrow-left focusable" data-scroll-rail="adult-${kind}" data-scroll-dir="-1">‹</button>
+        <div class="poster-grid" id="adult-${kind}"></div>
+        <button type="button" class="rail-arrow rail-arrow-right focusable" data-scroll-rail="adult-${kind}" data-scroll-dir="1">›</button>
+      </div>`;
+      if (kind === "weekly") root.prepend(band);
+      else root.appendChild(band);
+    }
+    const grid = band.querySelector(".poster-grid");
+    heading(band, grid, title);
+    band.querySelector(".shelf-more").hidden = cards.length < 2;
+    grid.setAttribute("aria-busy", String(!adultRankData));
+    if (adultRankData) renderCards(grid, cards);
+    else renderSkeletonCards(grid, Math.min(limit, 12));
+  }
+}
+
+function renderDiscoverRails() {
+  const host = document.querySelector("#discoverRails");
+  if (!host) return;
+  const unavailable = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  if (unavailable || state.isLoadingCatalog) {
+    if (unavailable && _discoverKey) {
+      host.replaceChildren();
+      document.querySelector("#trailerRail")?.replaceChildren();
+      _discoverKey = "";
+    }
+    return;
+  }
+  const key = [state.shows.length, state.catalogTier, state.appLanguage, getShowTitle(state.shows[0] || {})].join("|");
+  if (key === _discoverKey) return;
+  _discoverKey = key;
+  const shelves = discoverShelves(catalogShows());
+  if (typeof VideoPreviews !== "undefined") {
+    VideoPreviews.renderShelf().catch(() => {});
+  }
+  host.innerHTML = shelves.map(({ id, genre, title, items }) => `
+    <section class="content-band discover-band" aria-label="${escapeHtml(title)}">
+      <div class="section-heading">
+        <h2>${escapeHtml(title)}</h2>
+        ${genre ? `<button class="shelf-more focusable" type="button" data-discover-genre="${genre}" aria-label="${escapeHtml(`${t("seeAll")}: ${title}`)}">${t("seeAll")}</button>` : ""}
+      </div>
+      <div class="rail-shell">
+        <button class="rail-arrow rail-arrow-left focusable" data-scroll-rail="discover-${id}" data-scroll-dir="-1" aria-label="Scroll ${escapeHtml(title)} left">‹</button>
+        <div class="poster-grid" id="discover-${id}">${items.map((show, index) => cardTemplate(show, index + 7)).join("")}</div>
+        <button class="rail-arrow rail-arrow-right focusable" data-scroll-rail="discover-${id}" data-scroll-dir="1" aria-label="Scroll ${escapeHtml(title)} right">›</button>
+      </div>
+    </section>`).join("");
+  host.querySelectorAll("[data-discover-genre]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.libraryGenre = button.dataset.discoverGenre;
+      const select = document.querySelector("#libraryGenreFilter");
+      if (select) select.value = state.libraryGenre;
+      setRoute("library");
+    });
+  });
+  syncCompletedArtwork(host);
+}
+
 function renderAddonSections() {
   if (!addonSections) return;
 
@@ -9820,84 +10365,55 @@ function isSourceWorking(source) {
   return !/(offline|wrong url|unavailable|error|no titles|no playable|no enabled|disabled|quota|degraded|blocked|failed|not found)/.test(status);
 }
 
+// Same rows and boxes as Settings: what it is on the left, what can be done on the right.
 function buildSourceCardsHtml() {
-  const metadataOnline = /online|standby|ready/i.test(String(state.apiStatus.metadata || ""));
-  const workingSources = state.localSources.filter((s) =>
-    isSourceWorking(s) && !s.hidden && s.id !== LOCAL_FINDER_SOURCE_ID);
-  return `
-    <article class="source-card source-card-add">
-      <div>
-        <strong>Add Server or Online Addon</strong>
-        <span>Local or HTTPS</span>
-      </div>
-      <p>Paste a local server URL or online HTTPS addon that returns anime JSON. ZenkaiTV will merge it with AniList/Jikan and unlock episodes when items include videoUrl, streamUrl, or file.</p>
-      <button class="primary-action focusable" data-source-add>Add Source</button>
-    </article>
-    ${metadataOnline ? `
-    <article class="source-card source-card-feature">
-      <div>
-        <strong>ZenkaiTV Metadata API</strong>
-        <span>${escapeHtml(state.apiStatus.metadata)}</span>
-      </div>
-      <p>Local server endpoint that merges AniList and Jikan before the TV app renders. If it is unavailable, the app falls back to direct public API calls.</p>
-      <code>${location.origin && location.protocol !== "file:" ? `${location.origin}/api/catalog` : "Run animetv-local.js to enable /api/catalog"}</code>
-    </article>` : ""}
-    <article class="source-card source-card-feature">
-      <div>
-        <strong>AniList + Jikan Direct</strong>
-        <span>${escapeHtml(state.apiStatus.direct)}</span>
-      </div>
-      <p>Public legal metadata APIs for posters, banners, schedules, genres, and episode counts. These do not provide copyrighted video files.</p>
-      <code>${ANILIST_ENDPOINT} + api.jikan.moe</code>
-    </article>
-    ${workingSources.map((source) => `
-    <article class="source-card ${source.enabled ? "is-enabled" : ""}">
-      <div>
-        <strong>${escapeHtml(source.name || "Unnamed Source")}</strong>
-        <span>${escapeHtml(source.type || "catalog")} | ${escapeHtml(source.status || "Disabled")}</span>
-      </div>
-      <p>${escapeHtml(source.description || "Local catalog connector.")}</p>
-      <code>${escapeHtml(resolveSourceEndpoint(source.endpoint) || "No endpoint configured")}</code>
-      ${source.id === "anime1v-spanish" ? `
-        <label class="source-key-field">
-          <span>Anime1v API key</span>
-          <input class="focusable" type="password" value="${escapeHtml(getAnime1vApiKey())}" placeholder="Paste API key if Anime1v returns 401" data-anime1v-key>
-        </label>
-      ` : ""}
-      <div class="source-actions">
-        <button class="secondary-action focusable" data-source-toggle="${escapeHtml(source.id)}">
-          ${source.enabled ? "Disable" : "Enable"}
-        </button>
-        <button class="secondary-action focusable" data-source-test="${escapeHtml(source.id)}">Test</button>
-        <button class="secondary-action source-remove-action focusable" data-source-remove="${escapeHtml(source.id)}">Remove</button>
-      </div>
-    </article>
-  `).join("")}
-    ${PLAYBACK_SCRAPERS.map((scraper) => {
-      const on = isScraperEnabled(scraper.id);
-      return `
-    <article class="source-card ${on ? "is-enabled" : ""}">
-      <div>
-        <strong>${escapeHtml(scraper.name)}</strong>
-        <span>playback scraper | ${on ? "Online" : "Disabled"}</span>
-      </div>
-      <p>${escapeHtml(scraper.desc)}</p>
-      <code>${escapeHtml(scraper.endpoint)}</code>
-      <div class="source-actions">
-        <button class="secondary-action focusable" data-scraper-toggle="${escapeHtml(scraper.id)}">${on ? "Disable" : "Enable"}</button>
-        <button class="secondary-action focusable" data-scraper-test="${escapeHtml(scraper.id)}">Test</button>
-      </div>
-    </article>`;
-    }).join("")}`;
+  const L = playerWords;
+  const status = (value) => {
+    const word = String(value || "");
+    return ({ Online: L("Online", "En línea"), Standby: L("Ready", "Lista"), Ready: L("Ready", "Lista"), Disabled: L("Off", "Apagada"),
+      Offline: L("Offline", "Sin conexión"), "Testing...": L("Testing…", "Probando…"), "Server offline or wrong URL": L("No answer. Check the address.", "No responde. Revisa la dirección.") })[word] || word;
+  };
+  const line = (title, hint, controls) => `
+        <div class="settings-line"><span>${title}${hint ? ` <small>${hint}</small>` : ""}</span>${controls}</div>`;
+  const group = (title, rows) => `
+      <div class="settings-group"><h4 class="settings-group-label">${title}</h4><div class="settings-box">${rows}</div></div>`;
+  const toggle = (attribute, id, name, on) => `<button class="settings-switch focusable ${on ? "is-on" : ""}" data-${attribute}="${escapeHtml(id)}" type="button" role="switch" aria-checked="${on}" aria-label="${escapeHtml(name)}"><b></b></button>`;
+  const test = (attribute, id, name) => `<button class="secondary-action focusable" data-${attribute}="${escapeHtml(id)}" type="button" aria-label="${escapeHtml(L(`Test ${name}`, `Probar ${name}`))}">${L("Test", "Probar")}</button>`;
+  const scraperHints = {
+    animeyt: L("Subtitled episodes in the app's own player.", "Episodios con subtítulos en el reproductor de la app."),
+    animeneon: L("Main source for Spanish audio and subtitles.", "Fuente principal de audio y subtítulos en español."),
+    animeav1: L("Fast, direct playback.", "Reproducción directa y rápida."),
+    jkanime: L("Backup, tried when another one fails.", "Respaldo, se prueba cuando otra falla."),
+    tioanime: L("Backup, tried when another one fails.", "Respaldo, se prueba cuando otra falla.")
+  };
+  const own = state.localSources.filter((s) => isSourceWorking(s) && !s.hidden && s.id !== LOCAL_FINDER_SOURCE_ID);
+  return group(L("Playback", "Reproducción"), PLAYBACK_SCRAPERS.map((scraper) => line(escapeHtml(scraper.name.replace(/ Backup$/, "")), scraperHints[scraper.id] || escapeHtml(scraper.desc),
+    `<div class="source-controls">${test("scraper-test", scraper.id, scraper.name)}${toggle("scraper-toggle", scraper.id, scraper.name, isScraperEnabled(scraper.id))}</div>`)).join(""))
+    + group(L("Your sources", "Tus fuentes"), own.map((source) => {
+      const name = source.name || L("Unnamed source", "Fuente sin nombre");
+      return line(escapeHtml(name), escapeHtml([status(source.status || "Disabled"), resolveSourceEndpoint(source.endpoint)].filter(Boolean).join(" · ")),
+        `<div class="source-controls">
+          ${source.id === "anime1v-spanish" ? `<input class="focusable" type="password" value="${escapeHtml(getAnime1vApiKey())}" placeholder="${L("API key", "Clave de API")}" aria-label="${L("Anime1v API key", "Clave de API de Anime1v")}" data-anime1v-key>` : ""}
+          <button class="secondary-action focusable" data-source-remove="${escapeHtml(source.id)}" type="button">${L("Remove", "Quitar")}</button>
+          ${test("source-test", source.id, name)}${toggle("source-toggle", source.id, name, Boolean(source.enabled))}</div>`);
+    }).join("") + line(L("Add a source", "Añadir una fuente"), L("The address of a catalog of your own, local or HTTPS.", "La dirección de un catálogo propio, local o HTTPS."),
+      `<button class="secondary-action focusable" data-source-add type="button">${L("Add", "Añadir")}</button>`))
+    + group(L("Details and artwork", "Datos e imágenes"), line("ZenkaiTV", L("Titles, seasons and artwork.", "Títulos, temporadas e imágenes."), `<span class="settings-stat">${escapeHtml(status(state.apiStatus.metadata))}</span>`)
+      + line("AniList · Jikan", L("Schedule, ratings and descriptions.", "Horario, puntuaciones y descripciones."), `<span class="settings-stat">${escapeHtml(status(state.apiStatus.direct))}</span>`));
 }
 
 function renderSources() {
   if (!sourcesGrid || !sourceSummary) return;
-  const working = state.localSources.filter((s) =>
-    isSourceWorking(s) && !s.hidden && s.id !== LOCAL_FINDER_SOURCE_ID).length;
-  sourceSummary.textContent = `${working} active source${working === 1 ? "" : "s"} · Catalog: ${state.apiStatus.direct}`;
-  sourcesGrid.innerHTML = buildSourceCardsHtml();
+  sourceSummary.textContent = playerWords("Where the episodes and the details come from.", "De dónde vienen los episodios y sus datos.");
+  const html = buildSourceCardsHtml();
+  if (sourcesGrid._html === html) return;
+  // Redrawn while in use: the button that was pressed keeps the focus.
+  const held = sourcesGrid.contains(document.activeElement)
+    ? [...document.activeElement.attributes].find((item) => item.name.startsWith("data-") && item.name !== "data-tip") : null;
+  sourcesGrid._html = html;
+  sourcesGrid.innerHTML = html;
   wireSourceButtons(sourcesGrid);
+  if (held) [...sourcesGrid.querySelectorAll(`[${held.name}]`)].find((item) => item.getAttribute(held.name) === held.value)?.focus({ preventScroll: true });
 }
 
 function renderTermsHtml() {
@@ -9938,9 +10454,9 @@ function renderPrivacyHtml() {
     <h4>2. Data We Do NOT Collect</h4>
     <p>We do not collect, transmit, or store any of your personal data on external servers. ZenkaiTV has no analytics, no telemetry, no accounts, and no login system.</p>
     <h4>3. Third-Party API Requests</h4>
-    <p>When you use ZenkaiTV, the app makes requests to third-party APIs (AniList, Jikan, and any sources you configure). These services have their own privacy policies. Your IP address may be visible to those services as part of normal internet traffic.</p>
+    <p>When you use ZenkaiTV, the app makes requests to third-party APIs (AniList, Jikan, and any sources you configure). Official trailers and their thumbnails come from YouTube (privacy-enhanced mode) or Dailymotion; you can turn automatic previews off in Settings → Playback. These services have their own privacy policies. Your IP address may be visible to those services as part of normal internet traffic.</p>
     <h4>4. Local Storage</h4>
-    <p>All cached metadata and preferences are stored in your browser's <code>localStorage</code>. You can clear this data at any time from Settings → Player → Clear Cache, or through your browser's developer tools. Cache entries expire automatically based on their configured TTL.</p>
+    <p>All cached metadata and preferences are stored in your browser's <code>localStorage</code>. You can clear this data at any time from Settings → Data → Clear metadata cache, or through your browser's developer tools. Cache entries expire automatically based on their configured TTL.</p>
     <h4>5. API Keys</h4>
     <p>Any API keys you enter (e.g., for Anime1v) are stored locally in your browser only. They are never transmitted to the ZenkaiTV developers or any third party other than the specific service the key belongs to.</p>
     <h4>6. Children's Privacy</h4>
@@ -9952,7 +10468,19 @@ function renderPrivacyHtml() {
   </div>`;
 }
 
+// "Source | 10 titles | 20 episodes", without the source and in the app's language.
+function settingsCatalogText() {
+  const counts = String(state.catalogStatus || "").split(" | ").slice(1).join(" · ");
+  if (!counts) return state.appLanguage === "es" ? "Sincronizando…" : "Syncing…";
+  return state.appLanguage === "es" ? counts.replace(/titles?/, "títulos").replace(/episodes?/, "episodios") : counts;
+}
+
+let _settingsHtml = "";
+let _settingsTab = "";
+
 function renderSettings() {
+  // Its nodes are replaced without changing height: the stops have to be set again.
+  if (typeof scheduleFitScreens === "function") scheduleFitScreens();
   if (!settingsGrid) return;
   refreshCatalogStatus();   // show totals for the currently-active (regular/18+) catalog
   const language = state.appLanguage;
@@ -9961,211 +10489,127 @@ function renderSettings() {
   const ui = state.uiPreferences;
   const appInstalled = isAppInstallationComplete();
   const installReminderDisabled = isInstallRecommendationPermanentlyDisabled();
-  // The Sources tab was removed: connectors are resolved automatically per episode
-  // and the panel only ever exposed read-only status, so it gave the viewer nothing
-  // to act on. Everything it showed is still reachable from the catalog status line.
-  const tabs = ["general", "player", "shortcuts", "legal"];
-  const activeTab = tabs.includes(state.activeSettingsTab) ? state.activeSettingsTab : "general";
+  const L = (english, spanish) => (language === "es" ? spanish : english);
+  const adultMode = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
   const activeLegalTab = state.activeLegalTab || "terms";
-  const tc = (tab) => `settings-rail-item focusable ${activeTab === tab ? "is-selected" : ""}`;
-  const pa = (tab) => `class="settings-panel ${activeTab === tab ? "is-active" : ""}" id="settings-${tab}" data-settings-panel="${tab}" ${activeTab === tab ? "" : "hidden"}`;
-  // (the enabled-source count lived only in the removed Sources panel)
+  const icon = (paths) => `<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+  const sections = {
+    general: [L("General", "General"), icon('<path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>')],
+    player: [L("Playback", "Reproducción"), icon('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m10.5 9.2 4.5 2.8-4.5 2.8Z"/>')],
+    accessibility: [L("Accessibility", "Accesibilidad"), icon('<circle cx="12" cy="4.5" r="1.6"/><path d="M4.5 8.5 12 10l7.5-1.5M12 10v4.5m0 0L8.5 21M12 14.5l3.5 6.5"/>')],
+    data: [L("Data", "Datos"), icon('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.500 6v12c0 1.660 3.360 3 7.500 3s7.500-1.340 7.500-3V6M4.500 12c0 1.660 3.360 3 7.500 3s7.500-1.340 7.500-3"/>')],
+    shortcuts: [L("Shortcuts", "Atajos"), icon('<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/>')],
+    legal: [L("About", "Acerca de"), icon('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5m0-8.200v.1"/>')]
+  };
+  const activeTab = sections[state.activeSettingsTab] ? state.activeSettingsTab : "general";
+  const row = (title, hint, control, extra = "") => `
+        <div class="settings-line${extra}">
+          <span>${title}${hint ? ` <small>${hint}</small>` : ""}</span>
+          ${control}
+        </div>`;
+  const toggle = (key, title, hint) => row(title, hint, `<button class="settings-switch focusable ${ui[key] ? "is-on" : ""}" data-toggle-pref="${key}" type="button" role="switch" aria-checked="${Boolean(ui[key])}" aria-label="${escapeHtml(title)}"><b></b></button>`);
+  const segment = (attribute, current, options) => `<div class="settings-row settings-segment">${options.map(([value, label]) => `
+            <button class="settings-choice focusable ${current === value ? "is-selected" : ""}" data-${attribute}="${value}" type="button" aria-pressed="${current === value}">${label}</button>`).join("")}
+          </div>`;
+  const group = (title, rows) => `
+        <div class="settings-group"><h4 class="settings-group-label">${title}</h4>
+        <div class="settings-box">${rows}</div></div>`;
+  const keys = (rows) => rows.map(([label, ...combo]) => `
+        <div class="settings-shortcut-row"><span>${label}</span><span class="settings-keys">${combo.map((key) => `<kbd>${key}</kbd>`).join("")}</span></div>`).join("");
+  const panel = (tab, intro, body) => `
+      <section class="settings-panel ${activeTab === tab ? "is-active" : ""}" id="settings-${tab}" data-settings-panel="${tab}" aria-labelledby="settings-title-${tab}" ${activeTab === tab ? "" : "hidden"}>
+        <div class="settings-panel-head"><div>
+          <h3 id="settings-title-${tab}">${sections[tab][0]}</h3>
+          <p>${intro}</p>
+        </div></div>${body}
+      </section>`;
+  const volume = Math.round(Math.max(0, Math.min(1, Number(ui.defaultVolume ?? 0.1))) * 100);
+  const quality = Number(ui.playerQuality || 0);
 
-  settingsGrid.innerHTML = `
-    <aside class="settings-rail" aria-label="Settings categories">
-      <button class="${tc("general")}" data-settings-nav="general" type="button">
-        <span class="rail-icon" aria-hidden="true">⚙</span> General
-      </button>
-      <button class="${tc("player")}" data-settings-nav="player" type="button">
-        <span class="rail-icon" aria-hidden="true">▶</span> Player
-      </button>
-      <button class="${tc("shortcuts")}" data-settings-nav="shortcuts" type="button">
-        <span class="rail-icon" aria-hidden="true">⌨</span> Shortcuts
-      </button>
-      <button class="${tc("legal")}" data-settings-nav="legal" type="button">
-        <span class="rail-icon" aria-hidden="true">⚖</span> Legal
-      </button>
-      <span class="settings-version">ZenkaiTV 2.0 · Web / Android TV</span>
-    </aside>
+  const html = `
+    <nav class="settings-rail" aria-label="${L("Settings sections", "Secciones de ajustes")}">
+      ${Object.entries(sections).map(([tab, [label, glyph]]) => `
+      <button class="settings-rail-item focusable ${activeTab === tab ? "is-selected" : ""}" data-settings-nav="${tab}" type="button"${activeTab === tab ? ' aria-current="true"' : ""}>${glyph}<span>${label}</span></button>`).join("")}
+    </nav>
 
     <div class="settings-console">
+      ${panel("general", L("Language, content and the app on this device.", "Idioma, contenido y la app en este dispositivo."),
+    group(L("Language", "Idioma"),
+      row(t("appLanguage"), "", segment("app-language", language, [["en", "English"], ["es", "Español"]]))
+      + row(L("Anime titles", "Títulos de anime"), L("How names appear across the app", "Cómo se muestran los nombres en la app"),
+        segment("title-language", ui.titleLanguage === "romaji" ? "romaji" : "english", [["english", L("English", "Inglés")], ["romaji", "Romaji"]])))
+    + group(L("Home", "Inicio"),
+      toggle("autoplayHero", L("Rotate featured anime", "Rotar los destacados"), L("Move to the next title automatically", "Pasa al siguiente título automáticamente"))
+      + toggle("videoPreviews", L("Video previews", "Avances en vídeo"), L("Play official trailers, muted, on Home, cards and details. Uses more data.", "Reproduce tráileres oficiales sin sonido en Inicio, tarjetas y fichas. Consume más datos.")))
+    + group(L("Content", "Contenido"),
+      row(L("18+ mode", "Modo 18+"), L("Show only adult content. Off by default.", "Muestra solo contenido para adultos. Desactivado por defecto."),
+        `<button class="settings-switch focusable ${adultMode ? "is-on" : ""}" data-toggle-adult-mode type="button" role="switch" aria-checked="${adultMode}" aria-label="${L("18+ mode", "Modo 18+")}"><b></b></button>`, " adult-mode-highlight"))
+    + group(t("installSettingsGroup"),
+      row(t("installSettingsTitle"), t(installReminderDisabled ? "installSettingsMessageHidden" : "installSettingsMessage"),
+        `<button class="secondary-action focusable" data-install-app type="button" ${appInstalled ? "disabled" : ""}>${t(appInstalled ? "installInstalled" : "installAction")}</button>`)))}
 
-      <!-- ── General ── -->
-      <section ${pa("general")}>
-        <div class="settings-panel-head">
-          <span class="settings-icon" aria-hidden="true">⚙</span>
-          <div>
-            <h3>General</h3>
-            <p>Language, layout, and app behavior.</p>
-          </div>
-        </div>
+      ${panel("player", L("How episodes start, look and follow one another.", "Cómo empiezan, se ven y se encadenan los episodios."),
+    group(L("Episodes", "Episodios"),
+      toggle("autoplayNext", L("Autoplay next episode", "Siguiente episodio automático"), L("With a countdown you can cancel", "Con una cuenta atrás que puedes cancelar"))
+      + (LATINO_DUB_ENABLED ? row(L("Anime version", "Versión del anime"), L("Preferred language for new episodes", "Idioma preferido para nuevos episodios"),
+        segment("watch-language-setting", watchLanguage, [["spanish", "Latino"], ["sub", "Sub Español"]])) : ""))
+    + group(L("Picture and sound", "Imagen y sonido"),
+      row(L("Picture size", "Tamaño de imagen"), L("Fit shows it whole, Zoom crops the edges, Stretch fills the screen", "Ajustar la muestra completa, Zoom recorta los bordes, Estirar llena la pantalla"),
+        segment("player-fit-setting", ui.playerFit || "contain", [["contain", L("Fit", "Ajustar")], ["cover", "Zoom"], ["fill", L("Stretch", "Estirar")]]))
+      + row(L("Video quality", "Calidad de vídeo"), L("When the server offers more than one", "Cuando el servidor ofrece más de una"),
+        `<select class="language-select focusable settings-select" id="settingsQuality" aria-label="${L("Video quality", "Calidad de vídeo")}">
+            ${[[0, L("Automatic", "Automática")], [1, L("Highest", "La más alta")], [2, L("Second highest", "Segunda más alta")], [3, L("Third highest", "Tercera más alta")]].map(([value, label]) => `<option value="${value}" ${quality === value ? "selected" : ""}>${label}</option>`).join("")}
+          </select>`)
+      + row(L("Starting volume", "Volumen inicial"), L("For every new episode", "Para cada episodio nuevo"),
+        `<div class="settings-volume"><input class="focusable" type="range" min="0" max="100" step="5" value="${volume}" data-settings-volume aria-label="${L("Starting volume", "Volumen inicial")}" style="--vol-pct: ${volume}%"><output id="volDisplay">${volume}%</output></div>`))
+    + group(L("Subtitles and details", "Subtítulos y detalles"),
+      toggle("subtitleTranslation", L("Translate subtitles to Spanish", "Traducir subtítulos al español"), L("When an episode has a subtitle file in another language", "Cuando el episodio trae un archivo de subtítulos en otro idioma"))
+      + toggle("metadataDetail", L("Show stream details", "Mostrar detalles del vídeo"), L("Format and resolution while playing", "Formato y resolución durante la reproducción")))
+    + (adultMode ? group("MEGA", row("MEGA Fast Start", L("Prepare one episode when its page opens. Uses up to 28 MiB of MEGA transfer before Play. Off with Data Saver.", "Prepara un episodio al abrir su ficha. Usa hasta 28 MiB de MEGA antes de reproducir. Desactivado con Ahorro de datos."),
+      `<button type="button" class="settings-switch focusable ${ui.megaFastStart === true ? "is-on" : ""}" data-toggle-pref="megaFastStart" aria-label="MEGA Fast Start" role="switch" aria-checked="${ui.megaFastStart === true}"><b></b></button>`)) : ""))}
 
-        <div class="settings-group-label">Interface</div>
-        <div class="settings-line">
-          <span>${t("appLanguage")}</span>
-          <div class="settings-row settings-segment">
-            <button class="settings-choice focusable ${language === "en" ? "is-selected" : ""}" data-app-language="en">${t("english")}</button>
-            <button class="settings-choice focusable ${language === "es" ? "is-selected" : ""}" data-app-language="es">${t("spanish")}</button>
-          </div>
-        </div>
-        <div class="settings-line">
-          <span>${t("compactSidebar")} <small>Collapse navigation to icon-only</small></span>
-          <button class="settings-switch focusable ${state.sidebarCollapsed ? "is-on" : ""}" data-toggle-sidebar-setting type="button"><b></b></button>
-        </div>
+      ${panel("accessibility", L("Make ZenkaiTV easier to follow on any screen.", "Haz que ZenkaiTV sea más fácil de seguir en cualquier pantalla."),
+    group(L("Display", "Pantalla"),
+      toggle("motion", t("motion"), L("Transitions, moving artwork and video previews", "Transiciones, imágenes en movimiento y avances en vídeo"))
+      + toggle("focusGlow", L("Focus highlight", "Resaltar la selección"), L("A stronger ring for TV remotes and keyboards", "Un borde más visible para mando de TV y teclado"))))}
 
-        <div class="settings-divider"></div>
-        <div class="settings-group-label">${t("installSettingsGroup")}</div>
-        <div class="settings-line">
-          <span>${t("installSettingsTitle")} <small>${t(installReminderDisabled ? "installSettingsMessageHidden" : "installSettingsMessage")}</small></span>
-          <button class="secondary-action focusable" data-install-app type="button" ${appInstalled ? "disabled" : ""}>${t(appInstalled ? "installInstalled" : "installAction")}</button>
-        </div>
+      ${panel("data", L("What ZenkaiTV keeps on this device.", "Lo que ZenkaiTV guarda en este dispositivo."),
+    group(L("Catalog", "Catálogo"),
+      row(L("Available now", "Disponible ahora"), "", `<span class="settings-stat" id="settingsCatalogStatus">${escapeHtml(settingsCatalogText())}</span>`)
+      + (adultMode ? row(L("Adult catalog", "Catálogo para adultos"), L("Check for new episodes", "Buscar episodios nuevos"),
+        `<button class="secondary-action focusable" data-refresh-adult-catalog type="button">${L("Refresh", "Actualizar")}</button>`) : ""))
+    + group(L("Storage", "Almacenamiento"),
+      row(t("clearCache"), L("Downloads titles and details again. Favorites and history stay.", "Vuelve a descargar títulos y detalles. Favoritos e historial se conservan."),
+        `<button class="secondary-action focusable" data-clear-cache type="button">${L("Clear", "Limpiar")}</button>`)
+      + row(t("resetSettings"), L("Back to the original options. Favorites and history stay.", "Vuelve a las opciones originales. Favoritos e historial se conservan."),
+        `<button class="secondary-action focusable" data-reset-settings type="button">${L("Reset", "Restablecer")}</button>`)))}
 
-        <div class="settings-group-label">Content</div>
-        <div class="settings-line adult-mode-highlight">
-          <span>Enable 18+ Mode <small>Show only adult content and switch to a mature theme. Default is off.</small></span>
-          <button class="settings-switch focusable ${typeof AdultMode !== "undefined" && AdultMode.isEnabled() ? "is-on" : ""}" data-toggle-adult-mode type="button" aria-label="Enable 18+ mode"><b></b></button>
-        </div>
-        <div class="settings-line">
-          <span>Anime title language <small>How titles appear across the app</small></span>
-          <div class="settings-row settings-segment">
-            <button class="settings-choice focusable ${ui.titleLanguage !== "romaji" ? "is-selected" : ""}" data-title-language="english">English</button>
-            <button class="settings-choice focusable ${ui.titleLanguage === "romaji" ? "is-selected" : ""}" data-title-language="romaji">Romaji</button>
-          </div>
-        </div>
+      ${panel("shortcuts", L("For a keyboard or a TV remote.", "Para teclado o mando de TV."),
+    group(L("Player", "Reproductor"), keys([
+      [L("Play or pause", "Reproducir o pausar"), L("Space", "Espacio"), "K"],
+      [L("Back 10 seconds", "Retroceder 10 segundos"), "←", "J"],
+      [L("Forward 10 seconds", "Avanzar 10 segundos"), "→", "L"],
+      [L("Jump to a part of the episode", "Ir a una parte del episodio"), "0", "9"],
+      [L("Volume", "Volumen"), "↑", "↓"],
+      [L("Mute", "Silenciar"), "M"],
+      [L("Slower or faster", "Más lento o más rápido"), "&lt;", "&gt;"],
+      [L("Skip the opening or ending", "Saltar opening o ending"), "S"],
+      [L("Cinema mode", "Modo cine"), "T"],
+      [L("Full screen", "Pantalla completa"), "F"],
+      [L("Next episode", "Siguiente episodio"), "Shift + N"],
+      [L("Previous episode", "Episodio anterior"), "Shift + P"]
+    ]))
+    + group(L("Navigation", "Navegación"), keys([
+      [L("Move around", "Moverse"), "← ↑ → ↓"],
+      [L("Search", "Buscar"), "/", "Ctrl + K"],
+      [L("Settings", "Ajustes"), "Ctrl + ,"],
+      [L("Back", "Volver"), "Esc"]
+    ])))}
 
-        <div class="settings-divider"></div>
-        <div class="settings-group-label">Accessibility</div>
-        <div class="settings-line">
-          <span>${t("tvFocus")} <small>Highlight ring on focused elements</small></span>
-          <button class="settings-switch focusable ${ui.focusGlow ? "is-on" : ""}" data-toggle-pref="focusGlow" type="button"><b></b></button>
-        </div>
-        <div class="settings-line">
-          <span>${t("motion")} <small>Enable UI animations and transitions</small></span>
-          <button class="settings-switch focusable ${ui.motion ? "is-on" : ""}" data-toggle-pref="motion" type="button"><b></b></button>
-        </div>
-
-        <div class="settings-divider"></div>
-        <div class="settings-group-label">Catalog</div>
-        <div class="settings-line">
-          <span>Loaded catalog <small>Live source / title / episode totals</small></span>
-          <span class="settings-stat" id="settingsCatalogStatus">${escapeHtml(state.catalogStatus || "Syncing anime metadata…")}</span>
-        </div>
-        <div class="settings-line">
-          <span>Adult catalog <small>Sync UnderHentai and VeoHentai episodes</small></span>
-          <button class="secondary-action focusable" data-refresh-adult-catalog type="button">Refresh</button>
-        </div>
-
-        <div class="settings-divider"></div>
-        <div class="settings-group-label">Data</div>
-        <div class="settings-actions">
-          <button class="secondary-action focusable" data-clear-cache>${t("clearCache")}</button>
-          <button class="secondary-action focusable" data-reset-settings>${t("resetSettings")}</button>
-        </div>
-      </section>
-
-      <!-- ── Player ── -->
-      <section ${pa("player")}>
-        <div class="settings-panel-head">
-          <span class="settings-icon" aria-hidden="true">▶</span>
-          <div>
-            <h3>${t("playback")}</h3>
-            <p>Player engine, quality, and autoplay behavior.</p>
-          </div>
-        </div>
-
-        <div class="settings-group-label">Playback</div>
-        ${typeof AdultMode !== "undefined" && AdultMode.isEnabled() ? `
-          <div class="settings-line">
-            <span>MEGA Fast Start <small>Prepare one episode when its page opens. Uses up to 28 MiB of MEGA transfer before Play. Off with Data Saver.</small></span>
-            <button type="button" class="settings-switch focusable ${ui.megaFastStart === true ? "is-on" : ""}" data-toggle-pref="megaFastStart" aria-label="MEGA Fast Start" role="switch" aria-checked="${ui.megaFastStart === true}"><b></b></button>
-          </div>` : ""}
-        ${LATINO_DUB_ENABLED ? `        <div class="settings-line">
-          <span>${language === "es" ? "Version del anime" : "Anime version"} <small>${language === "es" ? "Idioma preferido para nuevos episodios" : "Preferred language for new episodes"}</small></span>
-          <div class="settings-row settings-segment">
-            <button class="settings-choice focusable ${watchLanguage === "spanish" ? "is-selected" : ""}" data-watch-language-setting="spanish" type="button">Latino</button>
-            <button class="settings-choice focusable ${watchLanguage === "sub" ? "is-selected" : ""}" data-watch-language-setting="sub" type="button">Sub Español</button>
-          </div>
-        </div>` : ""}
-        <div class="settings-line">
-          <span>Video fit <small>Same contain, cover, and fill modes as the APK player</small></span>
-          <div class="settings-row settings-segment">
-            ${["contain", "cover", "fill"].map((fit) => `
-              <button class="settings-choice focusable ${ui.playerFit === fit ? "is-selected" : ""}" data-player-fit-setting="${fit}" type="button">${fit}</button>
-            `).join("")}
-          </div>
-        </div>
-        <label class="settings-line">
-          <span>Stream quality <small>Auto or fixed HLS quality rank when available</small></span>
-          <select class="language-select focusable settings-select" id="settingsQuality">
-            <option value="0" ${Number(ui.playerQuality || 0) === 0 ? "selected" : ""}>Auto</option>
-            <option value="1" ${Number(ui.playerQuality || 0) === 1 ? "selected" : ""}>Highest</option>
-            <option value="2" ${Number(ui.playerQuality || 0) === 2 ? "selected" : ""}>Second</option>
-            <option value="3" ${Number(ui.playerQuality || 0) === 3 ? "selected" : ""}>Third</option>
-          </select>
-        </label>
-        <div class="settings-line">
-          <span>Hero autoplay <small>Auto-play featured trailer on home screen</small></span>
-          <button class="settings-switch focusable ${ui.autoplayHero ? "is-on" : ""}" data-toggle-pref="autoplayHero" type="button"><b></b></button>
-        </div>
-        <div class="settings-line">
-          <span>Live subtitle translation <small>Translate available subtitle files to Spanish during playback</small></span>
-          <button class="settings-switch focusable ${ui.subtitleTranslation ? "is-on" : ""}" data-toggle-pref="subtitleTranslation" type="button"><b></b></button>
-        </div>
-        <div class="settings-line">
-          <span>Rich metadata <small>Show AniList/MAL IDs, status, score, and source info in anime details</small></span>
-          <button class="settings-switch focusable ${ui.metadataDetail ? "is-on" : ""}" data-toggle-pref="metadataDetail" type="button"><b></b></button>
-        </div>
-      </section>
-
-      <!-- ── Shortcuts ── -->
-      <section ${pa("shortcuts")}>
-        <div class="settings-panel-head">
-          <span class="settings-icon" aria-hidden="true">⌨</span>
-          <div>
-            <h3>Shortcuts</h3>
-            <p>Keyboard and remote control actions.</p>
-          </div>
-        </div>
-
-        <div class="settings-group-label">Player Controls</div>
-        ${[
-          ["Play / Pause", "Space"],
-          ["Seek back 10 s", "←"],
-          ["Seek forward 10 s", "→"],
-          ["Volume up", "↑"],
-          ["Volume down", "↓"],
-          ["Toggle fullscreen", "F"],
-          ["Exit / Back", "Esc"],
-        ].map(([label, keys]) => `
-          <div class="settings-shortcut-row">
-            <span>${label}</span>
-            <kbd>${keys}</kbd>
-          </div>
-        `).join("")}
-
-        <div class="settings-divider"></div>
-        <div class="settings-group-label">Navigation</div>
-        ${[
-          ["Previous episode", "Shift + P"],
-          ["Next episode", "Shift + N"],
-          ["Open settings", "Ctrl + ,"],
-          ["Search", "Ctrl + K"],
-        ].map(([label, keys]) => `
-          <div class="settings-shortcut-row">
-            <span>${label}</span>
-            <kbd>${keys}</kbd>
-          </div>
-        `).join("")}
-      </section>
-
-      <!-- ── Legal ── -->
-      <section ${pa("legal")}>
-        <div class="settings-panel-head">
-          <span class="settings-icon" aria-hidden="true">⚖</span>
-          <div>
-            <h3>Legal</h3>
-            <p>Terms of Service and Privacy Policy.</p>
-          </div>
+      ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
+        <div class="settings-about">
+          <img src="logo-mark-128.webp?v=1184" alt="" width="56" height="56" decoding="async">
+          <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
           <button class="settings-choice focusable ${activeLegalTab === "terms" ? "is-selected" : ""}" data-legal-tab="terms" type="button">${t("terms")}</button>
@@ -10173,12 +10617,34 @@ function renderSettings() {
         </div>
         <div class="settings-legal-content" id="legalContent">
           ${activeLegalTab === "terms" ? renderTermsHtml() : renderPrivacyHtml()}
-        </div>
-      </section>
-
+        </div>`)}
     </div>
   `;
+  // The catalog keeps loading in the background and asks for a redraw each time.
+  // Identical content stays as it is: no lost focus, no closed menu, no flicker.
+  if (html === _settingsHtml && settingsGrid.firstElementChild) return;
+  const tabChanged = activeTab !== _settingsTab;
+  _settingsHtml = html;
+  _settingsTab = activeTab;
+  settingsGrid.innerHTML = html;
+  settingsGrid.classList.toggle("is-tab-change", tabChanged);
+  const rail = settingsGrid.querySelector?.(".settings-rail");
+  const chosen = rail?.querySelector(".is-selected");
+  if (chosen) rail.scrollLeft = chosen.offsetLeft - (rail.clientWidth - chosen.offsetWidth) / 2;
+  if (tabChanged && typeof scheduleFitScreens === "function") {
+    screenStop = 0;
+    document.querySelector(".bottom-bar")?.style.removeProperty("margin-top");
+    scheduleFitScreens();
+  }
   wireSettingsButtons();
+}
+
+// The panel is rebuilt after each change. Put the focus back on the control that
+// was used, or a keyboard or remote would start again from the top of the page.
+function keepSettingsFocus(selector) {
+  renderSettings();
+  refreshFocusables();
+  settingsGrid.querySelector(selector)?.focus({ preventScroll: true });
 }
 
 function wireSettingsButtons() {
@@ -10188,8 +10654,7 @@ function wireSettingsButtons() {
   settingsGrid.querySelectorAll("[data-settings-nav]").forEach((button) => {
     button.addEventListener("click", () => {
       state.activeSettingsTab = button.dataset.settingsNav || "general";
-      renderSettings();
-      refreshFocusables();
+      keepSettingsFocus(`[data-settings-nav="${state.activeSettingsTab}"]`);
     });
   });
 
@@ -10199,8 +10664,7 @@ function wireSettingsButtons() {
       state.appLanguage = button.dataset.appLanguage;
       localStorage.setItem(APP_LANGUAGE_KEY, state.appLanguage);
       applyAppLanguage();
-      renderSettings();
-      refreshFocusables();
+      keepSettingsFocus(`[data-app-language="${state.appLanguage}"]`);
     });
   });
 
@@ -10209,8 +10673,8 @@ function wireSettingsButtons() {
     button.addEventListener("click", () => {
       saveUiPreferences({ titleLanguage: button.dataset.titleLanguage });
       render();          // re-render cards, schedule, carousel
-      renderSettings();
-      showToast(`Title language set to ${button.dataset.titleLanguage}`);
+      keepSettingsFocus(`[data-title-language="${button.dataset.titleLanguage}"]`);
+      showToast(t("settingsSaved"));
     });
   });
 
@@ -10218,7 +10682,7 @@ function wireSettingsButtons() {
     button.addEventListener("click", () => {
       saveUiPreferences({ playerEngine: button.dataset.playerEngine || "apk" });
       renderSettings();
-      showToast("Player setting saved");
+      showToast(playerWords("Player setting saved", "Ajuste guardado"));
     });
   });
 
@@ -10226,15 +10690,15 @@ function wireSettingsButtons() {
     button.addEventListener("click", () => {
       saveUiPreferences({ playerInterface: button.dataset.playerInterface || "custom" });
       renderSettings();
-      showToast("Player controls style saved");
+      showToast(playerWords("Player controls style saved", "Ajuste guardado"));
     });
   });
 
   settingsGrid.querySelectorAll("[data-player-fit-setting]").forEach((button) => {
     button.addEventListener("click", () => {
       saveUiPreferences({ playerFit: button.dataset.playerFitSetting || "contain" });
-      renderSettings();
-      showToast("Video fit saved");
+      keepSettingsFocus(`[data-player-fit-setting="${button.dataset.playerFitSetting}"]`);
+      showToast(t("settingsSaved"));
     });
   });
 
@@ -10248,22 +10712,14 @@ function wireSettingsButtons() {
 
   settingsGrid.querySelector("#settingsQuality")?.addEventListener("change", (event) => {
     saveUiPreferences({ playerQuality: Number(event.target.value) || 0 });
-    showToast("Quality preference saved");
-  });
-
-  // Sidebar collapse toggle
-  settingsGrid.querySelector("[data-toggle-sidebar-setting]")?.addEventListener("click", () => {
-    toggleSidebar();
-    renderSettings();
+    showToast(t("settingsSaved"));
   });
 
   settingsGrid.querySelector("[data-install-app]")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     button.disabled = true;
-    const outcome = await requestAppInstallation();
-    if (outcome === "ios") showToast(t("installIosHint"));
-    else if (outcome === "accepted") showToast(t("installAccepted"));
-    else if (outcome === "unavailable") showToast(t("installUnavailable"));
+    _settingsHtml = "";
+    await openInstallWindow();
     if (state.route === "settings") renderSettings();
   });
 
@@ -10303,12 +10759,12 @@ function wireSettingsButtons() {
       const key = button.dataset.togglePref;
       saveUiPreferences({ [key]: !state.uiPreferences[key] });
       if (key === "megaFastStart" && !state.uiPreferences.megaFastStart) clearMegaPreparation();
+      if (key === "videoPreviews" || key === "motion") syncVideoPreviews();
       if (key === "autoplayHero") {
         if (state.uiPreferences.autoplayHero) restartCarouselTimer();
         else stopCarouselTimer();
       }
-      renderSettings();
-      refreshFocusables();
+      keepSettingsFocus(`[data-toggle-pref="${key}"]`);
     });
   });
 
@@ -10322,6 +10778,7 @@ function wireSettingsButtons() {
       volSlider.style.setProperty("--vol-pct", `${pct}%`);
       if (volDisplay) volDisplay.textContent = `${pct}%`;
       saveUiPreferences({ defaultVolume: raw });
+      state.sessionVolume = undefined;
       const livePlayer = document.querySelector("#animePlayer");
       if (livePlayer) livePlayer.volume = raw;
     };
@@ -10434,7 +10891,8 @@ function wireSourceButtons(root = document) {
       const id = button.dataset.scraperToggle;
       setScraperEnabled(id, !isScraperEnabled(id));
       renderSources();
-      showToast(`${id} ${isScraperEnabled(id) ? "enabled" : "disabled"}`);
+      const named = PLAYBACK_SCRAPERS.find((scraper) => scraper.id === id)?.name.replace(/ Backup$/, "") || id;
+      showToast(isScraperEnabled(id) ? playerWords(`${named} is on`, `${named} encendida`) : playerWords(`${named} is off`, `${named} apagada`));
     };
   });
 
@@ -10444,13 +10902,13 @@ function wireSourceButtons(root = document) {
       if (!scraper) return;
       button.disabled = true;
       const original = button.textContent;
-      button.textContent = "Testing…";
+      button.textContent = playerWords("Testing…", "Probando…");
       try {
         const res = await fetchWithTimeout(scraper.health, { cache: "no-store" }, 9000);
         const ok = res.ok;
-        showToast(ok ? `${scraper.name} is online ✓` : `${scraper.name} returned HTTP ${res.status}`);
+        showToast(ok ? playerWords(`${scraper.name} works`, `${scraper.name} funciona`) : playerWords(`${scraper.name} is not working right now`, `${scraper.name} no funciona ahora`));
       } catch {
-        showToast(`${scraper.name} is offline`);
+        showToast(playerWords(`${scraper.name} does not answer`, `${scraper.name} no responde`));
       } finally {
         button.disabled = false;
         button.textContent = original;
@@ -10490,7 +10948,22 @@ function renderNow() {
   _renderTimer = window.setTimeout(() => { _renderImmediate = true; }, 80);
 }
 
+// A cover stands in for the wide picture only until there is one. Whatever brings it, a
+// catalog refresh or the page's own lookup, the open page changes over by itself.
+function replaceStandInCover() {
+  if (typeof overlay === "undefined" || overlay?.hidden || !state.activeShow) return;
+  const backdrop = document.querySelector("#watchBackdrop.is-poster-fit");
+  const show = state.activeShow;
+  const wide = show.tmdbBackdrop || state.shows.find((item) => item.id === show.id)?.tmdbBackdrop || "";
+  if (!backdrop || !wide || backdrop.dataset.standInFor === wide) return;
+  backdrop.dataset.standInFor = wide;
+  show.tmdbBackdrop = wide;
+  const seasons = getDetailSeasons(show);
+  applyWatchBackdrop(show, seasons[state.activeSeasonIndex] || seasons[0] || null);
+}
+
 function _render() {
+  if (typeof replaceStandInCover === "function") replaceStandInCover();
   const isHome = state.route === "home";
   const isLibrary = state.route === "library";
   const isFavorites = state.route === "favorites";
@@ -10512,7 +10985,9 @@ function _render() {
     if (isHome) {
       const limit = typeof AdultMode !== "undefined" && AdultMode.isEnabled()
         ? HOME_CARD_LIMIT : state.homeCardLimit || HOME_INITIAL_CARD_LIMIT;
-      renderCards(latestGrid, buildLatestEpisodesList(limit));
+      const latest = buildLatestEpisodesList(limit);
+      renderAdultShelves(latest);
+      renderCards(latestGrid, latest);
     }
     if (isLibrary) {
       const libraryFiltered = sortLibraryShows(
@@ -10520,7 +10995,9 @@ function _render() {
           .filter(matchesShowSearch)
           .filter(matchesLibraryAdvancedFilters)
       );
+      if (state.search && typeof dropLooseMatches === "function") dropLooseMatches(libraryFiltered);
       updateLibraryResultCount(libraryFiltered.length);
+      if (typeof showLibraryAnswer === "function") showLibraryAnswer(libraryFiltered);
       const modeKey = typeof AdultMode !== "undefined" && AdultMode.isEnabled() ? "adult" : "regular";
       const libraryQuerySig = [
         modeKey,
@@ -10554,6 +11031,7 @@ function _render() {
   if (isHome) {
     renderContinueWatching();
     renderCarousel();
+    renderDiscoverRails();
     renderAddonSections();
   }
   if (isFavorites) {
@@ -10563,13 +11041,19 @@ function _render() {
     if (emptyFavorites && favoritesGrid) emptyFavorites.hidden = favoritesGrid.children.length > 0;
   }
   if (isSchedule) renderSchedule();
+  if (typeof refitAfterRender === "function") refitAfterRender();
   if (state.route === "releases" && typeof AdultReleases !== "undefined") {
-    AdultReleases.render({ language: state.appLanguage, shows: state.shows, imageUrl: imageDeliveryUrl, posterCandidates: getCardPosterCandidates, syncArtwork: syncCompletedArtwork, escape: escapeHtml, animePath: animePathForShow });
+    AdultReleases.render({ language: state.appLanguage, shows: state.shows, imageUrl: imageDeliveryUrl, posterCandidates: getCardPosterCandidates, syncArtwork: syncCompletedArtwork, escape: escapeHtml, animePath: animePathForShow,
+      adult: typeof AdultMode !== "undefined" && AdultMode.isEnabled(),
+      title: getShowTitle,
+      label: (entry) => splitCardTitle(getShowTitle(entry), state.appLanguage),
+      openTrailer: (entry, meta) => openTrailerModal(entry.trailerId, "youtube", trailerWatchUrl({ id: entry.trailerId, site: "youtube" }), null, { title: getShowTitle(entry), meta }) });
   }
   if (isSources) renderSources();
   if (isSettings) renderSettings();
   if (isProfile) renderProfile();
   applyAppLanguage();
+  if (typeof syncPageBackdrop === "function") syncPageBackdrop();
   wireOpenButtons();
   wireRailButtons();
   syncRouteVisibility();
@@ -10614,6 +11098,725 @@ function syncRailOverflow() {
   });
 }
 
+// Each stop of the scroll is one whole screen: as many rows as fit, with the space
+// left over shared out between them, so that nothing is seen cut (styles.css, "one
+// screen at a time"). Runs when the page changes size, never from render().
+let fitFrame = 0;
+const setFit = (element, name, value) => {
+  const text = `${Math.round(value)}px`;
+  if (element.style.getPropertyValue(name) !== text) element.style.setProperty(name, text);
+};
+const readFit = (element, name) => parseFloat(element.style.getPropertyValue(name)) || 0;
+
+function fitScreens() {
+  fitFrame = 0;
+  const bar = document.querySelector(".topbar")?.getBoundingClientRect();
+  const main = document.querySelector("main");
+  if (!bar || !main) return;
+  const height = window.innerHeight;
+  const barBelow = bar.top > height / 2;
+  const top = barBelow ? 0 : bar.height;
+  const bottom = barBelow ? height - bar.top : 0;
+  setFit(document.documentElement, "--screen-top", top);
+  setFit(document.documentElement, "--screen-bottom", bottom);
+  if (screenRoute !== state.route) {
+    // A page always opens at its top, wherever the last one was left.
+    document.querySelector(".bottom-bar")?.style.removeProperty("margin-top");
+    screenRoute = state.route;
+    screenRouteAt = Date.now();
+    screenStop = 0;
+    screenRest = 0;
+  }
+  if (state.route === "home") setFit(document.documentElement, "--list-title", 0);
+  document.documentElement.classList.toggle("short-names", fitColumns(height - bottom - top));
+  if (state.route === "home") fitHomeScreens(height - bottom, height - bottom - top);
+  else if (state.route === "settings") fitAboutScreens(height - bottom, height - bottom - top);
+  else fitListScreens(main, height - bottom, height - bottom - top);
+  if (state.route === "home") {
+    // A few pixels past the last screen would hide its heading under the bar.
+    const bands = [...main.querySelectorAll(".content-band")].filter((element) => element.offsetHeight);
+    const band = bands.pop();
+    // Rows that arrive later take the last place from the one that was trimmed.
+    bands.forEach((element) => { if (element.style.marginBottom) element.style.marginBottom = ""; });
+    const stops = screenStops();
+    const trimmed = parseFloat(band?.style.marginBottom) || 0;
+    const past = document.documentElement.scrollHeight - height - stops.at(-1) - trimmed;
+    const margin = past > 0 && past <= 40 && stops.length > 1 ? `${-Math.ceil(past)}px` : "";
+    if (band && band.style.marginBottom !== margin) band.style.marginBottom = margin;
+  }
+  readListTitles(main);
+  if (typeof watchArrivals === "function") watchArrivals(main);
+  // Rows that arrive later move the stops: stay on the one that was being looked at.
+  if (screenStop > 0 && !screenMoving) {
+    const stop = screenStops()[screenStop];
+    if (stop !== undefined && Math.abs(stop - window.scrollY) > 2) window.scrollTo({ top: stop, behavior: "instant" });
+  }
+}
+
+// One poster size for every page: the largest that lets whole rows fill the window,
+// two of them, or three on an upright tablet. It depends on the window alone, so that
+// nothing changes size between tabs or while the catalog loads. Returns whether names
+// take one line. Lengths are those of the V3 rules in styles.css, in rem.
+function fitColumns(available) {
+  const root = document.documentElement;
+  const rem = parseFloat(getComputedStyle(root).fontSize);
+  const wide = window.innerWidth;
+  const phone = wide <= 760;
+  const low = !phone && window.innerHeight <= 620;
+  const rows = !phone && window.innerHeight > wide ? 3 : 2;
+  const within = (least, value, most) => Math.min(most, Math.max(least, value));
+  const gap = phone ? 0.6 * rem : within(0.65 * rem, wide * 0.01, 0.95 * rem);
+  const width = root.clientWidth - 2 * (phone ? rem : within(1.4 * rem, wide * 0.032, 3.4 * rem));
+  const line = 1.3 * rem;
+  const poster = (columns) => 1.5 * (width - (columns - 1) * gap) / columns;
+  const fits = (columns, short) => {
+    const list = LIST_TITLE_REM * rem + rows * (4.55 * rem - (short ? line : 0) + poster(columns)) + (rows - 1) * listRowGap() + 4;
+    // On a phone the rows of Home have their own width.
+    const home = phone ? 0 : low ? rows * (5.65 * rem + poster(columns)) - 1.3 * rem : rows * (9.9 * rem - (short ? line : 0) + poster(columns)) - 1.95 * rem;
+    return Math.max(list, home) <= available;
+  };
+  const fewest = (short) => {
+    for (let columns = phone ? 2 : 4; columns < 16; columns += 1) if (fits(columns, short)) return columns;
+    return 16;
+  };
+  let columns = fewest(false);
+  const short = fewest(true) < columns && (phone || low || poster(columns) < 1.5 * 8.8 * rem);
+  if (short) columns = fewest(true);
+  if (root.style.getPropertyValue("--cols") !== String(columns)) root.style.setProperty("--cols", columns);
+  return short;
+}
+
+function listRowGap() {
+  return window.innerWidth > 760 && window.innerHeight > 620 ? 26 : 19;
+}
+
+// Settings > About is the one page to read down: its sections move on whole, and
+// the last screen ends with the footer.
+function fitAboutScreens(limit, available) {
+  const panel = document.querySelector("#settings-legal.is-active");
+  const footer = document.querySelector(".bottom-bar");
+  if (!panel?.offsetHeight || !footer) return;
+  const text = panel.querySelector(".settings-legal-content");
+  const parts = text.children.length === 1 ? [...text.firstElementChild.children] : [...text.children];
+  const blocks = [[panel.querySelector(".settings-about")], [panel.querySelector(".settings-legal-tabs")]];
+  parts.forEach((part, index) => {
+    if (!index || /^H\d$/.test(part.tagName)) blocks.push([part]);
+    else blocks.at(-1).push(part);
+  });
+  blocks.push([footer]);
+  const heads = blocks.map(([head]) => head);
+  heads.forEach((head) => { head.style.paddingTop = ""; head.style.marginTop = ""; head.style.scrollMarginTop = ""; head.classList.remove("is-screen-start"); });
+  const tops = heads.map((head) => head.getBoundingClientRect().top + window.scrollY);
+  const ends = blocks.map((block) => block.at(-1).getBoundingClientRect().bottom + window.scrollY);
+  if (ends.at(-1) <= limit) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  // Narrow windows keep the tabs on top instead of a title.
+  const tabs = window.innerWidth <= 980 ? document.querySelector(".settings-rail") : null;
+  const title = tabs ? tabs.offsetHeight + 1.2 * rem : LIST_TITLE_REM * rem;
+  setFit(document.documentElement, "--list-title", title);
+  const extra = heads.map(() => 0);
+  const starts = [];
+  let moved = 0;
+  let edge = limit;
+  heads.forEach((head, index) => {
+    if (index < 2 || ends[index] + moved <= edge - 8) return;
+    extra[index] = Math.max(0, edge + title - tops[index] - moved);
+    moved += extra[index];
+    starts.push(index);
+    edge = tops[index] + moved - title + available;
+  });
+  // The last screen is full too: it takes whole sections from the one before.
+  const last = starts.pop();
+  moved -= extra[last];
+  extra[last] = 0;
+  const shift = (index) => extra.slice(0, index + 1).reduce((sum, value) => sum + value, 0);
+  const end = ends.at(-1) + shift(heads.length - 1);
+  let from = last;
+  while (from > 2 && !starts.includes(from) && end - tops[from - 1] - shift(from - 1) + title <= available) from -= 1;
+  if (!starts.includes(from)) starts.push(from);
+  extra[heads.length - 1] += Math.max(0, available - title - (end - tops[from] - shift(from)));
+  heads.forEach((head, index) => {
+    if (head === footer) head.style.marginTop = extra[index] ? `${Math.round(extra[index])}px` : "";
+    else if (extra[index]) head.style.paddingTop = `${Math.round(extra[index] + parseFloat(getComputedStyle(head).paddingTop))}px`;
+    if (!starts.includes(index)) return;
+    head.classList.add("is-screen-start");
+    head.style.scrollMarginTop = `${Math.round(title - extra[index])}px`;
+  });
+}
+
+// Only a name that does not fit needs the extra line its card opens when focused.
+function markCutTitle(event) {
+  const title = event.target.closest?.(".show-card")?.querySelector(".show-title");
+  if (title?.textContent && title.scrollHeight > title.clientHeight + 4) title.classList.add("is-cut");
+}
+document.addEventListener("focusin", markCutTitle, true);
+
+// The name of what is on screen once its own heading has gone by, always in the
+// same place. Same look as the headings of Home.
+const LIST_TITLE_REM = 2.9;
+let listTitles = [];
+function readListTitles(main) {
+  const section = [...main.children].find((element) => element.offsetHeight && element.matches("section:not(#home)"));
+  const at = (element, edge) => element.getBoundingClientRect()[edge] + window.scrollY;
+  const tabs = state.route === "settings" && window.innerWidth <= 980;
+  const headings = section && !tabs && ["library", "favorites", "schedule", "releases", "settings"].includes(state.route)
+    ? state.route === "settings" ? [...section.querySelectorAll(".settings-panel.is-active h3")] : [...section.querySelectorAll(".release-month-heading h2")]
+    : [];
+  const own = headings.length || !section || !["library", "favorites"].includes(state.route) ? null : section.querySelector(":scope > .section-heading h1, :scope > .section-heading h2, h1");
+  listTitles = (own ? [own] : headings).filter((heading) => heading.offsetHeight).map((heading) => ({
+    from: at(heading, own ? "bottom" : "top") + (own ? 0 : 1),
+    left: heading.getBoundingClientRect().left,
+    name: heading.textContent.trim(),
+    note: heading.parentElement.matches(".release-month-heading") ? heading.nextElementSibling?.textContent.trim() || "" : ""
+  }));
+  showListTitle();
+}
+
+function showListTitle() {
+  const bar = document.getElementById("listTitle");
+  if (!bar) return;
+  const line = window.scrollY + readFit(document.documentElement, "--screen-top");
+  const current = listTitles.findLast((title) => title.from <= line);
+  bar.classList.toggle("is-shown", Boolean(current));
+  if (!current) return;
+  if (bar.firstElementChild.textContent !== current.name) bar.firstElementChild.textContent = current.name;
+  if (bar.lastElementChild.textContent !== current.note) bar.lastElementChild.textContent = current.note;
+  setFit(bar, "--left", current.left);
+}
+
+// Where each screen begins. The first one is always the top of the page.
+let screenStop = 0;
+let screenRoute = "";
+let screenRouteAt = 0;
+let screenMoving = false;
+let screenRest = 0;
+let screenLast = 0;
+let screenDown = true;
+function screenStops() {
+  const top = readFit(document.documentElement, "--screen-top");
+  const starts = [...document.querySelectorAll("main .is-screen-start")].filter((element) => element.offsetHeight)
+    .map((element) => Math.round(element.getBoundingClientRect().top + window.scrollY - top - (parseFloat(element.style.scrollMarginTop) || 0)));
+  return [0, ...new Set(starts)];
+}
+
+// The page scrolls freely. Once it has rested for a moment, a short movement is
+// finished at the next screen in the direction it had; after a long or fast one the
+// page eases to the nearest screen, so that nothing is left cut.
+const SCREEN_REST_MS = 180;
+let settleTimer = 0;
+function settleScreen() {
+  if (screenHeld) return;
+  document.body.classList.remove("is-scrolling");
+  const y = Math.round(window.scrollY);
+  screenMoving = false;
+  // The end of a movement that belonged to the page just left.
+  if (Date.now() - screenRouteAt < 400) return;
+  const stops = screenStops();
+  const end = document.documentElement.scrollHeight - window.innerHeight;
+  const at = stops.findIndex((stop) => Math.abs(stop - y) <= 2);
+  if (at >= 0) { screenStop = at; screenRest = y; return; }
+  const moved = Math.abs(y - screenRest);
+  const far = moved > window.innerHeight;
+  // The last movement decides, also when it cut short a previous one.
+  let next = screenDown ? stops.findIndex((stop) => stop > y) : stops.findLastIndex((stop) => stop < y);
+  if (far) {
+    next = stops.reduce((best, stop, index) => Math.abs(stop - y) < Math.abs(stops[best] - y) ? index : best, 0);
+  }
+  // Left between two screens: nothing may move the page from there.
+  if (next < 0 || y >= end - 2) { screenStop = y >= end - 2 ? stops.length - 1 : 0; screenRest = y; return; }
+  // A nudge too small to mean anything goes back to where it was.
+  const target = moved < 24 && stops.includes(screenRest) ? screenRest : stops[next];
+  screenStop = stops.indexOf(target);
+  screenMoving = true;
+  window.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}
+function restScreen() {
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settleScreen, "onscrollend" in window ? SCREEN_REST_MS : SCREEN_REST_MS + 80);
+}
+document.addEventListener("onscrollend" in window ? "scrollend" : "scroll", (event) => { if (event.target === document) restScreen(); }, { passive: true });
+// A new movement always wins over the one the page was about to make.
+let screenHeld = false;
+["wheel", "touchstart", "pointerdown", "keydown"].forEach((name) => window.addEventListener(name, () => clearTimeout(settleTimer), { passive: true, capture: true }));
+window.addEventListener("touchstart", () => { screenHeld = true; }, { passive: true });
+["touchend", "touchcancel"].forEach((name) => window.addEventListener(name, (event) => {
+  screenHeld = event.touches.length > 0;
+  if (!screenHeld && screenMoving) restScreen();
+}, { passive: true }));
+["wheel", "keyup", "pointerup"].forEach((name) => window.addEventListener(name, () => { if (screenMoving) restScreen(); }, { passive: true }));
+let scrollFrame = 0;
+window.addEventListener("scroll", () => {
+  screenMoving = true;
+  clearTimeout(settleTimer);
+  if (!("onscrollend" in window)) restScreen();
+  // One reading per frame, and no hover effects for the cards that pass under the pointer.
+  if (scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = 0;
+    const y = window.scrollY;
+    if (y !== screenLast) screenDown = y > screenLast;
+    screenLast = y;
+    document.body.classList.add("is-scrolling");
+    showListTitle();
+  });
+}, { passive: true });
+
+function fitHomeScreens(limit, available) {
+  const bands = [...document.querySelectorAll("main .content-band")].filter((band) => band.offsetHeight);
+  if (!bands.length) return;
+  const rows = bands.map((band) => ({ band, height: band.offsetHeight - readFit(band, "--fit-top") - readFit(band, "--fit-bottom"), space: parseFloat(getComputedStyle(band).paddingBottom) - readFit(band, "--fit-bottom") }));
+  const screens = [];
+  let used = bands[0].getBoundingClientRect().top + window.scrollY;
+  let room = limit;
+  let screen = [];
+  rows.forEach((row) => {
+    // The space below the last row may go past the edge; the row itself may not.
+    if (screen.length && used + row.height - row.space > room) {
+      screens.push({ rows: screen, free: room - used });
+      screen = [];
+      used = 0;
+      room = available;
+    }
+    screen.push(row);
+    used += row.height;
+  });
+  // The last screen also holds the footer.
+  const footer = document.querySelector(".bottom-bar")?.offsetHeight || 0;
+  screens.push({ rows: screen, free: screens.length ? room - used - footer : 0 });
+  // A row never stays alone in the middle of an empty screen: the last one is
+  // shown under the row before it, which the last step keeps in view.
+  const last = screens.at(-1);
+  const before = screens.at(-2)?.rows.at(-1);
+  const joins = Boolean(before) && last.rows.length === 1 && before.height + last.rows[0].height - last.rows[0].space <= available;
+  let share = 0;
+  screens.forEach(({ rows: group, free }, index) => group.forEach(({ band }, position) => {
+    const first = index === 0;
+    const joined = joins && group === last.rows;
+    const spare = joined ? Math.max(0, available - before.height - last.rows[0].height - footer - 2 * share) / 2 : Math.max(0, free) / (group.length * 2);
+    if (!first && !joined) share = spare;
+    const lone = group.length === 1 && !joined;
+    band.classList.toggle("is-screen-start", joins && band === before.band ? true : index > 0 && position === 0 && !joined);
+    setFit(band, "--fit-top", first || lone ? 0 : joined ? Math.min(spare, share || spare) : spare);
+    setFit(band, "--fit-bottom", first ? (position === group.length - 1 && !(joins && screens.length === 2) ? Math.max(0, free) : 0) : spare);
+  }));
+}
+
+// The library opens with its filters in view: they fill the room over the first row.
+// Where a whole row would no longer fit under them they wait behind their button, and
+// what the viewer chooses with that button is kept.
+const LIBRARY_FILTERS_KEY = "anime-tv-library-filters";
+let libraryFiltersFor = "";
+function showLibraryFilters(open) {
+  const panel = document.querySelector(".library-filter-panel");
+  const toggle = document.getElementById("libraryFilterToggle");
+  if (!panel || !toggle || panel.hidden === !open) return;
+  panel.hidden = !open;
+  panel.style.display = open ? "grid" : "none";
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.classList.toggle("is-active", open);
+}
+
+function fitLibraryFilters(grid, height, limit) {
+  // In a search the best answer takes that room, and the filters wait unless one is on.
+  const windowKey = `${window.innerWidth}x${window.innerHeight}|${Math.round(height)}|${state.search ? "search" : ""}`;
+  if (libraryFiltersFor === windowKey) return;
+  libraryFiltersFor = windowKey;
+  if (state.search) return showLibraryFilters(libraryFiltersInUse());
+  let chosen = null;
+  try { chosen = localStorage.getItem(LIBRARY_FILTERS_KEY); } catch {}
+  showLibraryFilters(chosen !== "closed");
+  if (!chosen && grid.getBoundingClientRect().top + window.scrollY + height > limit) showLibraryFilters(false);
+}
+
+const libraryFiltersInUse = () => state.libraryLetter !== "all" || [state.libraryType, state.libraryGenre, state.libraryYear, state.libraryStatus]
+  .some((value) => value && value !== "all");
+
+// A search says so on top, with how much it found, and its first answer gets the room over
+// the rows: what it is, in the picture of that anime (syncPageBackdrop).
+let _libraryAnswer = null;
+let _libraryAnswerTimer = 0;
+function showLibraryAnswer(list) {
+  const es = state.appLanguage === "es";
+  const searching = Boolean(state.search);
+  const count = list.length;
+  // On a phone the search box itself is under the heading, with the words in it.
+  const narrow = window.innerWidth <= 760;
+  const heading = searching ? narrow ? (es ? "Resultados" : "Results") : (es ? `Resultados de \u201c${state.search}\u201d` : `Results for \u201c${state.search}\u201d`) : t("animeLibrary");
+  const intro = searching ? `${count.toLocaleString(es ? "es" : "en")} ${es ? (count === 1 ? "t\u00edtulo" : "t\u00edtulos") : (count === 1 ? "title" : "titles")}` : t("libraryIntro");
+  const write = (selector, text) => { const node = document.querySelector(selector); if (node && node.textContent !== text) node.textContent = text; };
+  write("#library .section-heading h2", heading);
+  write("#libraryIntro", intro);
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  const before = _libraryAnswer?.show;
+  _libraryAnswer = searching && count ? { show: bestLibraryAnswer(list), count } : null;
+  // The same one opens the rows, unless the viewer chose an order.
+  if (_libraryAnswer && state.librarySort === "default") list.unshift(...list.splice(list.indexOf(_libraryAnswer.show), 1));
+  const empty = document.getElementById("emptyLibrary");
+  if (empty) {
+    const filtered = libraryFiltersInUse();
+    empty.hidden = count > 0 || state.isLoadingCatalog || !(searching || filtered);
+    const words = es
+      ? ["No encontramos ese anime", filtered ? "Prueba a quitar los filtros o a escribir otro nombre." : "Revisa c\u00f3mo est\u00e1 escrito o prueba con otro nombre.", "Ver todo el cat\u00e1logo"]
+      : ["We couldn\u2019t find that anime", filtered ? "Try removing the filters or another name." : "Check the spelling or try another name.", "Browse everything"];
+    if (!empty.hidden) [...empty.querySelectorAll("strong, span, button")].forEach((node, index) => { if (node.textContent !== words[index]) node.textContent = words[index]; });
+  }
+  // The picture follows the words once they stop changing.
+  if (before === _libraryAnswer?.show) return;
+  window.clearTimeout(_libraryAnswerTimer);
+  _libraryAnswerTimer = window.setTimeout(syncPageBackdrop, 320);
+}
+
+// A word that only resembles the one asked for ("beach" for "bleach") is a help when
+// nothing has that name, and noise when something does.
+function dropLooseMatches(list) {
+  const query = searchRankingText(state.search);
+  const ranks = list.map((show) => searchResultRank(searchResultTitles(show), query));
+  if (!ranks.some((rank) => rank < 4)) return;
+  const kept = list.filter((show, index) => ranks[index] !== 4);
+  list.splice(0, list.length, ...kept);
+}
+
+// The series itself comes before its shorts, films and later seasons.
+function bestLibraryAnswer(list) {
+  const query = searchRankingText(state.search);
+  // The name at the start or anywhere in the title is the same answer: not every row
+  // brings its English title.
+  const rank = (show) => { const found = searchResultRank(searchResultTitles(show), query); return found === 2 ? 1 : found; };
+  const first = rank(list[0]);
+  if (!first) return list[0];
+  const weigh = (show) => (showType(show) === "tv" ? 0 : 1000) + (Number(show.canonicalSeasonNumber) || SeasonNormalization.parseTitle(String(show.romajiTitle || show.title || "")).seasonNumber || 1) * 10 - (Number(show.score) || 0) / 20;
+  return list.slice(0, 24).filter((show) => rank(show) === first).sort((a, b) => weigh(a) - weigh(b))[0] || list[0];
+}
+
+// Returns the height the answer takes, or 0 when there is no search or no room for it.
+function placeLibraryAnswer(section, list, room) {
+  let answer = document.getElementById("topAnswer");
+  const show = state.route === "library" ? _libraryAnswer?.show : null;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  if (!show || room < 7.5 * rem) {
+    if (answer && !answer.hidden) answer.hidden = true;
+    return 0;
+  }
+  if (!answer) {
+    answer = document.createElement("a");
+    answer.id = "topAnswer";
+    answer.className = "top-answer focusable";
+  }
+  if (list.previousElementSibling !== answer) list.before(answer);
+  const es = state.appLanguage === "es";
+  const kind = workKind(show);
+  const story = (es ? cachedSpanishDescription(show, cleanDescription(show.description || "", Infinity)) : cleanDescription(show.description || "", Infinity)) || "";
+  const facts = [showYear(show) || "", ...(show.genres || []).slice(0, 3).map((genre) => catalogWord(genre)), Number(show.score) ? `${Math.round(Number(show.score))}%` : ""].filter(Boolean).join(" \u00b7 ");
+  const html = `<small>${es ? "Mejor resultado" : "Top result"}</small>
+    <b>${escapeHtml(getShowTitle(show))}</b>
+    <span>${kind === "main" ? "" : `<i class="work-kind" data-kind="${kind}">${escapeHtml(workKindWord(kind))}</i>`}${escapeHtml(facts)}</span>
+    <p>${escapeHtml(story)}</p>
+    <em>${escapeHtml(t("details"))}</em>`;
+  if (answer._html !== html) {
+    answer._html = html;
+    answer.innerHTML = html;
+    answer.href = animePathForShow(show);
+    answer.dataset.openShow = show.id;
+    if (typeof refreshFocusables === "function") refreshFocusables();
+  }
+  answer.classList.toggle("is-short", room < 15 * rem || !story);
+  setFit(answer, "--answer", room);
+  if (answer.hidden) answer.hidden = false;
+  return room;
+}
+
+// What a list has to add in the room its own rows leave: wide pictures, in an order that
+// answers the next question of that page. `single` says the whole list is already in view.
+const _pageShelves = {};
+function pageShelfItems(route, single) {
+  const es = state.appLanguage === "es";
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  const wide = (show) => adult ? getCarouselArtwork(show) : show.tmdbBackdrop || verifiedCarouselArtwork(show.carouselArtwork, show.tmdbBackdrop) || (show.toCome && show.trailerId && show.banner) || "";
+  // The adult catalog has no scores: there the newest comes first.
+  const rating = (show) => adult ? Number(showYear(show)) || 1 : Number(show.score) || 0;
+  const loaded = state.shows.length > 500;
+  const key = [route, single, loaded, adult, state.appLanguage, route === "library" ? `${state.libraryQuerySig}|${_libraryAnswer?.show.id || ""}` : "",
+    route === "favorites" ? state.favorites.join() : "", route === "schedule" ? `${_scheduleSelectedDay}|${_scheduleMemo.key}` : ""].join("|");
+  // Pictures keep arriving while the catalog loads: a short list is looked at again.
+  const known = _pageShelves[route];
+  if (known?.key === key && (known.items.length >= 12 || Date.now() - known.at < 800)) return known;
+  const seen = new Set();
+  const once = (show) => {
+    // One title for each franchise: "Name: The Final" and "Name." count as "Name".
+    const full = splitCardTitle(getShowTitle(show), "en").name;
+    const name = normalizeTitle(full.split(/[:.\u00b0]/).find((part) => part.trim().length > 3) || full);
+    return !seen.has(name) && Boolean(seen.add(name));
+  };
+  const genres = (show) => [adult ? showYear(show) || "" : workKindWord(workKind(show)), ...(show.genres || []).slice(0, 2).map((genre) => catalogWord(genre))].filter(Boolean).join(" \u00b7 ");
+  let title = "";
+  let items = [];
+  if (route === "library" && _libraryAnswer) {
+    title = es ? "M\u00e1s como esto" : "More like this";
+    const like = new Set(_libraryAnswer.show.genres || []);
+    const fit = (show) => { const own = show.genres || []; const both = own.filter((genre) => like.has(genre)).length; return both / Math.max(1, own.length + like.size - both) * 100 + rating(show) * 0.6; };
+    once(_libraryAnswer.show);
+    items = catalogShows().filter((show) => wide(show) && rating(show) && !matchesShowSearch(show)).map((show) => [show, fit(show)])
+      .sort((a, b) => b[1] - a[1]).filter(([show]) => once(show)).slice(0, 18).map(([show]) => [show, genres(show)]);
+  } else if (route === "library") {
+    const shown = catalogShows().filter((show) => wide(show) && rating(show));
+    const pool = single ? shown : shown.filter(matchesShowSearch).filter(matchesLibraryAdvancedFilters);
+    title = single ? (es ? "Tambi\u00e9n te puede gustar" : "You may also like") : adult ? (es ? "Lo m\u00e1s nuevo" : "Newest") : (es ? "Mejor valorados" : "Top rated");
+    items = pool.sort((a, b) => rating(b) - rating(a)).filter(once).slice(0, 18).map((show) => [show, genres(show)]);
+  } else if (route === "favorites") {
+    const saved = catalogShows().filter((show) => isFavoriteShow(show));
+    if (!single) {
+      title = es ? "Guardados hace poco" : "Recently saved";
+      const order = (show) => Math.max(state.favorites.indexOf(String(show.id)), state.favorites.indexOf(String(show.anilistId || "")));
+      items = saved.filter(wide).sort((a, b) => order(b) - order(a)).filter(once).slice(0, 18).map((show) => [show, genres(show)]);
+    } else {
+      title = es ? "Porque te puede gustar" : "More like your favorites";
+      const liked = {};
+      saved.forEach((show) => { once(show); (show.genres || []).forEach((genre) => { liked[genre] = (liked[genre] || 0) + 1; }); });
+      const fit = (show) => (show.genres || []).reduce((sum, genre) => sum + (liked[genre] || 0), 0) / Math.max(2, (show.genres || []).length) * 100 + rating(show);
+      items = catalogShows().filter((show) => wide(show) && rating(show) && !isFavoriteShow(show)).map((show) => [show, fit(show)])
+        .sort((a, b) => b[1] - a[1]).filter(([show]) => once(show)).slice(0, 18).map(([show]) => [show, genres(show)]);
+    }
+  } else if (route === "schedule") {
+    title = es ? "Pr\u00f3ximos d\u00edas" : "Coming up next";
+    const today = (new Date().getDay() + 6) % 7;
+    const from = _scheduleSelectedDay === -1 ? today : _scheduleSelectedDay + 1;
+    const day = (show) => (weekdayIndexFromName(show.day) + 6) % 7;
+    const wait = (show) => (day(show) - from + 7) % 7;
+    items = (_scheduleMemo.value || []).filter((show) => wide(show) && weekdayIndexFromName(show.day) !== undefined && (_scheduleSelectedDay === -1 || day(show) !== _scheduleSelectedDay))
+      .sort((a, b) => wait(a) - wait(b)).filter(once).slice(0, 18).map((show) => [show, `${show.toCome ? t("schedulePremiere") : scheduleAiringTimeText(show)} \u00b7 ${scheduleDayName(day(show))}`]);
+  }
+  return (_pageShelves[route] = { key, title, at: Date.now(), items: items.map(([show, note]) => ({ show, note, art: wide(show) })) });
+}
+
+// One row of wide pictures, as large as the room allows, whose width is always filled.
+// Returns the height it takes, or 0 when the room or the pictures do not give for it.
+function placePageShelf(section, list, single, free, width) {
+  let shelf = document.getElementById("pageShelf");
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const heading = 2.5 * rem;
+  const gap = Math.min(0.95 * rem, Math.max(0.6 * rem, window.innerWidth * 0.01));
+  // The arrangement that leaves the least over, with the largest pictures among equals.
+  // A day of the schedule that goes on below keeps its own rows together.
+  const asked = free - heading - 28 >= 5.2 * rem && (single || state.route !== "schedule" || _scheduleSelectedDay === -1);
+  const { title, items } = asked ? pageShelfItems(state.route, single) : { items: [] };
+  const room = free - heading - 28;
+  let columns = 0;
+  let rows = 0;
+  let filled = 0;
+  const least = window.innerWidth <= 760 ? 1 : window.innerWidth <= 980 ? 2 : 3;
+  for (let across = least; across <= 12; across += 1) {
+    const tall = (width - gap * (across - 1)) / across * 9 / 16;
+    const down = Math.min(3, Math.floor(items.length / across), Math.floor((room + gap) / (tall + gap)));
+    const height = down * tall + (down - 1) * gap;
+    if (down < 1 || tall < 5.2 * rem || height < filled + room * 0.25) continue;
+    [columns, rows, filled] = [across, down, height];
+  }
+  if (!columns) {
+    if (shelf && !shelf.hidden) shelf.hidden = true;
+    return 0;
+  }
+  if (!shelf) {
+    shelf = document.createElement("section");
+    shelf.id = "pageShelf";
+    shelf.className = "page-shelf";
+  }
+  if (single ? list.nextElementSibling !== shelf : list.previousElementSibling !== shelf) list[single ? "after" : "before"](shelf);
+  const key = [_pageShelves[state.route].key, columns, rows, items.length].join("|");
+  if (shelf.dataset.key !== key) {
+    shelf.dataset.key = key;
+    shelf.setAttribute("aria-label", title);
+    shelf.innerHTML = `<h2>${escapeHtml(title)}</h2><div class="page-shelf-row">${items.slice(0, columns * rows).map(({ show, note, art }) => `
+      <${show.toCome ? "button" : "a"} class="wide-card focusable" ${show.toCome ? `type="button" data-trailer="${escapeHtml(show.trailerId)}"` : `href="${escapeHtml(animePathForShow(show))}" data-open-show="${escapeHtml(show.id)}"`} title="${escapeHtml(getShowTitle(show))}">
+        <img src="${escapeHtml(imageDeliveryUrl(art, columns > 4 ? 480 : 780, 84))}" alt="" width="480" height="270" decoding="async" referrerpolicy="no-referrer">
+        <span><b>${escapeHtml(splitCardTitle(getShowTitle(show), state.appLanguage).name)}</b><small>${escapeHtml(note)}</small></span>
+      </${show.toCome ? "button" : "a"}>`).join("")}</div>`;
+    if (typeof refreshFocusables === "function") refreshFocusables();
+  }
+  shelf.style.setProperty("--shelf-cols", columns);
+  setFit(shelf, "--shelf-gap", gap);
+  if (shelf.hidden) shelf.hidden = false;
+  return heading + filled;
+}
+
+// Library, Favourites, Schedule and Releases: every row is a block, and the first row
+// of a month brings its heading along.
+function fitListScreens(main, limit, available) {
+  const section = [...main.children].find((element) => element.offsetHeight && element.matches("section:not(#home)"));
+  const grids = section ? [...section.querySelectorAll(".poster-grid, .release-grid")].filter((grid) => grid.offsetHeight) : [];
+  // The outline of what is coming is placed like the real row, so nothing moves later.
+  const waiting = Boolean(grids[0]?.closest(".is-waiting"));
+  const CARD = waiting ? ".release-skeleton" : ".show-card, .release-card";
+  const firstCard = grids[0]?.querySelector(CARD);
+  if (!firstCard) {
+    const shelf = document.getElementById("pageShelf");
+    if (shelf) shelf.hidden = true;
+    const answer = document.getElementById("topAnswer");
+    if (answer) answer.hidden = true;
+    // Nothing found: something to watch goes under the words.
+    const empty = state.route === "library" && document.getElementById("emptyLibrary");
+    if (empty && !empty.hidden) {
+      fitLibraryFilters(empty, 0, limit);
+      const room = limit - (empty.getBoundingClientRect().bottom + window.scrollY) - 16;
+      const height = placePageShelf(section, empty, true, room, section.querySelector(".page-intro").clientWidth);
+      if (height) {
+        setFit(document.getElementById("pageShelf"), "--shelf-top", Math.max(0, room - height));
+        setFit(document.getElementById("pageShelf"), "--shelf-bottom", 0);
+      }
+      section.classList.add("is-whole");
+      setFit(section, "--tail", 0);
+    }
+    return;
+  }
+  const height = Math.max(...[...grids[0].children].slice(0, 24).map((card) => card.matches(CARD) ? card.offsetHeight : 0));
+  const columns = getComputedStyle(grids[0]).gridTemplateColumns.split(" ").length;
+  const gap = listRowGap();
+  const groupGap = gap * 1.6;
+  const firstBlock = grids[0].closest(".release-month-group") || grids[0];
+  const list = [...section.children].find((element) => element.id !== "pageShelf" && element.contains(grids[0]));
+  const shelf = document.getElementById("pageShelf");
+  const shelfAbove = () => (shelf || document.getElementById("pageShelf"))?.parentElement === section && document.getElementById("pageShelf").compareDocumentPosition(list) & 4 ? document.getElementById("pageShelf").offsetHeight : 0;
+  const answerAbove = () => document.getElementById("topAnswer")?.parentElement === section ? document.getElementById("topAnswer").offsetHeight : 0;
+  const firstAt = () => firstBlock.getBoundingClientRect().top + window.scrollY;
+  setFit(section, "--drop", 0);
+  if (state.route === "library") fitLibraryFilters(grids[0], height, limit);
+  const firstTop = firstAt() - shelfAbove() - answerAbove();
+  // Every screen after the first has the name of its section on top: the month's own
+  // heading, or the fixed title that stands exactly where that heading would be.
+  const firstGroup = grids[0].closest(".release-month-group");
+  const title = firstGroup ? Math.round(grids[0].getBoundingClientRect().top - firstGroup.getBoundingClientRect().top) : LIST_TITLE_REM * parseFloat(getComputedStyle(document.documentElement).fontSize);
+  setFit(document.documentElement, "--list-title", title);
+  const room = (block) => block.elements[0].matches(".release-month-group") ? 0 : title;
+  const blocks = grids.flatMap((grid, gridIndex) => {
+    const group = grid.closest(".release-month-group");
+    const heading = group ? grid.getBoundingClientRect().top - group.getBoundingClientRect().top : 0;
+    const cards = [...grid.children].filter((card) => card.matches(CARD)).slice(0, waiting ? columns : undefined);
+    return Array.from({ length: Math.ceil(cards.length / columns) }, (_, row) => {
+      const starts = row === 0 && group;
+      return {
+        elements: starts ? [group] : cards.slice(row * columns, (row + 1) * columns),
+        before: row ? gap : gridIndex ? groupGap : 0,
+        height: height + (starts ? heading : 0)
+      };
+    });
+  });
+  const screens = [{ blocks: [], room: limit - firstTop, used: 0 }];
+  blocks.forEach((block) => {
+    let screen = screens[screens.length - 1];
+    if (screen.blocks.length && screen.used + block.before + block.height > screen.room - 2) {
+      screen = { blocks: [], room: available, used: room(block) };
+      screens.push(screen);
+    }
+    screen.used += (screen.blocks.length ? block.before : 0) + block.height;
+    screen.blocks.push(block);
+  });
+  let below = 0;
+  let previous = null;
+  let tail = null;
+  screens.forEach((screen, index) => {
+    // The space left over goes between the rows first, then above and below them.
+    const spare = Math.max(0, screen.room - screen.used);
+    const complete = index < screens.length - 1;
+    if (previous && !complete) {
+      // What is left over goes on under the rows before it: the last step shows
+      // as many whole rows as fit, never a few at the top of an empty screen.
+      const rows = [...previous.screen.blocks, ...screen.blocks];
+      // After the first screen, whose row stands at the bottom, the next one starts out of sight.
+      const lead = (block) => block === screen.blocks[0] && previous.first ? Math.max(0, below - gap + 8) : previous.between;
+      const space = (block, after) => (block.elements[0].matches(".release-month-group") && after ? groupGap : gap) + lead(block);
+      let filled = rows.at(-1).height;
+      let from = rows.length - 1;
+      while (from > 0 && filled + space(rows[from], true) + rows[from - 1].height + room(rows[from - 1]) <= available - 2) {
+        filled += space(rows[from], true) + rows[from - 1].height;
+        from -= 1;
+      }
+      const inset = room(rows[from]);
+      rows.forEach((block, position) => block.elements.forEach((element) => {
+        const added = position >= previous.screen.blocks.length;
+        if (added) element.style.marginTop = `${Math.round(lead(block) + (element.matches(".release-month-group") ? groupGap : 0))}px`;
+        if (added || position === from) {
+          element.classList.toggle("is-screen-start", position === from);
+          element.style.scrollMarginTop = position === from ? `${Math.round(inset)}px` : "";
+        }
+      }));
+      tail = available - filled - inset;
+      return;
+    }
+    const between = complete && screen.blocks.length > 1 ? Math.min(spare / screen.blocks.length, 56) : 0;
+    const free = spare - between * (screen.blocks.length - 1);
+    let above = room(screen.blocks[0]);
+    if (index === 0) {
+      // The room left over is shared: first a row of wide pictures as large as fits,
+      // and whatever remains becomes even air between what is already there.
+      const single = screens.length === 1;
+      section.classList.toggle("is-whole", single);
+      // What the list itself keeps under its last row counts as taken.
+      const under = single ? Math.max(0, list.getBoundingClientRect().bottom - grids.at(-1).lastElementChild.getBoundingClientRect().bottom) : 0;
+      const left = free - 16 - under;
+      // In a search the first answer goes over the rows, and what is like it under them.
+      const tall = Math.min(left, Math.max(0.36 * available, 200));
+      const answers = !waiting && state.route === "library" && _libraryAnswer && left >= 130;
+      const shelfHeight = waiting ? 0 : placePageShelf(section, list, single, answers ? (single ? left - tall : 0) : left, grids[0].clientWidth);
+      const answerHeight = placeLibraryAnswer(section, list, answers ? (single ? Math.min(left - shelfHeight, Math.max(tall, shelfHeight ? 0 : 0.5 * available)) : left) : 0);
+      const air = Math.max(0, left - shelfHeight) / 2;
+      const controls = [...section.children].filter((element) => element.offsetHeight && element.compareDocumentPosition(list) & 4 && element.matches(".library-filter-panel, .releases-toolbar, .releases-months, .releases-summary"));
+      const step = shelfHeight || answerHeight ? 0 : Math.min(44, Math.max(0, free - 16) / (controls.length + 1));
+      controls.forEach((element, position) => { element.style.translate = step ? `0 ${Math.round(step * (position + 1))}px` : ""; });
+      const shelfNow = document.getElementById("pageShelf");
+      if (shelfHeight) {
+        setFit(shelfNow, "--shelf-top", answerHeight ? Math.min(28, Math.max(0, left - answerHeight - shelfHeight)) : air);
+        setFit(shelfNow, "--shelf-bottom", single ? 0 : air);
+      }
+      above = shelfHeight ? (single ? air : 0) : single ? Math.min(Math.max(0, free - 16), step * (controls.length + 1)) : Math.max(0, free - 16);
+      if (answerHeight) above = 0;
+      const target = firstTop + (answerHeight || (shelfHeight && !single ? free - 16 : above));
+      setFit(section, "--drop", above);
+      const off = target - firstAt();
+      if (Math.abs(off) > 1) setFit(section, "--drop", Math.max(0, above + off));
+      if ((shelfHeight || answerHeight) && !single) above = free - 16;
+      setFit(document.documentElement, "--cover", target + height / 2);
+    }
+    screen.blocks.forEach((block, position) => block.elements.forEach((element) => {
+      const opens = index > 0 && position === 0;
+      element.classList.toggle("is-screen-start", opens);
+      const margin = opens ? `${Math.round(below + above)}px` : position && between ? `${Math.round(between + (element.matches(".release-month-group") ? groupGap : 0))}px` : "";
+      if (element.style.marginTop !== margin) element.style.marginTop = margin;
+      const inset = opens ? `${Math.round(above)}px` : "";
+      if (element.style.scrollMarginTop !== inset) element.style.scrollMarginTop = inset;
+    }));
+    below = index === 0 ? free - above : free;
+    previous = { screen, between, first: index === 0 };
+  });
+  // Enough room under the last rows for their screen to be reached.
+  setFit(section, "--tail", tail ?? 0);
+  setFit(section, "--row-gap", gap);
+}
+
+// Data that arrives without changing any height (pictures, ratings) is fitted once it settles.
+let refitTimer = 0;
+function refitAfterRender() {
+  if (refitTimer || !["library", "favorites", "schedule"].includes(state.route)) return;
+  refitTimer = setTimeout(() => { refitTimer = 0; if (!screenMoving) scheduleFitScreens(); }, 900);
+}
+
+function scheduleFitScreens() {
+  if (!fitFrame) fitFrame = requestAnimationFrame(fitScreens);
+}
+window.addEventListener("resize", scheduleFitScreens, { passive: true });
+if (typeof ResizeObserver === "function") {
+  const main = document.querySelector("main");
+  const observer = new ResizeObserver(scheduleFitScreens);
+  [main, document.querySelector(".bottom-bar")].forEach((element) => element && observer.observe(element));
+}
+
+// Which arrows have something on their side. Scroll events do not bubble.
+document.addEventListener("scroll", (event) => {
+  const rail = event.target;
+  const shell = rail.parentElement?.classList?.contains("rail-shell") ? rail.parentElement : null;
+  if (!shell) return;
+  shell.classList.toggle("rail-moved", rail.scrollLeft > 8);
+  shell.classList.toggle("rail-end", rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 8);
+}, { capture: true, passive: true });
+
 function scheduleRailOverflowSync() {
   if (railOverflowFrame) return;
   railOverflowFrame = requestAnimationFrame(syncRailOverflow);
@@ -10647,11 +11850,147 @@ function wireRailButtons() {
       const rail = document.getElementById(button.dataset.scrollRail);
       if (!rail) return;
       const direction = Number(button.dataset.scrollDir || 1);
-      const amount = Math.max(rail.clientWidth * 0.82, 420);
+      // As many whole cards as are in view.
+      const gap = parseFloat(getComputedStyle(rail).columnGap) || 0;
+      const step = (rail.firstElementChild?.getBoundingClientRect().width || rail.clientWidth) + gap;
+      const amount = Math.max(1, Math.floor((rail.clientWidth + gap) / step)) * step;
       rail.scrollBy({ left: amount * direction, behavior: "smooth" });
     };
   });
 }
+
+// The picture behind each page's title. One per page and visit, so that it does not
+// change while the catalog fills in; each page starts at a different anime.
+const PAGE_BACKDROP_START = { library: 0, schedule: 1, releases: 2, favorites: 3, settings: 4, sources: 5, profile: 6, "not-found": 7 };
+let _pageBackdrops = {};
+let _pageBackdropLooked = new Set();
+
+function syncPageBackdrop() {
+  const host = document.querySelector("#pageBackdrop");
+  if (!host) return;
+  const route = state.route;
+  const wanted = route in PAGE_BACKDROP_START;
+  const art = wanted ? pageBackdropArtwork(route) : "";
+  if ((host.dataset.art || "") === art) return;
+  host.dataset.art = art;
+  host.classList.toggle("is-answer", Boolean(art && route === "library" && _libraryAnswer));
+  [...host.children].forEach((old) => {
+    old.classList.remove("is-ready");
+    setTimeout(() => old.remove(), 700);
+  });
+  if (!art) return;
+  const img = new Image();
+  img.alt = "";
+  img.decoding = "async";
+  img.referrerPolicy = "no-referrer";
+  img.onload = () => img.classList.add("is-ready");
+  img.onerror = () => img.remove();
+  img.src = imageDeliveryUrl(art, 1280, 84);
+  host.appendChild(img);
+}
+
+function pageBackdropArtwork(route) {
+  if (route === "library" && _libraryAnswer) return _libraryAnswer.show.tmdbBackdrop || getCarouselArtwork(_libraryAnswer.show) || "";
+  // Each catalog has its own pictures: none of one ever stands behind the other.
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  if (_pageBackdrops.adult !== adult) _pageBackdrops = { adult };
+  if (_pageBackdrops[route]) return _pageBackdrops[route];
+  if (state.isLoadingCatalog && !state.shows.length) return "";
+  const landscape = (show) => adult ? (isAdultCatalogShow(show) ? getCarouselArtwork(show) : "") : show.tmdbBackdrop || verifiedCarouselArtwork(show.carouselArtwork, show.tmdbBackdrop) || "";
+  const favorites = route === "favorites" ? state.shows.filter((show) => isFavoriteShow(show)) : [];
+  const pool = favorites.length ? favorites : (adult ? catalogShows() : state.shows).slice(0, 60);
+  const ready = pool.filter(landscape);
+  const start = favorites.length ? 0 : PAGE_BACKDROP_START[route];
+  if (ready.length) return (_pageBackdrops[route] = landscape(ready[start % ready.length]));
+  const next = adult ? null : pool[start % Math.max(pool.length, 1)];
+  if (next && !_pageBackdropLooked.has(next.id) && _pageBackdropLooked.size < 6) {
+    _pageBackdropLooked.add(next.id);
+    Promise.resolve(enrichTmdbImages(next, { refresh: false })).then(syncPageBackdrop).catch(() => {});
+  }
+  return "";
+}
+
+// --- Motion -----------------------------------------------------------------
+// One vocabulary for the whole app: things arrive slowing down, rise a little and never
+// bounce. Only opacity and transform move, so the page is not laid out again, and every
+// element is moved by itself: a fading parent would switch the glass of the controls off.
+const MOTION = { arrive: "cubic-bezier(0.05, 0.7, 0.1, 1)", page: 420, card: 380, step: 26 };
+const MOTION_CARDS = ".show-card, .release-card, .trailer-card, .wide-card, .continue-card";
+function motionAllowed() {
+  return typeof Element.prototype.animate === "function" && !document.body.classList.contains("reduce-motion")
+    && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function arrive(element, delay, rise, duration) {
+  element.animate([{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: "none" }],
+    { duration, delay, easing: MOTION.arrive, fill: "backwards" });
+}
+
+// Cards in view arrive from left to right and from top to bottom.
+function arriveCards(root, wait = 0) {
+  if (!root || !motionAllowed()) return;
+  [...root.querySelectorAll(MOTION_CARDS)].slice(0, 90).forEach((card) => {
+    const box = card.getBoundingClientRect();
+    if (!box.width || box.top > window.innerHeight || box.bottom < 0 || box.left > window.innerWidth) return;
+    arrive(card, wait + Math.round(box.left / window.innerWidth * 8 + box.top / window.innerHeight * 4) * MOTION.step, 16, MOTION.card);
+  });
+}
+
+function arriveRoute(route) {
+  if (!motionAllowed()) return;
+  const sections = route === "home" ? [...document.querySelectorAll("main .content-band")] : [document.getElementById(route)];
+  const shown = sections.filter((section) => section?.offsetHeight && section.getBoundingClientRect().top < window.innerHeight);
+  shown.forEach((section) => {
+    section.querySelectorAll(":scope > .section-heading, .releases-heading-copy, .settings-page-heading, .page-intro, .library-search, .library-letter-row, .library-select-wrap, .library-sort-wrap, .library-filter-reset, .releases-toolbar > *, .releases-year-nav, .releases-months, .releases-summary, .release-month-heading, .page-shelf > h2, .settings-rail, .settings-panel.is-active > *")
+      .forEach((element, index) => { if (index < 24 && element.getBoundingClientRect().top < window.innerHeight) arrive(element, Math.min(index, 8) * 18, 10, MOTION.page); });
+    arriveCards(section, 90);
+  });
+}
+
+// Rows arrive as the page reaches them, once for each card.
+const arrivedCards = new WeakSet();
+const cardArrivals = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+  const allowed = motionAllowed();
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    cardArrivals.unobserve(entry.target);
+    // Coming from below and barely in sight: never a card that was already being looked at.
+    if (!allowed || entry.intersectionRatio > 0.4 || entry.boundingClientRect.top < window.innerHeight * 0.5) return;
+    arrive(entry.target, Math.round(entry.boundingClientRect.left / window.innerWidth * 6) * MOTION.step, 22, MOTION.card);
+  });
+}, { threshold: 0 }) : null;
+function watchArrivals(main) {
+  if (!cardArrivals) return;
+  main.querySelectorAll(MOTION_CARDS).forEach((card) => {
+    if (arrivedCards.has(card) || !card.offsetParent) return;
+    arrivedCards.add(card);
+    cardArrivals.observe(card);
+  });
+}
+
+// The mark of the current tab travels from the one that had it.
+function moveNavMark(from, to) {
+  if (!from || !to || from === to || !motionAllowed()) return;
+  const a = from.getBoundingClientRect();
+  const b = to.getBoundingClientRect();
+  if (!a.width || !b.width || Math.abs(a.top - b.top) > 4) return;
+  try {
+    to.animate([{ transform: `translateX(${a.left + a.width / 2 - b.left - b.width / 2}px)` }, { transform: "none" }], { duration: 360, easing: MOTION.arrive, pseudoElement: "::after" });
+  } catch {}
+}
+
+// Another day, month or kind: what it brings arrives too. Runs after the lists' own handlers.
+document.addEventListener("click", (event) => {
+  if (!event.target.closest?.("[data-schedule-day], [data-release-month], [data-release-filter]")) return;
+  arriveCards(document.getElementById(state.route));
+});
+
+// A premiere of the schedule, as a card or in the wide row, plays its trailer.
+document.addEventListener("click", (event) => {
+  const premiere = event.target.closest?.("#schedule [data-trailer]");
+  const show = premiere && (_scheduleMemo.value || []).find((item) => item.toCome && item.trailerId === premiere.dataset.trailer);
+  if (show) openTrailerModal(show.trailerId, "youtube", trailerWatchUrl({ id: show.trailerId, site: "youtube" }), null, { title: getShowTitle(show), meta: [scheduleCardNote(show).text, ...(show.genres || [])].join(" \u00b7 ") });
+});
 
 let _routeHistoryInit = false;
 function setRoute(route, options = {}) {
@@ -10660,7 +11999,6 @@ function setRoute(route, options = {}) {
   if (route === "schedule" && typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
     route = "releases";
   }
-  if (route === "releases" && (typeof AdultMode === "undefined" || !AdultMode.isEnabled())) route = "home";
   if (route !== requestedRoute && options.skipHistory) {
     appRouter()?.replace?.(routePathFor(route), { silent: true });
     state.currentRouteInfo = appRouter()?.current?.();
@@ -10669,8 +12007,11 @@ function setRoute(route, options = {}) {
   if (!APP_ROUTES.includes(route)) route = "not-found";
   if (route !== "library") cancelLibraryAutoLoad();
   if (route === "schedule") _scheduleSelectedDay = (new Date().getDay() + 6) % 7;
+  const changed = state.route !== route;
+  const markFrom = typeof moveNavMark === "function" ? document.querySelector(".nav-link.is-active") : null;
   state.route = route;
   document.body.dataset.route = route;
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
   if (!options.skipHistory) {
     const path = routePathFor(route);
     const router = appRouter();
@@ -10701,11 +12042,19 @@ function setRoute(route, options = {}) {
   if (route === "home" || route === "schedule") {
     scheduleAnimeAv1LatestLoad();
   }
+  if (route === "schedule" && typeof airingWeekIndex === "function" && !airingWeekIndex()) enrichCatalogAiringData();
   scheduleDiscoveryReleaseRefresh();
   if ((route === "sources" || route === "library") && !state.externalSourcesLoaded) {
     scheduleExternalSourcesLoad({ force: true });
   }
   renderNow();
+  if (changed && typeof arriveRoute === "function") {
+    moveNavMark(markFrom, document.querySelector(".nav-link.is-active"));
+    // In the same frame as the change, once the rows have their place.
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (typeof fitScreens === "function") fitScreens();
+    arriveRoute(route);
+  }
   scrollToRoute(route);
   refreshFocusables();
 }
@@ -10752,6 +12101,8 @@ function scrollToRoute(route) {
       return;
     }
     window.scrollTo({ top: 0, behavior: "auto" });
+    screenStop = 0;
+    screenRest = 0;
   });
 }
 
@@ -10860,6 +12211,7 @@ async function openShow(id, target = {}) {
     episodeList.dataset.scrollContext = "";
   }
   overlay.hidden = false;
+  if (typeof coverPage === "function") coverPage(true);
   overlay.classList.remove("is-closing");
   document.body.classList.add("watch-detail-open");
 
@@ -11577,8 +12929,30 @@ function selectedEpisodeMatchesTarget(show, selected, target = {}) {
     && (!targetPart || Number(identity.seasonPart || 0) === targetPart);
 }
 
+// What is behind an open anime is out of reach of Tab, the remote and screen readers.
+// Back says where it goes: the page that is underneath.
+function syncBackLabel() {
+  const label = document.querySelector("#backTo");
+  if (!label) return;
+  const key = { home: "navHome", library: "navSearch", schedule: "navSchedule", releases: "navReleases", favorites: "navFavorites", settings: "navSettings" }[state.route] || "navHome";
+  label.textContent = t(key);
+  closeOverlay.setAttribute("aria-label", playerWords(`Back to ${t(key)}`, `Volver a ${t(key)}`));
+}
+
+function coverPage(covered) {
+  const shell = document.querySelector(".app-shell");
+  if (shell) shell.inert = covered;
+  // The page's scrollbar goes too, or its strip stays empty beside the picture.
+  // What is underneath keeps the width it had.
+  const root = document.documentElement;
+  if (covered && !root.classList.contains("is-covered")) {
+    root.style.setProperty("--scrollbar", `${Math.max(0, window.innerWidth - root.clientWidth)}px`);
+  }
+  root.classList.toggle("is-covered", covered);
+  if (covered) syncBackLabel();
+}
+
 function closeShow(options = {}) {
-  dismissSeasonMenu();
   if (overlay.classList.contains("is-closing") && !options.immediate) return;
   if (!options.skipHistory && /^\/(?:anime|watch)\//.test(location.pathname)) {
     appRouter()?.replace?.(routePathFor(state.route === "not-found" ? "home" : state.route), { silent: true });
@@ -11605,9 +12979,11 @@ function closeShow(options = {}) {
   document.body.classList.remove("has-embedded-player");
   setWatchDetailLoading(false, state.activeOpenToken);
   overlay.classList.add("is-closing");
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
   const finishClose = () => {
     if (state.activeOpenToken !== closeToken) return;
     overlay.hidden = true;
+    if (typeof coverPage === "function") coverPage(false);
     overlay.classList.remove("is-closing");
     document.body.classList.remove("watch-detail-open");
     state.activeShow = null;
@@ -11643,6 +13019,7 @@ function closeShow(options = {}) {
     if (savedY > 0) window.scrollTo({ top: savedY, behavior: "auto" });
     // Returning to Home — resume the hero cover→trailer cycle.
     if (state.route === "home") renderCarousel();
+    if (typeof syncVideoPreviews === "function") syncVideoPreviews();
     // The show is closed, so the connections openShow handed to it are free
     // again. Replays whatever was requested while it was open, and shows the
     // pause interrupted resume from where they were left - the worker only skips
@@ -11685,15 +13062,148 @@ function hideAdultGalleryPanel() {
   galleryPanel.style.width = "";
 }
 
-function isPhoneGalleryPopupDisabled() {
-  try {
-    return Math.max(
-      Number(window.innerWidth || 0),
-      Number(document.documentElement?.clientWidth || 0)
-    ) <= 760;
-  } catch {
-    return false;
-  }
+// The picture viewer, the same one everywhere: one picture at a time over its own light, the
+// rest in a strip below. Arrows, swipe, remote and keyboard all move it.
+// pictures: [{ src, label }]; done(index) is told where the viewer was left.
+function openPictureViewer(pictures, start = 0, done) {
+  if (!pictures.length) return;
+  document.querySelector(".picture-viewer")?.remove();
+  const words = (english, spanish) => (state.appLanguage === "es" ? spanish : english);
+  const many = pictures.length > 1;
+  const cameFrom = document.activeElement;
+  const viewer = document.createElement("div");
+  viewer.className = "picture-viewer";
+  viewer.setAttribute("role", "dialog");
+  viewer.setAttribute("aria-modal", "true");
+  viewer.setAttribute("aria-label", words("Gallery", "Galería"));
+  viewer.tabIndex = -1;
+  const arrow = (turn) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${turn < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}"></path></svg>`;
+  viewer.innerHTML = `
+    <div class="picture-viewer-light" aria-hidden="true"></div>
+    <header class="picture-viewer-head">
+      <p><strong></strong><span aria-live="polite"></span></p>
+      <button class="picture-viewer-button" type="button" data-viewer="close" aria-label="${words("Close", "Cerrar")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </header>
+    <div class="picture-viewer-stage"></div>
+    ${many ? `
+    <button class="picture-viewer-button is-side is-previous" type="button" data-viewer="-1" aria-label="${words("Previous picture", "Foto anterior")}">${arrow(-1)}</button>
+    <button class="picture-viewer-button is-side is-next" type="button" data-viewer="1" aria-label="${words("Next picture", "Foto siguiente")}">${arrow(1)}</button>
+    <div class="picture-viewer-strip">${pictures.map((picture, index) => `
+      <button type="button" data-viewer-go="${index}" aria-label="${words("Picture", "Foto")} ${index + 1}"><img referrerpolicy="no-referrer" src="${escapeHtml(picture.src)}" alt="" loading="lazy" decoding="async"></button>`).join("")}
+    </div>` : ""}`;
+  const stage = viewer.querySelector(".picture-viewer-stage");
+  const light = viewer.querySelector(".picture-viewer-light");
+  const strip = viewer.querySelector(".picture-viewer-strip");
+  let at = -1;
+  let whole = false;
+
+  // Sharp first: never more than 1.6 times its own size, unless the viewer asks for it.
+  const fit = () => {
+    const image = stage.querySelector("img:last-of-type");
+    if (!image?.naturalWidth) return;
+    const room = Math.min(stage.clientWidth / image.naturalWidth, stage.clientHeight / image.naturalHeight);
+    const scale = whole ? room : Math.min(room, 1.6);
+    image.style.width = `${Math.round(image.naturalWidth * scale)}px`;
+    stage.classList.toggle("can-grow", room > 1.6);
+    stage.classList.toggle("is-whole", whole);
+  };
+  const ready = new Map();
+  const load = (index) => {
+    const picture = pictures[(index + pictures.length) % pictures.length];
+    if (!ready.has(picture.src)) {
+      const image = new Image();
+      image.referrerPolicy = "no-referrer";
+      image.decoding = "async";
+      image.draggable = false;
+      image.src = picture.src;
+      ready.set(picture.src, image);
+    }
+    return ready.get(picture.src);
+  };
+  const show = (index, turn = 0) => {
+    const next = (index + pictures.length) % pictures.length;
+    if (next === at) return;
+    at = next;
+    const picture = pictures[at];
+    viewer.querySelector("strong").textContent = picture.label || "";
+    viewer.querySelector(".picture-viewer-head span").textContent = many ? `${at + 1} / ${pictures.length}` : "";
+    strip?.querySelectorAll("button").forEach((button, i) => {
+      if (i === at) button.setAttribute("aria-current", "true"); else button.removeAttribute("aria-current");
+    });
+    const current = strip?.children[at];
+    if (current) strip.scrollTo({ left: current.offsetLeft - (strip.clientWidth - current.offsetWidth) / 2, behavior: turn && !window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+    const image = load(at);
+    stage.classList.add("is-waiting");
+    const placed = at;
+    const put = (failed) => {
+      if (placed !== at || !viewer.isConnected) return;
+      stage.classList.remove("is-waiting");
+      if (failed) {
+        ready.delete(picture.src);
+        stage.replaceChildren(Object.assign(document.createElement("p"), { textContent: words("This picture is not available right now.", "Esta foto no está disponible ahora.") }));
+        light.style.backgroundImage = "";
+        return;
+      }
+      image.alt = `${picture.label || ""} ${at + 1}`.trim();
+      image.style.setProperty("--turn", turn);
+      stage.replaceChildren(image);
+      light.style.backgroundImage = `url("${String(picture.src).replace(/["\\\n]/g, encodeURIComponent)}")`;
+      fit();
+    };
+    if (image.complete && image.naturalWidth) put(false);
+    else { image.onload = () => put(false); image.onerror = () => put(true); }
+    if (many) { load(at + 1); load(at - 1); }
+  };
+  const close = () => {
+    document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("resize", fit);
+    viewer.remove();
+    done?.(at);
+    if (cameFrom?.isConnected && !document.activeElement?.closest?.(".watch-side")) cameFrom.focus?.({ preventScroll: true });
+  };
+  const grow = () => { if (stage.classList.contains("can-grow")) { whole = !whole; fit(); } };
+  const onKey = (event) => {
+    if (!viewer.isConnected) { document.removeEventListener("keydown", onKey, true); return; }
+    const button = document.activeElement?.closest?.(".picture-viewer button");
+    const act = {
+      Escape: close, Backspace: close, GoBack: close, BrowserBack: close,
+      ArrowLeft: () => show(at - 1, -1), ArrowUp: () => show(at - 1, -1),
+      ArrowRight: () => show(at + 1, 1), ArrowDown: () => show(at + 1, 1),
+      Home: () => show(0, -1), End: () => show(pictures.length - 1, 1),
+      Enter: () => (button ? button.click() : grow()), " ": () => (button ? button.click() : grow())
+    }[event.key];
+    event.stopPropagation();
+    if (event.key === "Tab") {
+      const all = [...viewer.querySelectorAll(".picture-viewer-button")];
+      const place = all.indexOf(document.activeElement);
+      event.preventDefault();
+      all[(place + (event.shiftKey ? -1 : 1) + all.length) % all.length]?.focus();
+    } else if (act) { event.preventDefault(); act(); }
+  };
+  viewer.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (button?.dataset.viewer === "close") close();
+    else if (button?.dataset.viewer) show(at + Number(button.dataset.viewer), Number(button.dataset.viewer));
+    else if (button?.dataset.viewerGo) show(Number(button.dataset.viewerGo), Number(button.dataset.viewerGo) - at);
+    else if (event.target.matches(".picture-viewer-stage img")) grow();
+    else if (event.target === stage) close();
+  });
+  let from = null;
+  stage.addEventListener("pointerdown", (event) => { if (event.pointerType !== "mouse") from = { x: event.clientX, y: event.clientY }; });
+  stage.addEventListener("pointerup", (event) => {
+    if (!from) return;
+    const x = event.clientX - from.x;
+    const y = event.clientY - from.y;
+    from = null;
+    if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(y) * 1.3 && many) show(at - Math.sign(x), -Math.sign(x));
+    else if (y > 90 && y > Math.abs(x) * 1.5) close();
+  });
+  stage.addEventListener("pointercancel", () => { from = null; });
+  document.addEventListener("keydown", onKey, true);
+  window.addEventListener("resize", fit);
+  document.body.appendChild(viewer);
+  viewer.focus({ preventScroll: true });
+  show(Math.max(0, Math.min(start, pictures.length - 1)));
 }
 
 let activePlaybackAttemptSequence = 0;
@@ -11808,9 +13318,16 @@ function isFavoriteShow(show) {
 
 function toggleFavorite() {
   if (!state.activeShow) return;
-  const id = state.activeShow.id;
-  const key = getShowKey(state.activeShow);
-  const isAdding = !isFavoriteShow(state.activeShow);
+  const isAdding = setFavorite(state.activeShow);
+  setFavoriteButtonState(isFavoriteShow(state.activeShow));
+  animateFavoriteButton(isAdding);
+}
+
+// Adds the show to the list, or takes it off. Returns whether it is on it now.
+function setFavorite(show) {
+  const id = show.id;
+  const key = getShowKey(show);
+  const isAdding = !isFavoriteShow(show);
   if (isAdding) {
     // Save BOTH the catalog id and the stable key so the entry survives the
     // show being served by a different source next session.
@@ -11820,18 +13337,16 @@ function toggleFavorite() {
     state.favorites = state.favorites.filter((fav) => !drop.includes(String(fav)));
   }
   persistFavoriteIds(state.favorites);
-  setFavoriteButtonState(isFavoriteShow(state.activeShow));
-  animateFavoriteButton(isAdding);
   render();
-  
+
   // Database sync
   if (supabaseClient && state.user) {
     if (isAdding) {
       supabaseClient.from("favorites").upsert({
         user_id: state.user.id,
         anime_id: String(id),
-        anime_title: state.activeShow.title || "",
-        poster_url: state.activeShow.image || ""
+        anime_title: show.title || "",
+        poster_url: show.image || ""
       }).then(({ error }) => {
         if (error) console.warn("DB favorite upsert error:", error.message);
       });
@@ -11844,6 +13359,7 @@ function toggleFavorite() {
         });
     }
   }
+  return isAdding;
 }
 
 // Recompute ONLY the watch hero backdrop for the active show + season. Called
@@ -12069,7 +13585,10 @@ function normalizeDisplayText(value = "") {
 function currentEpisodeNumberLabel(selected = state.activeEpisode) {
   if (!selected) return "Selected episode";
   const episodeNumber = getCanonicalEpisodeNumber(selected.episode, selected.episodeIndex + 1);
-  return `${selectedSeasonLabel(selected)} Episode ${episodeNumber}`;
+  const kind = typeof cardKind === "function" ? cardKind(state.activeShow || {}) : "main";
+  if (kind === "movie") return workKindWord(kind);
+  const label = `${kind === "main" ? selectedSeasonLabel(selected) : workKindWord(kind)} Episode ${episodeNumber}`;
+  return typeof numberWords === "function" ? numberWords(label) : label;
 }
 
 function currentEpisodeKicker(selected = state.activeEpisode) {
@@ -12098,7 +13617,7 @@ function currentEpisodeTitle(selected = state.activeEpisode) {
     const key = normalizeDisplayText(text);
     if (!text || !key) continue;
     if (key === showKey || key === numberKey || key === seasonEpisodeKey) continue;
-    if (/^(?:episode|ep|cap[ií]tulo|cap)\s*\d+$/i.test(text)) continue;
+    if (/^(?:season\s*\d+\s*)?(?:episode|ep|cap[ií]tulo|cap)\s*\d+$/i.test(text)) continue;
     return text;
   }
   return currentEpisodeNumberLabel(selected);
@@ -12164,6 +13683,28 @@ function animateFavoriteButton(isAdding) {
   _favoriteFeedbackTimer = window.setTimeout(() => {
     favoriteButton.classList.remove("favorite-feedback", "is-favorite-added", "is-favorite-removed");
   }, 520);
+}
+
+// Genres, states and filters come in English from the catalog and from the page.
+const SPANISH_CATALOG_WORDS = {
+  Action: "Acción", Adventure: "Aventura", Comedy: "Comedia", Fantasy: "Fantasía", Horror: "Terror",
+  "Mahou Shoujo": "Chica mágica", Music: "Música", Mystery: "Misterio", Psychological: "Psicológico",
+  "Sci-Fi": "Ciencia ficción", "Slice of Life": "Vida cotidiana", Sports: "Deportes", Supernatural: "Sobrenatural", Thriller: "Suspense",
+  Airing: "En emisión", Finished: "Finalizado", Upcoming: "Próximamente", Cancelled: "Cancelado", Hiatus: "En pausa",
+  Movie: "Película", Special: "Especial", "TV Short": "Corto de TV", Older: "Anteriores", All: "Todos",
+  Filters: "Filtros", "Type:": "Tipo:", "Genre:": "Género:", "Year:": "Año:", "Status:": "Estado:", Reset: "Restablecer",
+  "Sort by:": "Orden:", Default: "Predeterminado", "Title A-Z": "Título A-Z", Score: "Puntuación", "Newest Year": "Más recientes", Episodes: "Episodios"
+};
+function catalogWord(word) {
+  return state.appLanguage === "es" && SPANISH_CATALOG_WORDS[word] || word;
+}
+// The words of the filters, which are written in the page itself.
+function translateLibraryFilters() {
+  document.querySelectorAll("#libraryFilterToggle span:not(.filter-icon), .library-filter-panel :is(option, .library-select-wrap > span, .library-sort-wrap > span, .library-filter-reset span:not(.reset-icon))").forEach((node) => {
+    node.dataset.word ||= node.textContent.trim();
+    const word = catalogWord(node.dataset.word);
+    if (node.textContent !== word) node.textContent = word;
+  });
 }
 
 function detailFormatLabel(format) {
@@ -12252,12 +13793,13 @@ function renderDetailMeta(show) {
   const metaRow = document.querySelector("#watchMetaRow");
   if (metaRow) {
     const chips = [];
-    const fmt = detailFormatLabel(show.format);
+    const fmt = catalogWord(detailFormatLabel(show.format));
     const year = show.year ? String(show.year) : "";
     const dur = Number(show.duration) ? `${show.duration} min` : "";
-    const status = detailStatusLabel(effectiveShowStatus(show));
-    [fmt, year, dur, status].filter(Boolean).forEach((txt) => {
-      chips.push(`<span class="watch-meta-chip">${escapeHtml(txt)}</span>`);
+    const status = catalogWord(detailStatusLabel(effectiveShowStatus(show)));
+    const studios = (show.studios || [])[0] || "";
+    [fmt, year, dur, status, studios].filter(Boolean).forEach((txt) => {
+      chips.push(`<span class="watch-meta-chip${txt === studios ? " watch-meta-studio" : ""}">${escapeHtml(txt)}</span>`);
     });
     if (showHasLatinoDub(show)) {
       chips.push('<span class="watch-meta-chip watch-meta-latino">LATINO</span>');
@@ -12274,7 +13816,7 @@ function renderDetailMeta(show) {
       .filter(Boolean)
       .filter((g, i, arr) => arr.indexOf(g) === i)
       .slice(0, 4);
-    genresWrap.innerHTML = genres.map((g) => `<span class="watch-pill">${escapeHtml(String(g))}</span>`).join("");
+    genresWrap.innerHTML = genres.map((g) => `<span class="watch-pill">${escapeHtml(catalogWord(String(g)))}</span>`).join("");
     genresWrap.hidden = genres.length === 0;
   }
 
@@ -12286,7 +13828,6 @@ function renderDetailMeta(show) {
       .filter(Boolean);
     const credits = [
       ...cast,
-      ...(show.studios || []).map((name) => `Studio: ${name}`),
       ...(show.producers || []).map((name) => `Producer: ${name}`)
     ].filter((value, index, values) => values.indexOf(value) === index).slice(0, 5);
     castWrap.innerHTML = credits.map((c) => `<span class="watch-pill watch-pill-cast">${escapeHtml(String(c))}</span>`).join("");
@@ -12294,7 +13835,16 @@ function renderDetailMeta(show) {
   }
 
   updateTrailerButton(show);
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
   syncWatchVersionToggle(show);
+}
+
+// One rule for names on the hero and on the detail page: the longer the name, the
+// smaller the step. CSS caps the lines; the whole name stays in the tooltip.
+function sizeTitle(node, title) {
+  node.classList.toggle("is-long-title", title.length > 45 && title.length <= 80);
+  node.classList.toggle("is-xlong-title", title.length > 80);
+  node.title = title;
 }
 
 function syncWatchHeading(show = state.activeShow, season = null, knownSeasons = null) {
@@ -12310,10 +13860,7 @@ function syncWatchHeading(show = state.activeShow, season = null, knownSeasons =
     titleNode.textContent = title;
     // Size the hero title to its length so very long romaji names do not
     // wrap to ~10 lines and cover the artwork (CSS steps the font down).
-    const titleLen = title.length;
-    titleNode.classList.toggle("is-long-title", titleLen > 45 && titleLen <= 80);
-    titleNode.classList.toggle("is-xlong-title", titleLen > 80);
-    titleNode.title = title;   // clamped visually, full text on hover
+    sizeTitle(titleNode, title);
   }
   if (metaNode) {
     metaNode.textContent = compactMetadataLine(show);
@@ -12321,6 +13868,159 @@ function syncWatchHeading(show = state.activeShow, season = null, knownSeasons =
   renderDetailMeta(show);
   applyWatchBackdrop(show, activeSeason);
   refreshActiveWatchPoster(show, activeSeason);
+}
+
+// ── The picture of the anime, in the room the page leaves it ─────────────────
+// The list of episodes used to cover whoever was on the right of the picture. Now
+// the picture is moved so that what matters in it lands between the words and the
+// list: a small copy is read once, column by column, for where its detail, colour
+// and skin are, and the place that leaves most of that in sight wins.
+const ART_GUESS = { ratio: 16 / 9, columns: null };
+const artworkReadings = new Map();
+
+function readArtworkColumns(image) {
+  const width = 64;
+  const height = 36;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(image, 0, 0, width, height);
+  const { data } = context.getImageData(0, 0, width, height);
+  const light = (x, y) => {
+    const i = (y * width + x) * 4;
+    return data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+  };
+  const columns = new Array(width).fill(0);
+  for (let y = 1; y < height - 1; y++) {
+    // Faces are in the upper two thirds; the foot of the picture is under a shade.
+    const row = y < height * 0.66 ? 1 : 0.35;
+    for (let x = 1; x < width - 1; x++) {
+      const i = (y * width + x) * 4;
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+      const edge = Math.abs(light(x + 1, y) - light(x - 1, y)) + Math.abs(light(x, y + 1) - light(x, y - 1));
+      const skin = r > 170 && g > 115 && b > 90 && r > g && g >= b * 0.95 && r - b > 18 && r - b < 120;
+      columns[x] += row * (Math.min(edge, 90) + (skin && edge > 6 ? 70 : 0));
+    }
+  }
+  // Only what stands out of the background counts.
+  const floor = [...columns].sort((a, b) => a - b)[Math.floor(width * 0.4)];
+  return columns.map((value) => Math.max(0, value - floor));
+}
+
+// Left edge and width of the picture, for a screen and where its list starts.
+function artworkPlace({ ratio, columns }, screen, listStart) {
+  const width = Math.max(screen.height * ratio, listStart * 0.72);
+  const words = Math.min(listStart * 0.52, screen.words);
+  const last = Math.max(listStart + screen.width * 0.05 - width, 0);
+  const first = Math.min(listStart + screen.width * 0.05 - width, 0);
+  // It always reaches the list; it may leave the side of the words, which is dark.
+  const to = Math.max(last, Math.min(listStart * 0.3, listStart * 0.95 - width * 0.35));
+  if (!columns) return { left: Math.min(to, Math.max(first, listStart * 0.72 - width * 0.6)), width };
+  let best = { score: -Infinity, left: first };
+  for (let step = 0; step <= 60; step++) {
+    const left = first + (to - first) * step / 60;
+    let score = 0;
+    columns.forEach((value, index) => {
+      const x = left + (index + 0.5) / columns.length * width;
+      if (x < 0) return;
+      if (x > listStart) { score -= value * 0.5; return; }
+      const edge = Math.min(1, (listStart - x) / (listStart * 0.08));
+      score += value * (x < words ? 0.3 : edge);
+    });
+    score *= 1 - 0.12 * Math.max(0, left) / listStart;
+    if (score > best.score) best = { score, left };
+  }
+  return { left: best.left, width };
+}
+
+// With the list underneath, the whole width is the picture's: which part of it to show.
+function artworkCrop({ ratio, columns }, width, height) {
+  const seen = width / (height * ratio);
+  if (seen >= 1 || !columns) return 50;
+  let best = { score: -1, at: 0.5 };
+  for (let step = 0; step <= 50; step++) {
+    const from = (1 - seen) * step / 50;
+    let score = 0;
+    columns.forEach((value, index) => {
+      const x = ((index + 0.5) / columns.length - from) / seen;
+      if (x > 0 && x < 1) score += value * (1 - Math.abs(x - 0.55));
+    });
+    if (score > best.score) best = { score, at: step / 50 };
+  }
+  return best.at * 100;
+}
+
+let placedArtwork = { url: "", reading: ART_GUESS };
+function placeArtwork(reading = placedArtwork.reading) {
+  if (!overlay) return;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const vw = window.innerWidth;
+  const between = (low, value, high) => Math.max(low * rem, Math.min(value, high * rem));
+  const rail = between(1.4, vw * 0.032, 3.4);
+  const listStart = vw - rail - between(20.5, vw * 0.24, 30);
+  const screen = { width: vw, height: window.innerHeight, words: rail + 40 * rem };
+  const art = artworkPlace(reading, screen, listStart);
+  const video = artworkPlace({ ratio: 16 / 9, columns: null }, screen, listStart);
+  const set = (name, value, unit = "px") => overlay.style.setProperty(name, `${Math.round(value)}${unit}`);
+  // Where the picture has gone before the list ends: never past its own edge.
+  const gone = (place) => Math.min(listStart + 16 * rem, place.left + place.width) - place.left;
+  set("--list-start", listStart);
+  set("--art-left", art.left);
+  set("--art-width", art.width);
+  set("--art-fade", art.left > 1 ? Math.min(art.width * 0.3, art.left * 0.8 + 120) : 0);
+  set("--video-left", video.left);
+  set("--video-width", video.width);
+  set("--video-fade", video.left > 1 ? video.width * 0.2 : 0);
+  set("--art-gone", gone(art));
+  set("--video-gone", gone(video));
+  const stage = overlay.querySelector(".watch-stage");
+  const tall = Math.min(window.innerHeight, (stage?.offsetHeight || window.innerHeight) + 4 * rem);
+  set("--art-height", tall);
+  // Only a cover, or a picture too small for the screen: whole and sharp at its own size,
+  // in the room between the words and the list, until a wide one arrives.
+  const layer = overlay.querySelector("#watchBackdrop");
+  const shape = reading.shape || 2 / 3;
+  const space = listStart - screen.words - 3 * rem;
+  const size = Math.min(space - 2.5 * rem, window.innerHeight * 0.69 * shape, (reading.pixels || 460) * 1.25);
+  const framed = layer?.classList.contains("is-poster-fit") || (reading.pixels > 0 && reading.pixels * 1.75 < art.width);
+  overlay.classList.toggle("is-composed", vw > 860 && framed && size > (shape < 1 ? 9.5 : 17) * rem);
+  set("--cover-width", size);
+  set("--cover-left", screen.words + 3 * rem + (space - size) / 2);
+  overlay.style.setProperty("--cover-shape", shape.toFixed(3));
+  set("--art-crop", artworkCrop(reading, vw, tall), "%");
+}
+
+// Hidden until its place is known: it appears where it is going to stay.
+function settleArtwork(url) {
+  const layer = document.querySelector("#watchBackdrop");
+  if (!layer || placedArtwork.url === url) return;
+  const settle = (reading) => {
+    if (placedArtwork.url !== url) return;
+    placedArtwork.reading = reading;
+    placeArtwork(reading);
+    layer.classList.remove("is-placing");
+  };
+  placedArtwork = { url, reading: ART_GUESS };
+  if (!url || artworkReadings.has(url)) { settle(artworkReadings.get(url) || ART_GUESS); return; }
+  layer.classList.add("is-placing");
+  const image = new Image();
+  image.onload = () => {
+    let columns = null;
+    try { columns = readArtworkColumns(image); } catch { /* another site's picture cannot be read */ }
+    const reading = { ratio: Math.min(5, Math.max(1.5, image.naturalWidth / image.naturalHeight || 16 / 9)), columns,
+      pixels: image.naturalWidth, shape: Math.min(2.4, image.naturalWidth / image.naturalHeight || 2 / 3) };
+    if (artworkReadings.size > 80) artworkReadings.delete(artworkReadings.keys().next().value);
+    artworkReadings.set(url, reading);
+    settle(reading);
+  };
+  image.onerror = () => settle(ART_GUESS);
+  image.src = url;
+}
+window.addEventListener("resize", () => { if (overlay && !overlay.hidden) placeArtwork(); });
+// The words take more or less room once the synopsis arrives or is opened.
+if (typeof ResizeObserver === "function" && overlay?.querySelector?.(".watch-stage")) {
+  new ResizeObserver(() => { if (!overlay.hidden) placeArtwork(); }).observe(overlay.querySelector(".watch-stage"));
 }
 
 // Paint the cinematic pre-player background: a sharp wide backdrop layer plus a
@@ -12421,6 +14121,7 @@ function applyWatchBackdrop(show, season) {
       backdrop.classList.toggle("has-fallback-art", !url);
     }
     backdrop.classList.toggle("is-poster-fit", posterFit);
+    if (typeof settleArtwork === "function") settleArtwork(optimized);
   };
   const commitBackdropMeta = (url) => {
     backdrop.dataset.backdropKey = key;
@@ -12454,7 +14155,7 @@ function applyWatchBackdrop(show, season) {
     if (!url) return;
     const preview = cinematicBackdropUrl(url);
     const canKeepCurrentSeasonArt = backdrop.dataset.backdropShowKey === showKey
-      && backdrop.classList.contains("has-art")
+      && (backdrop.classList.contains("has-art") || backdrop.classList.contains("is-poster-fit"))
       && Boolean(backdrop.dataset.backdropUrl);
     if (blur) {
       blur.style.backgroundImage = preview ? `url("${preview}")` : "";
@@ -12572,7 +14273,8 @@ function applyWatchBackdrop(show, season) {
     }
 
     const prevUrl = backdrop.dataset.backdropUrl || "";
-    const prevHadArt = backdrop.classList.contains("has-art");
+    // A cover stands in only until a wide picture arrives, which then melts in like any other.
+    const prevHadArt = backdrop.classList.contains("has-art") || backdrop.classList.contains("is-poster-fit");
     // While the detail view is already open, keep the old season art visible until
     // the incoming image has decoded. This removes the blank/blurred gap on season
     // changes while preserving an immediate first paint when opening from home.
@@ -12649,8 +14351,10 @@ function applyWatchBackdrop(show, season) {
   let currentFailed = false;
   try { currentFailed = Boolean(currentUrl && typeof ImageResolver !== "undefined" && ImageResolver.isImageFailed(currentUrl)); }
   catch { currentFailed = false; }
-  if (currentKey === key && currentUrl && !currentFailed && art && art !== currentUrl && !curatedBackdrop) {
-    // Once the chosen artwork is visible, metadata hydration must not swap it.
+  const standIn = backdrop.classList.contains("is-poster-fit") && wideArtFields.has(art);
+  if (currentKey === key && currentUrl && !currentFailed && art && art !== currentUrl && !curatedBackdrop && !standIn) {
+    // Once the chosen artwork is visible, metadata hydration must not swap it. A cover
+    // was never the chosen one: it only held the place of the wide picture.
     art = currentUrl;
   }
   if (!art) {
@@ -12769,7 +14473,7 @@ function compactMetadataLine(show = {}) {
 // Episode title without the redundant "Episode N" when that's all there is.
 function episodeEntryTitle(episode = {}, index = 0, show = state.activeShow || {}) {
   const raw = String(episode.title || "").trim();
-  const num = episode.episode || index + 1;
+  const num = episode.episode || (episode.episode === 0 ? 0 : index + 1);
   if (raw && !/^(episode|ep|cap[ií]tulo)\s*\d+$/i.test(raw)) return raw;
   return `Episode ${num}`;
 }
@@ -12787,7 +14491,7 @@ function episodeAirDateLabel(episode = {}) {
     ms = Date.parse(dv);
   }
   if (!ms || Number.isNaN(ms)) return "";
-  return new Date(ms).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+  return new Date(ms).toLocaleDateString(typeof state !== "undefined" && state.appLanguage === "es" ? "es" : [], { year: "numeric", month: "short", day: "numeric" });
 }
 
 // Episode thumbnail: TMDB still → existing per-episode still. Repeated or
@@ -12972,6 +14676,26 @@ function repeatedTmdbStillSet(episodes = [], show = {}, seasonNumber = 0) {
   return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([url]) => url));
 }
 
+// The source keeps one capture per episode, the newest included: small, but it is that
+// episode. It comes through our own image route so that a black one can be told apart.
+function sourceEpisodeCapture(episode = {}, show = {}) {
+  if (typeof animeAv1BackdropCandidates !== "function" || isAdultCatalogShow(show)) return "";
+  const slug = String(episode.providerAnimeSlug || "");
+  if (slug && slug !== show.animeAv1Slug) return "";
+  const media = /\/backdrops\/(\d+)\./.exec(animeAv1BackdropCandidates(show)[0] || "")?.[1];
+  const number = Number(episode.sourceEpisodeNumber ?? episode.episode ?? episode.number);
+  if (!media || !(number >= 0)) return "";
+  const url = `https://cdn.animeav1.com/screenshots/${media}/${number}.jpg`;
+  return isArtworkLowQuality(url, "episode") ? "" : url;
+}
+
+// A film or a one-off may wear the picture of the title. In a list, the same picture on
+// every row says nothing, so a row is left with its number before it repeats another.
+function isSingleRelease(show = {}, season = null) {
+  return /^(movie|film|ova|ona|special)$/i.test(String(show.format || show.type || season?.format || ""))
+    && (season?.episodes?.length || 1) < 2;
+}
+
 function episodeThumb(episode = {}, season = {}, show = {}, repeatedImages = new Set(), repeatedTmdb = new Set()) {
   const seasonNum = Number(season?.season) || 0;
   const episodeNum = Number(episode?.episode || episode?.number || 1);
@@ -13029,6 +14753,45 @@ function episodeThumb(episode = {}, season = {}, show = {}, repeatedImages = new
   return ownImage || capturedFrame || exactEpisodeFallback || fallbackArtwork;
 }
 
+// ── Series, films and OVAs ──────────────────────────────────────────────────
+// What a title is, for the tags and the sections: "main" | "movie" | "ova" | "special".
+function workKind(show = {}) {
+  const format = String(show.format || show.type || "").toLowerCase();
+  if (/movie|film|pel[ií]cula/.test(format)) return "movie";
+  if (/\bova\b|\boad\b/.test(format)) return "ova";
+  return /special|especial/.test(format) ? "special" : "main";
+}
+
+function workKindWord(kind) {
+  return { movie: playerWords("Movie", "Película"), ova: "OVA", special: playerWords("Special", "Especial"),
+    recap: playerWords("Recap", "Resumen") }[kind] || "";
+}
+
+const WORK_SECTIONS = [
+  { types: ["main"], words: ["Seasons", "Temporadas"] },
+  { types: ["movie"], words: ["Movies", "Películas"] },
+  { types: ["special"], words: ["OVAs and specials", "OVAs y especiales"] },
+  { types: ["recap"], words: ["Recaps", "Resúmenes"] }
+];
+
+// Every work of a franchise in the order the viewer chose: by kind, or as they
+// came out. The panel, the arrows and the next season all follow this one list.
+function arrangeWorks(list, show = {}) {
+  if (!list.some((row) => row.entryTitle) || !SeasonNormalization.describeWorks) return list;
+  const rows = SeasonNormalization.describeWorks(list, (row) => getShowTitle({
+    title: row.entryTitle || row.sourceTitle, englishTitle: row.englishTitle, countryOfOrigin: show.countryOfOrigin
+  }));
+  if (state.uiPreferences?.worksOrder === "release") return rows;
+  return WORK_SECTIONS.flatMap(({ types }) => rows.filter((row) => types.includes(row.kind)));
+}
+
+// "Season 3: Enchousen", "Film: Mugen Ressha-hen": the name for the one line there is.
+function workLabel(row) {
+  if (!row.kind) return "";
+  if (row.kind === "main") return [row.number, row.name].filter(Boolean).join(": ");
+  return row.name;
+}
+
 // Linear list of seasons for the dropdown + Prev/Next, spanning the franchise
 // (so split seasons like Iruma Temporada 1–4 appear together). Each entry knows
 // how to navigate: a related show opens it; an own season just switches index.
@@ -13042,7 +14805,7 @@ function buildSeasonNav(show, seasons, franchise = getFranchiseSeasonList(show) 
       if (localIndex < 0 && !franchise.length) localIndex = i;
     }
     // Use the title from the normalization system if available (it has the "Part X" info)
-    const label = entry.title || (entry.formatBadge ? entry.formatBadge : `Season ${entry.season || i + 1}`);
+    const label = (typeof workLabel === "function" && workLabel(entry)) || entry.title || (entry.formatBadge ? entry.formatBadge : `Season ${entry.season || i + 1}`);
     // The currently-open entry: a franchise entry flagged isCurrentShow, or (for
     // local-only season lists) the one matching the active season index.
     const isCurrent = entry.isCurrentShow != null
@@ -13186,112 +14949,6 @@ function getEpisodeChunkIndex(show, season, seasonIndex, chunksCount, chunkSize)
   state.activeEpisodeChunkIndex = safeIndex;
   state.episodeChunkByContext[key] = safeIndex;
   return safeIndex;
-}
-
-let activeSeasonMenuClose = null;
-
-function dismissSeasonMenu() {
-  activeSeasonMenuClose?.();
-}
-
-function seasonMenuPlacement(anchor, viewport, menuSize) {
-  const margin = 8;
-  const gap = 6;
-  const above = Math.max(0, anchor.top - margin - gap);
-  const below = Math.max(0, viewport.height - anchor.bottom - margin - gap);
-  const opensAbove = above >= Math.min(menuSize.height, 132) || above >= below;
-  const height = Math.min(menuSize.height, opensAbove ? above : below);
-  const width = Math.min(Math.max(anchor.width, menuSize.width), Math.max(0, viewport.width - margin * 2));
-  return {
-    width,
-    height,
-    left: Math.max(margin, Math.min(anchor.left + (anchor.width - width) / 2, viewport.width - width - margin)),
-    top: opensAbove ? anchor.top - gap - height : anchor.bottom + gap,
-    opensAbove
-  };
-}
-
-function bindSeasonMenu(button, menu) {
-  const selector = button.parentElement;
-  let blurTimer = null;
-  const close = () => {
-    if (menu.hidden) return;
-    menu.hidden = true;
-    selector.append(menu);
-    button.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", onOutside, true);
-    document.removeEventListener("keydown", onKey, true);
-    document.removeEventListener("scroll", onScroll, true);
-    document.removeEventListener("fullscreenchange", close);
-    window.removeEventListener("resize", close);
-    window.clearTimeout(blurTimer);
-    if (activeSeasonMenuClose === close) activeSeasonMenuClose = null;
-    refreshFocusables();
-  };
-  const onOutside = (event) => {
-    if (!selector.contains(event.target) && !menu.contains(event.target)) close();
-  };
-  const onScroll = (event) => {
-    if (!menu.contains(event.target)) close();
-  };
-  const onKey = (event) => {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      close();
-      button.focus({ preventScroll: true });
-      return;
-    }
-    if (!menu.contains(event.target)) return;
-    const items = [...menu.querySelectorAll("[data-season-nav]")];
-    let index = items.indexOf(document.activeElement);
-    if (event.key === "ArrowUp") index = Math.max(0, index - 1);
-    else if (event.key === "ArrowDown") index = Math.min(items.length - 1, index + 1);
-    else if (event.key === "Home") index = 0;
-    else if (event.key === "End") index = items.length - 1;
-    else return;
-    event.preventDefault();
-    event.stopPropagation();
-    items[index]?.focus({ preventScroll: true });
-    items[index]?.scrollIntoView({ block: "nearest", behavior: "auto" });
-  };
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    if (!menu.hidden) { close(); return; }
-    dismissSeasonMenu();
-    // Escape the sidebar's clipping/filter layers, but stay inside the watch
-    // overlay so fullscreen and TV focus navigation keep owning this menu.
-    overlay.append(menu);
-    menu.hidden = false;
-    menu.style.width = "";
-    menu.style.maxHeight = "";
-    const placement = seasonMenuPlacement(button.getBoundingClientRect(), {
-      width: document.documentElement.clientWidth,
-      height: window.innerHeight
-    }, { width: menu.offsetWidth, height: Math.min(menu.scrollHeight + 2, 352) });
-    menu.style.width = `${placement.width}px`;
-    menu.style.maxHeight = `${placement.height}px`;
-    menu.style.left = `${placement.left}px`;
-    menu.style.top = `${placement.top}px`;
-    button.setAttribute("aria-expanded", "true");
-    activeSeasonMenuClose = close;
-    document.addEventListener("pointerdown", onOutside, true);
-    document.addEventListener("keydown", onKey, true);
-    document.addEventListener("scroll", onScroll, true);
-    document.addEventListener("fullscreenchange", close);
-    window.addEventListener("resize", close);
-    refreshFocusables();
-    const selected = menu.querySelector(".is-selected") || menu.querySelector("[data-season-nav]");
-    selected?.focus({ preventScroll: true });
-    selected?.scrollIntoView({ block: "nearest", behavior: "auto" });
-  });
-  menu.addEventListener("focusout", () => {
-    window.clearTimeout(blurTimer);
-    blurTimer = window.setTimeout(() => {
-      if (!selector.contains(document.activeElement) && !menu.contains(document.activeElement)) close();
-    }, 0);
-  });
-  return close;
 }
 
 let deferredEpisodeListRender = 0;
@@ -13490,7 +15147,7 @@ function carryEpisodeRows(previous) {
 
 // What tells the buttons of the list apart, to find the focused one after a redraw.
 const EPISODE_LIST_CONTROLS = ["data-season-index", "data-episode-index", "data-detail-tab", "data-season-toggle",
-  "data-season-step", "data-season-card", "data-chunk-index"];
+  "data-season-step", "data-season-card", "data-works-order", "data-chunk-index"];
 
 function renderEpisodeList(show, options = {}) {
   if (!episodeList || !show) return;
@@ -13511,12 +15168,7 @@ function renderEpisodeList(show, options = {}) {
     }, 80);
     return;
   }
-  const restoreSeasonMenu = Boolean(activeSeasonMenuClose &&
-    overlay.querySelector(".ep-season-menu")?.dataset.showKey === getShowKey(show));
-  if (!options.onlyIfChanged) {
-    dismissSeasonMenu();
-    hideAdultGalleryPanel();
-  }
+  if (!options.onlyIfChanged) hideAdultGalleryPanel();
   // Lazily pull AniList per-episode titles/thumbnails + HQ banner once the show's
   // anilistId is known (for scraped shows it arrives after source enrichment).
   const isAdultSourceShow = typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show);
@@ -13572,10 +15224,14 @@ function renderEpisodeList(show, options = {}) {
   const awaitingArtwork = !isAdultDetailShow
     && !/^(movie|film|special)$/i.test(String(show.format || show.type || activeSeason?.format || ""))
     && episodeArtworkPending(show, activeSeasonNum);
-  const tab = isAdultDetailShow
-    ? (state.activeDetailTab === "gallery" ? "gallery" : "episodes")
-    : (state.activeDetailTab === "seasons" ? "seasons" : "episodes");
+  const seriesPicture = getWatchBackdropArtwork(show, activeSeason) || "";
+  const rowSeriesPictures = [seriesPicture, getWatchPosterArtwork(show, activeSeason), show.images?.backdrop, show.images?.banner,
+    show.tmdbBackdrop, show.banner, show.bannerImage].map(comparableImageUrl).filter(Boolean);
+  const tab = isAdultDetailShow && state.activeDetailTab === "gallery" ? "gallery"
+    : multiSeason && state.activeDetailTab === "seasons" ? "seasons" : "episodes";
   const cardSeasons = franchiseList.length ? franchiseList : seasons;
+  const worksOrder = state.uiPreferences?.worksOrder === "release" ? "release" : "type";
+  const mixedWorks = new Set(cardSeasons.map((season) => season.kind).filter(Boolean)).size > 1;
   const adultEpisodeGalleryGroups = isAdultDetailShow && tab === "gallery"
     ? seasons.flatMap((season, seasonIndex) => {
         const seasonLabel = getSeasonDisplayTitle(show, season) || season.title || `Season ${season?.season || seasonIndex + 1}`;
@@ -13587,7 +15243,7 @@ function renderEpisodeList(show, options = {}) {
             episodeIndex,
             episode,
             episodeNumber: epNum,
-            label: `${seasonLabel} · Episode ${epNum}`,
+            label: `${seasons.length > 1 ? `${seasonLabel} · ` : ""}${playerWords("Episode", "Episodio")} ${epNum}`,
             title: episodeEntryTitle(episode, episodeIndex, show),
             screenshots: shots
           };
@@ -13641,45 +15297,37 @@ function renderEpisodeList(show, options = {}) {
   // Drives the compact-width rules that drop the redundant Seasons tab but
   // keep the Gallery one. Set before the markup so the two can never disagree.
   episodeList.classList.toggle("is-adult-detail", !!isAdultDetailShow);
+  if (typeof syncPlayLabel === "function") syncPlayLabel(show);
   const markup = `
+    ${isAdultDetailShow ? `
     <div class="detail-tabs detail-tabs-2" role="tablist" aria-label="Anime details">
-      <button class="detail-tab focusable ${tab === "seasons" || tab === "gallery" ? "is-selected" : ""}" data-detail-tab="${isAdultDetailShow ? "gallery" : "seasons"}" role="tab" aria-selected="${tab === "seasons" || tab === "gallery"}">${isAdultDetailShow ? "Gallery" : "Seasons"}</button>
-      <button class="detail-tab focusable ${tab === "episodes" ? "is-selected" : ""}" data-detail-tab="episodes" role="tab" aria-selected="${tab === "episodes"}">Episodes</button>
-    </div>
+      <button class="detail-tab focusable ${tab === "gallery" ? "is-selected" : ""}" data-detail-tab="gallery" role="tab" aria-selected="${tab === "gallery"}">${playerWords("Gallery", "Galería")}</button>
+      <button class="detail-tab focusable ${tab === "gallery" ? "" : "is-selected"}" data-detail-tab="episodes" role="tab" aria-selected="${tab !== "gallery"}">${playerWords("Episodes", "Episodios")}</button>
+    </div>` : ""}
+
+    ${tab === "gallery" ? "" : `
+      <div class="ep-panel-head ${multiSeason ? "" : "is-single"}">
+        <button class="ep-nav-btn focusable" data-season-step="-1" ${activeNavIndex <= 0 ? "disabled" : ""} aria-label="${playerWords("Previous season", "Temporada anterior")}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>
+        </button>
+        ${multiSeason ? `
+        <button class="ep-season-btn focusable" data-season-toggle type="button" aria-controls="seasonPane" aria-expanded="${tab === "seasons"}">
+          <span class="ep-season-name">${tab === "seasons" ? playerWords("Seasons", "Temporadas") : escapeHtml(numberWords(activeNav.label))}</span>
+          <svg class="ep-season-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
+        </button>` : `<h2 class="ep-season-name">${escapeHtml(numberWords(activeNav.label))}</h2>`}
+        <button class="ep-nav-btn focusable" data-season-step="1" ${activeNavIndex >= seasonNav.length - 1 ? "disabled" : ""} aria-label="${playerWords("Next season", "Temporada siguiente")}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
+        </button>
+      </div>`}
 
     <section class="detail-pane ${tab === "episodes" ? "is-active" : ""} ${state.detailTabSwitched ? "animate-switch" : ""}" data-detail-pane="episodes">
-      <div class="ep-panel-head">
-        <button class="ep-nav-btn focusable" data-season-step="-1" ${activeNavIndex <= 0 ? "disabled" : ""} aria-label="Previous season">
-          <span aria-hidden="true">‹</span><span class="ep-nav-label">Prev</span>
-        </button>
-        <div class="ep-season-select">
-          <button class="ep-season-btn focusable" data-season-toggle type="button" aria-haspopup="listbox" aria-expanded="false">
-            <span class="ep-season-name">${escapeHtml(activeNav.label)}</span>
-            <span class="ep-season-caret" aria-hidden="true">▾</span>
-          </button>
-          ${multiSeason ? `
-          <div class="ep-season-menu" role="listbox" aria-label="Seasons" data-show-key="${escapeHtml(getShowKey(show))}" hidden>
-            <div class="ep-season-menu-title" aria-hidden="true">Seasons</div>
-            ${seasonNav.map((s, i) => `
-              <button class="ep-season-option focusable ${i === activeNavIndex ? "is-selected" : ""}" role="option" aria-selected="${i === activeNavIndex}" data-season-nav="${i}" type="button">
-                <span>${escapeHtml(s.label)}</span>
-                <small>${s.badge ? escapeHtml(s.badge) : `${s.epCount} ${s.epCount === 1 ? "ep" : "eps"}`}</small>
-              </button>
-            `).join("")}
-          </div>` : ""}
-        </div>
-        <button class="ep-nav-btn focusable" data-season-step="1" ${activeNavIndex >= seasonNav.length - 1 ? "disabled" : ""} aria-label="Next season">
-          <span class="ep-nav-label">Next</span><span aria-hidden="true">›</span>
-        </button>
-      </div>
-
       ${(() => {
         const sNum = activeSeason?.season || state.activeSeasonIndex + 1;
         const stats = getSeasonStats(show, activeSeason, sNum);
         if (!stats.total || !stats.watched) return "";
         return `
         <div class="ep-stats" aria-label="Season progress">
-          <span class="ep-stats-text"><b>${stats.watched}</b>/${stats.total} watched · ${stats.remaining} left</span>
+          <span class="ep-stats-text">${playerWords(`<b>${stats.watched}</b> of ${stats.total} watched`, `<b>${stats.watched}</b> de ${stats.total} vistos`)}</span>
           <span class="ep-stats-pct">${stats.percent}%</span>
           <span class="ep-stats-bar"><span style="width:${stats.percent}%"></span></span>
         </div>`;
@@ -13702,10 +15350,10 @@ function renderEpisodeList(show, options = {}) {
         </div>
       </div>` : ""}
 
-      <div class="ep-rows" id="epRows">
+      <div class="ep-rows" id="epRows"${isAdultDetailShow ? "" : `${seriesPicture ? ` style="--series-picture:url('${escapeHtml(imageDeliveryUrl(seriesPicture, 300, 80).replace(/'/g, "%27"))}')"` : ""}`}>
         ${chunkedEpisodes.length ? chunkedEpisodes.map((episode, chunkLocalIndex) => {
           const episodeIndex = useChunking ? (activeChunkIndex * EPISODE_CHUNK_SIZE + chunkLocalIndex) : chunkLocalIndex;
-          const num = episode.episode || episodeIndex + 1;
+          const num = episode.episode || (episode.episode === 0 ? 0 : episodeIndex + 1); // some seasons open with an episode 0
           // Prefer AniList per-episode metadata (real title + still), matched by
           // episode number.
           const epMeta = episodeMetadataForNumber(show, num, activeSeasonNum);
@@ -13727,9 +15375,13 @@ function renderEpisodeList(show, options = {}) {
             repeatedImages,
             repeatedTmdbImages
           );
+          const seriesPictures = new Set();
           let tmdbStill = (typeof ImageResolver !== "undefined") ? ImageResolver.getEpisodeStill(show, { episode: num }, activeSeasonNum) : "";
+          const sourceCapture = sourceEpisodeCapture(episode, show);
           if (!tmdbStill && typeof ImageResolver !== "undefined" && ImageResolver.getNearestEpisodeStill) {
-            tmdbStill = ImageResolver.getNearestEpisodeStill(show, { episode: num }, activeSeasonNum);
+            const neighbour = ImageResolver.getNearestEpisodeStill(show, { episode: num }, activeSeasonNum);
+            if (!sourceCapture) tmdbStill = neighbour;
+            else if (neighbour) seriesPictures.add(comparableImageUrl(neighbour)); // its own picture, not the one next to it
           }
           const epOwnImage = episode.image || episode.thumbnail || episode.still || episode.snapshot || epMeta?.thumbnail || "";
           const capturedFrame = episode._capturedFrame || getCapturedEpisodeFrame(show, activeSeasonNum || 1, num);
@@ -13749,14 +15401,17 @@ function renderEpisodeList(show, options = {}) {
             return url;
           };
 
+          for (const url of [...showLevelArt, ...rowSeriesPictures]) seriesPictures.add(url);
           const epFallbacks = [
             thumb,
             cleanFallback(tmdbStill),
             capturedFrame,
             cleanFallback(epOwnImage),
-            cleanFallback(epBackdrop)
+            sourceCapture,
+            isAdultShow || isSingleRelease(show, activeSeason) ? cleanFallback(epBackdrop) : ""
           ].map(u => String(u || "").trim())
-           .filter(u => u && !isArtworkLowQuality(u, "episode") && (isAdultShow || !isAdultImageUrl(u)));
+           .filter(u => u && !isArtworkLowQuality(u, "episode") && (isAdultShow || !isAdultImageUrl(u)))
+           .filter(u => isAdultShow || isSingleRelease(show, activeSeason) || !seriesPictures.has(comparableImageUrl(u)));
           const epImgSrc = epFallbacks[0] || "";
 
           // Detect if this thumbnail is a fallback (backdrop/banner or repeated image)
@@ -13771,7 +15426,7 @@ function renderEpisodeList(show, options = {}) {
             showLevelArt.has(compSrc)
           );
           const deliveredEpFallbacks = [...new Set(epFallbacks
-            .map((url) => imageDeliveryUrl(url, 360, 88))
+            .map((url) => imageDeliveryUrl(url, 360, 88, 0, "", url.includes("/screenshots/")))
             .filter(Boolean))];
           const awaiting = awaitingArtwork && (isFallback || !deliveredEpFallbacks.length);
           if (awaiting) deliveredEpFallbacks.length = 0;
@@ -13788,7 +15443,6 @@ function renderEpisodeList(show, options = {}) {
           const fallbackHue = (stableVisualHue(show.id || show.title) + (Number(num) * 19)) % 360;
           const locked = isEpisodeUnavailable(episode);
           const selected = isActiveEpisode(state.activeSeasonIndex, episodeIndex);
-          const metaLine = date || episodeDisplaySubtitle(episode);
           const search = `${num} ${title}`.toLowerCase();
           // Local watch state → WATCHED / CONTINUE badge + progress bar.
           const sNum = activeSeason?.season || state.activeSeasonIndex + 1;
@@ -13796,8 +15450,14 @@ function renderEpisodeList(show, options = {}) {
           const pct = watch ? watch.progress : 0;
           const watchCls = watch?.watched ? "is-watched" : (pct > 0 ? "is-inprogress" : "");
           const badge = watch?.watched
-            ? `<span class="ep-badge ep-badge-watched">WATCHED</span>`
-            : (pct > 0 ? `<span class="ep-badge ep-badge-continue">CONTINUE</span>` : "");
+            ? `<span class="ep-seen" role="img" aria-label="${playerWords("Watched", "Visto")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>`
+            : "";
+          // When it aired and how long it is; once started, how much is left.
+          const left = pct > 0 && !watch?.watched && watch?.duration > 0
+            ? Math.max(1, Math.round((watch.duration * (1 - pct / 100)) / 60)) : 0;
+          const length = left ? playerWords(`${left} min left`, `quedan ${left} min`) : Number(show.duration) ? `${Number(show.duration)} min` : "";
+          const status = locked || episode.sourceOptionsPending ? episodeDisplaySubtitle(episode) : "";
+          const metaLine = status || [date, length].filter(Boolean).join(" · ");
           const progressBar = (pct > 0 || watch?.watched)
             ? `<span class="ep-progress"><span style="width:${watch?.watched ? 100 : pct}%"></span></span>`
             : "";
@@ -13807,16 +15467,16 @@ function renderEpisodeList(show, options = {}) {
                   data-ep-search="${escapeHtml(search)}">
             <span class="ep-thumb ${finalEpImgSrc ? "has-image" : "is-placeholder"}${awaiting ? " is-awaiting" : isFallback ? " is-fallback" : ""}" style="--episode-hue:${fallbackHue}" data-artwork-title="${escapeHtml(title)}" data-artwork-kicker="Episode ${escapeHtml(String(num))}">
               ${finalEpImgSrc ? `<span class="art-sheen" aria-hidden="true"></span><img referrerpolicy="no-referrer" class="ep-thumb-img" src="${escapeHtml(finalEpImgSrc)}" alt="" width="360" height="203" loading="${eagerThumb ? "eager" : "lazy"}" fetchpriority="${priorityThumb ? "high" : "auto"}" decoding="async"${epFallbackData}>` : ""}
-              ${finalEpImgSrc || awaiting ? "" : `<span class="ep-thumb-empty" aria-hidden="true"><span class="ep-thumb-empty-kicker">Episode ${escapeHtml(String(num))}</span><span class="ep-thumb-empty-copy">${escapeHtml(title)}</span></span>`}
+              ${finalEpImgSrc || awaiting ? "" : `<span class="ep-thumb-empty" aria-hidden="true"><span class="ep-thumb-empty-kicker">${escapeHtml(String(num))}</span><span class="ep-thumb-empty-copy">${escapeHtml(title)}</span></span>`}
               <span class="ep-thumb-num">${escapeHtml(String(num))}</span>
               <span class="ep-thumb-play" aria-hidden="true">▶</span>
               ${progressBar}
+              ${badge}
             </span>
             <span class="ep-row-body">
-              <strong class="ep-row-title">${escapeHtml(rowTitle)}</strong>
+              <strong class="ep-row-title">${escapeHtml(numberWords(rowTitle))}</strong>
               <small class="ep-row-meta">${escapeHtml(metaLine)}</small>
             </span>
-            ${badge}
           </button>`;
         }).join("") : `
           <p class="ep-empty">${activeSeason?.playable === false
@@ -13825,14 +15485,14 @@ function renderEpisodeList(show, options = {}) {
       </div>
     </section>
 
-    <section class="detail-pane ${tab === "seasons" || tab === "gallery" ? "is-active" : ""} ${state.detailTabSwitched ? "animate-switch" : ""}" data-detail-pane="${isAdultDetailShow ? "gallery" : "seasons"}">
-      ${isAdultDetailShow ? `
+    <section class="detail-pane ${tab === "episodes" ? "" : "is-active"} ${state.detailTabSwitched ? "animate-switch" : ""}" id="seasonPane" data-detail-pane="${tab === "gallery" ? "gallery" : "seasons"}">
+      ${tab === "gallery" ? `
       <div class="adult-detail-gallery">
         ${adultEpisodeGalleryGroups.length ? adultEpisodeGalleryGroups.map((group) => `
           <article class="adult-detail-gallery-group">
             <header class="adult-detail-gallery-head">
               <strong>${escapeHtml(group.label)}</strong>
-              <small>${escapeHtml(group.title)}</small>
+              <small>${group.screenshots.length}</small>
             </header>
             <div class="adult-detail-gallery-grid">
               ${group.screenshots.map((src, imageIndex) => `
@@ -13840,22 +15500,34 @@ function renderEpisodeList(show, options = {}) {
                         data-gallery-episode-season="${group.seasonIndex}"
                         data-gallery-episode-index="${group.episodeIndex}"
                         data-gallery-image-index="${imageIndex}"
-                        aria-label="${escapeHtml(group.label)} preview image ${imageIndex + 1}">
+                        aria-label="${escapeHtml(group.label)}, ${playerWords("picture", "foto")} ${imageIndex + 1}">
                   <img referrerpolicy="no-referrer" src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async">
-                  <span>${imageIndex + 1}</span>
                 </button>
               `).join("")}
             </div>
           </article>
-        `).join("") : `<p class="ep-empty">No gallery images available for this title yet.</p>`}
-      </div>` : `
+        `).join("") : `<p class="ep-empty">${playerWords("There are no pictures of this title yet.", "Todavía no hay fotos de este título.")}</p>`}
+      </div>` : tab !== "seasons" ? "" : `
+      ${mixedWorks ? `
+      <div class="works-order" role="group" aria-label="${playerWords("Order", "Orden")}">
+        ${[["type", playerWords("By type", "Por tipo")], ["release", playerWords("Release order", "Orden de estreno")]].map(([value, words]) => `
+        <button class="focusable" type="button" data-works-order="${value}" aria-pressed="${value === worksOrder}">${words}</button>`).join("")}
+      </div>` : ""}
       <div class="season-card-grid">
         ${cardSeasons.map((season, i) => {
             const nav = seasonNav[i] || {};
+            const kind = !season.kind || season.kind === "main" ? "main" : season.kind === "recap" ? "recap" : workKind(season) === "main" ? "special" : workKind(season);
+            const section = mixedWorks && worksOrder === "type" && season.kind !== cardSeasons[i - 1]?.kind
+              ? WORK_SECTIONS.find(({ types }) => types.includes(season.kind)) : null;
+            const heading = section ? `<h3 class="works-heading">${playerWords(...section.words)}</h3>` : "";
             const epc = season.episodes?.length || 0;
-            const badge = season.formatBadge ? `<span class="season-format-badge">${escapeHtml(season.formatBadge)}</span>` : "";
-            const yr = season.year ? `<span class="season-year">${season.year}</span>` : "";
-            const epLabel = epc ? `${epc} episode${epc === 1 ? "" : "s"}` : "";
+            const film = kind === "movie" && epc < 2;
+            const length = film ? durationWords(season.duration) : "";
+            const facts = [
+              film ? length : epc ? playerWords(`${epc} episode${epc === 1 ? "" : "s"}`, `${epc} episodio${epc === 1 ? "" : "s"}`) : "",
+              season.year,
+              season.status === "NOT_YET_RELEASED" ? catalogWord("Upcoming") : ""
+            ].filter(Boolean).join(" · ");
             const selected = nav.isCurrent != null ? nav.isCurrent : (nav.localIndex === state.activeSeasonIndex && !nav.relatedShowId);
             const seasonPosterCandidates = [
               season.image,
@@ -13870,15 +15542,24 @@ function renderEpisodeList(show, options = {}) {
               ? ` data-image-fallbacks="${escapeHtml(encodeURIComponent(JSON.stringify(seasonPosterCandidates)))}" data-image-fallback-index="0"`
               : "";
             const rawLabel = nav.label || season.title || `Season ${i + 1}`;
-            const cardLabel = /^Season\s+\d+$/.test(rawLabel)
+            const cardLabel = !season.kind && /^Season\s+\d+$/.test(rawLabel)
               ? getSeasonDisplayTitle(show, season)
               : rawLabel;
-            return `
-            <button class="season-card focusable ${selected ? "is-selected" : ""}" data-season-card="${i}">
+            // "Season 5: Stone Ocean - Part 1": the number small, the name whole. Two
+            // with one name are told apart by the name their own page has.
+            const [, number = "", name = cardLabel] = String(cardLabel).match(/^(Season \d+(?: Part \d+)?)\s*[:–-]\s*(.+)$/) || [];
+            const twin = seasonNav.filter((other, at) => other.label === nav.label && cardSeasons[at]?.kind === season.kind).length > 1;
+            const own = twin ? String(season.sourceTitle || "").trim() : "";
+            const tag = season.kind ? (kind === "main" ? "" : workKindWord(kind)) : season.formatBadge ? catalogWord(season.formatBadge) : "";
+            return `${heading}
+            <button class="season-card focusable ${selected ? "is-selected" : ""}" data-season-card="${i}" ${selected ? 'aria-current="true"' : ""}>
               ${seasonPosterUrl ? `<img referrerpolicy="no-referrer" class="season-card-img" src="${escapeHtml(seasonPosterUrl)}" alt="" loading="lazy" decoding="async"${seasonFallbackData}>` : ""}
-              <strong>${escapeHtml(cardLabel)}</strong>
-              <small>${escapeHtml(season.sourceTitle || getSeasonDisplayTitle(show, season))}</small>
-              <span>${epLabel}${badge}${yr}</span>
+              <span class="season-card-words">
+                ${number ? `<small>${escapeHtml(numberWords(number))}</small>` : ""}
+                <strong>${escapeHtml(numberWords(own || name))}</strong>
+                <small>${tag ? `<b class="work-kind" data-kind="${kind}">${escapeHtml(tag)}</b>` : ""}${escapeHtml(facts)}</small>
+              </span>
+              ${selected ? '<svg class="season-card-now" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>' : ""}
             </button>`;
           }).join("")}
       </div>`}
@@ -13886,7 +15567,6 @@ function renderEpisodeList(show, options = {}) {
   `;
   if (options.onlyIfChanged) {
     if (previousRows?._markup === markup) return;
-    dismissSeasonMenu();
   }
   episodeList.innerHTML = markup;
   const drawnRows = episodeList.querySelector("#epRows");
@@ -13908,90 +15588,15 @@ function renderEpisodeList(show, options = {}) {
 
   if (isAdultDetailShow && adultEpisodeGalleryGroups.length) {
     const galleryImages = adultEpisodeGalleryGroups.flatMap((group) =>
-      group.screenshots.map((src, imageIndex) => ({
+      group.screenshots.map((src) => ({
         src,
-        imageIndex,
-        seasonIndex: group.seasonIndex,
-        episodeIndex: group.episodeIndex,
-        label: `${group.label} · Image ${imageIndex + 1}`
+        label: group.label
       }))
     );
-    const openAdultDetailGalleryLightbox = (startIndex) => {
-      document.querySelector(".ep-gallery-lightbox")?.remove();
-      let currentIdx = Math.max(0, Math.min(startIndex, galleryImages.length - 1));
-      let onLightboxKey = null;
-      const lb = document.createElement("div");
-      lb.className = "ep-gallery-lightbox adult-detail-gallery-lightbox";
-      lb.setAttribute("role", "dialog");
-      lb.setAttribute("aria-modal", "true");
-      lb.setAttribute("aria-label", "Gallery preview");
-      const clearActive = () => {
-        episodeList.querySelectorAll(".adult-detail-gallery-thumb").forEach((thumb) => thumb.classList.remove("is-active"));
-      };
-      const navigate = (delta) => {
-        currentIdx = (currentIdx + delta + galleryImages.length) % galleryImages.length;
-        render();
-      };
-      const closeLightbox = () => {
-        if (onLightboxKey) document.removeEventListener("keydown", onLightboxKey, true);
-        lb.remove();
-        clearActive();
-      };
-      const render = () => {
-        const image = galleryImages[currentIdx];
-        lb.innerHTML = `
-          <button class="ep-gallery-lightbox-close" aria-label="Close" type="button">✕</button>
-          ${galleryImages.length > 1 ? `
-            <button class="ep-gallery-lightbox-nav prev" aria-label="Previous" type="button">‹</button>
-            <button class="ep-gallery-lightbox-nav next" aria-label="Next" type="button">›</button>
-          ` : ""}
-          <img referrerpolicy="no-referrer" src="${escapeHtml(image.src)}" alt="${escapeHtml(image.label)}" loading="eager" fetchpriority="high">
-          <div class="ep-gallery-counter">${currentIdx + 1} / ${galleryImages.length}</div>
-        `;
-        lb.querySelector(".ep-gallery-lightbox-close")?.addEventListener("click", (e) => { e.stopPropagation(); closeLightbox(); });
-        lb.querySelector(".ep-gallery-lightbox-nav.prev")?.addEventListener("click", (e) => { e.stopPropagation(); navigate(-1); });
-        lb.querySelector(".ep-gallery-lightbox-nav.next")?.addEventListener("click", (e) => { e.stopPropagation(); navigate(1); });
-        clearActive();
-        episodeList.querySelector(`.adult-detail-gallery-thumb[data-gallery-episode-season="${image.seasonIndex}"][data-gallery-episode-index="${image.episodeIndex}"][data-gallery-image-index="${image.imageIndex}"]`)?.classList.add("is-active");
-      };
-      render();
-      lb.addEventListener("click", (e) => { if (e.target === lb) closeLightbox(); });
-      onLightboxKey = (e) => {
-        if (e.key === "Escape" || e.key === "Backspace") {
-          e.preventDefault();
-          e.stopPropagation();
-          closeLightbox();
-          return;
-        }
-        if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-          e.preventDefault();
-          e.stopPropagation();
-          navigate(-1);
-          return;
-        }
-        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-          e.preventDefault();
-          e.stopPropagation();
-          navigate(1);
-        }
-      };
-      document.addEventListener("keydown", onLightboxKey, true);
-      document.body.appendChild(lb);
-      lb.setAttribute("tabindex", "-1");
-      lb.focus();
-    };
     episodeList.querySelectorAll(".adult-detail-gallery-thumb").forEach((thumb) => {
       thumb.addEventListener("click", () => {
-        if (isPhoneGalleryPopupDisabled()) return;
-        const seasonIndex = Number(thumb.dataset.galleryEpisodeSeason);
-        const episodeIndex = Number(thumb.dataset.galleryEpisodeIndex);
-        const imageIndex = Number(thumb.dataset.galleryImageIndex);
-        const flatIndex = galleryImages.findIndex((image) =>
-          image.seasonIndex === seasonIndex &&
-          image.episodeIndex === episodeIndex &&
-          image.imageIndex === imageIndex
-        );
-        openAdultDetailGalleryLightbox(flatIndex >= 0 ? flatIndex : 0);
+        const thumbs = [...episodeList.querySelectorAll(".adult-detail-gallery-thumb")];
+        openPictureViewer(galleryImages, thumbs.indexOf(thumb), (index) => thumbs[index]?.focus({ preventScroll: false }));
       });
       thumb.addEventListener("mouseleave", () => {
         if (document.activeElement === thumb) thumb.blur();
@@ -14009,11 +15614,26 @@ function renderEpisodeList(show, options = {}) {
     });
   });
 
-  // ── Season dropdown toggle ──────────────────────────────────────────────
-  const seasonBtn = episodeList.querySelector("[data-season-toggle]");
-  const seasonMenu = episodeList.querySelector(".ep-season-menu");
-  const closeSeasonMenu = seasonBtn && seasonMenu ? bindSeasonMenu(seasonBtn, seasonMenu) : () => {};
-  if (restoreSeasonMenu && seasonMenu) seasonBtn.click();
+  // ── The season button opens the seasons in the place of the episodes ─────
+  const showSeasons = (open) => {
+    state.activeDetailTab = open ? "seasons" : "episodes";
+    state.detailTabSwitched = true;
+    renderEpisodeList(state.activeShow || show);
+    refreshFocusables();
+    const place = open && episodeList.querySelector(".season-card.is-selected") || episodeList.querySelector("[data-season-toggle]");
+    place?.focus({ preventScroll: true });
+    if (open && place?.matches(".season-card")) {
+      const box = place.parentElement;
+      box.scrollTop = Math.max(0, place.offsetTop - box.offsetTop - (box.clientHeight - place.offsetHeight) / 2);
+    }
+  };
+  episodeList.querySelector("[data-season-toggle]")?.addEventListener("click", () => showSeasons(tab !== "seasons"));
+  episodeList.querySelector(".season-card-grid")?.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    showSeasons(false);
+  });
 
   // Resolve the live nav at click time so a stale render-time list (e.g. built
   // before the franchise finished loading) can never strand navigation.
@@ -14029,7 +15649,15 @@ function renderEpisodeList(show, options = {}) {
     const { ctx, list } = liveNav();
     const target = list[navIndex] || seasonNav[navIndex];
     if (!target) return;
-    closeSeasonMenu();   // always dismiss the dropdown on a selection
+    // The season on screen changes: what was playing of another one ends, and its
+    // page takes the place of the player.
+    state.activeDetailTab = "episodes";
+    if (document.body.classList.contains("player-cinema-open")) {
+      stopActivePlayback();
+      state.playIntent = false;
+      setPlayerCinemaOpen(false);
+      document.body.classList.remove("has-embedded-player");
+    }
     if (target.relatedShowId) {
       // Carry the already-built franchise to the season we're opening (it's the
       // SAME franchise), so the target renders its full season list + working
@@ -14058,9 +15686,6 @@ function renderEpisodeList(show, options = {}) {
     refreshFocusables();
   };
 
-  episodeList.querySelectorAll("[data-season-nav]").forEach((option) => {
-    option.addEventListener("click", () => navTo(Number(option.dataset.seasonNav)));
-  });
   episodeList.querySelectorAll("[data-season-step]").forEach((button) => {
     button.addEventListener("click", () => {
       // Recompute the current season from the live nav (not the render-time
@@ -14079,6 +15704,15 @@ function renderEpisodeList(show, options = {}) {
     card.addEventListener("click", () => {
       state.activeDetailTab = "episodes";
       navTo(Number(card.dataset.seasonCard));
+    });
+  });
+
+  episodeList.querySelectorAll("[data-works-order]").forEach((button) => {
+    button.addEventListener("click", () => {
+      saveUiPreferences({ worksOrder: button.dataset.worksOrder });
+      renderEpisodeList(state.activeShow || show);
+      refreshFocusables();
+      episodeList.querySelector(`[data-works-order="${button.dataset.worksOrder}"]`)?.focus({ preventScroll: true });
     });
   });
 
@@ -14192,9 +15826,12 @@ function episodeAvailabilityText(episode = {}) {
     ? new Date(Number(dateValue) * (Number(dateValue) < 100000000000 ? 1000 : 1))
     : dateValue ? new Date(dateValue) : null;
   if (date && !Number.isNaN(date.getTime())) {
+    if (typeof state !== "undefined" && state.appLanguage === "es") {
+      return `Aún no disponible · ${date.toLocaleDateString("es", { weekday: "short", month: "short", day: "numeric" })}, ${formatAiringClock(date)}`;
+    }
     return `Not available yet - ${date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} at ${formatAiringClock(date)}`;
   }
-  return "Not available yet";
+  return typeof state !== "undefined" && state.appLanguage === "es" ? "Aún no disponible" : "Not available yet";
 }
 
 const PRIMARY_SOURCE_FILTERS = [
@@ -14511,42 +16148,133 @@ function getPlayableDuration(player) {
   }
 }
 
-function renderVidstreamTopbar(label = "", filterHtml = "") {
-  const nav = getEpisodeNavigationTargets();
+const playerWords = (english, spanish) => (state.appLanguage === "es" ? spanish : english);
+// The numbered labels the app makes up itself ("Season 1 Episode 2"); real names stay.
+const numberWords = (label) => playerWords(label, String(label)
+  .replace(/\bSeason (?=\d)/g, "Temporada ").replace(/\bEpisode (?=\d)/g, "Episodio ").replace(/\bPart (?=\d)/g, "Parte ")
+  .replace(/^Final Season\b/, "Temporada final").replace(/\bFinal Chapters\b/, "Capítulos finales"));
+
+// "1 h 57 min", "24 min"
+const durationWords = (minutes) => {
+  const total = Math.round(Number(minutes) || 0);
+  if (!total) return "";
+  return total < 60 ? `${total} min` : `${Math.floor(total / 60)} h${total % 60 ? ` ${total % 60} min` : ""}`;
+};
+
+// ── The player in the window ────────────────────────────────────────────────
+// Out of full screen the video has a 16:9 frame of its own, with what is playing
+// under it and the episodes beside it. Cinema mode (the button in the player, or
+// T) gives it the whole window instead, and stays on for the next one. A TV, a
+// phone and a window too low for both always use the whole window.
+const PLAYER_WINDOW_ROOM = window.matchMedia("(min-width: 861px) and (min-height: 560px)");
+
+function syncPlayerView() {
+  const body = document.body;
+  const open = body.classList.contains("player-cinema-open");
+  const frame = document.querySelector("#animePlayerFrame");
+  const full = document.fullscreenElement || document.webkitFullscreenElement;
+  const fits = open && PLAYER_WINDOW_ROOM.matches && !body.classList.contains("is-tv")
+    && !(full && full.closest?.("#videoFrame"));
+  const windowed = fits && state.uiPreferences.playerView !== "cinema";
+  body.classList.toggle("player-window", windowed);
+  if (windowed) renderWatchNow();
+  if (frame) postApkPlayerCommand(frame, "view", { fits, windowed });
+}
+
+function togglePlayerView() {
+  const body = document.body;
+  if (!body.classList.contains("player-cinema-open") || !PLAYER_WINDOW_ROOM.matches) return;
+  body.classList.add("player-view-moving");
+  saveUiPreferences({ playerView: body.classList.contains("player-window") ? "cinema" : "window" });
+  syncPlayerView();
+  setTimeout(() => body.classList.remove("player-view-moving"), 380);
+}
+
+// What is playing, under the picture: the show small, the episode large.
+function renderWatchNow() {
+  const box = document.querySelector("#watchNow");
+  if (!box || !state.activeEpisode) return;
+  const plain = currentEpisodeNumberLabel();
+  const label = numberWords(plain);
+  const title = currentEpisodeTitle();
+  const named = title && title !== plain;
+  const markup = `<p>${escapeHtml(getShowTitle(state.activeShow) || "")}</p>
+    <h2 title="${escapeHtml(named ? title : label)}">${escapeHtml(named ? title : label)}</h2>${named ? `<span>${escapeHtml(label)}</span>` : ""}`;
+  if (box.innerHTML !== markup) box.innerHTML = markup;
+}
+
+PLAYER_WINDOW_ROOM.addEventListener?.("change", syncPlayerView);
+document.addEventListener("fullscreenchange", syncPlayerView);
+
+// The bar over every player screen that is not the player itself: waiting, failing and
+// the hosts' own players. Same pieces in the same places as the player's bar, so going
+// from one to the other moves nothing.
+function renderVidstreamTopbar(label = "", filterHtml = "", waiting = false) {
+  const nav = waiting ? {} : getEpisodeNavigationTargets();
+  const split = !label || label === currentEpisodeLabel();
+  const step = (way, target, words, path) => target ? `
+      <button class="vid-icon-button player-bar-button vid-topbar-nav focusable" type="button" data-player-${way}
+        aria-label="${words}" title="${words}"><svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg></button>` : "";
   return `
-    <div class="vid-topbar">
-      <button class="vid-icon-button vid-topbar-nav focusable" type="button"
-        data-player-prev ${nav.previous ? "" : "disabled"}
-        aria-label="Previous episode" title="Previous episode">⏮</button>
-      <strong>${escapeHtml(label || currentEpisodeLabel())}</strong>
+    <div class="vid-topbar player-bar">
+      <button class="vid-icon-button player-bar-button player-bar-back focusable" type="button"
+        data-player-exit aria-label="${playerWords("Back to episodes", "Volver a los episodios")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <div class="player-bar-title">
+        ${split ? `<span>${escapeHtml(currentEpisodeKicker())}</span>` : ""}
+        <strong>${escapeHtml(split ? currentEpisodeTitle() : label)}</strong>
+      </div>
       ${filterHtml}
-      <button class="vid-icon-button vid-topbar-nav focusable" type="button"
-        data-player-next ${nav.next ? "" : "disabled"}
-        aria-label="Next episode" title="Next episode">⏭</button>
-      <button class="vid-icon-button vid-exit-button focusable" type="button"
-        data-player-exit aria-label="Close player">✕</button>
+      ${step("prev", nav.previous, playerWords("Previous episode", "Episodio anterior"), '<path d="M19 6v12l-9-6zM6 6v12"/>')}
+      ${step("next", nav.next, playerWords("Next episode", "Siguiente episodio"), '<path d="M5 6v12l9-6zM18 6v12"/>')}
     </div>
   `;
+}
+
+// One wait from the press to the first frame: the picture of the anime that is already on
+// screen, and a thin ring. The ring turns by the clock, so replacing it is not seen.
+function playerWaitLayer(kind = "") {
+  const shown = document.querySelector("#watchBackdrop")?.style.backgroundImage || "";
+  const art = /^url\(/.test(shown) ? ` --wait-art: ${escapeHtml(shown)};` : "";
+  return `<div class="player-wait ${kind}" role="status" aria-label="${playerWords("Loading the video", "Cargando el vídeo")}" style="--spin: -${Math.round(performance.now() % 900)}ms;${art}">
+    <svg class="player-ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="20" pathLength="100"/></svg>
+    <strong aria-hidden="true">${playerWords("Getting the video ready", "Preparando el vídeo")}</strong>
+  </div>`;
+}
+
+// The wait stays over the new player until it has something to show.
+function liftPlayerWait(frame, player) {
+  const wait = frame.querySelector(".player-wait.is-over");
+  if (!wait) return;
+  // Its arrow works before the player has loaded its own.
+  const bar = frame.querySelector(".player-bar");
+  bar?.querySelector("[data-player-exit]")?.addEventListener("click", exitPlayerToSources);
+  let lifted = false;
+  const lift = () => {
+    if (lifted) return;
+    lifted = true;
+    clearTimeout(limit);
+    wait.classList.add("is-leaving");
+    if (bar?.contains(document.activeElement)) frame.querySelector("iframe")?.focus({ preventScroll: true });
+    setTimeout(() => { wait.remove(); bar?.remove(); }, 600);
+  };
+  const limit = setTimeout(lift, 8000);
+  ["canplay", "error"].forEach((type) => player?.addEventListener?.(type, lift));
 }
 
 function renderPlayerPopupMessage(frame, title = "Loading episode", message = "Preparing the player.", stateClass = "is-loading") {
   if (!frame) return;
   const isLoading = String(stateClass).includes("is-loading");
-  const content = isLoading
-    ? `<div class="ztv-stream-loader" role="status" aria-label="Loading stream">
-        <div class="ztv-stream-loader-mark" aria-hidden="true"><span></span><span></span></div>
-        <strong>Loading stream...</strong>
-      </div>`
+  const content = isLoading ? ""
     : `<div class="play-symbol" aria-hidden="true"></div>
       <strong>${escapeHtml(title)}</strong>
       <p>${escapeHtml(message)}</p>`;
   frame.innerHTML = `
     <div class="video-player-shell vidstream-player is-popup-message">
       <div class="vid-player-stage">
-        <div class="episode-video-empty ${escapeHtml(stateClass)}">
+        ${isLoading ? playerWaitLayer() : `<div class="episode-video-empty ${escapeHtml(stateClass)}">
           ${content}
-        </div>
-        ${renderVidstreamTopbar(currentEpisodeLabel())}
+        </div>`}
+        ${renderVidstreamTopbar(currentEpisodeLabel(), "", isLoading)}
       </div>
       ${renderPlayerEpisodeActions("")}
     </div>
@@ -14613,6 +16341,8 @@ function setPlayerCinemaOpen(enabled) {
   const opens = enabled && !document.body?.classList.contains("player-cinema-open");
   document.documentElement?.classList.toggle("player-cinema-open", enabled);
   document.body?.classList.toggle("player-cinema-open", enabled);
+  if (typeof syncPlayerView === "function") syncPlayerView();
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
   // Opening it moves every row on a phone, so the viewer's own place is gone.
   if (opens && pinnedPlayer()) episodeListMovedFor = "";
 }
@@ -14694,7 +16424,7 @@ async function toggleNativeFullscreen(el) {
   // F11 / Esc). Detect it so the button gives a useful hint instead of trying
   // to re-enter fullscreen on top of it.
   if (!isFs && isBrowserNativeFullscreen()) {
-    showToast("Press F11 or Esc to exit fullscreen.");
+    showToast(playerWords("Press F11 or Esc to exit fullscreen.", "Pulsa F11 o Esc para salir de la pantalla completa."));
     return;
   }
 
@@ -14709,7 +16439,7 @@ async function toggleNativeFullscreen(el) {
       try {
         await callFullscreenMethod(exitFs, document);
       } catch (error) {
-        showToast("Fullscreen could not be closed.");
+        showToast(playerWords("Fullscreen could not be closed.", "No se pudo salir de la pantalla completa."));
       }
     }
   } else {
@@ -14741,10 +16471,10 @@ async function toggleNativeFullscreen(el) {
         // The no-argument form is supported by both current and prefixed APIs.
         await callFullscreenMethod(requestFs, target);
       } catch (error) {
-        showToast("Fullscreen blocked by this browser.");
+        showToast(playerWords("Fullscreen blocked by this browser.", "El navegador no permite la pantalla completa."));
       }
     } else {
-      showToast("Fullscreen is not supported by this browser.");
+      showToast(playerWords("Fullscreen is not supported by this browser.", "Este navegador no admite la pantalla completa."));
     }
   }
 }
@@ -14920,7 +16650,39 @@ function renderSourcePickerInSidePanel() {
     )
     .map(o => o.def);
 
+  // A server in the same words and shape as a season or an episode: its name, what is
+  // known about it, and whether it is the one playing. Nothing is claimed that was not read.
+  const plainRows = !(typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show));
+  const serverName = (label) => String(label || "").replace(/\s+Backup$/i, "");
+  const buildServerRow = (source, providerName) => {
+    const host = getCleanHostName(source.label || "", serverName(providerName)).replace(/\s*\b\d{3,4}p\b/i, "").trim() || "Server";
+    const failed = episode._failedSourceIds?.has(source.id);
+    const current = !failed && episode.selectedSourceId === source.id;
+    const quality = /(2160|1440|1080|720|480)p?\b/.exec(`${source.label || ""} ${source.quality || ""}`)?.[1];
+    const facts = failed ? [playerWords("Did not respond", "No respondió")] : [
+      host !== "Server" && normalizeTitle(host) !== normalizeTitle(providerName) ? host : "",
+      quality ? `${quality}p` : "",
+      source.type === "direct" ? playerWords("Direct video", "Vídeo directo") : playerWords("Web player", "Reproductor web"),
+      source.adWalled ? playerWords("May have ads", "Puede tener anuncios") : ""
+    ].filter(Boolean);
+    return `
+      <button class="source-picker-option source-picker-option-found server-row focusable ${current ? "is-selected" : ""}"
+        data-player-source="${escapeHtml(source.id)}"
+        data-source-provider="${escapeHtml(providerName)}"
+        data-source-provider-key="${escapeHtml(sourceFilterKey(providerName))}"
+        data-source-type="${escapeHtml(source.type || "")}"
+        data-source-type-key="${escapeHtml(sourceFilterKey(source.type || ""))}"
+        data-source-preferred-key="${escapeHtml(sourcePreferredFilterValue(source))}"
+        ${current ? 'aria-current="true"' : ""} type="button">
+        <svg class="server-row-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+        <span class="server-row-words"><strong>${escapeHtml(serverName(providerName))}</strong><small>${facts.map(escapeHtml).join(" · ")}</small></span>
+        ${current ? '<svg class="season-card-now" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ""}
+      </button>`;
+  };
+  const silentServers = [];
+
   const buildOptionRow = (source, providerName) => {
+    if (plainRows) return buildServerRow(source, providerName);
     const cleanHost = getCleanHostName(source.label || providerName || "Server", providerName);
     const streamTitle = `${getShowTitle(show)} S${state.activeEpisode?.season?.season || 1}E${episodeNumber} ${cleanHost}`;
     const res = detectResolution(source);
@@ -14960,6 +16722,17 @@ function renderSourcePickerInSidePanel() {
     const status = serverChecks[def.key];
     if (matchingSources.length > 0) {
       return matchingSources.map((source) => buildOptionRow(source, def.label)).join("");
+    }
+    if (plainRows && !(isPending && status === undefined)) {
+      silentServers.push(serverName(def.label));
+      return "";
+    }
+    if (plainRows) {
+      return `
+        <div class="source-picker-option source-picker-option-checking server-row" data-source-provider="${escapeHtml(def.label)}" data-source-provider-key="${escapeHtml(sourceFilterKey(def.label))}" data-source-type="" data-source-type-key="">
+          <span class="source-picker-spinner" aria-hidden="true"></span>
+          <span class="server-row-words"><strong>${escapeHtml(serverName(def.label))}</strong><small>${playerWords("Checking…", "Comprobando…")}</small></span>
+        </div>`;
     }
     if (isPending && status === undefined) {
       return `
@@ -15016,7 +16789,7 @@ function renderSourcePickerInSidePanel() {
     ? []
     : getPrimarySourceFilterOptions(show);
   if ((allSources.length > 0 || isPending) && (uniqueProviders.size > 1 || uniqueTypes.size > 1 || primaryFilterOptions.length > 0)) {
-    let optionsHtml = sourceFilterOption("all", "All sources");
+    let optionsHtml = sourceFilterOption("all", plainRows ? playerWords("All servers", "Todos") : "All sources");
     optionsHtml += primaryFilterOptions
       .map((option) => sourceFilterOption(option.value, option.label))
       .join("");
@@ -15026,11 +16799,11 @@ function renderSourcePickerInSidePanel() {
     }
     if (uniqueTypes.size > 1) {
       optionsHtml += Array.from(uniqueTypes).sort().map((t) => {
-        const label = t === "direct" ? "Direct video" : t === "resolver" ? "Resolver" : "Embedded player";
+        const label = t === "direct" ? playerWords("Direct video", "Vídeo directo") : t === "resolver" ? "Resolver" : playerWords("Web player", "Reproductor web");
         return sourceFilterOption(`type:${sourceFilterKey(t)}`, label);
       }).join("");
     }
-    filterSelectHtml = `<select class="source-filter-select side-source-filter focusable language-select" aria-label="Filter sources">${optionsHtml}</select>`;
+    filterSelectHtml = `<select class="source-filter-select side-source-filter focusable language-select" aria-label="${playerWords("Filter servers", "Filtrar servidores")}">${optionsHtml}</select>`;
   }
 
   // ── External adult episode gallery (rendered into #adultGalleryPanel) ──────
@@ -15097,14 +16870,15 @@ function renderSourcePickerInSidePanel() {
 
   episodeList.hidden = false;
   episodeList.innerHTML = `
-    <div class="side-source-picker ${isAdultShow ? "is-adult-source-picker" : ""}">
+    <div class="side-source-picker ${isAdultShow ? "is-adult-source-picker" : "is-server-list"}">
       <div class="side-source-picker-topbar">
-        <button class="side-source-picker-back focusable" type="button" aria-label="Back to episodes">
+        <button class="side-source-picker-back focusable" type="button" aria-label="${playerWords("Back to episodes", "Volver a los episodios")}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
         </button>
-        <strong class="side-source-picker-title">${escapeHtml(epLabel || currentEpisodeLabel())}</strong>
+        ${isAdultShow ? `<strong class="side-source-picker-title">${escapeHtml(epLabel || currentEpisodeLabel())}</strong>`
+          : `<span class="server-list-title"><strong class="side-source-picker-title">${playerWords("Servers", "Servidores")}</strong><small>E${episodeNumber}${episodeTitle ? ` · ${escapeHtml(episodeTitle)}` : ""}</small></span>`}
         ${galleryToggleHtml}
         ${filterSelectHtml}
       </div>
@@ -15112,7 +16886,10 @@ function renderSourcePickerInSidePanel() {
       <div class="source-picker-options side-source-picker-list">
         ${serverCards}
         ${extraCards}
-        <div class="source-picker-empty" hidden>No sources match this filter.</div>
+        ${!plainRows || allSources.length || isPending
+          ? `<div class="source-picker-empty" hidden>${playerWords("No servers match this filter.", "Ningún servidor coincide con este filtro.")}</div>`
+          : `<p class="server-list-empty">${playerWords("No server has this episode right now.", "Ahora mismo ningún servidor tiene este episodio.")}</p>`}
+        ${silentServers.length ? `<p class="server-list-silent">${playerWords("Not available", "No disponibles")}: ${silentServers.map(escapeHtml).join(", ")}</p>` : ""}
       </div>
     </div>
   </div>
@@ -15172,73 +16949,13 @@ function renderSourcePickerInSidePanel() {
 
   // Wire gallery thumbnails in external panel → lightbox
   if (hasGallery && galleryPanel) {
-    const openLightbox = (startIndex) => {
-      document.querySelector(".ep-gallery-lightbox")?.remove();
-      let currentIdx = startIndex;
-      let onLightboxKey = null;
-      const lb = document.createElement("div");
-      lb.className = "ep-gallery-lightbox";
-      lb.setAttribute("role", "dialog");
-      lb.setAttribute("aria-modal", "true");
-      lb.setAttribute("aria-label", "Image preview");
-      const navigateLightbox = (delta) => {
-        currentIdx = (currentIdx + delta + screenshots.length) % screenshots.length;
-        render();
-      };
-      const clearActiveThumb = () => {
-        galleryPanel.querySelectorAll(".agp-thumb").forEach((t) => t.classList.remove("is-active"));
-      };
-      const closeLightbox = () => {
-        if (onLightboxKey) document.removeEventListener("keydown", onLightboxKey, true);
-        lb.remove();
-        clearActiveThumb();
-        galleryPanel.querySelector(`.agp-thumb[data-gallery-index="${currentIdx}"]`)?.focus?.({ preventScroll: true });
-      };
-      const render = () => {
-        lb.innerHTML = `
-          <button class="ep-gallery-lightbox-close" aria-label="Close" type="button">✕</button>
-          ${screenshots.length > 1 ? `
-            <button class="ep-gallery-lightbox-nav prev" aria-label="Previous" type="button">‹</button>
-            <button class="ep-gallery-lightbox-nav next" aria-label="Next" type="button">›</button>
-          ` : ""}
-          <img referrerpolicy="no-referrer" src="${escapeHtml(screenshots[currentIdx])}" alt="Episode preview ${currentIdx + 1}" loading="eager" fetchpriority="high">
-          <div class="ep-gallery-counter">${currentIdx + 1} / ${screenshots.length}</div>
-        `;
-        lb.querySelector(".ep-gallery-lightbox-close")?.addEventListener("click", (e) => { e.stopPropagation(); closeLightbox(); });
-        lb.querySelector(".ep-gallery-lightbox-nav.prev")?.addEventListener("click", (e) => { e.stopPropagation(); navigateLightbox(-1); });
-        lb.querySelector(".ep-gallery-lightbox-nav.next")?.addEventListener("click", (e) => { e.stopPropagation(); navigateLightbox(1); });
-        galleryPanel.querySelectorAll(".agp-thumb").forEach((t, i) => t.classList.toggle("is-active", i === currentIdx));
-      };
-      render();
-      lb.addEventListener("click", (e) => { if (e.target === lb) closeLightbox(); });
-      onLightboxKey = (e) => {
-        if (e.key === "Escape" || e.key === "Backspace") {
-          e.preventDefault();
-          e.stopPropagation();
-          closeLightbox();
-          return;
-        }
-        if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-          e.preventDefault();
-          e.stopPropagation();
-          navigateLightbox(-1);
-          return;
-        }
-        if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-          e.preventDefault();
-          e.stopPropagation();
-          navigateLightbox(1);
-        }
-      };
-      document.addEventListener("keydown", onLightboxKey, true);
-      document.body.appendChild(lb);
-      lb.setAttribute("tabindex", "-1");
-      lb.focus();
-    };
     galleryPanel.querySelectorAll(".agp-thumb").forEach((thumb) => {
       thumb.addEventListener("click", () => {
-        if (isPhoneGalleryPopupDisabled()) return;
-        openLightbox(Number(thumb.dataset.galleryIndex));
+        openPictureViewer(
+          screenshots.map((src) => ({ src, label: `${getShowTitle(show)} · ${playerWords("Episode", "Episodio")} ${episodeNumber}` })),
+          Number(thumb.dataset.galleryIndex),
+          (index) => galleryPanel.querySelectorAll(".agp-thumb")[index]?.focus({ preventScroll: true })
+        );
       });
       thumb.addEventListener("focus", () => {
         document.documentElement.scrollLeft = 0;
@@ -16124,6 +17841,7 @@ function buildPlayerUrl(videoUrl = "", title = "", options = {}) {
   if (options.subtitles) playerUrl.searchParams.set("subtitles", options.subtitles);
   if (options.forceSubtitles) playerUrl.searchParams.set("forceSubtitles", "1");
   if (options.hasNext) playerUrl.searchParams.set("hasNext", "1");
+  if (typeof state !== "undefined" && state?.appLanguage === "es") playerUrl.searchParams.set("ui", "es");
   // Skip segments travel as "start,end" seconds (decimals kept). The player
   // validates and ignores anything malformed, so a bad scrape can never stop an
   // episode from opening. episodeKey stamps who they belong to, so a segment
@@ -16143,7 +17861,7 @@ function buildPlayerUrl(videoUrl = "", title = "", options = {}) {
 
 function openPlayer(videoUrl, title = "", options = {}) {
   if (!videoUrl) {
-    showToast("No playable video source found.");
+    showToast(playerWords("No playable video source found.", "No se encontró ningún vídeo."));
     return "";
   }
   const playerUrl = buildPlayerUrl(videoUrl, title, options);
@@ -16508,8 +18226,11 @@ function createApkPlayerController(iframe, options = {}) {
     if (disposed || settingsApplied) return;
     settingsApplied = true;
     const settings = options.recovery;
-    controller.volume = settings?.volume ?? Number(state.uiPreferences.defaultVolume ?? 0.1);
-    if (!settings) return;
+    controller.volume = settings?.volume ?? state.sessionVolume ?? Number(state.uiPreferences.defaultVolume ?? 0.1);
+    if (!settings) {
+      if (state.sessionSpeed) controller.playbackRate = state.sessionSpeed;
+      return;
+    }
     controller.playbackRate = settings.rate;
     controller.muted = settings.muted;
     if (typeof settings.subtitles === "boolean") postApkPlayerCommand(iframe, "subtitleVisibility", settings.subtitles);
@@ -16533,6 +18254,10 @@ function createApkPlayerController(iframe, options = {}) {
     }
     if (command === "next") {
       options.onNext?.();
+      return;
+    }
+    if (command === "previous") {
+      options.onPrevious?.();
       return;
     }
     if (command === "servers") {
@@ -16559,6 +18284,10 @@ function createApkPlayerController(iframe, options = {}) {
       toggleNativeFullscreen();
       return;
     }
+    if (command === "view") {
+      togglePlayerView();
+      return;
+    }
     if (value && typeof value === "object") {
       if (Number.isFinite(value.position)) controller._currentTime = value.position;
       if (Number.isFinite(value.duration)) controller.duration = value.duration;
@@ -16568,12 +18297,16 @@ function createApkPlayerController(iframe, options = {}) {
         if (Number.isFinite(value.rate)) controller._playbackRate = value.rate;
         if (typeof value.muted === "boolean") controller._muted = value.muted;
         if (typeof value.subtitles === "boolean") controller.subtitleVisibility = value.subtitles;
+        // The volume and speed the viewer leaves go on into the next episode.
+        if (settingsApplied && command === "volume" && value.volume > 0) state.sessionVolume = value.volume;
+        if (settingsApplied && command === "time" && value.rate > 0) state.sessionSpeed = value.rate;
       }
     }
     if (command === "ready" || command === "loadedmetadata") {
       emit("loadedmetadata");
       syncNextEpisodeState();
       postApkPlayerCommand(iframe, "segments", options.skipSegments?.() || {});
+      postApkPlayerCommand(iframe, "autoNext", state.uiPreferences.autoplayNext !== false);
       postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
       postApkPlayerCommand(iframe, "quality", Number(state.uiPreferences.playerQuality || 0));
       postApkPlayerCommand(iframe, "audiolang", getLanguagePreferences().audio || "");
@@ -16598,6 +18331,7 @@ function createApkPlayerController(iframe, options = {}) {
       emit("canplay");
       emit("playing");
     } else if (command === "complete") {
+      controller.stayAfterEnd = Boolean(value?.stay);
       emit("ended");
     } else if (command === "error") {
       controller.playbackFailed = true;
@@ -16625,6 +18359,7 @@ function createApkPlayerController(iframe, options = {}) {
   iframe.addEventListener("load", () => {
     if (disposed) return;
     syncNextEpisodeState();
+    if (typeof syncPlayerView === "function") syncPlayerView();
     controller.syncServers();
     postApkPlayerCommand(iframe, "segments", options.skipSegments?.() || {});
     postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
@@ -16808,7 +18543,7 @@ class VideoPlayer {
         });
       } else {
         console.error("[VideoPlayer] HLS is not supported by this browser.");
-        showToast("HLS is not supported.");
+        showToast(playerWords("HLS is not supported.", "Este navegador no admite este vídeo."));
         const errEvent = new Event("error");
         video.dispatchEvent(errEvent);
         return;
@@ -17023,11 +18758,11 @@ function openPlayerPanel(frame, type, video, episode, url, tracks = []) {
       if (copyTarget) {
         copyExternalUrl(copyTarget);
       } else {
-        showToast("No copyable link found.");
+        showToast(playerWords("No copyable link found.", "No hay enlace que copiar."));
       }
     } catch (err) {
       console.error("[VideoPlayer] Copy link failed:", err);
-      showToast("Copy failed.");
+      showToast(playerWords("Copy failed.", "No se pudo copiar."));
     }
   });
   panel.querySelector("[data-download-url]")?.addEventListener("click", () => {
@@ -17134,7 +18869,7 @@ function wireVidstreamControls(frame, video, episode, url, tracks = []) {
   };
 
   toggle?.addEventListener("click", () => {
-    if (video.paused) video.play().catch(() => showToast("Tap play again if the browser blocked autoplay."));
+    if (video.paused) video.play().catch(() => showToast(playerWords("Tap play again if the browser blocked autoplay.", "Pulsa reproducir otra vez.")));
     else video.pause();
   });
   rewind?.addEventListener("click", () => seekBy(-10));
@@ -17604,6 +19339,7 @@ function recordWatchProgress({ show, season, episode, positionSec, durationSec, 
   };
   sanitizeWatchEntry(map[key]);
   persistWatchMap();
+  _continueItems = null;
   scheduleContinueWatchingRefresh();
 
   // Database sync
@@ -17683,35 +19419,104 @@ function isEntryAdult(entry) {
   return false;
 }
 
+function continueTimeLeft(entry) {
+  const spanish = state.appLanguage === "es";
+  if (entry.nextUp) return spanish ? "Siguiente episodio" : "Next episode";
+  const minutes = Math.ceil((Number(entry.duration || 0) - Number(entry.position || entry.lastPosition || 0)) / 60);
+  // No duration was ever reported for this source, so there is nothing to count.
+  if (!(Number(entry.duration) > 0) || minutes < 1) return spanish ? "Continuar" : "Resume";
+  const text = minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return spanish ? `Quedan ${text}` : `${text} left`;
+}
+
 function renderContinueCardHtml(e, lookup = null) {
-  let img = e.thumb || e.poster || "";
-  if (!img) {
+  let img = e.thumb && e.thumb !== e.poster ? e.thumb : (continueBackdrop(e, lookup) || e.thumb || e.poster || "");
+  let fallback = e.poster && e.poster !== img ? e.poster : "";
+  if (!img || !fallback) {
     // Same staleness as the click target: match on the row id first, then the
     // stable ids, or the card renders with no artwork at all.
-    const show = findShowForWatchEntry(e, lookup);
-    if (show) {
-      img = show.image || show.poster || show.banner || "";
-    }
+    const show = lookup || !img ? findShowForWatchEntry(e, lookup) : null;
+    const art = show ? (show.image || show.poster || show.banner || "") : "";
+    if (!img) img = art;
+    else if (art !== img) fallback = art;
   }
-  const sub = `S${e.season}E${e.episode} · ${e.progress}%`;
+  const spanish = state.appLanguage === "es";
+  const about = typeof workKind === "function" && !isEntryAdult(e) ? findShowForWatchEntry(e, lookup) : null;
+  const kind = about ? workKind(about) : "main";
+  const place = kind === "main" ? `${spanish ? "T" : "S"}${e.season} E${e.episode}`
+    : `${workKindWord(kind)}${kind !== "movie" && Number(e.episode) > 1 ? ` \u00b7 E${e.episode}` : ""}`;
+  // "Episode 8" under "S1 E8" says the same thing twice.
+  const name = /^(?:episode|episodio|ep|cap[ií]tulo)?[\s.]*\d*$/i.test(String(e.episodeTitle || "").trim()) ? "" : e.episodeTitle;
+  const left = continueTimeLeft(e);
+  const remove = spanish ? "Quitar de Seguir viendo" : "Remove from Continue Watching";
   return `
-  <button class="show-card continue-card focusable" type="button"
-          data-continue-key="${escapeHtml(e.episodeKey)}" data-show-id="${escapeHtml(String(e.showId || e.animeId))}">
-    <span class="continue-thumb">
-      ${img ? `<img referrerpolicy="no-referrer" src="${escapeHtml(img)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : ""}
-      <span class="continue-play" aria-hidden="true">▶</span>
-      <span class="continue-bar-outside"><span style="width:${e.progress}%"></span></span>
-    </span>
-    <span>
-      <strong class="continue-card-title">${escapeHtml(e.title)}</strong>
-      <small class="continue-card-sub">${escapeHtml(sub)}</small>
-    </span>
-  </button>`;
+  <div class="show-card continue-card${e.nextUp ? " is-next-up" : ""}">
+    <button class="continue-open focusable" type="button" aria-label="${escapeHtml(`${e.title}, ${place}, ${left}`)}"
+            data-continue-key="${escapeHtml(e.episodeKey)}" data-show-id="${escapeHtml(String(e.showId || e.animeId))}">
+      <span class="continue-thumb">
+        ${img ? `<img class="continue-img" referrerpolicy="no-referrer" src="${escapeHtml(imageDeliveryUrl(img, 500, 84))}"${fallback ? ` data-fallback="${escapeHtml(imageDeliveryUrl(fallback, 500, 84))}"` : ""} alt="" loading="lazy" decoding="async" onerror="continueImageFailed(this)">` : ""}
+        <span class="continue-play" aria-hidden="true"></span>
+        ${e.nextUp ? "" : `<span class="continue-bar-outside"><span style="width:${Math.max(3, Number(e.progress) || 0)}%"></span></span>`}
+      </span>
+      <strong class="continue-card-title" title="${escapeHtml(e.title)}">${escapeHtml(typeof splitCardTitle === "function" ? splitCardTitle(e.title).name : e.title)}</strong>
+      <span class="continue-card-sub"><span>${escapeHtml(name ? `${place} · ${name}` : place)}</span><em>${escapeHtml(left)}</em></span>
+    </button>
+    <button class="continue-remove" type="button" data-continue-remove="${escapeHtml(e.episodeKey)}" aria-label="${escapeHtml(`${remove}: ${e.title}`)}" title="${escapeHtml(remove)}"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </div>`;
+}
+
+// The frame is landscape: without a still of the episode, the show's own wide
+// artwork suits it better than its poster.
+function continueBackdrop(entry, lookup = null) {
+  const show = findShowForWatchEntry(entry, lookup);
+  return String(show?.tmdbBackdrop || show?.carouselArtwork?.url || "");
+}
+
+const _continueArtworkAsked = new Set();
+function loadContinueBackdrops(entries, lookup) {
+  if (typeof enrichTmdbImages !== "function") return;
+  for (const entry of entries.slice(0, 10)) {
+    if (entry.thumb && entry.thumb !== entry.poster) continue;
+    const show = findShowForWatchEntry(entry, lookup);
+    if (!show || show.tmdbBackdrop || _continueArtworkAsked.has(show.id)) continue;
+    _continueArtworkAsked.add(show.id);
+    Promise.resolve(enrichTmdbImages(show, { refresh: false }))
+      .then(() => { if (show.tmdbBackdrop) renderContinueWatching(); })
+      .catch(() => { /* the poster stays */ });
+  }
+}
+
+// An episode still can vanish from its provider; the poster is still the show.
+function continueImageFailed(img) {
+  const fallback = img.dataset.fallback;
+  delete img.dataset.fallback;
+  if (fallback) img.src = fallback;
+  else img.style.visibility = "hidden";
 }
 
 function getEpisodeWatchState(show, seasonNumber, episodeNumber) {
   const key = buildWatchKey(show, seasonNumber, episodeNumber);
   return key ? getWatchMap()[key] || null : null;
+}
+
+// The button says which episode it will play, and whether it goes on with it.
+function syncPlayLabel(show = state.activeShow) {
+  const button = document.querySelector("#fakePlay");
+  if (!button) return;
+  const season0 = show && !state.activeEpisode ? getDetailSeasons(show)[state.activeSeasonIndex] : null;
+  const selected = state.activeEpisode
+    || (season0?.episodes?.length ? { season: season0, episode: season0.episodes[0], seasonIndex: state.activeSeasonIndex, episodeIndex: 0 } : null);
+  const count = selected?.season?.episodes?.length || 0;
+  let words = t("play");
+  if (show && selected && count > 1) {
+    const number = getCanonicalEpisodeNumber(selected.episode, selected.episodeIndex + 1);
+    const season = Number(selected.season?.season) || Number(selected.seasonIndex) + 1;
+    const seen = getEpisodeWatchState(show, season, number);
+    const going = seen && !seen.watched && Number(seen.progress) > 0;
+    words = `${going ? playerWords("Continue", "Continuar") : t("play")} E${number}`;
+  }
+  if (button.textContent !== words) button.textContent = words;
+  button.setAttribute("aria-label", words);
 }
 
 function getSeasonStats(show, season, seasonNumber) {
@@ -17835,6 +19640,145 @@ function getContinueWatchingList(limit = 20) {
   return entries;
 }
 
+// The row shows each anime once: where it was left, or the next episode when the
+// last one was finished. render() asks for this constantly, so it is remembered
+// until something is watched, or for a few seconds while the catalog settles.
+let _continueItems = null;
+
+function continueWatchingItems(limit = 20) {
+  const memo = _continueItems;
+  if (memo && memo.map === _watchMapCache && memo.shows === state.shows && Date.now() - memo.at < 4000) return memo.items;
+  const started = getContinueWatchingList(Infinity);
+  const map = getWatchMap();
+  const finished = Object.values(map).filter((entry) => entry?.watched && !entry.dismissed
+    && (!entry.jojoMergedInto || !map[entry.jojoMergedInto]));
+  const byShow = new Map();
+  const newestFirst = [...started, ...finished].sort((a, b) => (b.lastWatchedAt || 0) - (a.lastWatchedAt || 0));
+  const lookup = newestFirst.length ? continueShowLookup() : null;
+  for (const entry of newestFirst) {
+    if (byShow.size >= limit) break;
+    const id = String(entry.animeId || entry.showId || entry.title);
+    if (byShow.has(id)) continue;
+    const item = entry.watched ? nextUpEntry(entry, map, lookup) : entry;
+    if (item) byShow.set(id, item);
+  }
+  const items = [...byShow.values()];
+  _continueItems = { map: _watchMapCache, shows: state.shows, at: Date.now(), items };
+  return items;
+}
+
+// Only an episode that is out and has not been watched yet is offered.
+function nextUpEntry(entry, map, lookup = null) {
+  const show = findShowForWatchEntry(entry, lookup);
+  if (!show) return null;
+  const wanted = Number(entry.episode) + 1;
+  const season = getDetailSeasons(show).find((row, index) => Number(row?.canonicalSeasonNumber ?? row?.season ?? index + 1) === Number(entry.season));
+  const episode = season?.episodes?.find((row, index) => getCanonicalEpisodeNumber(row, index + 1) === wanted);
+  if (!episode || isEpisodeUnavailable(episode)) return null;
+  if (Date.parse(episode.airDate || episode.date || "") > Date.now()) return null;
+  const episodeKey = buildWatchKey(show, Number(entry.season), wanted);
+  if (map[episodeKey]?.watched) return null;
+  return {
+    ...entry,
+    episodeKey,
+    showId: show.id,
+    episode: wanted,
+    episodeTitle: episode.title || "",
+    thumb: episodeThumb(episode, season, show),
+    poster: show.image || show.poster || entry.poster || "",
+    progress: 0,
+    position: 0,
+    lastPosition: 0,
+    duration: 0,
+    watched: false,
+    nextUp: true
+  };
+}
+
+// Takes one anime off the row. Episodes already finished stay marked as watched.
+function removeFromContinue(key) {
+  const item = continueWatchingItems().find((entry) => entry.episodeKey === key);
+  if (!item) return;
+  const map = getWatchMap();
+  const same = Object.entries(map).filter(([, entry]) => entry
+    && String(entry.animeId || entry.showId || entry.title) === String(item.animeId || item.showId || item.title));
+  takeOffContinue(same, state.appLanguage === "es" ? "Quitado de Seguir viendo" : "Removed from Continue Watching");
+}
+
+// Takes these saved episodes off the row, with a moment to put them back.
+function takeOffContinue(saved, message) {
+  const map = getWatchMap();
+  const started = saved.filter(([, entry]) => isResumableWatchEntry(entry));
+  const finished = saved.filter(([, entry]) => entry.watched && !entry.dismissed);
+  started.forEach(([entryKey]) => { delete map[entryKey]; });
+  finished.forEach(([, entry]) => { entry.dismissed = true; });
+  const refresh = () => {
+    persistWatchMap();
+    _continueItems = null;
+    renderContinueWatching();
+  };
+  const remote = supabaseClient && state.user ? () => supabaseClient.from("watch_progress") : null;
+  const report = ({ error }) => { if (error) console.warn("Continue Watching sync error:", error.message); };
+  if (remote && started.length) {
+    remote().delete().eq("user_id", state.user.id).in("episode_id", started.map(([entryKey]) => entryKey)).then(report);
+  }
+  refresh();
+  const spanish = state.appLanguage === "es";
+  showToast(message, 7000, {
+    label: spanish ? "Deshacer" : "Undo",
+    run: () => {
+      // Something watched since then is newer than what is being put back.
+      started.forEach(([entryKey, entry]) => { map[entryKey] ||= entry; });
+      finished.forEach(([, entry]) => { delete entry.dismissed; });
+      if (remote && started.length) {
+        remote().upsert(started.map(([entryKey, entry]) => ({
+          user_id: state.user.id,
+          anime_id: entry.animeId,
+          episode_id: entryKey,
+          episode_number: String(entry.episode),
+          anime_title: entry.title || "",
+          episode_title: entry.episodeTitle || "",
+          poster_url: entry.thumb || entry.poster || "",
+          progress_seconds: entry.position || 0,
+          duration_seconds: entry.duration || 0,
+          updated_at: new Date(entry.lastWatchedAt || Date.now()).toISOString()
+        }))).then(report);
+      }
+      refresh();
+    }
+  });
+}
+
+let _continueLookup = null;
+function continueShowLookup() {
+  if (_continueLookup?.shows !== state.shows || _continueLookup.size !== state.shows.length) {
+    _continueLookup = { shows: state.shows, size: state.shows.length, lookup: buildWatchShowLookup(state.shows) };
+  }
+  return _continueLookup.lookup;
+}
+
+function paintContinueGrid(grid, entries, cardHtml) {
+  const lookup = continueShowLookup();
+  const wide = (e) => (e.thumb && e.thumb !== e.poster ? "" : continueBackdrop(e, lookup));
+  const sig = `${state.appLanguage}|${entries.map((e) => `${e.episodeKey}:${e.progress}:${e.nextUp ? 1 : 0}:${wide(e)}`).join("|")}`;
+  if (grid.dataset.cardsSig === sig) return;
+  grid.dataset.cardsSig = sig;
+  loadContinueBackdrops(entries, lookup);
+  grid.innerHTML = entries.map(cardHtml).join("");
+  grid.querySelectorAll("[data-continue-key]").forEach((card) => {
+    card.onclick = () => resumeFromContinue(card.dataset.showId, card.dataset.continueKey);
+    card.onkeydown = (event) => {
+      if (event.key !== "Delete") return;
+      event.preventDefault();
+      removeFromContinue(card.dataset.continueKey);
+      (grid.querySelector("[data-continue-key]") || document.querySelector("#latestGrid .show-card"))?.focus();
+    };
+  });
+  grid.querySelectorAll("[data-continue-remove]").forEach((button) => {
+    button.onclick = () => removeFromContinue(button.dataset.continueRemove);
+  });
+}
+
 let _cwTimer = null;
 function scheduleContinueWatchingRefresh() {
   if (_cwTimer) return;
@@ -17846,14 +19790,10 @@ function renderContinueWatching() {
   // From here the row's own visibility decides; drop the pre-paint placeholder.
   document.documentElement?.removeAttribute?.("data-continue");
   const isAdultModeOn = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
-  const allEntries = getContinueWatchingList(20);
+  const allEntries = continueWatchingItems(20);
   const regularEntries = isAdultModeOn ? [] : allEntries.filter(e => !isEntryAdult(e));
   const adultEntries = isAdultModeOn ? allEntries.filter(e => isEntryAdult(e)) : [];
-  let artworkLookup = null;
-  const cardHtml = (entry) => {
-    if (!entry.thumb && !entry.poster && !artworkLookup) artworkLookup = buildWatchShowLookup(state.shows);
-    return renderContinueCardHtml(entry, artworkLookup);
-  };
+  const cardHtml = (entry) => renderContinueCardHtml(entry, continueShowLookup());
 
   // Render Regular section
   const regSection = document.querySelector("#continueWatching");
@@ -17867,14 +19807,7 @@ function renderContinueWatching() {
     } else {
       regSection.classList.remove("is-hidden");
       regSection.setAttribute("aria-hidden", "false");
-      const sig = regularEntries.map((e) => `${e.episodeKey}:${e.progress}`).join("|");
-      if (regGrid.dataset.cardsSig !== sig) {
-        regGrid.dataset.cardsSig = sig;
-        regGrid.innerHTML = regularEntries.map(cardHtml).join("");
-        regGrid.querySelectorAll("[data-continue-key]").forEach((card) => {
-          card.onclick = () => resumeFromContinue(card.dataset.showId, card.dataset.continueKey);
-        });
-      }
+      paintContinueGrid(regGrid, regularEntries, cardHtml);
     }
   }
 
@@ -17891,14 +19824,7 @@ function renderContinueWatching() {
     } else {
       adultSection.classList.remove("is-hidden");
       adultSection.setAttribute("aria-hidden", "false");
-      const sig = adultEntries.map((e) => `${e.episodeKey}:${e.progress}`).join("|");
-      if (adultGrid.dataset.cardsSig !== sig) {
-        adultGrid.dataset.cardsSig = sig;
-        adultGrid.innerHTML = adultEntries.map(cardHtml).join("");
-        adultGrid.querySelectorAll("[data-continue-key]").forEach((card) => {
-          card.onclick = () => resumeFromContinue(card.dataset.showId, card.dataset.continueKey);
-        });
-      }
+      paintContinueGrid(adultGrid, adultEntries, cardHtml);
     }
   }
 }
@@ -17984,39 +19910,24 @@ function resumeFromContinue(showId, key) {
   openShow(targetId, { seasonNumber, episodeNumber, playIntent: true });
 }
 
-function clearContinueWatchingList(isAdult = false) {
-  const confirmMsg = isAdult
-    ? "Are you sure you want to clear your adult Continue Watching history?"
-    : "Are you sure you want to clear your Continue Watching history?";
-  if (!window.confirm(confirmMsg)) return;
-
-  const map = getWatchMap();
-  const keysToDelete = [];
-  for (const key in map) {
-    const entry = map[key];
-    if (isResumableWatchEntry(entry)) {
-      const entryIsAdult = isEntryAdult(entry);
-      if (isAdult === entryIsAdult) {
-        keysToDelete.push(key);
-        delete map[key];
-      }
-    }
-  }
-
-  if (keysToDelete.length > 0) {
-    persistWatchMap();
-    renderContinueWatching();
-    if (supabaseClient && state.user) {
-      supabaseClient
-        .from("watch_progress")
-        .delete()
-        .eq("user_id", state.user.id)
-        .in("episode_id", keysToDelete)
-        .then(({ error }) => {
-          if (error) console.warn("Supabase delete error:", error.message);
-        });
-    }
-  }
+async function clearContinueWatchingList(isAdult = false) {
+  const es = state.appLanguage === "es";
+  const count = continueWatchingItems().filter((entry) => isEntryAdult(entry) === isAdult).length;
+  // The same pictures the row shows, already loaded.
+  const pictures = isAdult ? [] : [...document.querySelectorAll("#continueGrid .continue-card")]
+    .map((card) => [...card.querySelectorAll("img")].findLast((image) => image.naturalWidth)?.currentSrc)
+    .filter((url, index, all) => url && all.indexOf(url) === index).slice(0, 3);
+  const confirmed = await askViewer({
+    pictures,
+    title: es ? "\u00bfVaciar Seguir viendo?" : "Clear Continue Watching?",
+    text: es
+      ? `${count === 1 ? "Saldr\u00e1 1 anime" : `Saldr\u00e1n ${count} animes`} de esta fila. Lo que ya terminaste seguir\u00e1 marcado como visto.`
+      : `${count} anime will leave this row. What you finished stays marked as watched.`,
+    yes: es ? "Vaciar fila" : "Clear row"
+  });
+  if (!confirmed) return;
+  takeOffContinue(Object.entries(getWatchMap()).filter(([, entry]) => entry && isEntryAdult(entry) === isAdult),
+    es ? "Seguir viendo est\u00e1 vac\u00edo" : "Continue Watching cleared");
 }
 
 // ── Native (Android) player → web bridge ────────────────────────────────────
@@ -18092,7 +20003,13 @@ function getPlayableUrl(show) {
 function _buildShowsByAniListId() {
   const map = new Map();
   for (const s of state.shows) {
-    if (s.anilistId) map.set(String(s.anilistId), s);
+    const taken = s.anilistId && map.get(String(s.anilistId));
+    // The catalogue gives a few pairs one AniList id ("Gintama" and its third
+    // season, a series and its recap). It belongs to the older of the two, or to
+    // the one with the plainer title; the other is still found by its MAL id.
+    const other = taken && taken.malId && s.malId && String(taken.malId) !== String(s.malId)
+      && (Number(taken.year) || 9999) - (Number(s.year) || 9999) + (String(taken.title).length - String(s.title).length) / 1000 <= 0;
+    if (s.anilistId && !other) map.set(String(s.anilistId), s);
     if (s.malId) map.set(`mal-${s.malId}`, s);
   }
   return map;
@@ -18380,11 +20297,27 @@ function buildSeasonListFromBakedChain(show, showsMap) {
     });
   };
   const offsets = new Map();
-  const list = normalized.map((group, index) => {
+  const slotOffsets = [];
+  normalized.forEach((group, slot) => {
+    const number = Number(group.seasonNumber) || slot + 1;
+    slotOffsets[slot] = offsets.get(number) || 0;
+    offsets.set(number, slotOffsets[slot] + (Number(group.episodeCount) || 0));
+  });
+  // One row per work from here on: a film is not one of "Movies". Each keeps the
+  // number and the offset of its group, which routes and progress already carry.
+  const works = typeof SeasonNormalization !== "undefined" && SeasonNormalization.separateWorks
+    ? SeasonNormalization.separateWorks(normalized) : normalized.map((group, slot) => ({ ...group, slot }));
+  const sliceTaken = new Map();
+  const list = works.map((group) => {
+    const index = group.slot;
     const items = Array.isArray(group.items) ? group.items : [];
     const seasonNumber = Number(group.seasonNumber) || index + 1;
-    const providerEpisodeOffset = offsets.get(seasonNumber) || 0;
-    offsets.set(seasonNumber, providerEpisodeOffset + (Number(group.episodeCount) || 0));
+    const providerEpisodeOffset = slotOffsets[index];
+    const slotSlice = combinedSlices?.[index] || [];
+    const sliceStart = sliceTaken.get(index) || 0;
+    const sliceEnd = group.groupEpisodeCount > group.episodeCount
+      ? sliceStart + group.episodeCount + (slotSlice[sliceStart] === 0 ? 1 : 0) : slotSlice.length;
+    sliceTaken.set(index, sliceEnd);
     const currentItem = items.find((entry) => {
       if (typeof SeasonNormalization !== "undefined" && SeasonNormalization.jojoEntryScope?.(entry)
           && !franchiseEntryMatches(entry, show)) return false;
@@ -18404,9 +20337,7 @@ function buildSeasonListFromBakedChain(show, showsMap) {
       ? (showsMap.get(String(matchedItem.anilistId)) || showsMap.get(`mal-${matchedItem.malId}`))
       : null;
     let episodes = [];
-    const combinedEpisodes = combinedSlices?.[index]?.length
-      ? episodesForCombinedSlice(combinedSlices[index], seasonNumber)
-      : [];
+    const combinedEpisodes = episodesForCombinedSlice(slotSlice.slice(sliceStart, sliceEnd), seasonNumber);
     const episodeProvider = jojoEpisodeProvider(entry, isCurrent ? show : matched, showsMap);
     if (episodeProvider && episodeProvider !== (isCurrent ? show : matched)) {
       episodes = makePlaceholderEpisodes(episodeProvider, seasonNumber);
@@ -18464,6 +20395,10 @@ function buildSeasonListFromBakedChain(show, showsMap) {
       sourceTitle: isCurrent ? show.title : (matched?.title || entry.title || ""),
       image: isCurrent ? (show.image || "") : (matched?.image || show.image || ""),
       format: entry.format || "",
+      entryTitle: entry.romajiTitle || entry.title || "",
+      englishTitle: entry.englishTitle || "",
+      startedAt: typeof SeasonNormalization !== "undefined" && SeasonNormalization.releasedAt ? SeasonNormalization.releasedAt(entry) : 0,
+      duration: entry.duration || matched?.duration || null,
       formatBadge: "",
       status: entry.status || "",
       year: group.yearStart || entry.seasonYear || null,
@@ -18505,6 +20440,7 @@ function getFranchiseSeasonList(show, alreadyEnsured = false) {
   // paginated catalogue omitted that older cour.
   if (!alreadyEnsured) ensureFranchiseShowsInCatalog(show);
   const showsMap = _buildShowsByAniListId();
+  const inChosenOrder = (list) => typeof arrangeWorks === "function" ? arrangeWorks(list, show) : list;
 
   // ── The relations, baked at build time ───────────────────────────────────
   const baked = buildSeasonListFromBakedChain(show, showsMap);
@@ -18522,14 +20458,13 @@ function getFranchiseSeasonList(show, alreadyEnsured = false) {
   // describes more of the franchise. The live one still wins when it is
   // genuinely richer: AniList recovering, or a season that aired since the
   // last bake.
-  if (show.anilistFranchise) {
-    const live = buildSeasonListFromAniListFranchise(
-      show, showsMap, getDetailSeasons, makePlaceholderEpisodes
-    );
-    if (live && live.length > (baked ? baked.length : 0)) return combineSteelBallRunSeasonList(live, show);
-  }
-
-  if (baked && baked.length > 1) return combineSteelBallRunSeasonList(baked, show);
+  const live = show.anilistFranchise ? buildSeasonListFromAniListFranchise(
+    show, showsMap, getDetailSeasons, makePlaceholderEpisodes
+  ) : null;
+  const joined = typeof SeasonNormalization !== "undefined" && SeasonNormalization.joinAccounts
+    ? SeasonNormalization.joinAccounts(live, baked)
+    : live && live.length > (baked ? baked.length : 0) ? live : baked;
+  if (joined?.length && (joined.length > 1 || !baked)) return inChosenOrder(combineSteelBallRunSeasonList(joined, show));
 
   // ── No relation-based franchise available ────────────────────────────────
   // Do NOT group different shows just because they share a normalized title —
@@ -20375,9 +22310,9 @@ function ensureFranchiseShowsInCatalog(show) {
   // relation chain contains all five real entries. Letting that shallow graph
   // stamp identity while the picker used the baked graph produced a Season 3
   // button whose watch URL still said Season 3 Part 1.
-  const groups = liveGroups.length > bakedGroups.length
-    ? liveGroups
-    : (bakedGroups.length ? bakedGroups : liveGroups);
+  const groups = typeof SeasonNormalization !== "undefined" && SeasonNormalization.joinAccounts
+    ? SeasonNormalization.joinAccounts(liveGroups, bakedGroups)
+    : liveGroups.length > bakedGroups.length ? liveGroups : (bakedGroups.length ? bakedGroups : liveGroups);
   const groupOffsets = new Map();
   const baseTitles = new Map();
   const groupedEntries = groups.flatMap((group, groupIndex) => {
@@ -21192,7 +23127,7 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     if (!isPlaybackAttemptCurrent(playbackContext, show, activeEpisode)) return;
     if (!pickedSource) {
       viewerServers.delete(playbackContext.key);
-      if (wanted !== null) showToast(`That server ${wanted ? "did not respond" : "is no longer available"}. Trying the others.`);
+      if (wanted !== null) showToast(playerWords(`That server ${wanted ? "did not respond" : "is no longer available"}. Trying the others.`, `Ese servidor ${wanted ? "no respondió" : "ya no está disponible"}. Probando los demás.`));
     }
   }
 
@@ -21425,7 +23360,7 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     renderPlayerPopupMessage(
       frame,
       label,
-      isEpisodeUnavailable(activeEpisode) ? episodeAvailabilityText(activeEpisode) : "No playable server was found for this episode yet. Check your connection or try another source.",
+      isEpisodeUnavailable(activeEpisode) ? episodeAvailabilityText(activeEpisode) : playerWords("No server has this episode yet. Try again in a moment.", "Ningún servidor tiene aún este episodio. Vuelve a intentarlo en un momento."),
       ""
     );
     frame.querySelector(".episode-video-empty")?.insertAdjacentHTML(
@@ -23075,7 +25010,7 @@ function playViewerServer(sourceId) {
   if (!episode || !sourceId || !canPickServer(show)) return false;
   const mounted = mountedEpisodePlayback(show, episode);
   if (mounted?.source.id !== sourceId && playerIsCasting()) {
-    showToast("Stop casting to change the server.");
+    showToast(playerWords("Stop casting to change the server.", "Deja de transmitir para cambiar de servidor."));
     return true;
   }
   state.playIntent = true;
@@ -23466,15 +25401,8 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
           : `<video id="animePlayer" ${useNativeControls ? "controls" : ""} autoplay playsinline x-webkit-airplay="allow" crossorigin="anonymous">
               ${spanishTrack ? `<track kind="subtitles" srclang="es" label="Español" src="${escapeHtml(spanishTrack.url)}" default>` : ""}
             </video>`}
-        ${useApkPlayer ? "" : `
-          <div class="vid-loader" aria-live="polite">
-            <div class="vid-loader-animation">
-              <div class="vid-loader-ring"></div>
-              <div class="vid-loader-ring-glow"></div>
-              <div class="vid-loader-inner"></div>
-            </div>
-            <span class="vid-loader-text">Loading stream...</span>
-          </div>
+        ${useApkPlayer ? playerWaitLayer("is-over") + renderVidstreamTopbar(currentEpisodeLabel(), "", true) : `
+          ${playerWaitLayer("vid-loader")}
           ${renderVidstreamTopbar(currentEpisodeLabel())}
           <div class="translated-caption" id="translatedCaption" hidden></div>
           <div class="subtitle-status" id="subtitleStatus">${streamType ? streamType.toUpperCase() : "Direct"} stream · Spanish subtitles preferred</div>
@@ -23508,7 +25436,10 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
         onBack: exitPlayerToSources,
         hasNext: () => Boolean(getEpisodeNavigationTargets().next),
         onNext: () => {
-          if (!playAdjacentEpisode("next")) showToast("You've reached the last episode.");
+          if (!playAdjacentEpisode("next")) showToast(t("lastEpisode"));
+        },
+        onPrevious: () => {
+          if (!playAdjacentEpisode("previous")) showToast(t("firstEpisode"));
         },
         ...(megaLink || adultPlayback ? {
           servers: () => {
@@ -23518,7 +25449,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
             const ocean = adultPlayback.provider === "Hentai Ocean";
             if (ocean) menu.servers = menu.servers.filter(server => server.label !== "Hentai Ocean · Backup");
             menu.current = "adult-direct";
-            const label = adultPlayback.provider === "VeoHentai" ? "VeoHentai" :
+            const label = ["VeoHentai", "HentaiLA"].includes(adultPlayback.provider) ? adultPlayback.provider :
               ocean ? "Hentai Ocean" : "UnderHentai · " + adultPlayback.provider;
             menu.servers.unshift({ id: menu.current, label });
             return menu;
@@ -23554,6 +25485,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   }
   if (iframe && player?.isApkPlayer) iframe._zenkaiPlayerController = player;
   if (player) player._mountedPlaybackSource = selectedSource;
+  if (useApkPlayer && typeof liftPlayerWait === "function") liftPlayerWait(frame, player);
   // Apply the saved default volume (factory default is 10% so it's not jarring)
   if (player && !useApkPlayer) {
     const savedVol = Number(state.uiPreferences.defaultVolume ?? 0.1);
@@ -23578,7 +25510,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
               document.addEventListener("keydown", unmute, { once: true });
             }).catch(() => {
               frame.querySelector(".vid-loader")?.setAttribute("hidden", "");
-              showToast("Press play to start this episode.");
+              showToast(playerWords("Press play to start this episode.", "Pulsa reproducir para empezar el episodio."));
             });
           };
 
@@ -23624,7 +25556,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
 
     // If the provider's direct delivery fails (for example an HLS CORS error),
     // keep this exact release and use its original player once, without a refetch.
-    if (adultPlayback?.veoEmbed && activeSource?.streamResolver?.type === "veohentai") {
+    if (adultPlayback?.veoEmbed && !adultPlayback.nextDirect && activeSource?.streamResolver?.type === "veohentai") {
       recoveringPlayback = true;
       stopActivePlayback();
       episode.externalUrl = adultPlayback.veoEmbed;
@@ -23776,7 +25708,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
     
     if (nextSource) {
       console.log(`[VideoPlayer] Source ${activeSource?.id || "unknown"} failed. Trying next source: ${nextSource.id} (${nextSource.label})`);
-      showToast(`Playback failed. Trying server: ${nextSource.label}`);
+      showToast(playerWords(`This server failed. Trying ${nextSource.label}.`, `Este servidor falló. Probando ${nextSource.label}.`));
       episode.selectedSourceId = nextSource.id;
       if (megaLink || adultPlayback) playActiveShow({ restart: true, allowSourceLookup: false, preferMega: Boolean(megaLink) });
       else {
@@ -23827,9 +25759,9 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   player?.addEventListener("ended", () => {
     if (recoveringPlayback) return;
     saveWatchProgress(player, episode, { force: true, completed: true });
-    if (!playAdjacentEpisode("next")) {
-      showToast("You've reached the last episode.");
-    }
+    // The viewer said no to the next one, here or in Settings.
+    if (player.stayAfterEnd || state.uiPreferences.autoplayNext === false) return;
+    if (!playAdjacentEpisode("next")) showToast(t("lastEpisode"));
   }, { once: true });
   setupSpanishSubtitles(episode, tracks, player);
   if (!useApkPlayer) wireVidstreamControls(frame, player, episode, url, tracks);
@@ -23883,23 +25815,23 @@ async function findRuntimePlaybackFallback(show, episode, activeSource, options 
 // Full-screen playback-error overlay. The source action leaves cinema mode and
 // opens the chooser in the visible episode side panel; Retry stays in place.
 function renderPlaybackError(frame, episode, options = {}) {
-  const title = options.title || "Playback failed";
-  const message = options.message
-    || "We couldn't play any of the available servers for this episode. Try another source or retry.";
+  const title = playerWords(options.title || "This episode is not playing", "No se puede reproducir");
+  const message = playerWords(options.message || "None of its servers is responding right now. Choose another one or try again.",
+    "Ninguno de sus servidores responde ahora mismo. Elige otro o vuelve a intentarlo.");
   const sources = pickableServers(episode);
-  const actionLabel = options.actionLabel || "Try another source";
+  const actionLabel = options.actionLabel || playerWords("Choose a server", "Elegir servidor");
   frame.innerHTML = `
     <div class="video-player-shell vidstream-player is-error">
       <div class="vid-player-stage">
         <div class="vid-error-overlay" role="alert">
-          <div class="vid-error-icon" aria-hidden="true">⚠</div>
+          <div class="vid-error-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="13" rx="2.5"/><path d="M8 21h8M12 8v3.6M12 14.2v.1"/></svg></div>
           <strong class="vid-error-title">${escapeHtml(title)}</strong>
           <p class="vid-error-message">${escapeHtml(message)}</p>
           <div class="vid-error-actions">
             ${sources.length
               ? `<button class="external-play-button focusable" type="button" data-try-another>${escapeHtml(actionLabel)}</button>`
               : ""}
-            <button class="vid-error-retry focusable" type="button" data-retry-episode>Retry episode</button>
+            <button class="vid-error-retry focusable" type="button" data-retry-episode>${playerWords("Try again", "Reintentar")}</button>
           </div>
         </div>
         ${renderVidstreamTopbar(currentEpisodeLabel())}
@@ -24190,8 +26122,22 @@ let megaPreparation = null;
 const underHentaiPlayers = new WeakMap();
 
 function veoPlaybackChoice(payload) {
-  const veoEmbed = /^https:\/\/(?:hentaiplayer|nhplayer)\.com\/v\/[a-zA-Z0-9_-]+\/?$/.test(payload?.externalUrl)
+  const veoEmbed = /^https:\/\/(?:hentaiplayer|nhplayer)\.com\/v\/[a-zA-Z0-9_-]+(?:\/e)?\/?$/.test(payload?.externalUrl)
     ? payload.externalUrl : "";
+  if (payload?.nativePlayer === true && payload.provider === "HentaiLA") {
+    const allowed = url => typeof url === "string" && /^https:\/\/octopusmanifest\.org\/[a-zA-Z0-9_./%-]+\.m3u8$/i.test(url);
+    if (allowed(payload.videoUrl)) {
+      const standard = { media: payload.videoUrl, provider: "HentaiLA", veoEmbed };
+      // Prefer the full adaptive VP9 ladder only on decoders that support it.
+      // A codec failure falls back to the standard master from this same episode.
+      if (allowed(payload.vp9) && typeof MediaSource !== "undefined"
+          && MediaSource.isTypeSupported?.('video/mp4; codecs="vp09.00.10.08"')) {
+        return { ...standard, media: payload.vp9, nextDirect: async () => standard };
+      }
+      return standard;
+    }
+    return veoEmbed ? { veoEmbed } : null;
+  }
   if (payload?.nativePlayer === true && typeof payload.videoUrl === "string") {
     try {
       const url = new URL(payload.videoUrl);
@@ -24445,7 +26391,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1107")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1184")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -24779,16 +26725,67 @@ function applyAniPubPreferences(iframe, audioLang, subLang) {
   }
 }
 
-function showToast(message, duration = 3000) {
+// What the short notices say in Spanish; the ones with a name inside come after.
+const TOASTS_ES = {
+  "Source added": "Fuente a\u00f1adida", "Player setting saved": "Ajuste del reproductor guardado", "Player controls style saved": "Estilo de controles guardado",
+  "Spanish audio preferred": "Se preferir\u00e1 el audio en espa\u00f1ol", "Sub Espanol preferred": "Se preferir\u00e1n los subt\u00edtulos en espa\u00f1ol",
+  "Adult catalog refreshed": "Cat\u00e1logo para adultos actualizado", "Adult catalog refresh is temporarily unavailable": "Ahora no se puede actualizar el cat\u00e1logo para adultos",
+  "Cinema mode": "Modo cine", "Normal player": "Reproductor normal", "Press F11 or Esc to exit fullscreen.": "Pulsa F11 o Esc para salir de pantalla completa.",
+  "Fullscreen could not be closed.": "No se pudo cerrar la pantalla completa.", "Fullscreen blocked by this browser.": "Este navegador bloque\u00f3 la pantalla completa.",
+  "Fullscreen is not supported by this browser.": "Este navegador no admite pantalla completa.", "No playable video source found.": "No hay ning\u00fan video disponible.",
+  "Opening native player\u2026": "Abriendo el reproductor\u2026", "HLS is not supported.": "Este navegador no admite este video.", "No copyable link found.": "No hay ning\u00fan enlace para copiar.",
+  "Copy failed.": "No se pudo copiar.", "Opening download/host website...": "Abriendo la p\u00e1gina de descarga\u2026", "Download URL not found.": "No hay enlace de descarga.",
+  "Download action failed.": "No se pudo descargar.", "Rewind 10s": "Retroceder 10 s", "Forward 10s": "Avanzar 10 s", "Tap play again if the browser blocked autoplay.": "Toca reproducir otra vez si el navegador lo bloque\u00f3.",
+  "Stop casting to change the server.": "Deja de transmitir para cambiar de servidor.", "Press play to start this episode.": "Pulsa reproducir para empezar este episodio.",
+  "That server stopped responding. Back to the previous one.": "Ese servidor dej\u00f3 de responder. Volvemos al anterior.",
+  "That server did not respond. Trying the others.": "Ese servidor no respondi\u00f3. Probamos los dem\u00e1s.", "That server is no longer available. Trying the others.": "Ese servidor ya no est\u00e1 disponible. Probamos los dem\u00e1s.",
+  "Link copied to clipboard!": "Enlace copiado", "Anime link copied \u2014 paste it to share": "Enlace copiado: p\u00e9galo donde quieras compartirlo", "Couldn't copy the link": "No se pudo copiar el enlace",
+  "Latino audio selected": "Audio latino elegido", "Sub Espanol selected": "Subt\u00edtulos en espa\u00f1ol elegidos", "No titles are available yet.": "A\u00fan no hay t\u00edtulos disponibles.", "Muted": "Sin sonido", "Unmuted": "Con sonido"
+};
+const TOAST_PARTS_ES = [[/^Added /, "A\u00f1adido: "], [/^Volume /, "Volumen "], [/^Quality: /, "Calidad: "], [/^Speed x/, "Velocidad x"], [/^Subtitles: off$/, "Subt\u00edtulos: no"],
+  [/^Subtitles: /, "Subt\u00edtulos: "], [/^Playback failed\. Trying server: /, "Fall\u00f3 la reproducci\u00f3n. Probamos el servidor "], [/ is online \u2713$/, " funciona"], [/ is offline$/, " no responde"]];
+
+// A short notice at the foot of the screen, or under the top bar while something plays.
+// With an action it stays longer, shows how long is left, and waits under the pointer.
+function showToast(message, duration = 3000, action = null) {
+  const text = state.appLanguage === "es"
+    ? TOASTS_ES[message] || TOAST_PARTS_ES.reduce((words, [from, to]) => words.replace(from, to), String(message)) : String(message);
   document.querySelector(".custom-toast")?.remove();
   const toast = document.createElement("div");
   toast.className = "custom-toast";
-  toast.textContent = message;
+  toast.setAttribute("role", "status");
+  const words = document.createElement("span");
+  words.textContent = text;
+  toast.append(words);
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "toast-action focusable";
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+    button.append(action.label);
+    button.addEventListener("click", () => { toast.remove(); action.run(); });
+    toast.append(button);
+    toast.classList.add("has-action");
+    toast.style.setProperty("--toast-time", `${duration}ms`);
+  }
   document.body.appendChild(toast);
-  window.setTimeout(() => {
+  let left = duration;
+  let since = Date.now();
+  let timer = 0;
+  const leave = () => {
     toast.classList.add("fade-out");
     window.setTimeout(() => toast.remove(), 300);
-  }, duration);
+  };
+  const wait = () => { since = Date.now(); timer = window.setTimeout(leave, left); };
+  if (action) {
+    toast.addEventListener("pointerenter", () => { window.clearTimeout(timer); left = Math.max(1200, left - (Date.now() - since)); toast.classList.add("is-held"); });
+    toast.addEventListener("pointerleave", () => { toast.classList.remove("is-held"); wait(); });
+    if (typeof refreshFocusables === "function") refreshFocusables();
+    // The control that was used may have left with what it removed.
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.getClientRects().length) toast.querySelector("button").focus({ preventScroll: true });
+  }
+  wait();
 }
 
 async function castActiveEpisode() {
@@ -24995,7 +26992,7 @@ function wireOpenButtons() {
   });
 }
 
-function openCarouselShow() {
+function openCarouselShow(playIntent = true) {
   const current = _carouselPaintedShow;
   if (!current) return;
   const target = getCardTarget(current);
@@ -25003,7 +27000,7 @@ function openCarouselShow() {
     seasonNumber: carouselOpen.dataset.openSeason || target.seasonNumber,
     episodeNumber: carouselOpen.dataset.openEpisode || target.episodeNumber,
     // Carousel "Play" is an explicit play action — allow the source picker to open.
-    playIntent: true,
+    playIntent,
     showRef: current._adultCatalogShow || current
   });
 }
@@ -25077,9 +27074,19 @@ function moveFocus(direction) {
   const horizontal = direction === "left" || direction === "right";
   const crossAxis = horizontal ? "y" : "x";
 
+  // The top bar floats over the page, so geometry alone would mix its links with
+  // whatever is scrolled beneath it. Move along the bar sideways, leave it with
+  // Down, and reach it with Up only once nothing else is left above.
+  const inBar = (el) => Boolean(el.closest?.(".topbar, .fs-toggle, .random-toggle"));
+  const fromBar = inBar(items[current]);
+  const barOnTop = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 761px)").matches;
+  let candidates = items;
+  if (barOnTop && fromBar) candidates = items.filter((el) => inBar(el) === horizontal);
+  else if (barOnTop) candidates = items.filter((el) => !inBar(el));
+
   let best = null;
   let bestScore = Infinity;
-  for (const el of items) {
+  for (const el of candidates) {
     if (el === items[current]) continue;
     const b = el.getBoundingClientRect();
     if (!b.width && !b.height) continue;
@@ -25107,6 +27114,9 @@ function moveFocus(direction) {
     const travel = Math.max(0, along);
     const score = travel + (overlap > 0 ? crossDist * 0.15 : crossDist * 6 + 800);
     if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (!best && barOnTop && !fromBar && direction === "up") {
+    best = items.find((el) => inBar(el) && el.classList.contains("is-active")) || items.find(inBar);
   }
 
   if (best) focusElement(best);
@@ -25170,24 +27180,39 @@ document.querySelectorAll("[data-filter]").forEach((button) => {
 });
 
 // Toggle library filter panel visibility
-const filterToggle = document.getElementById("libraryFilterToggle");
-const filterPanel = document.querySelector(".library-filter-panel");
-if (filterToggle && filterPanel) {
-  filterToggle.addEventListener("click", () => {
-    const isHidden = filterPanel.hasAttribute("hidden") || filterPanel.style.display === "none";
-    if (isHidden) {
-      filterPanel.removeAttribute("hidden");
-      filterPanel.style.display = "grid";
-      filterToggle.setAttribute("aria-expanded", "true");
-      filterToggle.classList.add("is-active");
-    } else {
-      filterPanel.setAttribute("hidden", "");
-      filterPanel.style.display = "none";
-      filterToggle.setAttribute("aria-expanded", "false");
-      filterToggle.classList.remove("is-active");
-    }
-  });
-}
+// The panel and the rows under it change in the same frame, so nothing flashes: the
+// panel unfolds in its place and the rows glide from where they were.
+document.getElementById("libraryFilterToggle")?.addEventListener("click", () => {
+  const panel = document.querySelector(".library-filter-panel");
+  if (!panel) return;
+  const open = panel.hidden || panel.classList.contains("is-closing");
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !panel.animate;
+  const timing = { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" };
+  const folded = { opacity: 0, transform: "translateY(-8px)" };
+  const unfolded = { opacity: 1, transform: "none" };
+  const parts = () => [...panel.querySelectorAll(".library-letter-row, .library-select-wrap, .library-sort-wrap, .library-filter-reset, #libraryResultCount")];
+  const place = () => {
+    const grid = document.querySelector("#libraryGrid") || document.querySelector("#library .poster-grid");
+    const before = grid?.getBoundingClientRect().top;
+    panel.classList.remove("is-closing");
+    showLibraryFilters(open);
+    fitScreens();
+    const moved = grid ? before - grid.getBoundingClientRect().top : 0;
+    if (!calm && Math.abs(moved) > 1) grid.animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], timing);
+  };
+  // What is opened during a search is for that search only.
+  if (!state.search) { try { localStorage.setItem(LIBRARY_FILTERS_KEY, open ? "open" : "closed"); } catch {} }
+  parts().forEach((part) => part.getAnimations?.().forEach((animation) => animation.cancel()));
+  if (open || calm) {
+    place();
+    if (!calm) parts().forEach((part, index) => part.animate([folded, unfolded], { ...timing, delay: index * 18, fill: "backwards" }));
+    return;
+  }
+  panel.classList.add("is-closing");
+  document.getElementById("libraryFilterToggle").classList.remove("is-active");
+  const leaving = parts().map((part) => part.animate([unfolded, folded], { ...timing, duration: 160, fill: "forwards" }));
+  Promise.all(leaving.map((animation) => animation.finished)).then(() => { place(); leaving.forEach((animation) => animation.cancel()); }, () => {});
+});
 
 document.querySelectorAll("[data-library-letter]").forEach((button) => {
   button.addEventListener("click", () => {
@@ -25241,10 +27266,24 @@ carouselOpen.addEventListener("click", (event) => {
   event.stopPropagation();
   openCarouselShow();
 });
+document.querySelector("#carouselDetails")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  openCarouselShow(false);
+});
 carouselStage.addEventListener("click", (event) => {
   if (event.target.closest("button")) return;
-  openCarouselShow();
+  openCarouselShow(false);
 });
+document.querySelector("#emptyFavoritesBrowse")?.addEventListener("click", () => setRoute("library"));
+
+// The top bar is clear over the hero and solid once content passes under it.
+let topbarScrolled = false;
+window.addEventListener("scroll", () => {
+  const next = window.scrollY > 24;
+  if (next === topbarScrolled) return;
+  topbarScrolled = next;
+  document.body.classList.toggle("is-scrolled", next);
+}, { passive: true });
 function handleSearchInput(event) {
   state.search = event.target.value.trim();
   if (searchInput && searchInput !== event.target) searchInput.value = state.search;
@@ -25264,14 +27303,16 @@ function handleSearchInput(event) {
   // Only jump to the results tab when there's actually something to search for.
   // Clearing the home search (× button / deleting the text) must NOT bounce the
   // user to an empty Library — they stay on Home.
-  if (state.route === "home" && state.search) {
+  const fromTopbar = event.target === searchInput;
+  if ((state.route === "home" || (fromTopbar && state.route !== "library")) && state.search) {
     const goAniPub = event.target === searchInputAniPub;
     setRoute(goAniPub ? "anipub" : "library");
     // Typing on the home search switches to Library/AniPub, which hides the home
     // input and would drop focus. Re-focus the now-visible search box and put the
     // caret at the end so the user can keep typing seamlessly.
     const nextInput = goAniPub ? searchInputAniPub : searchInputLibrary;
-    if (nextInput && nextInput !== event.target) {
+    // The top bar stays on screen, so its own box simply keeps the focus.
+    if (!fromTopbar && nextInput && nextInput !== event.target) {
       nextInput.focus();
       const end = nextInput.value.length;
       try { nextInput.setSelectionRange(end, end); } catch (_) {}
@@ -25323,6 +27364,14 @@ document.querySelectorAll(".search-box").forEach((box) => {
   const syncClear = () => { clearBtn.hidden = !input.value; };
   input.addEventListener("input", syncClear);
   input.addEventListener("search", syncClear); // Esc / native clear
+});
+
+// Nothing found: back to the whole catalog, without the words and the filters.
+document.querySelector("#emptyLibrary button")?.addEventListener("click", () => {
+  document.querySelector(".library-filter-reset")?.click();
+  const input = [searchInput, searchInputLibrary].find((box) => box?.value);
+  if (input) { input.value = ""; handleSearchInput({ target: input }); }
+  input?.focus();
 });
 
 sidebarToggle?.addEventListener("click", toggleSidebar);
@@ -25406,38 +27455,88 @@ function trailerModalEmbedUrl(id, site) {
   if (String(site).toLowerCase() === "dailymotion") {
     return `https://www.dailymotion.com/embed/video/${vid}?autoplay=1`;
   }
-  return `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
+  return `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
 }
 
-function openTrailerModal(id, site, watchUrl) {
+function openTrailerModal(id, site, watchUrl, show = null, details = {}) {
   if (!id) return;
   document.querySelector(".trailer-modal")?.remove();
+  const title = details.title || (show ? getShowTitle(show) : "") || (state.activeShow ? getShowTitle(state.activeShow) : t("trailer"));
+  const opener = document.activeElement;
   const modal = document.createElement("div");
   modal.className = "trailer-modal";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
-  modal.setAttribute("aria-label", "Trailer");
+  modal.setAttribute("aria-label", `${t("trailer")}: ${title}`);
   modal.innerHTML = `
     <div class="trailer-modal-inner">
-      <button class="trailer-modal-close focusable" type="button" aria-label="Close trailer">✕</button>
+      <div class="trailer-modal-head">
+        <div><h2>${escapeHtml(title)}</h2>${details.meta ? `<p>${escapeHtml(details.meta)}</p>` : ""}</div>
+        <button class="trailer-modal-close focusable" type="button" aria-label="${escapeHtml(t("close"))}"><svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
       <div class="trailer-modal-frame">
         <iframe src="${escapeHtml(trailerModalEmbedUrl(id, site))}"
-          title="Trailer" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          title="${escapeHtml(t("trailer"))}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
           ${legacyIframeFullscreenAttribute()} referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <p class="trailer-modal-blocked" hidden>${escapeHtml(t("trailerBlocked"))}</p>
+      </div>
+      <div class="trailer-modal-actions">
+        ${show ? `<button class="hero-details focusable" type="button" data-trailer-open>${escapeHtml(t("viewAnime"))}</button>` : ""}
+        ${watchUrl ? `<a class="trailer-modal-link focusable" href="${escapeHtml(watchUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t("openOriginal"))}</a>` : ""}
       </div>
     </div>
   `;
+  const frame = modal.querySelector("iframe");
+  const showBlocked = () => {
+    if (typeof VideoPreviews !== "undefined") VideoPreviews.block(id);
+    frame.remove();
+    modal.querySelector(".trailer-modal-blocked").hidden = false;
+  };
   const close = () => {
     modal.remove();
     document.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("message", onPlayer);
+    // The shelf may have been redrawn meanwhile: look for the same card again.
+    const back = opener?.isConnected ? opener : [...document.querySelectorAll("[data-trailer]")].find((card) => card.dataset.trailer === id);
+    back?.focus({ preventScroll: true });
+    if (typeof VideoPreviews !== "undefined") VideoPreviews.finish();
   };
   const onKey = (e) => {
-    if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key === "Escape" || e.key === "Backspace") { e.preventDefault(); e.stopPropagation(); close(); return; }
+    // Keep the remote and Tab inside the dialog while it is open.
+    const forward = ["Tab", "ArrowRight", "ArrowDown"].includes(e.key) && !e.shiftKey;
+    const back = ["ArrowLeft", "ArrowUp"].includes(e.key) || (e.key === "Tab" && e.shiftKey);
+    if (!forward && !back) return;
+    const items = [...modal.querySelectorAll(".focusable")];
+    const at = items.indexOf(document.activeElement);
+    e.preventDefault();
+    e.stopPropagation();
+    items[(at + (forward ? 1 : -1) + items.length) % items.length]?.focus();
+  };
+  // The owner of a video can forbid playing it outside YouTube. Say so, and
+  // leave the link, instead of showing YouTube's error inside the app.
+  const onPlayer = (e) => {
+    if (e.origin !== "https://www.youtube-nocookie.com" || e.source !== frame.contentWindow) return;
+    try {
+      const data = JSON.parse(e.data);
+      if (data.event === "onError" && [100, 101, 150].includes(Number(data.info))) showBlocked();
+    } catch { /* not a player message */ }
   };
   modal.addEventListener("click", (e) => { if (e.target === modal) close(); });
   modal.querySelector(".trailer-modal-close")?.addEventListener("click", close);
+  modal.querySelector("[data-trailer-open]")?.addEventListener("click", () => {
+    close();
+    const target = getCardTarget(show);
+    openShow(show.id, { seasonNumber: target.seasonNumber, episodeNumber: target.episodeNumber, showRef: show });
+  });
   document.addEventListener("keydown", onKey, true);
+  window.addEventListener("message", onPlayer);
+  frame.addEventListener("load", () => {
+    frame.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "https://www.youtube-nocookie.com");
+  });
   document.body.appendChild(modal);
+  if (typeof syncVideoPreviews === "function") syncVideoPreviews();
+  if (typeof VideoPreviews !== "undefined" && VideoPreviews.isBlocked(id)) showBlocked();
   modal.querySelector(".trailer-modal-close")?.focus();
 }
 
@@ -25507,7 +27606,7 @@ shareButton?.addEventListener("click", async () => {
   // Always copy the link so the user can paste it to a friend. On devices with a
   // native share sheet, offer that too (cancelling it still leaves the copy).
   const copied = await copyTextToClipboard(url);
-  if (copied) showToast("Anime link copied — paste it to share");
+  if (copied) showToast(playerWords("Anime link copied — paste it to share", "Enlace copiado"));
   try {
     // Only trigger the native share sheet on mobile/touch devices.
     // On desktop Chrome it opens a black native OS dialog for ~1 second, which
@@ -25516,7 +27615,7 @@ shareButton?.addEventListener("click", async () => {
     if (navigator.share && isMobileDevice) {
       await navigator.share({ title, text: `Watch ${title} on ZenkaiTV`, url });
     } else if (!copied) {
-      showToast("Couldn't copy the link");
+      showToast(playerWords("Couldn't copy the link", "No se pudo copiar el enlace"));
     }
   } catch (error) {
     if (error?.name !== "AbortError") console.warn("Share failed:", error);
@@ -25528,33 +27627,16 @@ shareButton?.addEventListener("click", async () => {
 const fullscreenToggle = document.querySelector("#fullscreenToggle");
 fullscreenToggle?.addEventListener("click", () => toggleNativeFullscreen());
 
-const adultRandomToggle = document.querySelector("#adultRandomToggle");
+const randomToggle = document.querySelector("#randomToggle");
 let lastRandomAdultShowId = "";
 let adultRandomCatalogLoading = false;
-let adultRandomAnimationTimer = 0;
-
-function replayAdultRandomAnimation() {
-  if (!adultRandomToggle) return;
-  window.clearTimeout(adultRandomAnimationTimer);
-  adultRandomToggle.classList.remove("is-shuffling");
-  requestAnimationFrame(() => {
-    adultRandomToggle.classList.add("is-shuffling");
-    adultRandomAnimationTimer = window.setTimeout(() => {
-      adultRandomToggle.classList.remove("is-shuffling");
-    }, 440);
-  });
-}
 
 async function openRandomAdultCatalogShow() {
   if (adultRandomCatalogLoading || typeof AdultMode === "undefined" || !AdultMode.isEnabled()) return;
   let candidates = catalogShows();
   if (!candidates.length) {
     adultRandomCatalogLoading = true;
-    if (adultRandomToggle) {
-      adultRandomToggle.disabled = true;
-      adultRandomToggle.setAttribute("aria-busy", "true");
-      adultRandomToggle.setAttribute("aria-label", "Loading adult catalog");
-    }
+    [randomToggle, randomButton].forEach((button) => button?.setAttribute("aria-busy", "true"));
     try {
       await loadAdultCatalog();
       candidates = catalogShows();
@@ -25563,11 +27645,7 @@ async function openRandomAdultCatalogShow() {
       candidates = catalogShows();
     } finally {
       adultRandomCatalogLoading = false;
-      if (adultRandomToggle) {
-        adultRandomToggle.disabled = false;
-        adultRandomToggle.removeAttribute("aria-busy");
-        adultRandomToggle.setAttribute("aria-label", "Open random anime");
-      }
+      [randomToggle, randomButton].forEach((button) => button?.removeAttribute("aria-busy"));
     }
   }
 
@@ -25576,15 +27654,55 @@ async function openRandomAdultCatalogShow() {
   const currentId = adultRandomShowIdentity(state.activeShow || {});
   const show = pickRandomAdultShow(candidates, [currentId, lastRandomAdultShowId]);
   if (!show) {
-    showToast("No titles are available yet.");
+    showToast(playerWords("No titles are available yet.", "Aún no hay títulos."));
     return;
   }
   lastRandomAdultShowId = adultRandomShowIdentity(show);
-  replayAdultRandomAnimation();
   openShow(lastRandomAdultShowId, { showRef: show });
 }
 
-adultRandomToggle?.addEventListener("click", openRandomAdultCatalogShow);
+
+// ── Another anime, whichever ─────────────────────────────────────────────
+// Only ones that can be watched and have a picture, never the one on screen nor
+// one of the last ones that came up.
+const randomButton = document.querySelector("#randomButton");
+const stageFullscreen = document.querySelector("#stageFullscreen");
+const recentRandomShows = [];
+
+async function openRandomShow(event) {
+  const pressed = event.currentTarget;
+  pressed.classList.remove("is-shuffling");
+  void pressed.offsetWidth;
+  pressed.classList.add("is-shuffling");
+  if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
+    await openRandomAdultCatalogShow();
+  } else {
+    const current = adultRandomShowIdentity(state.activeShow || {});
+    const pool = catalogShows().filter((show) => (show.banner || show.image || show.poster)
+      && (show.episodes?.length || Number(show.episodeCount || show.totalEpisodes) > 0)
+      && !/not_yet|not yet|upcoming/i.test(String(show.status || "")));
+    const show = pickRandomAdultShow(pool, [current, ...recentRandomShows]);
+    if (!show) {
+      showToast(playerWords("No titles are available yet.", "Aún no hay títulos disponibles."));
+      return;
+    }
+    recentRandomShows.push(adultRandomShowIdentity(show));
+    if (recentRandomShows.length > 30) recentRandomShows.shift();
+    openShow(adultRandomShowIdentity(show), { showRef: show });
+  }
+  if (pressed !== randomButton) return;
+  // The words come in again with the new anime, and the button stays at hand.
+  const words = document.querySelector(".watch-stage-body");
+  if (words) {
+    words.style.animation = "none";
+    void words.offsetWidth;
+    words.style.animation = "";
+  }
+  randomButton.focus({ preventScroll: true });
+}
+randomButton?.addEventListener("click", openRandomShow);
+randomToggle?.addEventListener("click", openRandomShow);
+stageFullscreen?.addEventListener("click", () => toggleNativeFullscreen());
 
 let _lastFullscreenActive = null;
 function syncFullscreenToggleState() {
@@ -25592,6 +27710,10 @@ function syncFullscreenToggleState() {
   // browser-native F11 fullscreen, so the button icon + label stay correct.
   const active = isAnyFullscreen();
   document.body.classList.toggle("is-fullscreen", active);
+  if (stageFullscreen) {
+    stageFullscreen.dataset.tip = active ? playerWords("Exit fullscreen", "Salir de pantalla completa") : playerWords("Fullscreen", "Pantalla completa");
+    stageFullscreen.setAttribute("aria-label", stageFullscreen.dataset.tip);
+  }
   if (fullscreenToggle) {
     fullscreenToggle.setAttribute("aria-label", active ? "Exit fullscreen" : "Toggle fullscreen");
     fullscreenToggle.dataset.tip = active ? "Exit fullscreen" : "Fullscreen";
@@ -25876,6 +27998,13 @@ document.addEventListener("keydown", (event) => {
     
     if (!editingText) {
       let handled = false;
+      // The player answers its own keys wherever the focus is, in the same way.
+      if (player.isApkPlayer && !isControlFocused && !event.ctrlKey && !event.metaKey && !event.altKey
+          && /^(?: |Arrow(?:Left|Right|Up|Down)|Home|[0-9jklmscnpt<>,.])$/i.test(event.key)) {
+        event.preventDefault();
+        postApkPlayerCommand(document.querySelector("#animePlayerFrame"), "key", { key: event.key, shift: event.shiftKey, repeat: event.repeat });
+        return;
+      }
       if (event.key === " ") {
         if (!isControlFocused || ae.tagName !== "BUTTON") {
           event.preventDefault();
@@ -25886,24 +28015,24 @@ document.addEventListener("keydown", (event) => {
       } else if (event.key === "ArrowLeft" && !isControlFocused) {
         event.preventDefault();
         player.currentTime = Math.max(0, player.currentTime - 10);
-        showToast("Rewind 10s");
+        showToast(playerWords("Rewind 10s", "Retroceder 10 s"));
         handled = true;
       } else if (event.key === "ArrowRight" && !isControlFocused) {
         event.preventDefault();
         player.currentTime = Math.min(getPlayableDuration(player) || Infinity, player.currentTime + 10);
-        showToast("Forward 10s");
+        showToast(playerWords("Forward 10s", "Adelantar 10 s"));
         handled = true;
       } else if (event.key === "ArrowUp" && !isControlFocused) {
         event.preventDefault();
         player.volume = Math.min(1, player.volume + 0.1);
         player.muted = false;
-        showToast(`Volume ${Math.round(player.volume * 100)}%`);
+        showToast(playerWords("Volume", "Volumen") + ` ${Math.round(player.volume * 100)}%`);
         handled = true;
       } else if (event.key === "ArrowDown" && !isControlFocused) {
         event.preventDefault();
         player.volume = Math.max(0, player.volume - 0.1);
         if (player.volume === 0) player.muted = true;
-        showToast(`Volume ${Math.round(player.volume * 100)}%`);
+        showToast(playerWords("Volume", "Volumen") + ` ${Math.round(player.volume * 100)}%`);
         handled = true;
       } else if (event.key === "f" || event.key === "F") {
         event.preventDefault();
@@ -25983,16 +28112,32 @@ document.addEventListener("keydown", (event) => {
       }
       return;
     }
-    const openLightbox = document.querySelector(".ep-gallery-lightbox");
+    const openLightbox = document.querySelector(".picture-viewer");
     if (openLightbox) {
       event.preventDefault();
-      openLightbox.remove();
+      openLightbox.querySelector('[data-viewer="close"]').click();
       return;
     }
     if (!overlay.hidden) {
       event.preventDefault();
       handleWatchBack();
     }
+  }
+
+  const shortcut = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey ? event.key.toLowerCase() : "";
+  if (overlay.hidden && (shortcut === "k" || (event.key === "/" && !editingText))) {
+    event.preventDefault();
+    // Phones have no search box in the bar; the Library has its own.
+    if (!searchInput.offsetWidth) setRoute("library");
+    const box = searchInput.offsetWidth ? searchInput : searchInputLibrary;
+    box?.focus();
+    box?.select();
+    return;
+  }
+  if (overlay.hidden && shortcut === ",") {
+    event.preventDefault();
+    setRoute("settings");
+    return;
   }
 
   if ((event.key === "f" || event.key === "F") && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -26065,7 +28210,6 @@ function updateInstallRecommendationCopy() {
   const card = document.getElementById("installRecommendation");
   if (!card) return;
   const ios = installRecommendationMode === "ios";
-  const stepsOpen = card.dataset.stepsOpen === "true";
   const setCopy = (id, key) => {
     const node = document.getElementById(id);
     if (node) node.textContent = t(key);
@@ -26074,8 +28218,7 @@ function updateInstallRecommendationCopy() {
   setCopy("installRecommendationTitle", "installTitle");
   setCopy("installRecommendationMessage", "installMessage");
   setCopy("installRecommendationNever", "installNever");
-  setCopy("installRecommendationActionText", ios ? (stepsOpen ? "installGotIt" : "installSteps") : "installAction");
-  setCopy("installRecommendationHint", "installIosHint");
+  setCopy("installRecommendationActionText", ios ? "installSteps" : "installAction");
   const action = document.getElementById("installRecommendationAction");
   const close = document.getElementById("installRecommendationClose");
   if (action) action.setAttribute("aria-label", ios ? t("installSteps") : t("installTitle"));
@@ -26102,6 +28245,44 @@ async function requestAppInstallation() {
   }
 }
 
+// What installing gives, in the app's own window. Only the browser can install, so its own
+// window follows; where it has none, this one tells the steps instead.
+async function openInstallWindow() {
+  if (isAppInstallationComplete()) return;
+  const words = (english, spanish) => (state.appLanguage === "es" ? spanish : english);
+  const ios = isIosSafariInstallCandidate();
+  const ready = Boolean(deferredInstallPrompt) && !ios;
+  const phone = window.matchMedia?.("(max-width: 860px)")?.matches;
+  const icon = (paths) => `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+  const rows = ready ? [
+    [icon('<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18"/>'), words("Its own window, without tabs or address bar", "Su propia ventana, sin pesta\u00f1as ni barra de direcciones")],
+    [icon('<path d="M5 12h13"/><path d="m12.5 6 6 6-6 6"/>'), phone ? words("One tap from your home screen", "A un toque desde tu pantalla de inicio") : words("One click from your taskbar or desktop", "A un clic desde tu barra de tareas o escritorio")],
+    [icon('<path d="M6.5 4h11v16L12 16l-5.5 4z"/>'), words("Your list and progress stay as they are", "Tu lista y tu progreso siguen igual")]
+  ] : (ios ? [
+    words("Tap Share in Safari", "Pulsa Compartir en Safari"),
+    words("Choose Add to Home Screen", "Elige A\u00f1adir a pantalla de inicio"),
+    words("Tap Add", "Pulsa A\u00f1adir")
+  ] : [
+    words("Open your browser's menu", "Abre el men\u00fa de tu navegador"),
+    words("Choose Install or Add to Home Screen", "Elige Instalar o A\u00f1adir a pantalla de inicio"),
+    words("Not there? Try Chrome or Edge, or look among your apps: it may be installed already", "\u00bfNo aparece? Prueba con Chrome o Edge, o b\u00fascala entre tus apps: puede que ya est\u00e9 instalada")
+  ]).map((text, index) => [index + 1, text]);
+  const agreed = await askViewer({
+    kind: "is-install",
+    pictures: ["/install/wide-home.jpg"],
+    title: words("Install ZenkaiTV", "Instala ZenkaiTV"),
+    text: ready ? words("All your anime, like any other app.", "Todo tu anime, como una app m\u00e1s.") : words("It takes three steps in your browser.", "Son tres pasos en tu navegador."),
+    more: `<ul class="ask-rows">${rows.map(([mark, text]) => `<li><span>${mark}</span>${escapeHtml(text)}</li>`).join("")}</ul>${ready ? `<p class="ask-note">${words("Your browser will ask you to confirm.", "Tu navegador te pedir\u00e1 confirmarlo.")}</p>` : ""}`,
+    no: words("Not now", "Ahora no"),
+    yes: ready ? t("installAction") : t("installGotIt"),
+    only: !ready
+  });
+  if (!agreed || !ready) return;
+  const outcome = await requestAppInstallation();
+  if (outcome === "accepted") showToast(t("installAccepted"));
+  else if (outcome === "unavailable") showToast(t("installUnavailable"));
+}
+
 function hideInstallRecommendation({ dismissed = false } = {}) {
   const card = document.getElementById("installRecommendation");
   if (dismissed) installRecommendationDismissedForPage = true;
@@ -26122,9 +28303,6 @@ function showInstallRecommendation(mode = "native") {
   const card = document.getElementById("installRecommendation");
   if (!card || !canOfferInstallRecommendation() || !installRecommendationHomeVisible()) return;
   installRecommendationMode = mode;
-  card.dataset.stepsOpen = "false";
-  const hint = document.getElementById("installRecommendationHint");
-  if (hint) hint.hidden = true;
   updateInstallRecommendationCopy();
   card.hidden = false;
   window.requestAnimationFrame(() => card.classList.add("is-visible"));
@@ -26151,30 +28329,8 @@ function setupInstallRecommendation() {
     if (state.route === "settings") renderSettings();
   });
   action.addEventListener("click", async () => {
-    if (installRecommendationMode === "ios") {
-      if (card.dataset.stepsOpen === "true") {
-        hideInstallRecommendation({ dismissed: true });
-        return;
-      }
-      card.dataset.stepsOpen = "true";
-      const hint = document.getElementById("installRecommendationHint");
-      if (hint) hint.hidden = false;
-      updateInstallRecommendationCopy();
-      return;
-    }
-
-    if (!deferredInstallPrompt) {
-      hideInstallRecommendation();
-      return;
-    }
-    action.disabled = true;
-    try {
-      const outcome = await requestAppInstallation();
-      if (outcome === "dismissed") installRecommendationDismissedForPage = true;
-    } finally {
-      action.disabled = false;
-      hideInstallRecommendation();
-    }
+    hideInstallRecommendation({ dismissed: true });
+    await openInstallWindow();
   });
 
   window.addEventListener("beforeinstallprompt", (event) => {
@@ -26361,24 +28517,17 @@ function updateAuthUi() {
   const menuContainer = document.getElementById("userProfileMenuContainer");
   const initials = document.getElementById("userAvatarInitials");
   const avatarImg = document.getElementById("userAvatarImg");
-  const profileEmail = document.getElementById("profileEmail");
-  const profileAvatarLarge = document.getElementById("profileAvatarLarge");
-  
+
   if (state.user) {
     if (loginBtn) loginBtn.hidden = true;
     if (menuContainer) menuContainer.hidden = false;
     const email = state.user.email || "";
     if (initials) initials.textContent = email.substring(0, 2).toUpperCase();
     
-    const avatarUrl = `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(email)}`;
-    if (avatarImg) avatarImg.src = avatarUrl;
-    if (profileEmail) profileEmail.textContent = email;
-    if (profileAvatarLarge) profileAvatarLarge.src = avatarUrl;
+    if (avatarImg) avatarImg.hidden = true; // the initials say it; an address never leaves for a picture
   } else {
     if (loginBtn) loginBtn.hidden = false;
     if (menuContainer) menuContainer.hidden = true;
-    if (profileEmail) profileEmail.textContent = "";
-    if (profileAvatarLarge) profileAvatarLarge.src = "https://api.dicebear.com/7.x/adventurer/svg?seed=guest";
     if (state.route === "profile" && !hasSupabaseSession() && !hasSupabaseCallbackParams()) {
       showAuthModal("login");
     }
@@ -26405,7 +28554,7 @@ function wireAuthEvents() {
   });
   if (closeBtn) {
     closeBtn.onclick = () => {
-      if (overlay) overlay.hidden = true;
+      if (overlay) { overlay.hidden = true; if (typeof coverPage === "function") coverPage(false); }
       sessionStorage.setItem("auth-skipped", "true");
       const items = getFocusableItems();
       if (items.length) {
@@ -26415,7 +28564,7 @@ function wireAuthEvents() {
   }
   if (skipBtn) {
     skipBtn.onclick = () => {
-      if (overlay) overlay.hidden = true;
+      if (overlay) { overlay.hidden = true; if (typeof coverPage === "function") coverPage(false); }
       sessionStorage.setItem("auth-skipped", "true");
       const items = getFocusableItems();
       if (items.length) {
@@ -26427,6 +28576,7 @@ function wireAuthEvents() {
     overlay.onclick = (e) => {
       if (e.target === overlay) {
         overlay.hidden = true;
+        if (typeof coverPage === "function") coverPage(false);
         sessionStorage.setItem("auth-skipped", "true");
         const items = getFocusableItems();
         if (items.length) {
@@ -26462,9 +28612,6 @@ function wireAuthEvents() {
   
   const mLogout = document.getElementById("menuLogoutBtn");
   if (mLogout) mLogout.onclick = () => handleLogout();
-  
-  const pLogout = document.getElementById("profileLogoutBtn");
-  if (pLogout) pLogout.onclick = () => handleLogout();
   
   const gOAuth = document.getElementById("googleLoginBtn");
   if (gOAuth) gOAuth.onclick = () => handleSocialLogin("google");
@@ -26505,6 +28652,7 @@ function showAuthModal(viewName) {
   const overlay = document.getElementById("authOverlay");
   if (overlay) {
     overlay.hidden = false;
+    if (typeof coverPage === "function") coverPage(true);
     showAuthView(viewName);
     ensureSupabaseForAuth();
     const activeView = document.querySelector(`.auth-view:not([hidden])`);
@@ -26675,22 +28823,36 @@ function setupMockAuth() {
   updateAuthUi();
 }
 
+// What this device keeps for the viewer. An account, when there is one, adds its row.
 function renderProfile() {
-  const profileSection = document.getElementById("profile");
-  if (!profileSection) return;
-  const emailEl = document.getElementById("profileEmail");
-  const avatarEl = document.getElementById("profileAvatarLarge");
-  
-  if (state.user) {
-    const email = state.user.email || "";
-    if (emailEl) emailEl.textContent = email;
-    if (avatarEl) {
-      avatarEl.src = `https://api.dicebear.com/7.x/adventurer/svg?seed=${encodeURIComponent(email)}`;
-    }
-  } else {
-    if (avatarEl) avatarEl.src = "https://api.dicebear.com/7.x/adventurer/svg?seed=guest";
-    showAuthModal("login");
+  const grid = document.getElementById("profileGrid");
+  if (!grid) return;
+  const L = playerWords;
+  const saved = state.favorites?.size ?? state.favorites?.length ?? 0;
+  const watched = Object.values(getWatchMap()).filter((entry) => entry?.watched || entry?.progress > 0).length;
+  const count = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const line = (title, hint, control) => `
+        <div class="settings-line"><span>${title}${hint ? ` <small>${hint}</small>` : ""}</span>${control}</div>`;
+  const action = (name, label) => `<button class="secondary-action focusable" data-profile="${name}" type="button">${label}</button>`;
+  const email = String(state.user?.email || "");
+  const html = `
+      <div class="settings-group"><div class="settings-box">${email ? line(escapeHtml(email), L("Signed in", "Sesión iniciada"), action("logout", L("Sign out", "Cerrar sesión"))) : ""}
+        ${line(L("Favorites", "Favoritos"), count(saved, L("title saved", "título guardado"), L("titles saved", "títulos guardados")), action("favorites", L("Open", "Abrir")))}
+        ${line(L("Continue watching", "Seguir viendo"), count(watched, L("episode on this device", "episodio en este dispositivo"), L("episodes on this device", "episodios en este dispositivo")), action("home", L("Open", "Abrir")))}
+        ${line(L("Settings", "Ajustes"), L("Language, playback and your data.", "Idioma, reproducción y tus datos."), action("settings", L("Open", "Abrir")))}
+      </div></div>`;
+  const heading = document.querySelector("#profile h2");
+  const intro = document.getElementById("profileIntro");
+  if (heading) heading.textContent = L("Profile", "Perfil");
+  if (intro) intro.textContent = L("What you keep in ZenkaiTV.", "Lo que guardas en ZenkaiTV.");
+  if (grid._html !== html) {
+    grid._html = html;
+    grid.innerHTML = html;
+    grid.querySelectorAll("[data-profile]").forEach((button) => {
+      button.onclick = () => (button.dataset.profile === "logout" ? handleLogout() : setRoute(button.dataset.profile));
+    });
   }
+  if (!state.user) showAuthModal("login");
 }
 
 async function syncWatchProgressFromDatabase() {
@@ -26738,6 +28900,7 @@ async function syncWatchProgressFromDatabase() {
         }
       });
       persistWatchMap();
+      _continueItems = null;
       renderContinueWatching();
     }
   } catch (err) {
@@ -26793,6 +28956,7 @@ if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
   loadAdultCatalog();
 }
 restartCarouselTimer();
+if (typeof VideoPreviews !== "undefined") VideoPreviews.init();
 
 if (typeof window !== "undefined") {
   // The auth modal markup (#authOverlay and its close/guest/social/login
@@ -26821,7 +28985,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1107");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1184");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
