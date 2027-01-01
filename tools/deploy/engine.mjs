@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { createMerger } from "./merge.mjs";
 import { LOGIN_COMMAND, NOTES_FILE, WriterError, askCloudflare, collectChanges, insertNote, topNote } from "./notes.mjs";
 
 const ANDROID = "android/app/src/main/assets/";
@@ -94,7 +95,7 @@ export function createEngine({
   const state = {
     phase: "idle", mode: "", steps: [], repo: null, repoError: null, refreshing: false,
     live: { version: 0, status: "unknown" }, history: [], result: null, cancellable: false,
-    draft: { status: "idle" }
+    draft: { status: "idle" }, sources: [], merge: { status: "idle" }
   };
   let token = githubToken;
   let child = null;
@@ -106,12 +107,12 @@ export function createEngine({
   const log = (text) => { for (const line of String(text).split(/\r?\n/)) if (line.trim()) onLog(line); };
 
   // ---------- processes ----------
-  function run(command, args, { shell = false, input, quiet = false, timeout = 0, tracked = false, cwd = root, onSpawn } = {}) {
+  function run(command, args, { shell = false, input, quiet = false, timeout = 0, tracked = false, cwd = root, env, onSpawn } = {}) {
     return new Promise((resolve, reject) => {
       if (tracked && cancelled) return reject(new DeployError("Cancelado"));
       const proc = spawn(command, args, {
         cwd, shell, windowsHide: true, detached: process.platform !== "win32",
-        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", FORCE_COLOR: "0", NO_COLOR: "1" }
+        env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", FORCE_COLOR: "0", NO_COLOR: "1", ...env }
       });
       if (tracked) child = proc;
       onSpawn?.(proc);
@@ -156,6 +157,36 @@ export function createEngine({
       log(result.all);
       throw new DeployError("No pude conectar con GitHub", "Revisa tu conexión y que hayas iniciado sesión en GitHub en este equipo.");
     }
+  }
+
+  const merger = createMerger({
+    root, git, gitOk, exclusionReason, log,
+    fail: (title, hint) => { throw new DeployError(title, hint); }
+  });
+
+  /** Brings another worktree's version into this folder, as pending changes. */
+  async function merge(folder, resolved) {
+    if (busy || state.phase !== "idle") return false;
+    cancelDraft();
+    busy = true;
+    state.merge = { status: "working" };
+    publish();
+    try {
+      const { files, version } = await merger.merge(folder, resolved);
+      if (files) {
+        // One version number everywhere, so no file is served stale.
+        const bumped = await run(process.execPath, ["scripts/bump-asset-version.mjs", String(version)], {});
+        if (bumped.code !== 0) log("No pude igualar el número de versión; la revisión lo comprobará al publicar.");
+      }
+      state.draft = { status: "idle" };
+      state.merge = { status: "done", text: files ? `Unida: ${files} archivos. Revisa la lista y pulsa Publicar.` : "No había nada nuevo que unir." };
+    } catch (error) {
+      log(error instanceof DeployError ? error.message : error.stack);
+      state.merge = { status: "failed", text: `${error.message}. ${error.hint || ""}` };
+    }
+    busy = false;
+    await refresh();
+    return true;
   }
 
   // ---------- network ----------
@@ -292,6 +323,7 @@ export function createEngine({
     const [repo, live, history] = await Promise.allSettled([
       inspect(), readLive(), api(`/actions/workflows/${WORKFLOW}/runs?branch=main&per_page=6`)
     ]);
+    state.sources = await merger.sources().catch(() => []);
     state.repoError = null;
     if (repo.status === "fulfilled") state.repo = repo.value;
     else { state.repo = null; state.repoError = { title: repo.reason.message, hint: repo.reason.hint || "" }; }
@@ -624,5 +656,5 @@ export function createEngine({
     publish();
   }
 
-  return { state, refresh, start, cancel, dismiss, draft, cancelDraft, signIn, isBusy: () => busy, webUrl, liveUrl };
+  return { state, refresh, start, cancel, dismiss, merge, draft, cancelDraft, signIn, isBusy: () => busy, webUrl, liveUrl };
 }

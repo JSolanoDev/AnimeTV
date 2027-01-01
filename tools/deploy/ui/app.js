@@ -261,8 +261,24 @@ function renderHistory() {
   $("history").replaceChildren(...(items.length ? items : [el("li", "none", state.refreshing ? "Cargando" : "No pude leer el historial de GitHub.")]));
 }
 
+function renderMerge() {
+  const merge = state.merge || { status: "idle" };
+  const working = merge.status === "working";
+  $("merge").hidden = state.phase !== "idle" || !state.sources?.length;
+  const signature = JSON.stringify(state.sources);
+  if (renderMerge.last !== signature) {
+    renderMerge.last = signature;
+    $("mergeSources").replaceChildren(...(state.sources || []).map((path) => new Option(path, path)));
+  }
+  $("mergeGo").disabled = working || !$("mergePath").value.trim();
+  $("mergeGo").textContent = working ? "Uniendo" : "Unir";
+  $("mergeText").className = merge.status;
+  $("mergeText").textContent = working ? "Comparando las dos versiones." : merge.text || "";
+}
+
 function render() {
   if (!state) return;
+  renderMerge();
   takeDraft();
   const view = describe();
   if ($("title").textContent !== view.title) $("title").textContent = view.title;
@@ -296,6 +312,8 @@ function render() {
 }
 
 $("fileList").onscroll = edges;
+$("mergePath").oninput = () => render();
+$("mergeGo").onclick = () => post("/merge", { path: $("mergePath").value });
 addEventListener("resize", edges);
 $("write").onclick = () => post("/draft", { hint: own(), again: true });
 $("newsOn").onchange = () => render();

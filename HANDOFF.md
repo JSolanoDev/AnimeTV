@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1200 · app-polish joined with the published version
+
+Everything from AnimeTV-app-polish (v1200: episodes inside the full screen player, What is new, Feedback, poster recovery, season headings) on top of v1190. Kept from v1190, because app-polish never had them: adult charts, HentaiLA sources, direct WebVTT captions and the 44px touch targets of the player.
+
+ZenkaiTV Deploy has "Unir otra versión" (tools/deploy/merge.mjs). It brings another worktree in as pending changes, including uncommitted ones, and only reads that folder. When both sides changed the same lines differently it changes nothing and names the files. It remembers what it took, so the next union from that folder only brings what is new.
+
 ## Release app and public docs (no site change)
 
 - `ZenkaiTV-Deploy.exe` starts `tools/deploy/server.mjs`, a local window over `engine.mjs`. It commits, rebases, mirrors Android, bumps the version, runs the gates, pushes to main and follows `cloudflare-production.yml`. Anything that fails before the push is undone. Tests: `npm run test:deploy` (throwaway repos, fake GitHub and site).
@@ -24,6 +30,7 @@ Integrated the app-polish changes up to v1183, the newer catalog artwork and the
 The public HLS lookup is restricted to 240 episode matches. The provider may change availability. The existing embedded option remains available where supplied. Another 58 series were linked to their matching catalog entries. Keep the adult catalog cache at v16 or higher. Player error strings and timer must be ready before the initial missing-source check.
 
 ## Historical V3 notes (v1172)
+## V3 (v1172, local only, not committed or deployed)
 
 Same look as the v1108 polish round (top bar on wide screens, purple accent, category rows on Home), which is also still uncommitted.
 
@@ -152,20 +159,6 @@ The two reported MP4s use roughly 24 to 28 MB in their first ten seconds. One fr
 Some valid MEGA embeds display a Play button that tries to open a popup. The existing adult sandbox continues to block popups. For the validated UnderHentai MEGA tab, pass the share to the same-origin player through the frame element. Keep it out of player URLs, logs and the media relay. The player loads integrity-pinned MEGAjs on demand and feeds bounded ranges to the existing MP4 remuxer and Media Source Extensions. This path also handles a start at zero and uses the app player regardless of the native engine preference. Cast and timeline thumbnails cannot use this source.
 
 UnderHentai is still first. The player's server menu can switch releases, with Hentai Ocean as backup where available. Unsupported formats and unavailable shares go through normal player error recovery. Chrome and Edge checks used playback time and seeking with the reported episode's resolver choices in a neutral test page. The failure test blocked MEGA requests and confirmed the backup selection, probing the backup separately for a video range response. No changes to catalog entries or artwork.
-
-## v1090 UnderHentai primary player (December 29)
-
-The current watch pages sampled from UnderHentai use the MEGA tab. Keep its official iframe intact and sandboxed. Only exact HTTPS video embeds from the designated tab are accepted. The header probe excludes the fragment. The client skips generic resolution and language rewriting for those embeds. UnderHentai remains first, with MP4 preferred among equivalent release choices and Hentai Ocean available for the same episode as a backup. No catalog or artwork data was replaced.
-
-The MEGA counter cycles release choices. Backup opens the secondary resolver when available. An HTTP 200 for the frame cannot prove that MEGA will play a particular file. In Chrome an embedded sample advanced in desktop and phone layouts, while another tried to open a blocked popup. The controls let viewers switch because the app cannot read a cross-origin player's internal errors. Verified by status and playback time only.
-
-## v1089 player fallback (December 29)
-
-The owner confirmed the catalog review was resolved and authorized deployment on December 29. This supersedes the December 28 release hold. The catalog, source allowlist and content rules are unchanged.
-
-A neutral lplaygo.com embed redirected to luplaylu.com, which returned HTTP 521 with SAMEORIGIN. After direct lookup failed the server repeated every resolver and offered the broken page. It now checks iframe responses once with a bounded, redirect-disabled GET. A failed release lets the app try the next configured source. Exhaustion shows the retry action, which starts again from the original choice.
-
-Regression tests cover the redirect, 521, frame restrictions, timeout, a healthy iframe and direct playback. Chrome played a neutral test clip via the backup, including after Retry on phone and tablet layouts. Provider availability and individual episodes can still vary.
 
 ## v1087 choosing a server by hand (December 28, LOCAL COMMIT ONLY: not pushed, not on staging, not in production; includes v1086)
 
@@ -466,9 +459,9 @@ Opaque probe: the production player iframe opened directly with resolved sources
 
 ## v1063 is live in production (December 20)
 
-Released on the owner's authorization. main `27aded62` (v1063 plus catalog data only) was deployed by run 50580231747, Worker `f8a5d7a6`. Both hosts serve 25× `?v=1063`, client `c3fa6835…` (matches staging). Production smokes all passed: AnimeAV1, AnimeYT, AnimeNeon, and 2 warm starts at 1.3 and 1.7 s.
+Released on the owner's authorization. main `27aded62` (v1063 plus catalog data only) was deployed by run 50580231747, Worker `f8a5d7a6`. Both hosts serve 25× `?v=1200`, client `c3fa6835…` (matches staging). Production smokes all passed: AnimeAV1, AnimeYT, AnimeNeon, and 2 warm starts at 1.3 and 1.7 s.
 
-- Rollback: revert on main with a normal push to return to v1049, then check `?v=1049` and client `0450a7ae…`.
+- Rollback: revert on main with a normal push to return to v1049, then check `?v=1200` and client `0450a7ae…`.
 - Next: monitor replacement and playback-error rates, relay 502s and cold starts. Do not start v1064 without approval.
 - Release docs are committed on the branch only (not main), to avoid a docs-only production redeploy.
 
@@ -515,7 +508,7 @@ Product decision: when a relay reconnect meets the relay's per-media failure coo
 
 Same branch. Fixes the AnimeNeon hosted stall: a relay progressive source had no in-place retry, so one relay 502 ended playback, the page excluded the media, and ArtPlayer's own retry reloaded from time 0. `installRelayReconnect` in `player/player.js` (Android mirror identical) now reconnects the same relay once at the playback position (MSE where eligible), at most once per 30 s, with a 12 s deadline. A persistent failure is still reported to the page. Three new checks in `scripts/test-mse-player-browser.mjs` (one 502, persistent 502, 502 during an MSE resume) pass on web and Android copies. All 39 local gate steps pass on this code (`.cache/v1061-gates/`). Asset version 1061. Report section: "Relay reconnect (v1061)".
 
-- Done: `8dbc16d9` passed CI and the container check, and is on isolated staging as `b82ec991` (run 50330148442; assets match; `?v=1061`). Hosted case 1: 8 of 9 runs pass. AnimeNeon failed once: an upstream range failure at 105.5 s tripped the relay's 15 s per-target failure cooldown (`SOURCE_FAILURE_TTL_MS`), so the one reconnect got immediate 502s. The harness exits 0 on failures; judge rows from the JSON.
+- Done: `8dbc16d9` passed CI and the container check, and is on isolated staging as `b82ec991` (run 50330148442; assets match; `?v=1200`). Hosted case 1: 8 of 9 runs pass. AnimeNeon failed once: an upstream range failure at 105.5 s tripped the relay's 15 s per-target failure cooldown (`SOURCE_FAILURE_TTL_MS`), so the one reconnect got immediate 502s. The harness exits 0 on failures; judge rows from the JSON.
 - Next: decide how to handle an upstream failure that trips the relay cooldown (see report "Hosted staging (v1061)"). The 470-start matrix is not started.
 
 ## v1060 MSE recovery gate fixes (December 18)
@@ -525,7 +518,7 @@ Branch `codex/v1036-playback-validation`. The v1059 MSE commit `83460427` is pus
 - `player/mse-session.js` changes: span and fragment caches, distance-ordered eviction, paused read-ahead cap, a retry that requests only the missing suffix, and an open-ended relay head read that reads 1 MiB and cancels when the relay returns the whole file.
 - New `scripts/test-mse-player-browser.mjs` (11 Chrome checks on the built player; `--android` for the asset copy).
 - Staging: an early promotion commit `4548de34` of `83460427` sits on `cloudflare-staging/container-staging-2026-10-09`. Its run was cancelled before deploy. The branch head is now `038a3c92` (v1060). Each later promotion is a commit whose parents are the current staging head and the gated candidate, with an identical tree, pushed normally (no force-push).
-- Done: `ce9767e1` passed CI and the container check, and is deployed to isolated staging as `038a3c92` (run 50286277131; assets match; `?v=1060`).
+- Done: `ce9767e1` passed CI and the container check, and is deployed to isolated staging as `038a3c92` (run 50286277131; assets match; `?v=1200`).
 - Hosted retests of the v1057 failures (case 1): 5 of 7 attempts pass. The forced-seek fault failed once because `/api/animeyt/sources` never answered, then passed. AnimeNeon only failed once: a relay 502 mid-stream during native playback from 0, and the replacement made no media request for 25 s. It then passed. Details: report section "Hosted staging (v1060)"; raw rows in `.cache/v1060-hosted/`.
 - Next: find out why the AnimeNeon replacement stalls after a relay 502 (pre-existing; v1057 failed the same way). Get the hosted targeted scenarios to pass cleanly before the 470-start matrix. Production v1049 stays untouched.
 - Left uncommitted on purpose: `docs/playback-reliability-progress.md` (pre-existing edit) and `scripts/v1059-study/`.
@@ -648,7 +641,7 @@ The v1034 candidate on codex/playback-catalog-startup includes the catalog updat
 - v1020 image digest 08b4e8af9a2b29128c95a95f2d807f47235289d617cff4596a2bf9d23ba3ef78; exact registry reference in readiness doc.
 - Live SW hash 11d6e9fa4b3532d2e33183250a05d78b377c4e20d29822adc1bba62360b80385; .cache/v1020-production-validation.md retains baseline evidence.
 - Older v1019 rollback retained. Worker rollback does NOT revert container configuration; no rollback authorized now.
-- Read-only monitor monitor-zenkaitv-v1020-for-24-hours unchanged; ends October 13 UTC 04:08 (October 12 22:08 MDT).
+- Read-only monitor monitor-zenkaitv-v1200-for-24-hours unchanged; ends October 13 UTC 04:08 (October 12 22:08 MDT).
 - Analytics enforced-CSP block/report-only noise and existing provider faults belong to separate releases; do not hide them.
 - No main push, publishing dispatch, purge, DNS/security/credential/billing change without explicit new approval.
 

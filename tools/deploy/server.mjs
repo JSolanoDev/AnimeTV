@@ -84,6 +84,11 @@ export function createApp({ engineOptions = {}, token = randomBytes(24).toString
       engine.start(data.mode, data.message, { news: data.news === true });
       return reply(202, { ok: true });
     }
+    if (url.pathname === "/merge") {
+      if (engine.isBusy()) return reply(409, { error: "busy" });
+      engine.merge(String(data.path || "").slice(0, 1000));
+      return reply(202, { ok: true });
+    }
     if (url.pathname === "/draft") { engine.draft(String(data.hint || "").trim().slice(0, 500), data.again === true); return reply(202, { ok: true }); }
     if (url.pathname === "/draft/cancel") return reply(200, { ok: engine.cancelDraft() });
     if (url.pathname === "/signin") { engine.signIn(); return reply(202, { ok: true }); }

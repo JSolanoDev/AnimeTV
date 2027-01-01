@@ -1102,7 +1102,7 @@ test("audit: player retries release observers/listeners and preserve page contro
     document: { ...target, querySelector: (selector) => selector === ".ztv-player-page" ? page : nodes[selectors.indexOf(selector)] },
     getPlayerHostWindow: () => ({ ...target, matchMedia: () => target }),
     stopStatusLoop() {}, clearStartupWatchdog() {}, clearStallWatchdog() {}, cancelScheduledRecovery() {},
-    closeOptionsSheet() {}, unlockOrientation() {}, destroyHls() {}
+    closeOptionsSheet() {}, closeShelf() {}, pageScreen: () => null, unlockOrientation() {}, destroyHls() {}
   });
   vm.runInContext([
     section(playerSource, "  function watchPictureInsets()", "  function firstParam("),

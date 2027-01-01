@@ -162,3 +162,10 @@ dialog div { display: flex; justify-content: flex-end; gap: 12px; }
   h1 { font-size: 27px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 3s !important; transition: none !important; } }
+
+.merge { display: grid; gap: 6px; }
+.merge[hidden] { display: none; }
+.merge div { display: flex; gap: 8px; }
+.merge input { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 8px; padding: 8px 10px; }
+.merge p { margin: 0; font-size: 13px; opacity: .8; }
+.merge p.failed { color: #ff8a8a; opacity: 1; }

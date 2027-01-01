@@ -131,6 +131,9 @@ function normalizeExternalShow(item, source, index) {
     // The title poster for every show that resolved - see getWatchPosterArtwork
     // and getCardPosterCandidates, both of which rank it above the scraped cover.
     tmdbPoster: item.tmdbPoster || "",
+    // The title's own AniList cover. Without it, a season whose TMDB poster belongs to
+    // another one was left with the source's thumbnail, sometimes a tiny square.
+    coverImageLarge: item.coverImageLarge || "",
     tmdbPosterBorrowed: Boolean(item.tmdbPosterBorrowed),
     tmdbId: item.tmdbId || null,
     tmdbFranchiseFallback: Boolean(item.tmdbFranchiseFallback),

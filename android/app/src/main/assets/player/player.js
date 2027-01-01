@@ -49,19 +49,6 @@
   let art = null;
   const playerCleanups = [];
   let hls = null;
-  let errorTimer = 0;
-  const PLAYER_TEXT_ES = {
-    "No video source": "No hay vídeo", "This player did not receive a playable video URL.": "No ha llegado ningún vídeo que se pueda reproducir.",
-    "Player failed to load": "El reproductor no ha cargado", "ArtPlayer or hls.js could not be loaded. Check your connection and retry.": "Revisa tu conexión y vuelve a intentarlo.",
-    "Video failed to load": "No se puede reproducir", "This stream could not be played. Try another source or retry this episode.": "Este servidor no responde bien. Prueba otro o vuelve a intentarlo.",
-    "HLS is not supported": "Formato no compatible", "This browser cannot play HLS streams and hls.js is not available.": "Este navegador no puede reproducir este vídeo.",
-    "Source unavailable": "Servidor no disponible", "This server is not responding. Choose another available source.": "Este servidor no responde. Elige otro.",
-    "Network is too slow": "La conexión va muy lenta", "The stream kept timing out. Retry this source or choose another server.": "El vídeo no llega a tiempo. Vuelve a intentarlo o elige otro servidor.",
-    "Stream could not recover": "El vídeo se ha interrumpido", "The video stream is not responding correctly. Try another source.": "Este servidor no responde bien. Prueba otro.",
-    "HLS stream failed": "No se puede reproducir", "The HLS stream could not be loaded. Try another source.": "El vídeo no ha cargado. Prueba otro servidor.",
-    "Stream is taking too long": "El vídeo tarda demasiado", "The server is buffering too slowly. Trying another verified source.": "Este servidor va muy lento. Probando otro.",
-    "Stream stopped responding": "El vídeo se ha detenido", "This server cannot sustain smooth playback. Trying another verified source.": "Este servidor no mantiene el ritmo. Probando otro."
-  };
   let statusTimer = null;
   let startupTimer = null;
   let stallTimer = null;
@@ -119,6 +106,7 @@
     back: document.getElementById("backButton"),
     home: document.getElementById("homeButton"),
     retry: document.getElementById("retryButton"),
+    report: document.getElementById("reportButton"),
     loading: document.getElementById("loadingState"),
     error: document.getElementById("errorState"),
     errorTitle: document.getElementById("errorTitle"),
@@ -147,6 +135,10 @@
   });
   elements.home.textContent = isEmbeddedPlayer ? tr("Back", "Volver") : tr("Home", "Inicio");
   elements.retry.textContent = tr("Retry", "Reintentar");
+  if (elements.report) {
+    elements.report.textContent = tr("Report this problem", "Informar de este fallo");
+    elements.report.addEventListener("click", () => send("report"));
+  }
   elements.back.setAttribute("aria-label", tr("Go back", "Volver"));
   elements.loading.querySelector("strong").textContent = tr("Getting the video ready", "Preparando el vídeo");
   elements.loading.dataset.changing = tr("Trying another server", "Probando otro servidor");
@@ -579,6 +571,15 @@
     playerOptions.controls.push({
       name: "ztv-signature", position: "right", index: 1,
       html: '<img class="ztv-signature" src="/logo-wordmark-480.webp" alt="ZenkaiTV">'
+    });
+    playerOptions.controls.push({
+      name: "ztv-episodes", position: "right", index: 16,
+      html: SHELF_ICONS.episodes,
+      tooltip: tr("Episodes", "Episodios"),
+      click: (_component, event) => {
+        event.stopPropagation();
+        toggleShelf();
+      }
     });
     playerOptions.controls.push({
       name: "ztv-rate", position: "right", index: 18,
@@ -2108,6 +2109,7 @@
     }
 
     art = new window.Artplayer(playerOptions);
+    usePageFullscreen();
     // Chromium also offers its own Remote Playback route for every <video>.
     // Next to the Cast SDK session that listed the same TV twice in Chrome's
     // picker, and the second entry bypassed the source ladder. Safari has no
@@ -2240,7 +2242,7 @@
     // leaving it - so the lock and the release can never drift apart.
     const onFullscreenChange = () => {
       if (!isPhonePlayer()) return;
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
+      if (isFullscreen()) {
         lockLandscape();
         showPlayerControls();
       }
@@ -2248,6 +2250,7 @@
     };
     document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+    art.on("fullscreen", onFullscreenChange);
 
     art.on("pause", () => {
       if (isPhonePlayer()) showPlayerControls();
@@ -2308,7 +2311,7 @@
       const target = event.target;
       // A tap on the bar, the settings popover or the options sheet is the user
       // *using* the controls - only taps on the picture itself count here.
-      if (target && target.closest && target.closest(".art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-transport, .ztv-corner-button")) return;
+      if (target && target.closest && target.closest(".art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-shelf, .ztv-transport, .ztv-corner-button")) return;
 
       if (!wasVisible) return;
       // Deferred: Artplayer shows the controls from its own click handler, so
@@ -2382,6 +2385,476 @@
     }
   }
 
+  // ── Full screen from one episode to the next ────────────────────────────
+  // This frame is replaced with every episode and every server, and full screen
+  // belonged to it, so it ended each time. Where the page around it has a place of
+  // its own for the player, that place fills the screen instead and stays there. An
+  // iPhone only lets the video itself do it: there nothing changes.
+  function pageScreen() {
+    try {
+      const host = window.parent !== window ? window.frameElement?.closest("#videoFrame") : null;
+      const page = host?.ownerDocument;
+      const enter = host?.requestFullscreen || host?.webkitRequestFullscreen;
+      const leave = page?.exitFullscreen || page?.webkitExitFullscreen;
+      if (!enter || !leave || !(page.fullscreenEnabled || page.webkitFullscreenEnabled)) return null;
+      return {
+        page,
+        isFull: () => (page.fullscreenElement || page.webkitFullscreenElement) === host,
+        set: (on) => Promise.resolve(on ? enter.call(host) : leave.call(page))
+      };
+    } catch (error) { return null; }
+  }
+
+  function isFullscreen() {
+    return Boolean(art?.fullscreen || document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function usePageFullscreen() {
+    const screen = pageScreen();
+    if (!screen) return;
+    const instance = art;
+    const own = {
+      configurable: true,
+      get: screen.isFull,
+      set(on) {
+        if (Boolean(on) === screen.isFull()) return;
+        screen.set(Boolean(on)).catch((error) => instance.emit("fullscreenError", error));
+      }
+    };
+    // Artplayer adds its own once it knows the video; this one goes back over it.
+    Object.defineProperty(instance, "fullscreen", own);
+    instance.on("video:loadedmetadata", () => Object.defineProperty(instance, "fullscreen", own));
+    const sync = () => {
+      const full = screen.isFull();
+      instance.template.$player.classList.toggle("art-fullscreen", full);
+      instance.emit("fullscreen", full);
+      instance.emit("resize");
+      if (!full) return;
+      if (isPhonePlayer()) lockLandscape();
+    };
+    ["fullscreenchange", "webkitfullscreenchange"].forEach((name) => {
+      screen.page.addEventListener(name, sync);
+      playerCleanups.push(() => screen.page.removeEventListener(name, sync));
+    });
+    // The episode before this one was already in full screen.
+    if (screen.isFull()) sync();
+  }
+
+  // ── The episodes, over the picture ──────────────────────────────────────
+  // The season on a shelf that rises from the bottom while the video goes on: the
+  // one playing in the middle, the rest to its sides, and the other seasons one
+  // press away. The page knows the episodes (playerEpisodeMenu in client.js) and
+  // starts the one that is chosen. Offered only where its own list is out of sight.
+  const SHELF_ICONS = {
+    episodes: '<svg class="ztv-glyph ztv-line-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="9.500" width="14.500" height="10.500" rx="2"/><path d="M6 6.250h12A2.750 2.750 0 0 1 20.750 9v8.500"/></svg>',
+    down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg>',
+    left: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.500 6-6 6 6 6"/></svg>',
+    right: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.500 6 6 6-6 6"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
+    tick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>'
+  };
+  let shelf = null;
+
+  function make(tag, className = "", text = "") {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    if (tag === "button") node.type = "button";
+    return node;
+  }
+
+  function shelfOpen() {
+    return Boolean(shelf && shelf.root.classList.contains("is-open"));
+  }
+
+  function canShowShelf() {
+    const flags = document.documentElement.classList;
+    return Boolean(art?.template?.$player) && flags.contains("ztv-has-episodes") && !flags.contains("ztv-list-beside");
+  }
+
+  function mountShelf() {
+    if (shelf?.root.isConnected) return shelf;
+    const host = art?.template?.$player;
+    if (!host) return null;
+    const root = make("div", "ztv-shelf");
+    root.inert = true;
+    root.innerHTML = '<div class="ztv-shelf-scrim"></div>'
+      + '<section class="ztv-shelf-panel" role="dialog">'
+      + '<header class="ztv-shelf-head">'
+      + `<button class="ztv-shelf-pick is-season" type="button" aria-haspopup="true" aria-expanded="false"><span></span>${SHELF_ICONS.down}</button>`
+      + `<button class="ztv-shelf-pick is-range" type="button" aria-haspopup="true" aria-expanded="false"><span></span>${SHELF_ICONS.down}</button>`
+      + `<button class="ztv-shelf-step" type="button" data-step="-1">${SHELF_ICONS.left}</button>`
+      + `<button class="ztv-shelf-step" type="button" data-step="1">${SHELF_ICONS.right}</button>`
+      + `<button class="ztv-shelf-close" type="button">${SHELF_ICONS.close}</button>`
+      + '</header><div class="ztv-shelf-row"></div><div class="ztv-shelf-menu" hidden></div></section>';
+    const find = (selector) => root.querySelector(selector);
+    shelf = {
+      root, panel: find(".ztv-shelf-panel"), row: find(".ztv-shelf-row"), menu: find(".ztv-shelf-menu"),
+      season: find(".is-season"), range: find(".is-range"), steps: [...root.querySelectorAll(".ztv-shelf-step")],
+      data: null, wait: 0
+    };
+    shelf.panel.setAttribute("aria-label", tr("Episodes", "Episodios"));
+    shelf.steps[0].setAttribute("aria-label", tr("Earlier episodes", "Episodios anteriores"));
+    shelf.steps[1].setAttribute("aria-label", tr("Later episodes", "Episodios siguientes"));
+    find(".ztv-shelf-close").setAttribute("aria-label", tr("Close", "Cerrar"));
+    // A press in here never reaches the picture behind it.
+    root.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (!event.target.closest(".ztv-shelf-menu, .ztv-shelf-pick")) closeShelfMenu();
+    });
+    root.addEventListener("dblclick", (event) => event.stopPropagation());
+    find(".ztv-shelf-scrim").addEventListener("click", () => closeShelf());
+    find(".ztv-shelf-close").addEventListener("click", () => closeShelf());
+    shelf.season.addEventListener("click", () => openShelfMenu("season"));
+    shelf.range.addEventListener("click", () => openShelfMenu("range"));
+    shelf.steps.forEach((button) => button.addEventListener("click", () => turnShelf(Number(button.dataset.step))));
+    shelf.row.addEventListener("scroll", syncShelfSteps, { passive: true });
+    shelf.row.addEventListener("wheel", wheelShelf, { passive: false });
+    const syncMotion = () => root.classList.toggle("is-paused", Boolean(art?.video?.paused));
+    art.on("play", syncMotion);
+    art.on("pause", syncMotion);
+    syncMotion();
+    host.appendChild(root);
+    return shelf;
+  }
+
+  function toggleShelf() {
+    if (shelfOpen()) closeShelf();
+    else openShelf();
+  }
+
+  function openShelf() {
+    if (!canShowShelf() || !mountShelf()) return;
+    closeOptionsSheet({ silent: true });
+    try { art.setting.show = false; } catch (error) { /* The menu was never opened. */ }
+    shelf.root.inert = false;
+    shelf.root.classList.add("is-open");
+    art.template.$player.classList.add("has-shelf");
+    shelfControl()?.setAttribute("aria-expanded", "true");
+    // Always where the viewer is, whatever was looked at the last time.
+    shelf.data = null;
+    shelf.row.replaceChildren();
+    askForEpisodes();
+    // The keys come here even when the page around had them.
+    window.focus();
+    shelf.row.tabIndex = -1;
+    shelf.row.focus({ preventScroll: true });
+  }
+
+  function closeShelf({ silent = false } = {}) {
+    if (!shelfOpen()) return;
+    clearTimeout(shelf.wait);
+    closeShelfMenu();
+    if (shelf.root.contains(document.activeElement)) document.activeElement.blur();
+    shelf.root.classList.remove("is-open");
+    shelf.root.inert = true;
+    art?.template?.$player?.classList.remove("has-shelf");
+    const control = shelfControl();
+    control?.setAttribute("aria-expanded", "false");
+    if (silent) return;
+    showPlayerControls();
+    // The bar was hidden until now: it can take the focus once it begins to show.
+    let tries = 20;
+    const giveBack = () => {
+      if (shelfOpen() || !control?.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+      control.focus({ preventScroll: true });
+      if (document.activeElement !== control && --tries) requestAnimationFrame(giveBack);
+    };
+    requestAnimationFrame(giveBack);
+  }
+
+  function shelfControl() {
+    return art?.template?.$player?.querySelector(".art-control-ztv-episodes") || null;
+  }
+
+  function askForEpisodes(wanted = {}) {
+    clearTimeout(shelf.wait);
+    // It usually comes at once. Empty places only show when it does not.
+    shelf.wait = setTimeout(() => {
+      shelf.row.replaceChildren(...Array.from({ length: 6 }, () => {
+        const place = make("div", "ztv-ep is-waiting");
+        place.append(make("span", "ztv-ep-picture"));
+        return place;
+      }));
+    }, 160);
+    send("episodes", wanted);
+  }
+
+  function receiveEpisodes(data) {
+    if (!shelfOpen()) return;
+    if (!data?.items?.length) {
+      if (!shelf.data) closeShelf();
+      return;
+    }
+    const same = shelf.data && shelf.data.season === data.season && shelf.data.range === data.range;
+    // Pictures that came late, for a season the viewer has already left.
+    if (data.update && !same) return;
+    clearTimeout(shelf.wait);
+    shelf.data = data;
+    const several = data.seasons.length > 1;
+    const chosen = data.seasons.find((entry) => entry.id === data.season);
+    shelf.season.querySelector("span").replaceChildren(...seasonLines(chosen));
+    shelf.season.title = [chosen?.main, chosen?.name].filter(Boolean).join(": ");
+    shelf.season.classList.toggle("is-only", !several);
+    shelf.season.disabled = !several;
+    shelf.range.hidden = data.ranges.length < 2;
+    shelf.range.querySelector("span").textContent = data.ranges[data.range] || "";
+    const before = same ? [...shelf.row.children] : [];
+    const cards = data.items.map((item, i) => {
+      const facts = JSON.stringify(item);
+      if (before[i]?.dataset.facts === facts) return before[i];
+      const card = episodeCard(item, data);
+      card.dataset.facts = facts;
+      return card;
+    });
+    const held = before.indexOf(document.activeElement);
+    if (!same || cards.some((card, i) => card !== before[i])) {
+      const place = shelf.row.scrollLeft;
+      shelf.row.replaceChildren(...cards);
+      if (same) shelf.row.scrollLeft = place;
+    }
+    if (same) {
+      if (held >= 0) cards[held]?.focus({ preventScroll: true });
+      syncShelfSteps();
+      return;
+    }
+    const at = Math.max(0, data.items.findIndex((item) => item.index === data.playing));
+    placeShelf(at, true);
+    // Ready to choose with the keys, also after changing season.
+    (cards[at]?.disabled ? shelf.row : cards[at])?.focus({ preventScroll: true });
+    syncShelfSteps();
+  }
+
+  // "Season 4 Part 2" whole, and its own name, often very long, smaller beside it.
+  function seasonLines(season) {
+    return [make("b", "", season?.main || ""), ...(season?.name ? [make("small", "", season.name)] : [])];
+  }
+
+  function episodeCard(item, data) {
+    const playing = item.index === data.playing;
+    const card = make("button", "ztv-ep");
+    card.classList.toggle("is-playing", playing);
+    card.classList.toggle("is-watched", item.watched && !playing);
+    card.disabled = item.locked;
+    if (playing) card.setAttribute("aria-current", "true");
+    const picture = make("span", "ztv-ep-picture");
+    picture.append(make("span", "ztv-ep-number", String(item.number)));
+    if (data.backdrop) picture.style.setProperty("--series-picture", `url("${cssUrl(data.backdrop)}")`);
+    const sources = [...(item.pictures || [])];
+    if (sources.length) {
+      const image = make("img");
+      image.alt = "";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.referrerPolicy = "no-referrer";
+      image.addEventListener("load", () => image.classList.add("is-in"));
+      image.addEventListener("error", () => {
+        const next = sources.shift();
+        if (next) image.src = next;
+        else image.remove();
+      });
+      image.src = sources.shift();
+      picture.append(image);
+    }
+    if (playing) {
+      const now = make("span", "ztv-ep-now");
+      const bars = make("i");
+      bars.append(make("i"), make("i"), make("i"));
+      now.append(bars, tr("Playing", "Viendo"));
+      picture.append(now);
+    } else if (item.watched) {
+      const seen = make("span", "ztv-ep-seen");
+      seen.innerHTML = SHELF_ICONS.tick;
+      seen.setAttribute("role", "img");
+      seen.setAttribute("aria-label", tr("Watched", "Visto"));
+      picture.append(seen);
+    }
+    if (item.progress > 0) {
+      const bar = make("span", "ztv-ep-bar");
+      bar.style.setProperty("--done", `${item.progress}%`);
+      picture.append(bar);
+    }
+    const title = make("strong", "ztv-ep-title", item.title);
+    title.title = item.title;
+    const meta = make("small", "ztv-ep-meta");
+    if (item.isNew) meta.append(make("b", "", tr("New", "Nuevo")), item.meta ? " · " : "");
+    meta.append(item.meta || "");
+    card.append(picture, title, meta);
+    card.addEventListener("click", () => chooseEpisode(item, card));
+    return card;
+  }
+
+  function chooseEpisode(item, card) {
+    if (item.index === shelf.data.playing) { closeShelf(); return; }
+    if (shelf.root.classList.contains("is-changing")) return;
+    shelf.root.classList.add("is-changing");
+    card.classList.add("is-chosen");
+    send("episode", { season: shelf.data.season, index: item.index, number: item.number });
+    // The page replaces this player. If it could not, the shelf is free again.
+    const timer = setTimeout(() => {
+      shelf?.root.classList.remove("is-changing");
+      card.classList.remove("is-chosen");
+    }, 8000);
+    playerCleanups.push(() => clearTimeout(timer));
+  }
+
+  // Cards always come whole: a move is a number of cards, never of pixels.
+  function shelfMeasure() {
+    const first = shelf.row.firstElementChild;
+    const second = first?.nextElementSibling;
+    const step = second ? second.offsetLeft - first.offsetLeft : first?.offsetWidth || 1;
+    return { step, fit: Math.max(1, Math.round(shelf.row.clientWidth / step)) };
+  }
+
+  function placeShelf(index, now = false) {
+    const { step, fit } = shelfMeasure();
+    const left = Math.max(0, index - Math.floor((fit - 1) / 2)) * step;
+    // A jump across the season is a cut: gliding past eighty cards only makes one wait.
+    const far = Math.abs(left - shelf.row.scrollLeft) > step * fit * 2;
+    const calm = now || far || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    shelf.row.scrollTo({ left, behavior: calm ? "instant" : "smooth" });
+  }
+
+  function turnShelf(direction) {
+    const { step, fit } = shelfMeasure();
+    const from = Math.round(shelf.row.scrollLeft / step);
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    shelf.row.scrollTo({ left: Math.max(0, from + direction * fit) * step, behavior: calm ? "instant" : "smooth" });
+  }
+
+  function syncShelfSteps() {
+    const { scrollLeft, clientWidth, scrollWidth } = shelf.row;
+    const fits = scrollWidth - clientWidth < 4;
+    shelf.steps.forEach((button) => { button.hidden = fits; });
+    shelf.steps[0].disabled = scrollLeft < 4;
+    shelf.steps[1].disabled = scrollLeft > scrollWidth - clientWidth - 4;
+  }
+
+  let wheelRest = 0;
+  let wheelAim = null;
+  function wheelShelf(event) {
+    if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    wheelRest += event.deltaMode ? event.deltaY * 40 : event.deltaY;
+    const cards = Math.trunc(wheelRest / 50);
+    if (!cards) return;
+    wheelRest -= cards * 50;
+    const { step } = shelfMeasure();
+    const most = Math.round((shelf.row.scrollWidth - shelf.row.clientWidth) / step);
+    // A fast wheel adds to where it was already going.
+    const from = wheelAim && Date.now() - wheelAim.at < 400 ? wheelAim.index : Math.round(shelf.row.scrollLeft / step);
+    wheelAim = { index: Math.max(0, Math.min(most, from + cards)), at: Date.now() };
+    shelf.row.scrollTo({ left: wheelAim.index * step, behavior: "smooth" });
+  }
+
+  function openShelfMenu(kind) {
+    if (!shelf.menu.hidden && shelf.menu.dataset.kind === kind) { closeShelfMenu(true); return; }
+    const { data } = shelf;
+    const button = shelf[kind];
+    const choices = kind === "season" ? data.seasons : data.ranges.map((main, id) => ({ id, main }));
+    const chosen = kind === "season" ? data.season : data.range;
+    closeShelfMenu();
+    shelf.menu.dataset.kind = kind;
+    shelf.menu.setAttribute("role", "menu");
+    shelf.menu.replaceChildren(...choices.map(({ id, main, name }) => {
+      const row = make("button");
+      const words = make("span");
+      words.append(...seasonLines({ main, name }));
+      row.append(words);
+      if (name) row.title = name;
+      row.setAttribute("role", "menuitemradio");
+      row.setAttribute("aria-checked", String(id === chosen));
+      if (id === chosen) row.insertAdjacentHTML("beforeend", SHELF_ICONS.tick);
+      row.addEventListener("click", () => {
+        closeShelfMenu(true);
+        if (id !== chosen) askForEpisodes(kind === "season" ? { season: id } : { season: data.season, range: id });
+      });
+      return row;
+    }));
+    shelf.menu.style.left = `${button.offsetLeft}px`;
+    shelf.menu.hidden = false;
+    fitShelfMenu();
+    button.setAttribute("aria-expanded", "true");
+    const row = shelf.menu.querySelector('[aria-checked="true"]');
+    row?.focus({ preventScroll: true });
+    if (row) shelf.menu.scrollTop = row.offsetTop - (shelf.menu.clientHeight - row.offsetHeight) / 2;
+  }
+
+  // Over its button when there is room, over the cards on a low screen, and always as
+  // tall as a number of whole lines.
+  function fitShelfMenu() {
+    const { menu, panel, root } = shelf;
+    menu.style.maxHeight = "";
+    const above = panel.offsetTop - 16;
+    menu.classList.toggle("is-low", above < 240);
+    const room = Math.min(above < 240 ? root.clientHeight - 24 : above, 440);
+    const edges = menu.offsetHeight - menu.clientHeight;
+    const last = [...menu.children].filter((row) => row.offsetTop + row.offsetHeight + edges <= room).pop();
+    if (last) menu.style.maxHeight = `${last.offsetTop + last.offsetHeight + edges}px`;
+  }
+
+  function closeShelfMenu(back = false) {
+    if (!shelf || shelf.menu.hidden) return;
+    const button = shelf[shelf.menu.dataset.kind];
+    shelf.menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (back) button.focus({ preventScroll: true });
+  }
+
+  // Arrows, for a keyboard and for a remote. True when the key was for the shelf.
+  function shelfKey(key) {
+    const active = document.activeElement;
+    const inMenu = !shelf.menu.hidden;
+    if (key === "Escape" || key === "Backspace") {
+      if (inMenu) closeShelfMenu(true);
+      else closeShelf();
+      return true;
+    }
+    if (key === "e") { closeShelf(); return true; }
+    const go = (nodes, from, to) => {
+      const node = nodes[Math.max(0, Math.min(nodes.length - 1, to))];
+      if (!node || node === nodes[from]) return;
+      node.focus({ preventScroll: true });
+    };
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 };
+    if (inMenu) {
+      if (!(key in moves) && key !== "Home" && key !== "End") return false;
+      const rows = [...shelf.menu.children];
+      const at = rows.indexOf(active);
+      go(rows, at, key === "Home" ? 0 : key === "End" ? rows.length - 1 : at + moves[key]);
+      document.activeElement.scrollIntoView?.({ block: "nearest" });
+      return true;
+    }
+    if (!(key in moves) && !["Home", "End", "PageUp", "PageDown"].includes(key)) return false;
+    const cards = [...shelf.row.querySelectorAll("button:not(:disabled)")];
+    const head = [...shelf.panel.querySelectorAll(".ztv-shelf-head button")].filter((node) => !node.disabled && !node.hidden);
+    const inHead = head.indexOf(active);
+    if (inHead >= 0 && key !== "ArrowDown") {
+      if (key === "ArrowLeft" || key === "ArrowRight") go(head, inHead, inHead + moves[key]);
+      return true;
+    }
+    if (key === "ArrowUp") {
+      shelf.last = active;
+      head[0]?.focus({ preventScroll: true });
+      return true;
+    }
+    const at = cards.indexOf(active);
+    if (at < 0) {
+      const home = cards.includes(shelf.last) ? shelf.last
+        : shelf.row.querySelector(".is-playing") || cards[Math.round(shelf.row.scrollLeft / shelfMeasure().step)] || cards[0];
+      home?.focus({ preventScroll: true });
+      if (home) placeShelf([...shelf.row.children].indexOf(home));
+      return true;
+    }
+    if (key === "ArrowDown") return true;
+    const { fit } = shelfMeasure();
+    const to = key === "Home" ? 0 : key === "End" ? cards.length - 1
+      : key === "PageUp" ? at - fit : key === "PageDown" ? at + fit : at + moves[key];
+    go(cards, at, to);
+    placeShelf([...shelf.row.children].indexOf(document.activeElement));
+    return true;
+  }
+
   // ── Phone options sheet ─────────────────────────────────────────────────
   // A bottom sheet behind the "..." control, holding the secondary controls that
   // the <=760px rules take off the bar. Two levels: a root list showing each
@@ -2398,7 +2871,7 @@
 
   const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
   const ASPECTS = [
-    { id: "default", label: "Default" },
+    { id: "default", label: "Original" },
     { id: "4:3", label: "4:3" },
     { id: "16:9", label: "16:9" }
   ];
@@ -2612,6 +3085,14 @@
       });
     }
 
+    if (canShowShelf()) {
+      menus.unshift({
+        id: "episodes",
+        label: tr("Episodes", "Episodios"),
+        action: () => { closeOptionsSheet({ silent: true }); openShelf(); }
+      });
+    }
+
     // "Fill screen" (web fullscreen) is gone - see fullscreenWeb in playerOptions.
 
     return menus;
@@ -2627,14 +3108,14 @@
     root.hidden = true;
     root.innerHTML = [
       '<div class="ztv-sheet-scrim" data-sheet-close></div>',
-      '<div class="ztv-sheet-panel" role="dialog" aria-modal="true" aria-label="Player options" tabindex="-1">',
+      '<div class="ztv-sheet-panel" role="dialog" aria-modal="true" aria-label="' + tr("Player options", "Opciones del reproductor") + '" tabindex="-1">',
       '  <div class="ztv-sheet-grip" aria-hidden="true"></div>',
       '  <div class="ztv-sheet-head">',
-      '    <button class="ztv-sheet-back" type="button" hidden aria-label="Back to options">',
+      '    <button class="ztv-sheet-back" type="button" hidden aria-label="' + tr("Back to options", "Volver a las opciones") + '">',
       '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"></path></svg>',
       '    </button>',
       '    <h2 class="ztv-sheet-title"></h2>',
-      '    <button class="ztv-sheet-close" type="button" aria-label="Close options">',
+      '    <button class="ztv-sheet-close" type="button" aria-label="' + tr("Close options", "Cerrar las opciones") + '">',
       '      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>',
       '    </button>',
       '  </div>',
@@ -2699,7 +3180,7 @@
     if (!sheet) return;
     sheet.view = "root";
     sheet.back.hidden = true;
-    sheet.title.textContent = "Options";
+    sheet.title.textContent = tr("Options", "Opciones");
     sheet.body.replaceChildren();
     sheet.body.setAttribute("role", "list");
 
@@ -3940,6 +4421,12 @@
     const root = document.documentElement;
     root.classList.toggle("ztv-in-page", Boolean(view?.windowed));
     root.classList.toggle("ztv-can-cinema", Boolean(view?.fits));
+    root.classList.toggle("ztv-has-episodes", Boolean(view?.episodes));
+    root.classList.toggle("ztv-list-beside", Boolean(view?.list));
+    root.classList.toggle("ztv-tv", Boolean(view?.tv));
+    if (elements.report) elements.report.hidden = !view?.report;
+    // The list of the page is in sight again.
+    if (shelfOpen() && !canShowShelf()) closeShelf({ silent: true });
     const button = document.querySelector("#player .ztv-view")?.closest(".art-control");
     button?.setAttribute("aria-label", view?.windowed ? tr("Cinema mode (T)", "Modo cine (T)") : tr("With episodes (T)", "Con episodios (T)"));
   }
@@ -3973,6 +4460,10 @@
     }
     if (command === "servers") {
       receiveServers(value);
+      return;
+    }
+    if (command === "episodes") {
+      receiveEpisodes(value);
       return;
     }
     // The parent answering castCandidateLadder()'s request. Nothing else in the
@@ -4022,6 +4513,11 @@
       else renderSheetRoot();
       return;
     }
+    if (shelfOpen() && !event.altKey && !event.ctrlKey && !event.metaKey && shelfKey(event.key.length === 1 ? event.key.toLowerCase() : event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (!art?.video || optionsSheetOpen() || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target?.closest?.(".art-settings")) return;
     // Space and Enter belong to the button that has the focus; the slider keeps its arrows.
@@ -4040,6 +4536,16 @@
     if (!art?.video) return false;
     const video = art.video;
     const key = String(name).length === 1 ? String(name).toLowerCase() : String(name);
+    // With the episodes open only what belongs to the picture goes on working.
+    if (shelfOpen()) {
+      if (shelfKey(key)) return true;
+      if (!["k", "m", "f"].includes(key)) return false;
+    }
+    if (!shift && !repeat && canShowShelf()
+      && (key === "e" || (key === "ArrowDown" && document.documentElement.classList.contains("ztv-tv")))) {
+      openShelf();
+      return true;
+    }
     if (key === "ArrowRight" || key === "ArrowLeft") { seekBy(key === "ArrowRight" ? 10 : -10); return true; }
     if (key === "ArrowUp" || key === "ArrowDown") {
       if (isCasting()) return false;
@@ -4946,7 +5452,7 @@
     let last = { side: 0, at: 0, running: false };
     player.addEventListener("click", (event) => {
       if (event.pointerType ? event.pointerType !== "touch" : !isPhonePlayer()) return;
-      if (art?.isLock || event.target?.closest?.("button, .art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-transport, .ztv-up-next, .ztv-error")) return;
+      if (art?.isLock || event.target?.closest?.("button, .art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-shelf, .ztv-transport, .ztv-up-next, .ztv-error")) return;
       const box = player.getBoundingClientRect();
       const across = (event.clientX - box.left) / box.width;
       const side = across < 0.35 ? -1 : across > 0.65 ? 1 : 0;
@@ -5486,6 +5992,19 @@
     } catch (error) {}
   }
 
+  let errorTimer = 0;
+  const PLAYER_TEXT_ES = {
+    "No video source": "No hay vídeo", "This player did not receive a playable video URL.": "No ha llegado ningún vídeo que se pueda reproducir.",
+    "Player failed to load": "El reproductor no ha cargado", "ArtPlayer or hls.js could not be loaded. Check your connection and retry.": "Revisa tu conexión y vuelve a intentarlo.",
+    "Video failed to load": "No se puede reproducir", "This stream could not be played. Try another source or retry this episode.": "Este servidor no responde bien. Prueba otro o vuelve a intentarlo.",
+    "HLS is not supported": "Formato no compatible", "This browser cannot play HLS streams and hls.js is not available.": "Este navegador no puede reproducir este vídeo.",
+    "Source unavailable": "Servidor no disponible", "This server is not responding. Choose another available source.": "Este servidor no responde. Elige otro.",
+    "Network is too slow": "La conexión va muy lenta", "The stream kept timing out. Retry this source or choose another server.": "El vídeo no llega a tiempo. Vuelve a intentarlo o elige otro servidor.",
+    "Stream could not recover": "El vídeo se ha interrumpido", "The video stream is not responding correctly. Try another source.": "Este servidor no responde bien. Prueba otro.",
+    "HLS stream failed": "No se puede reproducir", "The HLS stream could not be loaded. Try another source.": "El vídeo no ha cargado. Prueba otro servidor.",
+    "Stream is taking too long": "El vídeo tarda demasiado", "The server is buffering too slowly. Trying another verified source.": "Este servidor va muy lento. Probando otro.",
+    "Stream stopped responding": "El vídeo se ha detenido", "This server cannot sustain smooth playback. Trying another verified source.": "Este servidor no mantiene el ritmo. Probando otro."
+  };
   function playerText(text) {
     return SPANISH ? PLAYER_TEXT_ES[text] || text : text;
   }
@@ -5554,7 +6073,7 @@
     // Artplayer renders controls as <div>, so each custom one needs the button
     // role, a tab stop and Enter/Space by hand. "ztv-more" belongs here too, or
     // it is unreachable by keyboard and closeOptionsSheet cannot return focus.
-    ["rewind-10", "forward-10", "next-episode", "ztv-more", "ztv-rate"].forEach((name) => makeControlAccessible(name));
+    ["rewind-10", "forward-10", "next-episode", "ztv-more", "ztv-rate", "ztv-episodes"].forEach((name) => makeControlAccessible(name));
     const volume = elements.player.querySelector(".art-control-volume");
     volume?.setAttribute("role", "group");
     volume?.setAttribute("aria-label", tr("Volume", "Volumen"));
@@ -5570,6 +6089,11 @@
       control.setAttribute("aria-haspopup", "dialog");
       control.setAttribute("aria-expanded", "false");
       control.setAttribute("aria-label", tr("Playback speed", "Velocidad"));
+    }
+    if (name === "ztv-episodes") {
+      control.setAttribute("aria-haspopup", "dialog");
+      control.setAttribute("aria-expanded", "false");
+      control.setAttribute("aria-label", tr("Episodes (E)", "Episodios (E)"));
     }
     if (name === "ztv-more" || name === "setting") {
       control.setAttribute("aria-haspopup", "dialog");
@@ -5621,10 +6145,13 @@
     // a retry would rebuild the menu from the previous stream's renditions.
     closeOptionsSheet({ silent: true });
     sheet = null;
+    closeShelf({ silent: true });
+    shelf = null;
     hlsLevels = [];
     // Never leave the device pinned sideways because a source switch tore the
     // player down while it was fullscreen.
-    unlockOrientation();
+    // The next episode is on its way in the same full screen: it stays as it is.
+    if (!pageScreen()?.isFull()) unlockOrientation();
     destroyHls();
     if (!art) return;
     // These controls belong to the page, not the disposable Artplayer tree.

@@ -24,6 +24,13 @@
         <p class="links" id="links"></p>
       </div>
 
+      <div class="merge" id="merge" hidden>
+        <label for="mergePath">Unir otra versión a esta</label>
+        <div><input id="mergePath" list="mergeSources" placeholder="Elige o pega la carpeta" autocomplete="off"><datalist id="mergeSources"></datalist>
+          <button id="mergeGo" type="button">Unir</button></div>
+        <p id="mergeText" role="status"></p>
+      </div>
+
       <div id="compose" hidden>
         <div class="compose-head">
           <label for="message">Qué cambia en esta versión</label>

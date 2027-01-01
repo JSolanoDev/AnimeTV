@@ -18,7 +18,8 @@ function installAdBlockGuards() {
   document.addEventListener("click", (event) => {
     const target = event.target?.closest?.("a[target='_blank'], a[href^='javascript:']");
     if (!target) return;
-    if (target.classList.contains("player-download-action")) return;
+    // The app's own links out, pressed on purpose.
+    if (event.isTrusted && target.matches(".player-download-action, .trailer-modal-link, [data-feedback-send]")) return;
     event.preventDefault();
     event.stopPropagation();
     blockedOpen(target.href || target.getAttribute("href") || "");
@@ -4920,17 +4921,23 @@ function getCardPosterCandidates(show = {}) {
       if (candidate !== upgraded) expanded.push(candidate);
     });
   });
+  // Its own pictures come first; then the poster of its nearest season.
+  if (show.tmdbPosterBorrowed && show.tmdbPoster) expanded.push(hqImage(show.tmdbPoster));
   expanded.forEach((url) => { if (url) verticalArt.add(url); });
-  const usable = [...new Set(expanded)].filter((url) => {
-    if (isArtworkLowQuality(url, "poster")) return false;
+  // And last its wide picture, which the card shows whole.
+  if (!isAdultCatalogShow(show) && show.tmdbBackdrop) expanded.push(hqImage(show.tmdbBackdrop));
+  const reachable = [...new Set(expanded)].filter((url) => {
     try { return typeof ImageResolver === "undefined" || !ImageResolver.isImageFailed(url); }
     catch { return true; }
   });
+  const usable = reachable.filter((url) => !isArtworkLowQuality(url, "poster"));
   // A title-specific repair must also replace artwork restored by an older build.
   if (curated && usable.includes(curated.poster)) {
     stableArtworkChoices.set(`poster:${artworkShowIdentity(show)}`, curated.poster);
   }
-  return stableArtworkCandidates(show, usable, "poster");
+  const chosen = stableArtworkCandidates(show, usable, "poster");
+  // A small or square picture still beats an empty card.
+  return chosen.length ? chosen : reachable;
 }
 
 function getBackdropSeasonNumber(season = null) {
@@ -5425,7 +5432,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1190";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1200";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -6128,10 +6135,7 @@ function applyArtworkPlaceholder(img) {
       const mark = document.createElement("span");
       mark.className = "poster-placeholder-mark";
       mark.textContent = "Z";
-      const copy = document.createElement("span");
-      copy.className = "poster-placeholder-copy";
-      copy.textContent = title;
-      placeholder.append(mark, copy);
+      placeholder.append(mark);
       card.appendChild(placeholder);
     }
   }
@@ -6165,6 +6169,37 @@ function handleArtworkImageError(img) {
   img.dataset.imgFallback = "1";
   
   applyArtworkPlaceholder(img);
+  if (typeof retryPosterLater === "function") retryPosterLater(img);
+}
+
+// A poster lost to a slow or dropped connection is asked for again by itself, once its
+// addresses are no longer held as failed (a minute), and three times at most.
+const POSTER_RETRY_MS = 62000;
+const missingPosters = new Set();
+let posterRetryTimer = 0;
+
+function retryPosterLater(img) {
+  // Cards only: the schedule's posters have a recovery of their own.
+  if (!img.classList.contains("thumb-poster") || Number(img.dataset.artworkTries || 0) >= 3) return;
+  missingPosters.add(img);
+  if (!posterRetryTimer) posterRetryTimer = window.setTimeout(retryMissingPosters, POSTER_RETRY_MS);
+}
+
+function retryMissingPosters() {
+  posterRetryTimer = 0;
+  const waiting = [...missingPosters];
+  missingPosters.clear();
+  for (const img of waiting) {
+    if (!img.isConnected) continue;
+    img.dataset.artworkTries = String(Number(img.dataset.artworkTries || 0) + 1);
+    img.dataset.imageFallbackIndex = "-1";
+    delete img.dataset.imgFallback;
+    if (advanceArtworkCandidate(img)) img.parentElement.querySelector(".poster-placeholder")?.remove();
+    else {
+      img.dataset.imgFallback = "1";
+      retryPosterLater(img);
+    }
+  }
 }
 
 document.addEventListener("error", (event) => handleArtworkImageError(event.target), true);
@@ -6248,7 +6283,14 @@ function markArtworkReady(img) {
   if (!img.naturalWidth) return;
   const role = artworkRoleForImage(img);
   if (role && !artworkDimensionsAreUseful(img, role)) {
-    if (role === "poster" && artworkCanUseContainedPoster(img)) {
+    let contained = role === "poster" && artworkCanUseContainedPoster(img);
+    if (!contained) {
+      markCurrentArtworkCandidateLowQuality(img, role);
+      if (advanceArtworkCandidate(img)) return;
+      // Nothing better is left: shown whole, a small picture still beats an empty card.
+      contained = role === "poster" && artworkIntrinsicPixels(img).width >= 120;
+    }
+    if (contained) {
       const art = img.closest(".thumb-art");
       const source = img.currentSrc || img.src;
       img.classList.add("is-contained-poster");
@@ -6260,11 +6302,8 @@ function markArtworkReady(img) {
       art?.classList.add("img-ready");
       return;
     }
-    markCurrentArtworkCandidateLowQuality(img, role);
-    if (!advanceArtworkCandidate(img)) {
-      img.dataset.imgFallback = "1";
-      applyArtworkPlaceholder(img);
-    }
+    img.dataset.imgFallback = "1";
+    applyArtworkPlaceholder(img);
     return;
   }
   if (typeof fitArtworkToFrame === "function") fitArtworkToFrame(img);
@@ -7647,7 +7686,6 @@ function cardTemplate(show, index = 0) {
     : `
         <span class="poster-placeholder" aria-hidden="true">
           <span class="poster-placeholder-mark">Z</span>
-          <span class="poster-placeholder-copy">${title}</span>
         </span>
       `;
   const label = typeof splitCardTitle === "function" ? splitCardTitle(getShowTitle(show), state.appLanguage) : { name: getShowTitle(show), season: "" };
@@ -10566,6 +10604,8 @@ function renderSettings() {
     accessibility: [L("Accessibility", "Accesibilidad"), icon('<circle cx="12" cy="4.5" r="1.6"/><path d="M4.5 8.5 12 10l7.5-1.5M12 10v4.5m0 0L8.5 21M12 14.5l3.5 6.5"/>')],
     data: [L("Data", "Datos"), icon('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.500 6v12c0 1.660 3.360 3 7.500 3s7.500-1.340 7.500-3V6M4.500 12c0 1.660 3.360 3 7.500 3s7.500-1.340 7.500-3"/>')],
     shortcuts: [L("Shortcuts", "Atajos"), icon('<rect x="2.500" y="6" width="19" height="12" rx="2.500"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M8 14h8"/>')],
+    ...(typeof ReleaseNotes !== "undefined" ? { news: [L("What's new", "Novedades"), icon('<path d="m12 3.500 1.900 5.100 5.100 1.900-5.100 1.900L12 17.500l-1.900-5.100L5 10.500l5.100-1.900Z"/><path d="M19 16.500v4m-2-2h4"/>')] } : {}),
+    ...(typeof Feedback !== "undefined" ? { feedback: [L("Feedback", "Comentarios"), icon('<path d="M20.500 12a7.500 7.500 0 0 1-7.500 7.500H4.500l1.600-2.900A7.500 7.500 0 1 1 20.500 12Z"/><path d="M9 10.500h7M9 13.500h4.500"/>')] } : {}),
     legal: [L("About", "Acerca de"), icon('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5m0-8.200v.1"/>')]
   };
   const activeTab = sections[state.activeSettingsTab] ? state.activeSettingsTab : "general";
@@ -10596,7 +10636,7 @@ function renderSettings() {
   const html = `
     <nav class="settings-rail" aria-label="${L("Settings sections", "Secciones de ajustes")}">
       ${Object.entries(sections).map(([tab, [label, glyph]]) => `
-      <button class="settings-rail-item focusable ${activeTab === tab ? "is-selected" : ""}" data-settings-nav="${tab}" type="button"${activeTab === tab ? ' aria-current="true"' : ""}>${glyph}<span>${label}</span></button>`).join("")}
+      <button class="settings-rail-item focusable ${activeTab === tab ? "is-selected" : ""}${tab === "news" && ReleaseNotes.unread() ? " has-news" : ""}" data-settings-nav="${tab}" type="button"${activeTab === tab ? ' aria-current="true"' : ""}>${glyph}<span>${label}</span></button>`).join("")}
     </nav>
 
     <div class="settings-console">
@@ -10664,7 +10704,8 @@ function renderSettings() {
       [L("Cinema mode", "Modo cine"), "T"],
       [L("Full screen", "Pantalla completa"), "F"],
       [L("Next episode", "Siguiente episodio"), "Shift + N"],
-      [L("Previous episode", "Episodio anterior"), "Shift + P"]
+      [L("Previous episode", "Episodio anterior"), "Shift + P"],
+      [L("Episodes, in full screen", "Episodios, en pantalla completa"), "E"]
     ]))
     + group(L("Navigation", "Navegación"), keys([
       [L("Move around", "Moverse"), "← ↑ → ↓"],
@@ -10673,9 +10714,14 @@ function renderSettings() {
       [L("Back", "Volver"), "Esc"]
     ])))}
 
+      ${sections.news ? panel("news", L("What has changed in ZenkaiTV.", "Lo que ha cambiado en ZenkaiTV."), ReleaseNotes.html({ language, group, row })) : ""}
+
+      ${sections.feedback ? panel("feedback", L("Tell us what fails or what is missing. Nothing is sent by itself.", "Cuéntanos qué falla o qué falta. Nada se envía solo."),
+    activeTab === "feedback" ? Feedback.html({ group, row }) : "") : ""}
+
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1190" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1200" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -10691,6 +10737,8 @@ function renderSettings() {
   // Identical content stays as it is: no lost focus, no closed menu, no flicker.
   if (html === _settingsHtml && settingsGrid.firstElementChild) return;
   const tabChanged = activeTab !== _settingsTab;
+  // Nor does it take the page from under someone who is writing.
+  if (!tabChanged && document.activeElement?.id === "feedbackText") return;
   _settingsHtml = html;
   _settingsTab = activeTab;
   settingsGrid.innerHTML = html;
@@ -10704,6 +10752,7 @@ function renderSettings() {
     scheduleFitScreens();
   }
   wireSettingsButtons();
+  if (activeTab === "news" && sections.news) ReleaseNotes.opened();
 }
 
 // The panel is rebuilt after each change. Put the focus back on the control that
@@ -10716,6 +10765,9 @@ function keepSettingsFocus(selector) {
 
 function wireSettingsButtons() {
   if (!settingsGrid) return;
+
+  if (typeof Feedback !== "undefined") Feedback.wire(settingsGrid, keepSettingsFocus);
+  settingsGrid.querySelectorAll("[data-news-go]").forEach((button) => button.addEventListener("click", () => setRoute(button.dataset.newsGo)));
 
   // Tab navigation
   settingsGrid.querySelectorAll("[data-settings-nav]").forEach((button) => {
@@ -14892,6 +14944,7 @@ function buildSeasonNav(show, seasons, franchise = getFranchiseSeasonList(show) 
       label,
       epCount: entry.episodes?.length || 0,
       badge: entry.formatBadge || "",
+      kind: entry.kind || "",
       relatedShowId: related,
       localIndex,
       isCurrent
@@ -14900,6 +14953,18 @@ function buildSeasonNav(show, seasons, franchise = getFranchiseSeasonList(show) 
   return list.length ? list : seasons.map((s, i) => ({
     label: s.title || `Season ${s.season || i + 1}`, epCount: s.episodes.length, badge: "", relatedShowId: "", localIndex: i, isCurrent: i === state.activeSeasonIndex
   }));
+}
+
+// A season in two lines: first the part that says which one it is, always whole, and
+// under it its own name, that can be as long as it likes. A title with nothing to
+// choose from is already on the page in large, so its list only says what it is.
+function seasonHeading(entry, alone = false) {
+  const label = String(entry?.label || "");
+  const [, main, name] = label.match(/^((?:Season \d+|Final Season)(?: Part \d+)?)(?::\s*(.+))?$/) || [];
+  if (main) return { main: numberWords(main), name: alone ? "" : name || "" };
+  const word = workKindWord(entry?.kind || workKind({ format: entry?.badge }));
+  if (alone) return { main: word || playerWords("Episodes", "Episodios"), name: "" };
+  return word && word !== label ? { main: word, name: label } : { main: label, name: "" };
 }
 
 function resetEpisodePanelScroll() {
@@ -15284,6 +15349,9 @@ function renderEpisodeList(show, options = {}) {
   if (activeNavIndex < 0) activeNavIndex = 0;
   const activeNav = seasonNav[activeNavIndex] || { label: activeSeason?.title || "Season 1" };
   const multiSeason = seasonNav.length > 1;
+  const heading = seasonHeading(activeNav, !multiSeason);
+  // The title of the page says it already, in large, right beside this.
+  if (getShowTitle(show).toLowerCase().includes(heading.name.toLowerCase())) heading.name = "";
 
   const episodes = activeSeason?.episodes || [];
   const activeSeasonNum = Number(activeSeason?.season) || state.activeSeasonIndex + 1;
@@ -15304,6 +15372,7 @@ function renderEpisodeList(show, options = {}) {
   const seriesPicture = getWatchBackdropArtwork(show, activeSeason) || "";
   const rowSeriesPictures = [seriesPicture, getWatchPosterArtwork(show, activeSeason), show.images?.backdrop, show.images?.banner,
     show.tmdbBackdrop, show.banner, show.bannerImage].map(comparableImageUrl).filter(Boolean);
+  const rowArt = { repeatedImages, repeatedTmdbImages, seriesPictures: rowSeriesPictures };
   const tab = isAdultDetailShow && state.activeDetailTab === "gallery" ? "gallery"
     : multiSeason && state.activeDetailTab === "seasons" ? "seasons" : "episodes";
   const cardSeasons = franchiseList.length ? franchiseList : seasons;
@@ -15389,9 +15458,12 @@ function renderEpisodeList(show, options = {}) {
         </button>
         ${multiSeason ? `
         <button class="ep-season-btn focusable" data-season-toggle type="button" aria-controls="seasonPane" aria-expanded="${tab === "seasons"}">
-          <span class="ep-season-name">${tab === "seasons" ? playerWords("Seasons", "Temporadas") : escapeHtml(numberWords(activeNav.label))}</span>
+          <span class="ep-season-text">
+            <span class="ep-season-name">${tab === "seasons" ? playerWords("Seasons", "Temporadas") : escapeHtml(heading.main)}</span>${tab === "seasons" || !heading.name ? "" : `
+            <small class="ep-season-own" title="${escapeHtml(heading.name)}">${escapeHtml(heading.name)}</small>`}
+          </span>
           <svg class="ep-season-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
-        </button>` : `<h2 class="ep-season-name">${escapeHtml(numberWords(activeNav.label))}</h2>`}
+        </button>` : `<h2 class="ep-season-name">${escapeHtml(heading.main)}</h2>`}
         <button class="ep-nav-btn focusable" data-season-step="1" ${activeNavIndex >= seasonNav.length - 1 ? "disabled" : ""} aria-label="${playerWords("Next season", "Temporada siguiente")}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>
         </button>
@@ -15430,81 +15502,8 @@ function renderEpisodeList(show, options = {}) {
       <div class="ep-rows" id="epRows"${isAdultDetailShow ? "" : `${seriesPicture ? ` style="--series-picture:url('${escapeHtml(imageDeliveryUrl(seriesPicture, 300, 80).replace(/'/g, "%27"))}')"` : ""}`}>
         ${chunkedEpisodes.length ? chunkedEpisodes.map((episode, chunkLocalIndex) => {
           const episodeIndex = useChunking ? (activeChunkIndex * EPISODE_CHUNK_SIZE + chunkLocalIndex) : chunkLocalIndex;
-          const num = episode.episode || (episode.episode === 0 ? 0 : episodeIndex + 1); // some seasons open with an episode 0
-          // Prefer AniList per-episode metadata (real title + still), matched by
-          // episode number.
-          const epMeta = episodeMetadataForNumber(show, num, activeSeasonNum);
-          const title = (epMeta && epMeta.title)
-            ? cleanEpisodeTitle(epMeta.title, num)
-            : episodeEntryTitle(episode, episodeIndex, show);
-          // Resolve via the shared priority chain (TMDB still → per-episode still
-          // → season/show poster → AniList banner/cover) so thumbnails are never
-          // missing or low quality when better art exists.
-          const thumb = episodeThumb(
-            {
-              ...episode,
-              episode: num,
-              image: (epMeta && epMeta.thumbnail) ||
-                     episode.image || episode.thumbnail || episode.still || episode.snapshot || ""
-            },
-            activeSeason,
-            show,
-            repeatedImages,
-            repeatedTmdbImages
-          );
-          const seriesPictures = new Set();
-          let tmdbStill = (typeof ImageResolver !== "undefined") ? ImageResolver.getEpisodeStill(show, { episode: num }, activeSeasonNum) : "";
-          const sourceCapture = sourceEpisodeCapture(episode, show);
-          if (!tmdbStill && typeof ImageResolver !== "undefined" && ImageResolver.getNearestEpisodeStill) {
-            const neighbour = ImageResolver.getNearestEpisodeStill(show, { episode: num }, activeSeasonNum);
-            if (!sourceCapture) tmdbStill = neighbour;
-            else if (neighbour) seriesPictures.add(comparableImageUrl(neighbour)); // its own picture, not the one next to it
-          }
-          const epOwnImage = episode.image || episode.thumbnail || episode.still || episode.snapshot || epMeta?.thumbnail || "";
-          const capturedFrame = episode._capturedFrame || getCapturedEpisodeFrame(show, activeSeasonNum || 1, num);
-          const epBackdrop = show.images?.backdrop || show.images?.banner || show.tmdbBackdrop || show.banner || show.bannerImage || "";
-          const isAdultShow = show.adultSource || (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show));
-          const isStandaloneShow = /^(movie|film|ova|ona|special)$/i.test(String(show.format || show.type || activeSeason?.format || ""));
-
-          const showLevelArt = new Set([
-            show.image, show.poster, show.cover, show.thumbnail,
-            show.tmdbPoster, show.tmdbSeasonPoster, activeSeason?.image
-          ].map(comparableImageUrl).filter(Boolean));
-
-          const cleanFallback = (url) => {
-            if (!url) return "";
-            const comp = comparableImageUrl(url);
-            if (comp && (repeatedImages.has(comp) || repeatedTmdbImages.has(comp) || showLevelArt.has(comp))) return "";
-            return url;
-          };
-
-          for (const url of [...showLevelArt, ...rowSeriesPictures]) seriesPictures.add(url);
-          const epFallbacks = [
-            thumb,
-            cleanFallback(tmdbStill),
-            capturedFrame,
-            cleanFallback(epOwnImage),
-            sourceCapture,
-            isAdultShow || isSingleRelease(show, activeSeason) ? cleanFallback(epBackdrop) : ""
-          ].map(u => String(u || "").trim())
-           .filter(u => u && !isArtworkLowQuality(u, "episode") && (isAdultShow || !isAdultImageUrl(u)))
-           .filter(u => isAdultShow || isSingleRelease(show, activeSeason) || !seriesPictures.has(comparableImageUrl(u)));
-          const epImgSrc = epFallbacks[0] || "";
-
-          // Detect if this thumbnail is a fallback (backdrop/banner or repeated image)
-          const backdropArt = new Set([
-            show.images?.backdrop, show.images?.banner, show.tmdbBackdrop,
-            show.banner, show.bannerImage
-          ].map(comparableImageUrl).filter(Boolean));
-          const compSrc = comparableImageUrl(epImgSrc);
-          const isFallback = !isAdultShow && !isStandaloneShow && epImgSrc && (
-            backdropArt.has(compSrc) ||
-            repeatedImages.has(compSrc) ||
-            showLevelArt.has(compSrc)
-          );
-          const deliveredEpFallbacks = [...new Set(epFallbacks
-            .map((url) => imageDeliveryUrl(url, 360, 88, 0, "", url.includes("/screenshots/")))
-            .filter(Boolean))];
+          const { num, title, epMeta, isFallback, pictures: deliveredEpFallbacks }
+            = episodeCard(show, activeSeason, activeSeasonNum, episode, episodeIndex, rowArt);
           const awaiting = awaitingArtwork && (isFallback || !deliveredEpFallbacks.length);
           if (awaiting) deliveredEpFallbacks.length = 0;
           const finalEpImgSrc = deliveredEpFallbacks[0] || "";
@@ -15516,27 +15515,14 @@ function renderEpisodeList(show, options = {}) {
           const epFallbackData = deliveredEpFallbacks.length
             ? ` data-image-fallbacks="${escapeHtml(encodeURIComponent(JSON.stringify(deliveredEpFallbacks)))}" data-image-fallback-index="0"`
             : "";
-          const date = episodeAirDateLabel({ ...episode, aired: episode.aired || epMeta?.aired });
           const fallbackHue = (stableVisualHue(show.id || show.title) + (Number(num) * 19)) % 360;
-          const locked = isEpisodeUnavailable(episode);
           const selected = isActiveEpisode(state.activeSeasonIndex, episodeIndex);
           const search = `${num} ${title}`.toLowerCase();
-          // Local watch state → WATCHED / CONTINUE badge + progress bar.
-          const sNum = activeSeason?.season || state.activeSeasonIndex + 1;
-          const watch = getEpisodeWatchState(show, sNum, num);
-          const pct = watch ? watch.progress : 0;
+          const { locked, watch, pct, justOut, metaLine } = episodeFacts(show, activeSeason, activeSeasonNum, seasons, episode, num, epMeta);
           const watchCls = watch?.watched ? "is-watched" : (pct > 0 ? "is-inprogress" : "");
           const badge = watch?.watched
             ? `<span class="ep-seen" role="img" aria-label="${playerWords("Watched", "Visto")}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>`
             : "";
-          // When it aired and how long it is; once started, how much is left.
-          const left = pct > 0 && !watch?.watched && watch?.duration > 0
-            ? Math.max(1, Math.round((watch.duration * (1 - pct / 100)) / 60)) : 0;
-          const length = left ? playerWords(`${left} min left`, `quedan ${left} min`) : Number(show.duration) ? `${Number(show.duration)} min` : "";
-          const status = locked || episode.sourceOptionsPending ? episodeDisplaySubtitle(episode) : "";
-          // Just out: that says more than its planned date, which may still be to come.
-          const justOut = typeof NewEpisodes !== "undefined" && !watch && NewEpisodes.isNewInList(show, activeSeason, seasons, num);
-          const metaLine = status || [justOut ? "" : date, length].filter(Boolean).join(" · ");
           const progressBar = (pct > 0 || watch?.watched)
             ? `<span class="ep-progress"><span style="width:${watch?.watched ? 100 : pct}%"></span></span>`
             : "";
@@ -15887,6 +15873,103 @@ function renderEpisodeList(show, options = {}) {
   requestAnimationFrame(revealSelectedEpisode);
 }
 
+// One episode as a row or a card shows it: its number, its title and its pictures,
+// best first. The list of the page and the one in the player both come from here.
+function episodeCard(show, season, seasonNum, episode, episodeIndex, art) {
+  const num = episode.episode || (episode.episode === 0 ? 0 : episodeIndex + 1); // some seasons open with an episode 0
+  // Prefer AniList per-episode metadata (real title + still), matched by
+  // episode number.
+  const epMeta = episodeMetadataForNumber(show, num, seasonNum);
+  const title = (epMeta && epMeta.title)
+    ? cleanEpisodeTitle(epMeta.title, num)
+    : episodeEntryTitle(episode, episodeIndex, show);
+  // Resolve via the shared priority chain (TMDB still → per-episode still
+  // → season/show poster → AniList banner/cover) so thumbnails are never
+  // missing or low quality when better art exists.
+  const thumb = episodeThumb(
+    {
+      ...episode,
+      episode: num,
+      image: (epMeta && epMeta.thumbnail) ||
+             episode.image || episode.thumbnail || episode.still || episode.snapshot || ""
+    },
+    season,
+    show,
+    art.repeatedImages,
+    art.repeatedTmdbImages
+  );
+  const seriesPictures = new Set();
+  let tmdbStill = (typeof ImageResolver !== "undefined") ? ImageResolver.getEpisodeStill(show, { episode: num }, seasonNum) : "";
+  const sourceCapture = sourceEpisodeCapture(episode, show);
+  if (!tmdbStill && typeof ImageResolver !== "undefined" && ImageResolver.getNearestEpisodeStill) {
+    const neighbour = ImageResolver.getNearestEpisodeStill(show, { episode: num }, seasonNum);
+    if (!sourceCapture) tmdbStill = neighbour;
+    else if (neighbour) seriesPictures.add(comparableImageUrl(neighbour)); // its own picture, not the one next to it
+  }
+  const epOwnImage = episode.image || episode.thumbnail || episode.still || episode.snapshot || epMeta?.thumbnail || "";
+  const capturedFrame = episode._capturedFrame || getCapturedEpisodeFrame(show, seasonNum || 1, num);
+  const epBackdrop = show.images?.backdrop || show.images?.banner || show.tmdbBackdrop || show.banner || show.bannerImage || "";
+  const isAdultShow = show.adultSource || (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show));
+  const isStandaloneShow = /^(movie|film|ova|ona|special)$/i.test(String(show.format || show.type || season?.format || ""));
+
+  const showLevelArt = new Set([
+    show.image, show.poster, show.cover, show.thumbnail,
+    show.tmdbPoster, show.tmdbSeasonPoster, season?.image
+  ].map(comparableImageUrl).filter(Boolean));
+
+  const cleanFallback = (url) => {
+    if (!url) return "";
+    const comp = comparableImageUrl(url);
+    if (comp && (art.repeatedImages.has(comp) || art.repeatedTmdbImages.has(comp) || showLevelArt.has(comp))) return "";
+    return url;
+  };
+
+  for (const url of [...showLevelArt, ...art.seriesPictures]) seriesPictures.add(url);
+  const epFallbacks = [
+    thumb,
+    cleanFallback(tmdbStill),
+    capturedFrame,
+    cleanFallback(epOwnImage),
+    sourceCapture,
+    isAdultShow || isSingleRelease(show, season) ? cleanFallback(epBackdrop) : ""
+  ].map(u => String(u || "").trim())
+   .filter(u => u && !isArtworkLowQuality(u, "episode") && (isAdultShow || !isAdultImageUrl(u)))
+   .filter(u => isAdultShow || isSingleRelease(show, season) || !seriesPictures.has(comparableImageUrl(u)));
+  const epImgSrc = epFallbacks[0] || "";
+
+  // Detect if this thumbnail is a fallback (backdrop/banner or repeated image)
+  const backdropArt = new Set([
+    show.images?.backdrop, show.images?.banner, show.tmdbBackdrop,
+    show.banner, show.bannerImage
+  ].map(comparableImageUrl).filter(Boolean));
+  const compSrc = comparableImageUrl(epImgSrc);
+  const isFallback = !isAdultShow && !isStandaloneShow && epImgSrc && (
+    backdropArt.has(compSrc) ||
+    art.repeatedImages.has(compSrc) ||
+    showLevelArt.has(compSrc)
+  );
+  const deliveredEpFallbacks = [...new Set(epFallbacks
+    .map((url) => imageDeliveryUrl(url, 360, 88, 0, "", url.includes("/screenshots/")))
+    .filter(Boolean))];
+  return { num, title, epMeta, isFallback, pictures: deliveredEpFallbacks };
+}
+
+// What is said of an episode under its title: when it aired and how long it is;
+// once started, how much is left.
+function episodeFacts(show, season, seasonNum, seasons, episode, num, epMeta) {
+  const locked = isEpisodeUnavailable(episode);
+  const watch = getEpisodeWatchState(show, seasonNum, num);
+  const pct = watch ? watch.progress : 0;
+  const left = pct > 0 && !watch?.watched && watch?.duration > 0
+    ? Math.max(1, Math.round((watch.duration * (1 - pct / 100)) / 60)) : 0;
+  const length = left ? playerWords(`${left} min left`, `quedan ${left} min`) : Number(show.duration) ? `${Number(show.duration)} min` : "";
+  const status = locked || episode.sourceOptionsPending ? episodeDisplaySubtitle(episode) : "";
+  // Just out: that says more than its planned date, which may still be to come.
+  const justOut = typeof NewEpisodes !== "undefined" && !watch && NewEpisodes.isNewInList(show, season, seasons, num);
+  const date = justOut ? "" : episodeAirDateLabel({ ...episode, aired: episode.aired || epMeta?.aired });
+  return { locked, watch, pct, justOut, metaLine: status || [date, length].filter(Boolean).join(" · ") };
+}
+
 function episodeDisplaySubtitle(episode = {}) {
   if (episode.sourceOptionsPending) return "Checking servers...";
   if (isEpisodeUnavailable(episode)) return episodeAvailabilityText(episode);
@@ -16196,6 +16279,7 @@ function getEpisodeNavigationTargets() {
   return {
     previous,
     next,
+    current: { seasonIndex, episodeIndex },
     total: seasons.reduce((count, item) => count + (item?.episodes?.length || 0), 0)
   };
 }
@@ -16258,8 +16342,161 @@ function syncPlayerView() {
   const windowed = fits && state.uiPreferences.playerView !== "cinema";
   body.classList.toggle("player-window", windowed);
   if (windowed) renderWatchNow();
-  if (frame) postApkPlayerCommand(frame, "view", { fits, windowed });
+  if (!frame) return;
+  postApkPlayerCommand(frame, "view", {
+    fits, windowed,
+    tv: body.classList.contains("is-tv"),
+    // The list is on the page, beside the picture or under it: no need for another.
+    list: windowed || Boolean(!full && pinnedPlayer()),
+    episodes: canPickServer() && getEpisodeNavigationTargets().total > 1,
+    report: typeof Feedback !== "undefined" && canPickServer()
+  });
 }
+
+// From the error of the player to the form, with the subject already chosen.
+function reportPlayerProblem() {
+  const { season, episode } = state.activeEpisode || {};
+  Feedback.about("video", {
+    title: state.activeShow ? getShowTitle(state.activeShow) : "",
+    season: season?.canonicalSeasonNumber ?? season?.season,
+    episode: getCanonicalEpisodeNumber(episode, (state.activeEpisode?.episodeIndex || 0) + 1)
+  });
+  state.activeSettingsTab = "feedback";
+  Promise.resolve(exitPlayerToSources()).catch(() => {}).then(() => {
+    if (!overlay.hidden) closeShow({ skipHistory: true });
+    setRoute("settings");
+  });
+}
+
+// ── The episodes, inside the player ─────────────────────────────────────────
+// With the picture over everything the list of the page is out of reach, so the
+// player asks for it and shows it over the picture (mountShelf in player.js). The
+// same seasons, titles, pictures and progress as the list; a hundred at a time.
+const PLAYER_EPISODES_AT_ONCE = 100;
+
+function playerEpisodeSeasons(show = state.activeShow) {
+  ensureFranchiseShowsInCatalog(show);
+  const own = getDetailSeasons(show);
+  const here = getEpisodeNavigationTargets().current?.seasonIndex ?? state.activeSeasonIndex;
+  const found = new Map();
+  for (const entry of buildSeasonNav(show, own)) {
+    const related = entry.relatedShowId
+      ? state.shows.find((other) => String(other.id) === entry.relatedShowId || getShowKey(other) === entry.relatedShowId) : null;
+    if (entry.relatedShowId && !related) continue;
+    const seasonIndex = related ? 0 : entry.localIndex >= 0 ? entry.localIndex : here;
+    const season = (related ? getDetailSeasons(related) : own)[seasonIndex];
+    const id = related ? `show ${entry.relatedShowId}` : `season ${seasonIndex}`;
+    if (season?.episodes?.length && !found.has(id)) {
+      found.set(id, { id, entry, show: related || show, season, seasonIndex, current: !related && seasonIndex === here });
+    }
+  }
+  return [...found.values()];
+}
+
+function playerEpisodeMenu(wanted = {}) {
+  const show = state.activeShow;
+  if (!show || !state.activeEpisode || !canPickServer(show)) return null;
+  const seasons = playerEpisodeSeasons(show);
+  const shown = seasons.find((entry) => entry.id === wanted?.season) || seasons.find((entry) => entry.current);
+  if (!shown) return null;
+  const { season, seasonIndex } = shown;
+  const episodes = season.episodes;
+  const seasonNum = Number(season.season) || seasonIndex + 1;
+  const playing = shown.current ? getEpisodeNavigationTargets().current.episodeIndex : -1;
+  const many = episodes.length > PLAYER_EPISODES_AT_ONCE * 1.5;
+  const size = many ? PLAYER_EPISODES_AT_ONCE : episodes.length;
+  const ranges = many ? Array.from({ length: Math.ceil(episodes.length / size) }, (_, i) => {
+    const last = Math.min((i + 1) * size, episodes.length) - 1;
+    return `${getCanonicalEpisodeNumber(episodes[i * size], i * size + 1)}-${getCanonicalEpisodeNumber(episodes[last], last + 1)}`;
+  }) : [];
+  const asked = Number.isInteger(wanted?.range) ? wanted.range : Math.floor(Math.max(0, playing) / size);
+  const range = Math.max(0, Math.min(Math.max(0, ranges.length - 1), asked));
+  const backdrop = getWatchBackdropArtwork(shown.show, season) || "";
+  const art = {
+    repeatedImages: repeatedEpisodeArtwork(episodes, shown.show, seasonNum),
+    repeatedTmdbImages: repeatedTmdbStillSet(episodes, shown.show, seasonNum),
+    seriesPictures: [backdrop, getWatchPosterArtwork(shown.show, season), shown.show.images?.backdrop, shown.show.images?.banner,
+      shown.show.tmdbBackdrop, shown.show.banner, shown.show.bannerImage].map(comparableImageUrl).filter(Boolean)
+  };
+  const own = getDetailSeasons(shown.show);
+  return {
+    seasons: seasons.map(({ id, entry }) => ({ id, ...seasonHeading(entry, seasons.length < 2) })),
+    season: shown.id,
+    ranges,
+    range,
+    playing,
+    backdrop: backdrop ? imageDeliveryUrl(backdrop, 360, 80) : "",
+    items: episodes.slice(range * size, (range + 1) * size).map((episode, i) => {
+      const index = range * size + i;
+      const card = episodeCard(shown.show, season, seasonNum, episode, index, art);
+      const facts = episodeFacts(shown.show, season, seasonNum, own, episode, card.num, card.epMeta);
+      const numbered = /^(?:episode|episodio)\s*\d+(?:\.\d+)?$/i.test(card.title);
+      return {
+        index,
+        number: getCanonicalEpisodeNumber(episode, index + 1),
+        title: numberWords(numbered ? card.title : `${card.num}. ${card.title}`),
+        meta: facts.metaLine,
+        isNew: Boolean(facts.justOut),
+        locked: Boolean(facts.locked),
+        watched: Boolean(facts.watch?.watched),
+        progress: facts.watch?.watched ? 100 : Math.round(facts.pct || 0),
+        pictures: card.isFallback ? [] : card.pictures.slice(0, 3)
+      };
+    })
+  };
+}
+
+// The answer, and once more when the pictures of a season nobody had opened arrive.
+function sendPlayerEpisodes(iframe, wanted = {}) {
+  const menu = playerEpisodeMenu(wanted);
+  postApkPlayerCommand(iframe, "episodes", menu);
+  const shown = menu && playerEpisodeSeasons().find((entry) => entry.id === menu.season);
+  if (!shown || shown.current || shown.show._relatedSeasonArtworkReady) return;
+  warmRelatedSeasonShow(shown.show).then(() => {
+    if (!iframe.isConnected || !shown.show._relatedSeasonArtworkReady) return;
+    postApkPlayerCommand(iframe, "episodes", { ...playerEpisodeMenu({ season: menu.season, range: menu.range }), update: true });
+  }).catch(() => {});
+}
+
+function playPlayerEpisode({ season: id = "", index = -1, number = null } = {}) {
+  const chosen = playerEpisodeSeasons().find((entry) => entry.id === id);
+  const episodes = chosen?.season.episodes || [];
+  // The list can have grown since it was sent: the number says which one it was.
+  const at = episodes[index] && getCanonicalEpisodeNumber(episodes[index], index + 1) === number ? index
+    : episodes.findIndex((episode, i) => getCanonicalEpisodeNumber(episode, i + 1) === number);
+  if (at < 0 || isEpisodeUnavailable(episodes[at])) return false;
+  if (chosen.show === state.activeShow) return playEpisodeByPosition(chosen.seasonIndex, at);
+  void openShow(chosen.show.id, {
+    showRef: chosen.show, playIntent: true,
+    seasonNumber: chosen.season.season, seasonPart: chosen.season.part || "", episodeNumber: number
+  });
+  return true;
+}
+
+// ── Full screen from one episode to the next ────────────────────────────────
+// A player is replaced with each episode and each server, and full screen would go
+// with it. So it belongs to #videoFrame, which stays: the player asks for it there
+// (usePageFullscreen in player.js), and so do the keys of the page.
+function playerKeepsFullscreen() {
+  const full = document.fullscreenElement || document.webkitFullscreenElement;
+  return Boolean(full) && full.id === "videoFrame";
+}
+
+// Nothing may be left filling the screen with no player in it.
+let emptyFullscreenTimer = 0;
+function watchPlayerFullscreen() {
+  clearInterval(emptyFullscreenTimer);
+  if (!playerKeepsFullscreen()) return;
+  let empty = 0;
+  emptyFullscreenTimer = setInterval(() => {
+    const there = !overlay.hidden && document.querySelector("#videoFrame .vidstream-player");
+    empty = there ? 0 : empty + 1;
+    // Another season takes a moment to open; with nothing on its way it ends at once.
+    if (empty >= (state.playIntent && !overlay.hidden ? 40 : 3)) void exitApiFullscreenQuietly();
+  }, 500);
+}
+document.addEventListener("fullscreenchange", watchPlayerFullscreen);
+document.addEventListener("webkitfullscreenchange", watchPlayerFullscreen);
 
 function togglePlayerView() {
   const body = document.body;
@@ -16285,6 +16522,7 @@ function renderWatchNow() {
 
 PLAYER_WINDOW_ROOM.addEventListener?.("change", syncPlayerView);
 document.addEventListener("fullscreenchange", syncPlayerView);
+window.matchMedia("(orientation: portrait)").addEventListener?.("change", syncPlayerView);
 
 // The bar over every player screen that is not the player itself: waiting, failing and
 // the hosts' own players. Same pieces in the same places as the player's bar, so going
@@ -18348,6 +18586,18 @@ function createApkPlayerController(iframe, options = {}) {
       options.onServer?.(String(value || ""));
       return;
     }
+    if (command === "episodes") {
+      options.onEpisodes?.(value || {});
+      return;
+    }
+    if (command === "episode") {
+      options.onEpisode?.(value || {});
+      return;
+    }
+    if (command === "report") {
+      options.onReport?.();
+      return;
+    }
     // Cast-only. The player frame is opened with ONE src, so without this there
     // is nothing for a failed cast to fall back to.
     if (command === "castCandidates") {
@@ -18385,6 +18635,7 @@ function createApkPlayerController(iframe, options = {}) {
     if (command === "ready" || command === "loadedmetadata") {
       emit("loadedmetadata");
       syncNextEpisodeState();
+      if (typeof syncPlayerView === "function") syncPlayerView();
       postApkPlayerCommand(iframe, "segments", options.skipSegments?.() || {});
       postApkPlayerCommand(iframe, "autoNext", state.uiPreferences.autoplayNext !== false);
       postApkPlayerCommand(iframe, "scale", playerFitScaleValue());
@@ -18415,6 +18666,7 @@ function createApkPlayerController(iframe, options = {}) {
       emit("ended");
     } else if (command === "error") {
       controller.playbackFailed = true;
+      if (options.onReport && typeof Feedback !== "undefined") Feedback.note("video", value);
       emit("error");
     } else if (command === "resolution") {
       controller.resolution = String(value || "");
@@ -18972,7 +19224,7 @@ function wireVidstreamControls(frame, video, episode, url, tracks = []) {
   frame.querySelector("[data-player-exit]")?.addEventListener("click", exitPlayerToSources);
   frame.querySelector("[data-player-back]")?.addEventListener("click", () => showEpisodeListTab());
   frame.querySelector("[data-player-cast]")?.addEventListener("click", () => castActiveEpisode());
-  frame.querySelector("[data-player-fullscreen]")?.addEventListener("click", () => toggleNativeFullscreen(shell));
+  frame.querySelector("[data-player-fullscreen]")?.addEventListener("click", () => toggleNativeFullscreen(shell?.closest("#videoFrame") || shell));
   frame.querySelector("[data-player-fit]")?.addEventListener("click", () => {
     const modes = ["contain", "cover", "fill"];
     const current = state.uiPreferences.playerFit || "contain";
@@ -19005,7 +19257,7 @@ function wireVidstreamControls(frame, video, episode, url, tracks = []) {
     } else if (rel > 0.65) {
       seekBy(10);
     } else {
-      toggleNativeFullscreen(shell);
+      toggleNativeFullscreen(shell?.closest("#videoFrame") || shell);
     }
   };
   const inChrome = (target) =>
@@ -25137,7 +25389,7 @@ async function switchViewerServer(sourceId) {
   const replace = () => Boolean(verified) && !casting && wanted() && !alreadyOn();
   // Removing a fullscreen frame before the browser has left fullscreen can strand
   // mobile Chrome on a blank surface (see exitPlayerToSources).
-  if (replace()) await exitApiFullscreenQuietly();
+  if (replace() && !(typeof playerKeepsFullscreen === "function" && playerKeepsFullscreen())) await exitApiFullscreenQuietly();
   if (viewerServerRequest !== request) return;
   const change = replace();
   viewerServerRequest = null;
@@ -25537,7 +25789,10 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
           onServer: (sourceId) => { switchAdultRelease(skipShow, episode, player, sourceId, adultPlayback).catch(() => {}); }
         } : canPickServer(skipShow) ? {
           servers: () => viewerServerMenu(),
-          onServer: (sourceId) => { switchViewerServer(sourceId).catch(() => {}); }
+          onServer: (sourceId) => { switchViewerServer(sourceId).catch(() => {}); },
+          onEpisodes: (wanted) => sendPlayerEpisodes(document.querySelector("#animePlayerFrame"), wanted),
+          onEpisode: playPlayerEpisode,
+          onReport: reportPlayerProblem
         } : {}),
         onResolution: (resolution) => {
           const status = document.querySelector("#subtitleStatus");
@@ -26471,7 +26726,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1190")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1200")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -28053,6 +28308,8 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) clear
 document.addEventListener("visibilitychange", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pageshow", scheduleDiscoveryReleaseRefresh);
 if (typeof NewEpisodes !== "undefined") NewEpisodes.start();
+if (typeof Feedback !== "undefined") Feedback.start();
+if (typeof ReleaseNotes !== "undefined") ReleaseNotes.start(!(state.favorites?.size || Object.keys(getWatchMap() || {}).length));
 window.addEventListener("pagehide", () => {
   window.clearTimeout(_discoveryReleaseTimer);
   _discoveryReleaseTimer = 0;
@@ -28098,7 +28355,7 @@ document.addEventListener("keydown", (event) => {
       let handled = false;
       // The player answers its own keys wherever the focus is, in the same way.
       if (player.isApkPlayer && !isControlFocused && !event.ctrlKey && !event.metaKey && !event.altKey
-          && /^(?: |Arrow(?:Left|Right|Up|Down)|Home|[0-9jklmscnpt<>,.])$/i.test(event.key)) {
+          && /^(?: |Arrow(?:Left|Right|Up|Down)|Home|[0-9jklmscnpte<>,.])$/i.test(event.key)) {
         event.preventDefault();
         postApkPlayerCommand(document.querySelector("#animePlayerFrame"), "key", { key: event.key, shift: event.shiftKey, repeat: event.repeat });
         return;
@@ -28134,7 +28391,7 @@ document.addEventListener("keydown", (event) => {
         handled = true;
       } else if (event.key === "f" || event.key === "F") {
         event.preventDefault();
-        toggleNativeFullscreen(cinema);
+        toggleNativeFullscreen(cinema.closest("#videoFrame") || cinema);
         handled = true;
       } else if (event.key === "m" || event.key === "M") {
         event.preventDefault();
@@ -28242,7 +28499,7 @@ document.addEventListener("keydown", (event) => {
     const cinema = document.querySelector(".vidstream-player.is-cinema");
     if (cinema && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
       event.preventDefault();
-      toggleNativeFullscreen(cinema);
+      toggleNativeFullscreen(cinema.closest("#videoFrame") || cinema);
     }
   }
 });
@@ -29083,7 +29340,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1190");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1200");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

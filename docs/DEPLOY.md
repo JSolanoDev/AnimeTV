@@ -161,3 +161,7 @@ npm run android:build
 ```
 
 See [ANDROID_TV.md](ANDROID_TV.md) for output paths and ADB installation.
+
+## Unir otra versión
+
+Si trabajaste en otra copia del proyecto (otro worktree), elígela en **Unir otra versión a esta** y pulsa **Unir**. Sus cambios, también los que no tienen commit, llegan a esta carpeta como cambios pendientes; después pulsa **Publicar**. La otra carpeta no se modifica. Si las dos versiones cambiaron lo mismo de forma distinta, no se toca nada y verás qué archivos hay que resolver a mano.

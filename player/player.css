@@ -1361,6 +1361,10 @@ body {
 .ztv-primary-button:hover { background: #dfe1ea; }
 .ztv-secondary-button { color: #fff; background: #ffffff21; }
 .ztv-secondary-button:hover { background: #ffffff38; }
+.ztv-report-button { min-height: 40px; margin-top: 12px; padding: 0 14px; border: 0; border-radius: 8px; color: #ffffffb8; background: none; font: 600 14px/1 "Inter", "Segoe UI", system-ui, sans-serif; cursor: pointer; transition: color 150ms ease, background-color 150ms ease; }
+.ztv-report-button[hidden] { display: none; }
+.ztv-report-button:is(:hover, :focus-visible) { color: #fff; background: #ffffff1f; }
+.ztv-report-button:focus-visible { outline: 2px solid #a78bff; outline-offset: 3px; }
 :is(.ztv-primary-button, .ztv-secondary-button):active { scale: 0.97; }
 :is(.ztv-primary-button, .ztv-secondary-button):focus-visible { outline: 2px solid #a78bff; outline-offset: 3px; }
 /* Nothing to control while there is no video. */
@@ -1519,3 +1523,171 @@ body {
   }
   .ztv-primary-button, .ztv-secondary-button { min-height: 44px; }
 }
+
+/* ── The episodes, over the picture ──────────────────────────────────────────
+   A shelf on the lower edge. The picture goes on above it and darkens towards it,
+   so there is no box; every card is shown whole. */
+#player .art-control-ztv-episodes { display: none; }
+.ztv-has-episodes:not(.ztv-list-beside) #player .art-control-ztv-episodes { display: flex; }
+#player .ztv-line-icon * { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+/* A narrow bar has no room for it: there it is the first line of "...". */
+@media (max-width: 560px) { .ztv-has-episodes #player .art-control-ztv-episodes.art-control { display: none !important; } }
+
+#player .has-shelf :is(.art-bottom, .ztv-transport, .ztv-skip-layer, .ztv-up-next, .ztv-corner-button, .ztv-player-topbar, .ztv-floating-label, .ztv-cue, .art-state) { visibility: hidden; }
+
+.ztv-shelf {
+  --shelf-edge: max(var(--edge, 24px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --shelf-gap: clamp(10px, 1vw, 18px);
+  --fit: 5;
+  position: absolute;
+  inset: 0;
+  z-index: 121;
+  display: flex;
+  align-items: flex-end;
+  color: #fff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  text-align: left;
+  visibility: hidden;
+  transition: visibility 0s 240ms;
+}
+.ztv-shelf.is-open { visibility: visible; transition-delay: 0s; }
+.ztv-shelf-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #05060df7 0, #05060deb 24%, #05060da8 46%, #05060d30 72%, #05060d1f);
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.ztv-shelf.is-open .ztv-shelf-scrim { opacity: 1; }
+.ztv-shelf-panel {
+  position: relative;
+  width: 100%;
+  padding: 0 0 calc(clamp(12px, 3.2vh, 40px) + env(safe-area-inset-bottom));
+  opacity: 0;
+  transform: translateY(28px);
+  transition: transform 240ms cubic-bezier(.4, 0, 1, 1), opacity 200ms ease;
+}
+.ztv-shelf.is-open .ztv-shelf-panel { opacity: 1; transform: none; transition: transform 380ms cubic-bezier(.05, .7, .1, 1), opacity 240ms ease; }
+
+.ztv-shelf-head { display: flex; align-items: center; gap: 4px; padding: 0 var(--shelf-edge) clamp(6px, 1.1vh, 14px); }
+.ztv-shelf button { padding: 0; border: 0; color: inherit; background: none; font: inherit; text-align: inherit; cursor: pointer; }
+.ztv-shelf svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ztv-shelf svg * { fill: none; }
+.ztv-shelf :is(.ztv-shelf-pick, .ztv-shelf-step, .ztv-shelf-close) { flex: none; display: flex; align-items: center; min-width: 44px; height: 44px; border-radius: 8px; transition: background-color 140ms ease, opacity 140ms ease; }
+.ztv-shelf :is(.ztv-shelf-step, .ztv-shelf-close) { justify-content: center; border-radius: 50%; }
+.ztv-shelf .ztv-shelf-pick { flex: 0 1 auto; gap: 6px; min-width: 0; margin-left: -10px; padding: 0 8px 0 10px; font-size: clamp(17px, 1.45vw, 26px); font-weight: 650; letter-spacing: -.01em; }
+.ztv-shelf .ztv-shelf-pick.is-range { flex: none; margin: 0 0 0 6px; color: #c3c8d6; font-size: clamp(14px, 1.05vw, 19px); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ztv-shelf-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ztv-shelf-pick svg { flex: none; transition: rotate 180ms ease; }
+.ztv-shelf-pick[aria-expanded="true"] svg { rotate: 180deg; }
+.ztv-shelf .ztv-shelf-pick.is-only { cursor: default; }
+.ztv-shelf-pick.is-only svg { display: none; }
+.ztv-shelf .ztv-shelf-step[data-step="-1"] { margin-left: auto; }
+.ztv-shelf .ztv-shelf-close { margin-right: -11px; }
+.ztv-shelf .ztv-shelf-step[data-step="-1"][hidden] ~ .ztv-shelf-close { margin-left: auto; }
+.ztv-shelf-head [hidden] { display: none !important; }
+.ztv-shelf-step:disabled { opacity: .3; cursor: default; }
+@media (hover: hover) { .ztv-shelf :is(.ztv-shelf-pick, .ztv-shelf-step, .ztv-shelf-close):not(:disabled):hover { background: #ffffff1f; } }
+.ztv-shelf :is(.ztv-shelf-pick, .ztv-shelf-step, .ztv-shelf-close):focus-visible { outline: 2px solid var(--accent, #a78bff); outline-offset: -2px; }
+
+.ztv-shelf-row {
+  display: flex;
+  gap: var(--shelf-gap);
+  /* Room for the ring of a card, without moving the cards off the margin. */
+  margin: 0 calc(var(--shelf-edge) - 5px);
+  padding: 5px;
+  overflow: auto hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 5px;
+  scrollbar-width: none;
+}
+.ztv-shelf-row:focus { outline: none; }
+.ztv-shelf-row::-webkit-scrollbar { display: none; }
+.ztv-shelf .ztv-ep { flex: 0 0 calc((100% - var(--shelf-gap) * (var(--fit) - 1)) / var(--fit)); display: flex; flex-direction: column; min-width: 0; scroll-snap-align: start; border-radius: 10px; outline: none; }
+.ztv-ep-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(#0d0f1ab8, #0d0f1ab8), var(--series-picture, none) center / cover, #1a1d2b;
+  box-shadow: 0 0 0 1px #ffffff14;
+  transition: box-shadow 140ms ease;
+}
+.ztv-ep-picture::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity 140ms ease; }
+.ztv-ep-picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 240ms ease; }
+.ztv-ep-picture img.is-in { opacity: 1; }
+.ztv-ep-number { font-size: clamp(22px, 2.2vw, 40px); font-weight: 700; opacity: .72; }
+@media (hover: hover) { .ztv-ep:not(:disabled):hover .ztv-ep-picture { box-shadow: 0 0 0 2px #ffffffd9; } .ztv-ep:not(:disabled):hover .ztv-ep-picture::after { opacity: .07; } }
+.ztv-ep.is-playing .ztv-ep-picture { box-shadow: 0 0 0 2px var(--accent, #a78bff); }
+.ztv-ep:focus-visible .ztv-ep-picture { box-shadow: 0 0 0 3px #fff; }
+.ztv-ep:disabled { opacity: .5; cursor: default !important; }
+.ztv-ep.is-watched .ztv-ep-picture img.is-in { opacity: .58; }
+.ztv-ep-title { display: -webkit-box; margin-top: 9px; overflow: hidden; font-size: clamp(14px, 1.05vw, 24px); font-weight: 600; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: break-word; }
+.ztv-ep-meta { min-height: 1.35em; margin-top: 2px; overflow: hidden; color: #b4bac9; font-size: clamp(12px, .88vw, 20px); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.ztv-ep-meta b { color: #cbbcff; font-weight: 650; }
+.ztv-ep-bar { position: absolute; inset: auto 0 0; height: 4px; background: linear-gradient(90deg, var(--accent, #a78bff) var(--done), #ffffff4d 0); }
+.ztv-ep-seen { position: absolute; right: 7px; top: 7px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #0b0d16cc; }
+.ztv-shelf .ztv-ep-seen svg { width: 15px; height: 15px; stroke-width: 2.800; }
+.ztv-ep-now { position: absolute; left: 8px; bottom: 9px; display: flex; align-items: center; gap: 7px; padding: 5px 9px 5px 8px; border-radius: 6px; background: #0b0d16d9; font-size: 12px; font-weight: 650; line-height: 1; }
+.ztv-ep-now > i { display: flex; align-items: flex-end; gap: 2px; height: 11px; }
+.ztv-ep-now i i { width: 3px; height: 100%; border-radius: 1px; background: var(--accent, #a78bff); transform-origin: bottom; animation: ztv-bars 900ms ease-in-out infinite alternate; }
+.ztv-ep-now i i:nth-child(2) { animation-duration: 640ms; }
+.ztv-ep-now i i:nth-child(3) { animation-duration: 1100ms; }
+@keyframes ztv-bars { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+.ztv-shelf.is-paused .ztv-ep-now i i { animation-play-state: paused; }
+.ztv-ep.is-waiting .ztv-ep-picture { background: #ffffff14; animation: ztv-place 1.2s ease-in-out infinite alternate; }
+.ztv-ep.is-waiting::after { content: ""; height: 16px; width: 62%; margin-top: 11px; margin-bottom: 20px; border-radius: 4px; background: #ffffff12; }
+@keyframes ztv-place { to { opacity: .55; } }
+/* The one that was chosen stays lit while the page brings it. */
+.ztv-shelf.is-changing .ztv-ep:not(.is-chosen) { opacity: .35; transition: opacity 200ms ease; }
+.ztv-ep.is-chosen .ztv-ep-picture { box-shadow: 0 0 0 3px #fff; }
+.ztv-ep.is-chosen .ztv-ep-picture::before { content: ""; position: absolute; z-index: 2; width: 34px; height: 34px; border: 3px solid #ffffff40; border-top-color: #fff; border-radius: 50%; animation: ztv-turn 800ms linear infinite; }
+.ztv-ep.is-chosen :is(img, .ztv-ep-number, .ztv-ep-seen) { opacity: .35 !important; }
+@keyframes ztv-turn { to { rotate: 1turn; } }
+
+.ztv-shelf-menu {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6px);
+  width: max-content;
+  min-width: 220px;
+  max-width: min(460px, calc(100% - var(--shelf-edge) * 2));
+  /* An edge of its own colour, so a line that scrolls under it is never seen cut. */
+  border: 6px solid #11141f;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y proximity;
+  border-radius: 12px;
+  background: #11141f;
+  box-shadow: 0 0 0 1px #ffffff1f, 0 16px 44px #000a;
+  scrollbar-width: none;
+  animation: ztv-rise 180ms cubic-bezier(.05, .7, .1, 1);
+}
+.ztv-shelf-menu[hidden] { display: none; }
+.ztv-shelf-menu.is-low { bottom: 12px; }
+.ztv-shelf-menu > button { scroll-snap-align: start; }
+.ztv-shelf .ztv-shelf-menu button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 8px; font-size: clamp(14px, 1.02vw, 23px); font-weight: 550; line-height: 1.3; }
+.ztv-shelf .ztv-shelf-menu button:is(:hover, :focus-visible) { background: #ffffff1a; outline: none; }
+.ztv-shelf .ztv-shelf-menu button:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #a78bff); }
+.ztv-shelf .ztv-shelf-menu [aria-checked="true"] { color: #d3c8ff; }
+.ztv-shelf-menu svg { flex: none; }
+@keyframes ztv-rise { from { opacity: 0; transform: translateY(8px); } }
+
+@media (min-width: 1700px) { .ztv-shelf { --fit: 6; } }
+@media (max-width: 1180px) { .ztv-shelf { --fit: 4; } }
+@media (max-width: 700px) { .ztv-shelf { --fit: 3; } }
+@media (max-width: 520px) { .ztv-shelf { --fit: 2; } }
+@media (prefers-reduced-motion: reduce) {
+  .ztv-shelf, .ztv-shelf *, .ztv-shelf *::before { animation: none !important; transition-duration: 1ms !important; }
+  .ztv-shelf-panel { transform: none; }
+}
+/* A season: which one it is always shows whole; its own name gives way. */
+.ztv-shelf-pick.is-season > span { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.ztv-shelf-pick.is-season b { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.ztv-shelf-pick.is-season small { min-width: 0; overflow: hidden; color: #b4bac9; font-size: .74em; font-weight: 500; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.ztv-shelf-menu button > span { min-width: 0; }
+.ztv-shelf-menu button b { display: block; font-weight: 600; }
+.ztv-shelf-menu button small { display: -webkit-box; margin-top: 1px; overflow: hidden; color: #b4bac9; font-size: .84em; font-weight: 450; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
