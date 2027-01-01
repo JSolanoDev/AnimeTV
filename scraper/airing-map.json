@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-31T15:40:19.799Z",
-  "count": 6711,
+  "generatedAt": "2027-01-01T20:23:31.348Z",
+  "count": 6712,
   "entries": {
     "animeav1-one-piece": {
       "anilistId": 21,
@@ -243156,8 +243156,8 @@
       "season": "FALL",
       "seasonYear": 2026,
       "anilistEpisodeCount": null,
-      "nextAiringAt": 1798804800000,
-      "nextAiringEpisodeNumber": 10,
+      "nextAiringAt": 1799409600000,
+      "nextAiringEpisodeNumber": 11,
       "franchiseSeasons": [],
       "sourceEpisodeCount": 9,
       "lastEpisodeAt": "2026-12-25T14:22:26.195Z"
@@ -245273,6 +245273,13 @@
       "airingStatus": "RELEASING",
       "franchiseSeasons": [],
       "nextAiringAt": 1799332200000,
+      "nextAiringEpisodeNumber": 2
+    },
+    "animeav1-odebu-akujo-ni-tensei-shitara-nazeka-last-boss-oujisama-ni-shuuchaku-sareteimasu": {
+      "anilistId": 207782,
+      "airingStatus": "RELEASING",
+      "franchiseSeasons": [],
+      "nextAiringAt": 1799415000000,
       "nextAiringEpisodeNumber": 2
     }
   },
