@@ -2,6 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## Release app and public docs (no site change)
+
+- `ZenkaiTV-Deploy.exe` starts `tools/deploy/server.mjs`, a local window over `engine.mjs`. It commits, rebases, mirrors Android, bumps the version, runs the gates, pushes to main and follows `cloudflare-production.yml`. Anything that fails before the push is undone. Tests: `npm run test:deploy` (throwaway repos, fake GitHub and site).
+- The `.exe` is only a launcher: rebuild it only when `launcher/Launcher.cs` changes. Not yet run on a real Windows machine.
+- README, changelog, deployment guide, issue forms and banner rewritten for the current app. README pictures come from `install/`, so refreshing those refreshes the README.
+- `deploy-vercel.*` still targets the old Vercel project; production is Cloudflare.
+
 ## v1190 · Local home parity
 
 Integrated the v1189 app-polish preview on port 4310, including NewEpisodes, video previews, and the original responsive fit, logo, title and card styles. Both catalogs use the local home sizing. Keep the separate adult charts, source matches, v16 catalog cache and v1185 player fixes. The app-polish worktree remains independent.

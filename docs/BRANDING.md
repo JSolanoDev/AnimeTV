@@ -1,10 +1,11 @@
-# AnimeTV Branding
+# ZenkaiTV branding
 
-This folder contains GitHub-ready branding assets for AnimeTV and JSolanoDev.
+This folder contains GitHub-ready branding assets for ZenkaiTV and JSolanoDev.
 
 ## Files
 
-- `docs/branding/animetv-banner.svg` - README banner.
+- `docs/branding/zenkai-banner.png` - README banner.
+- `docs/branding/social-preview.png` - picture shown when the repository link is shared. Upload it in the repository **Settings** > **General** > **Social preview**.
 - `docs/branding/jsolanodev-avatar.svg` - vector avatar source.
 - `docs/branding/jsolanodev-avatar.png` - upload-ready GitHub profile picture.
 

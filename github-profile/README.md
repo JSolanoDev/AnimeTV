@@ -20,12 +20,12 @@ ZenkaiTV is a responsive anime catalog and player for the web, phones, tablets, 
 - Multi-source playback with Google Cast controls and resilient fallbacks.
 - English and Spanish metadata, favorites, history, and continue watching.
 - Separate Android mobile/tablet and Android TV builds.
-- Vercel CDN caching, request coalescing, and a regression-tested API layer.
+- Cloudflare Worker and container, request coalescing, and a regression-tested API layer.
 
 ## Tech I Work With
 
 ```text
-JavaScript | Node.js | Android WebView | Vercel | APIs | UI/UX | Automation
+JavaScript | Node.js | Android WebView | Cloudflare | APIs | UI/UX | Automation
 ```
 
 ## Current Focus
