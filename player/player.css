@@ -464,69 +464,101 @@ google-cast-launcher:focus-visible {
   cursor: default;
 }
 
-/* Keep the video plane clear. Only the controls need a contrast surface. */
+/* Cinema controls. Shade the edges only while the controls are visible. */
+#player .art-video-player {
+  --accent: #39caff;
+  --edge: clamp(16px, 2.6vw, 52px);
+  --rail: clamp(14px, 2.4vh, 32px);
+  --art-control-icon-size: 26px;
+  --art-control-height: 52px;
+  --art-control-icon-scale: 1;
+  --art-control-opacity: 1;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+
 #player .art-bottom {
   background: none !important;
-  padding: 0 22px calc(14px + env(safe-area-inset-bottom));
-  --bar-x: 12px;
-  --bar-y: calc(10px + env(safe-area-inset-bottom));
+  padding: 0 calc(var(--edge) + env(safe-area-inset-right))
+    calc(var(--rail) + env(safe-area-inset-bottom)) calc(var(--edge) + env(safe-area-inset-left));
 }
 
-#player .art-control-show .art-bottom::before {
+#player .art-bottom::before, #player .art-bottom::after {
   content: "";
   position: absolute;
-  inset: auto var(--bar-x) var(--bar-y);
-  height: 69px;
-  border-radius: 16px;
-  background: rgba(12, 12, 22, .87);
-  border: 1px solid #ffffff21;
-  box-shadow: 0 4px 18px #0003;
+  inset: auto 0 0;
+  height: clamp(108px, 28%, 270px);
+  background: linear-gradient(0deg, #03070df0, #03070d85 47%, transparent);
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 180ms ease;
 }
 
-#player .art-control-progress {
-  position: relative;
-  z-index: 2;
+#player .art-bottom::after {
+  inset: 0 0 auto;
+  height: clamp(84px, 22%, 198px);
+  background: linear-gradient(180deg, #02050bd9, #02050b63 46%, transparent);
 }
 
+#player .art-control-show .art-bottom::before,
+#player .art-control-show .art-bottom::after { opacity: 1; }
+#player .art-progress { z-index: 1; margin-bottom: 7px; }
 #player .art-control-progress-inner {
-  border-radius: 6px;
-  background: #ffffff38;
+  border-radius: 8px;
+  background: #ffffff45;
+  height: 4px;
 }
-
 #player .art-progress-played {
-  background: linear-gradient(90deg, #8756fa, #bf9cff);
+  background: linear-gradient(90deg,#1e94ff, var(--accent)) !important;
+  border-radius: 8px;
 }
-
+#player .art-progress-loaded { background: #ffffff55; border-radius: 8px; }
 #player .art-progress-indicator {
-  background: white !important;
-  box-shadow: 0 0 0 3px #9065f9;
-  transform: scale(.78);
+  background: var(--accent) !important;
+  box-shadow: 0 0 0 4px #39caff26, 0 1px 5px #0005;
+  transform: scale(.84);
 }
-
+#player .art-progress:hover .art-progress-indicator { transform: scale(1); }
+#player .art-controls-left, #player .art-controls-right { gap: clamp(2px,.65vw,12px); }
+#player .art-controls-left { margin-left: -10px; }
+#player .art-controls-right { margin-right: -10px; }
 #player .art-controls .art-control {
   opacity: 1;
-  border-radius: 12px;
-  color: #fff;
-  transition: background-color 140ms ease, color 140ms ease;
+  border-radius: 50%;
+  color: white;
+  transition: background 140ms ease, color 140ms ease;
 }
-
+#player .art-controls .art-control:not(.art-control-time) {
+  min-width: 46px;
+  min-height: 46px;
+}
 #player .art-control:not(.art-control-time):hover {
-  background: #ffffff1c;
-  color: #d7c6ff;
+  background: #ffffff20;
+  transform: none;
 }
-
-#player .art-controls .art-control:focus-visible {
-  outline: 2px solid #d0baff;
-  outline-offset: -3px;
+#player .art-controls .art-control:focus-visible,
+#player .ztv-transport button:focus-visible,
+#player .ztv-corner-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
-
 #player .art-control-time {
-  font: 600 13px/1.3 system-ui, sans-serif;
+  font: 500 15px/1.3 "Segoe UI", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 4px #0008;
   letter-spacing: .01em;
 }
-
+#player .art-control-ztv-rate { width: auto; }
+.ztv-rate {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  padding: 0 9px;
+  min-width: 40px;
+  border: 1.65px solid currentColor;
+  border-radius: 7px;
+  font: 650 14px/1 "Segoe UI", system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 #player .ztv-glyph,
 #player .ztv-corner-button svg,
 #player .ztv-sheet-panel svg {
@@ -535,36 +567,28 @@ google-cast-launcher:focus-visible {
   filter: none;
 }
 
-#player .art-control .ztv-glyph {
-  width: 24px;
-  height: 24px;
-}
-
-#player .art-control .ztv-skip-icon {
-  width: 27px;
-  height: 27px;
-}
-
+#player .art-control .ztv-glyph { width: 26px; height: 26px; }
+#player .art-control .ztv-skip-icon { width: 31px; height: 31px; }
+#player .art-control-playAndPause .ztv-glyph { width: 30px; height: 30px; }
 #player .art-icon-state {
-  width: 68px;
-  height: 68px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
-  background: #10101cdc;
-  border: 1px solid #ffffff52;
-  box-shadow: 0 4px 22px #0004;
+  background: #0a101b75;
+  backdrop-filter: blur(14px);
+  border: 1px solid #ffffff50;
   color: white;
   opacity: 1;
 }
-
-#player .art-icon-state .ztv-glyph { width: 34px; height: 34px; }
-
+#player .art-icon-state .ztv-glyph { width: 40px; height: 40px; }
+.ztv-transport { display: none; }
 #player .art-settings .ztv-glyph { width: 19px; height: 19px; }
 #player .art-settings .art-setting-item-right-tooltip { opacity: 1; color: #d4cfe2; }
 #player .art-settings {
-  bottom: calc(98px + env(safe-area-inset-bottom)) !important;
+  bottom: calc(102px + var(--rail) + env(safe-area-inset-bottom)) !important;
   border-radius: 16px;
   border: 1px solid #ffffff20;
-  background: #10101cf5 !important;
+  background: #0e131ef5 !important;
 }
 
 
@@ -1357,78 +1381,134 @@ body {
   inset: -16px 0 -5px;
 }
 
-/* Group title and episode so they stay legible even over bright footage. */
+/* The title and wordmark stay on the video, without separate tiles. */
 #player .ztv-player-topbar {
   min-height: 0;
-  padding-top: calc(12px + env(safe-area-inset-top));
-  padding-bottom: 0;
+  padding: calc(var(--rail) + env(safe-area-inset-top))
+    calc(var(--edge) + 47px + env(safe-area-inset-right)) 0
+    calc(var(--edge) + 50px + env(safe-area-inset-left));
+  text-shadow: 0 1px 6px #0008;
 }
-
-#player .ztv-title-block {
-  flex: 0 1 auto;
-  border-radius: 12px;
-  background: #10101cd9;
-  padding: 6px 14px;
-}
-
-#player .ztv-title-block h1 { font: 650 16px/1.2 system-ui, sans-serif; }
+#player .ztv-title-block h1 { font: 620 clamp(18px,1.65vw,30px)/1.2 "Segoe UI",system-ui,sans-serif; letter-spacing:-.025em; }
 #player .ztv-kicker {
-  font: 700 10px/1.2 system-ui, sans-serif;
-  letter-spacing: .1em;
-  margin-bottom: 2px;
-  color: #ceb9ff;
+  font: 650 clamp(11px,.88vw,14px)/1.2 "Segoe UI",system-ui,sans-serif;
+  letter-spacing: .13em;
+  margin: 0 0 5px;
+  color: #d7e7f4;
 }
-
-#player .ztv-brand-wordmark { height: 36px; }
-#player .ztv-corner-button,
-#player .ztv-floating-label {
+#player .ztv-brand-wordmark { height: 37px; }
+#player .ztv-corner-button, #player .ztv-floating-label {
+  top: calc(var(--rail) + var(--ztv-letter,0px) + env(safe-area-inset-top));
   opacity: 1;
-  background: #10101cd9;
+  background: none;
+  border: none;
+  backdrop-filter: none;
+  filter: drop-shadow(0 1px 4px #0006);
+}
+#player .ztv-corner-button { border-radius: 50%; }
+#player .ztv-corner-back { left: calc(var(--edge) - 9px + env(safe-area-inset-left)); }
+#player .ztv-corner-toggle { right: calc(var(--edge) - 9px + env(safe-area-inset-right)); }
+#player .ztv-corner-button:hover { background: #ffffff24; }
+#player .ztv-corner-button svg { width: 26px; height: 26px; }
+#player .ztv-floating-label {
+  left: calc(var(--edge) + 42px + env(safe-area-inset-left));
+  max-width: calc(100% - var(--edge) * 2 - 92px - env(safe-area-inset-right) - env(safe-area-inset-left));
+  font: 600 15px/1.35 "Segoe UI",system-ui,sans-serif;
+  padding: 0;
+  gap: 10px;
+}
+#player .ztv-floating-ep { color: #def3ff; font-size: .84em; letter-spacing: .06em; }
+#player .ztv-floating-ep:not(:empty) { padding-right: 10px; border-right: 1px solid #ffffff65; }
+#player .ztv-sheet-panel { background: #101620f5; font-family: "Segoe UI",system-ui,sans-serif; }
+#player .ztv-sheet-row { min-height: 48px; font-weight: 500; border-radius: 9px; }
+#player .ztv-sheet-row.is-checked { color: #75dcff; background: #30bfff1a; }
+#player .ztv-sheet-row-value { color: #bfcad9; }
+#player .ztv-sheet.is-speed .ztv-sheet-panel { width: 236px; margin-right: var(--edge); }
+#player .ztv-sheet.is-speed .ztv-sheet-row { min-height: 42px; }
+#player .ztv-sheet.is-speed .ztv-sheet-title { font-size: 16px; }
+
+@media (max-width: 940px), (max-height: 500px) {
+  #player .art-controls-left, #player .art-controls-right { gap: 0; }
+  #player .art-controls .art-control:not(.art-control-time) { min-width: 44px; min-height: 44px; }
+  #player .art-control-time { font-size: 13px !important; }
+}
+@media (max-width: 760px), (max-height: 420px) {
+  #player .art-video-player { --rail: 8px; --edge: 17px; --art-control-height: 44px; }
+  #player .art-progress { margin-bottom: 0; }
+  #player .art-control .ztv-glyph { width: 23px; height: 23px; }
+  #player .art-control-ztv-rate { display: none !important; }
+  #player .art-control-time { font-size: 12px !important; }
+  #player .ztv-corner-button svg { width: 22px; height: 22px; }
+  #player .ztv-floating-label { font-size: 14px; }
 }
 
-body.ztv-controls-hidden #player :is(.ztv-corner-button, .ztv-floating-label) { opacity: 0; }
-#player .ztv-corner-button:hover { background: #423461; }
-#player .ztv-corner-button svg { width: 21px; height: 21px; }
-#player .ztv-floating-ep,
-#player .ztv-sheet-row.is-checked { color: #ceb9ff; }
-#player .ztv-floating-label { font: 600 13px/1.2 system-ui, sans-serif; }
-#player .ztv-sheet-panel { font-family: system-ui, sans-serif; background: #10101c; }
-#player .ztv-sheet-row { min-height: 48px; font-weight: 550; }
-#player .ztv-sheet-row-value { color: #cdc9de; font-weight: 500; }
-#player .ztv-sheet-grip { background: #ffffff54; }
-
-@media (max-width: 760px), (max-height: 460px) {
-  #player .art-bottom { padding: 0 14px calc(9px + env(safe-area-inset-bottom)); }
-  #player .art-bottom { --bar-x: 5px; --bar-y: calc(6px + env(safe-area-inset-bottom)); }
-  #player .art-icon-state { width: 54px; height: 54px; }
-  #player .art-icon-state .ztv-glyph { width: 27px; height: 27px; }
-  #player .ztv-floating-label { max-width: calc(100% - 80px - env(safe-area-inset-right)); }
+/* A three-button transport for touch. Artplayer still owns the timeline, volume,
+   captions, fullscreen, orientation lock and the controls visibility timer. */
+@media (max-width: 560px), (hover: none) and (pointer: coarse) {
+  #player .art-control-ztv-rate, #player .art-control-playAndPause,
+  #player .art-control-rewind-10, #player .art-control-forward-10,
+  #player .art-state { display:none !important; }
+  #player .art-control-show:not(.art-lock) .ztv-transport {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    display: flex;
+    gap: clamp(22px,8vw,82px);
+    align-items: center;
+    z-index: 59;
+    pointer-events: none;
+  }
+  #player .ztv-is-casting .ztv-transport,
+  .ztv-is-casting #player .ztv-transport { visibility:hidden; }
+  .ztv-transport button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    color: white;
+    background: #02081161;
+    border-radius: 50%;
+    pointer-events: auto;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  .ztv-transport button:active { background: #0b1c32b3; transform: scale(.95); }
+  #player .ztv-transport-play {
+    width: clamp(54px, 10vw, 68px);
+    height: clamp(54px, 10vw, 68px);
+    background: #060b15a3;
+    border: 1px solid #ffffff3b;
+    backdrop-filter: blur(12px);
+  }
+  #player .ztv-transport .ztv-glyph { width: 30px; height: 30px; }
+  #player .ztv-transport-play .ztv-glyph { width: 34px; height: 34px; }
+  /* Artplayer centres its spinner here. Show one or the other, never both. */
+  #player .art-loading-show .ztv-transport-play .ztv-glyph { opacity: 0; }
+  #player .art-control-volume { order:-1; }
+  #player .art-control-next-episode { order:1; }
+  #player .art-control-time { padding-inline: 4px !important; }
 }
-
+@media (max-width: 370px) {
+  #player .art-video-player { --edge: 14px; }
+  #player .art-control-time { font-size: 11px !important; }
+  #player .art-controls .art-control:not(.art-control-time) { min-width: 40px !important; width: 40px !important; }
+}
 @media (orientation: portrait) and (max-width: 760px) {
-  #player .ztv-floating-label,
-  #player .ztv-corner-back {
-    top: max(calc(12px + env(safe-area-inset-top)), calc(var(--ztv-letter, 0px) - 56px));
+  #player .ztv-floating-label, #player .ztv-corner-back {
+    top: max(calc(8px + env(safe-area-inset-top)), calc(var(--ztv-letter, 0px) - 60px));
   }
   #player .art-bottom {
-    --bar-y: max(calc(6px + env(safe-area-inset-bottom)), calc(var(--ztv-letter, 0px) - 84px));
-    padding-bottom: calc(var(--bar-y) + 4px);
+    padding-bottom: max(calc(10px + env(safe-area-inset-bottom)), calc(var(--ztv-letter, 0px) - 82px));
   }
+  #player .ztv-floating-label { max-width: calc(100% - 78px); }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  #player .art-controls .art-control, #player .art-bottom, #player .ztv-sheet-panel { transition: none; }
+  #player .art-controls .art-control, #player .art-bottom, #player .art-bottom::before,
+  #player .art-bottom::after, #player .ztv-sheet-panel { transition: none; }
 }
-
-@media (min-width: 365px) and (max-width: 560px) {
-  #player .art-controls .art-control:not(.art-control-time) { min-width: 44px !important; }
-}
-@media (max-width: 364px) {
-  #player .art-bottom { padding-inline: 9px; }
-  #player .art-control-chromecast { width: 40px !important; min-width: 40px !important; }
-  #player .art-control-time { font-size: 10px !important; padding-inline: 1px !important; }
-}
-
 #player .art-notice {
   top: auto;
   bottom: calc(94px + env(safe-area-inset-bottom));

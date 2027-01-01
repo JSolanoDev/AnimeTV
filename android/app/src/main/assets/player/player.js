@@ -316,7 +316,7 @@
       pip: icon('<rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor" stroke="none"/>'),
       fullscreenOn: icon('<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>'),
       fullscreenOff: icon('<path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/>'),
-      setting: icon('<path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>'),
+      setting: icon('<path d="M9.5 4.8 10.2 2h3.6l.7 2.8 2.4 1.4 2.8-.8 1.8 3.2-2.1 2v2.8l2.1 2-1.8 3.2-2.8-.8-2.4 1.4-.7 2.8h-3.6l-.7-2.8-2.4-1.4-2.8.8-1.8-3.2 2.1-2v-2.8l-2.1-2 1.8-3.2 2.8.8Z"/><circle cx="12" cy="12" r="3.4"/>'),
       arrowRight: icon('<path d="m10 6 6 6-6 6"/>'),
       playbackRate: icon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
       aspectRatio: icon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 11V9h3m6 6h3v-2"/>')
@@ -324,10 +324,58 @@
   }
 
   function seekIcon(forward) {
-    const transform = forward ? 'translate(24 0) scale(-1 1)' : '';
-    return '<svg class="ztv-glyph ztv-skip-icon" viewBox="0 0 24 24" aria-hidden="true">'
-      + '<path transform="' + transform + '" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" d="M5 3v5h5M5 8a9 9 0 1 1-1.7 7"/>'
-      + '<text x="12" y="16.6" text-anchor="middle" fill="currentColor" font-size="9.5" font-weight="750">10</text></svg>';
+    const transform = forward ? 'translate(28 0) scale(-1 1)' : '';
+    return '<svg class="ztv-glyph ztv-skip-icon" viewBox="0 0 28 28" aria-hidden="true">'
+      + '<path transform="' + transform + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13 1.8 9.4 5l3.6 3.2M10 5.1A10.4 10.4 0 1 1 4 12"/>'
+      + '<path fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" d="m9.1 14 1.8-1.5v6m5.6-6.1c-2.7 0-2.7 6.2 0 6.2s2.7-6.2 0-6.2Z"/></svg>';
+  }
+
+  // On compact screens the transport belongs under the thumbs, separate from
+  // the timeline. Use the same seek, casting and recovery paths as the bar.
+  function mountTouchTransport() {
+    const root = art.template.$player;
+    const transport = document.createElement("div");
+    transport.className = "ztv-transport";
+    transport.setAttribute("role", "group");
+    transport.setAttribute("aria-label", "Playback");
+    const icons = playerIcons();
+    const button = (label, html, press) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.setAttribute("aria-label", label);
+      el.innerHTML = html;
+      el.addEventListener("click", event => {
+        event.stopPropagation();
+        press();
+        showPlayerControls();
+      });
+      transport.appendChild(el);
+      return el;
+    };
+    button("Rewind 10 seconds", seekIcon(false), () => seekBy(-10));
+    const center = button("Play", icons.play, () => {
+      if (art.video.paused) art.video.play().catch(() => showPlayerControls());
+      else art.video.pause();
+    });
+    center.className = "ztv-transport-play";
+    button("Forward 10 seconds", seekIcon(true), () => seekBy(10));
+    root.appendChild(transport);
+    const update = () => {
+      const paused = art.video.paused;
+      const label = paused ? "Play" : "Pause";
+      center.setAttribute("aria-label", label);
+      center.innerHTML = paused ? icons.play : icons.pause;
+      root.querySelector(".art-control-playAndPause")?.setAttribute("aria-label", label);
+    };
+    art.on("video:play", update);
+    art.on("video:pause", update);
+    update();
+    const rate = root.querySelector(".ztv-rate");
+    const syncRate = () => {
+      if (rate) rate.textContent = (art.video.playbackRate || 1) + "×";
+    };
+    art.on("video:ratechange", syncRate);
+    syncRate();
   }
 
   function initPlayer() {
@@ -356,7 +404,7 @@
       type,
       title,
       poster,
-      theme: "#ac89ff",
+      theme: "#36c5ff",
       icons: playerIcons(),
       volume: 0.8,
       autoplay: sourceIsHls || !startAt || !HTMLVideoElement.prototype.requestVideoFrameCallback,
@@ -439,6 +487,15 @@
         }
       });
     }
+    playerOptions.controls.push({
+      name: "ztv-rate", position: "right", index: 18,
+      html: '<span class="ztv-rate">1×</span>',
+      tooltip: "Playback speed",
+      click: (control, event) => {
+        event.stopPropagation();
+        openOptionsSheet("speed");
+      }
+    });
     // Phone-only overflow. The bar keeps transport + volume + fullscreen; every
     // secondary control that the <=760px rules hide lives behind this one button
     // instead of being crammed back onto the row. CSS (not a matchMedia check at
@@ -448,7 +505,7 @@
       name: "ztv-more",
       position: "right",
       index: 35,
-      html: '<svg class="ztv-more-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg>',
+      html: playerOptions.icons.setting,
       tooltip: "More options",
       click: (_component, event) => {
         event.stopPropagation();
@@ -1958,6 +2015,7 @@
     wireArtEvents();
     wireVolumePanelLinger();
     attachChromeToPlayer();
+    mountTouchTransport();
     // A landscape phone is wider than the pre-player 760px fallback. Re-run
     // after Artplayer has added .art-mobile so it still gets the compact label
     // and never receives the desktop header toggle.
@@ -2143,7 +2201,7 @@
       const target = event.target;
       // A tap on the bar, the settings popover or the options sheet is the user
       // *using* the controls - only taps on the picture itself count here.
-      if (target && target.closest && target.closest(".art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet")) return;
+      if (target && target.closest && target.closest(".art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-transport, .ztv-corner-button")) return;
 
       if (!wasVisible) return;
       // Deferred: Artplayer shows the controls from its own click handler, so
@@ -2566,7 +2624,7 @@
     const place = again ? sheet.body.scrollTop : 0;
     const focused = again ? [...sheet.body.children].indexOf(document.activeElement) : 0;
     sheet.view = menuId;
-    sheet.back.hidden = false;
+    sheet.back.hidden = Boolean(sheet.shortcut);
     sheet.title.textContent = menu.label;
     sheet.body.replaceChildren();
 
@@ -2578,7 +2636,8 @@
         checked: isCurrent,
         onClick: () => {
           menu.apply(option.id);
-          renderSheetRoot();
+          if (sheet.shortcut) closeOptionsSheet();
+          else renderSheetRoot();
         }
       }));
     });
@@ -2586,11 +2645,13 @@
     if (again) sheet.body.scrollTop = place;
   }
 
-  function openOptionsSheet() {
+  function openOptionsSheet(shortcut = "") {
     const instance = ensureOptionsSheet();
     if (!instance) return;
     renderSheetRoot();
+    instance.shortcut = shortcut === "speed" ? "speed" : "";
     instance.root.hidden = false;
+    instance.root.classList.toggle("is-speed", Boolean(instance.shortcut));
     const control = sheetControl();
     const besideGear = control !== moreControl();
     instance.root.classList.toggle("is-beside-gear", besideGear);
@@ -2601,7 +2662,10 @@
     // the control surface while it is open. Playback is untouched.
     try { art.controls.show = false; } catch (error) {}
     instance.panel.focus();
-    askForServers();
+    if (instance.shortcut) {
+      renderSheetDetail("speed");
+      instance.body.querySelector(".is-checked")?.focus();
+    } else askForServers();
   }
 
   function moreControl() {
@@ -2610,6 +2674,7 @@
 
   // Where "..." is not shown, the sheet can only have been opened from the gear.
   function sheetControl() {
+    if (sheet?.shortcut) return art.template.$player.querySelector(".art-control-ztv-rate");
     const more = moreControl();
     return more && getComputedStyle(more).display === "none"
       ? art.template.$player.querySelector(".art-control-setting") || more
@@ -2620,6 +2685,7 @@
     if (!sheet || sheet.root.hidden) return;
     sheet.root.hidden = true;
     const control = sheetControl();
+    sheet.shortcut = "";
     control?.setAttribute("aria-expanded", "false");
     if (options.silent) return;
     try { art.controls.show = true; } catch (error) {}
@@ -3793,11 +3859,24 @@
     if (event.key === "Escape" && optionsSheetOpen()) {
       event.preventDefault();
       event.stopPropagation();
-      if (sheet.view === "root") closeOptionsSheet();
+      if (sheet.shortcut || sheet.view === "root") closeOptionsSheet();
       else renderSheetRoot();
       return;
     }
-    if (!art?.video) return;
+    if (!art?.video || optionsSheetOpen()) return;
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        && !event.target?.closest?.("button, [role=button], .art-settings")
+        && !isCasting() && /^[jkl]$/i.test(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const key = event.key.toLowerCase();
+      if (key === "k") {
+        if (art.video.paused) art.video.play().catch(() => showPlayerControls());
+        else art.video.pause();
+      } else seekBy(key === "l" ? 10 : -10);
+      showPlayerControls();
+      return;
+    }
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
     event.preventDefault();
     event.stopPropagation();
@@ -5018,7 +5097,7 @@
     // Artplayer renders controls as <div>, so each custom one needs the button
     // role, a tab stop and Enter/Space by hand. "ztv-more" belongs here too, or
     // it is unreachable by keyboard and closeOptionsSheet cannot return focus.
-    ["rewind-10", "forward-10", "next-episode", "ztv-more"].forEach((name) => makeControlAccessible(name));
+    ["rewind-10", "forward-10", "next-episode", "ztv-more", "ztv-rate"].forEach((name) => makeControlAccessible(name));
   }
 
   function makeControlAccessible(name, press) {
@@ -5027,6 +5106,11 @@
     control.dataset.keyboardReady = "1";
     control.setAttribute("role", "button");
     control.setAttribute("tabindex", "0");
+    if (name === "ztv-rate") {
+      control.setAttribute("aria-haspopup", "dialog");
+      control.setAttribute("aria-expanded", "false");
+      control.setAttribute("aria-label", "Playback speed");
+    }
     if (name === "ztv-more" || name === "setting") {
       control.setAttribute("aria-haspopup", "dialog");
       control.setAttribute("aria-expanded", "false");
