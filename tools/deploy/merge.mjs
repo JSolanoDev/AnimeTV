@@ -20,7 +20,7 @@ const usedVersion = (text) => Number(text.match(/\?v=(\d+)/)?.[1]) || 0;
  */
 export function settle(text) {
   let open = false;
-  const out = text.replace(/^<<<<<<< .*\n([\s\S]*?)^\|\|\|\|\|\|\| .*\n([\s\S]*?)^=======\r?\n([\s\S]*?)^>>>>>>> .*(?:\n|$)/gm, (all, ours, base, theirs) => {
+  const out = text.replace(/^<<<<<<< .*\n([\s\S]*?)^\|\|\|\|\|\|\| .*\n([\s\S]*?)^=======\r?\n([\s\S]*?)^>>>>>>> .*(?:\n|$)/gm, (all, ours, base, theirs, at) => {
     const inside = (small, big) => {
       const rest = big.split("\n");
       return small.split("\n").every((line) => { const at = rest.indexOf(line); if (at < 0) return false; rest.splice(0, at + 1); return true; });
@@ -29,6 +29,8 @@ export function settle(text) {
     // Without the base lines in both, the shorter side deleted something on purpose.
     if (inside(base, ours) && inside(ours, theirs)) return theirs;
     if (inside(base, theirs) && inside(theirs, ours)) return ours;
+    // Both only added something at the end of the file: one goes after the other.
+    if (!base.trim() && at + all.length >= text.trimEnd().length) return `${ours.trimEnd()}\n\n${theirs}`;
     open = true;
     return all;
   });

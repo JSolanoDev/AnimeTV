@@ -12,6 +12,8 @@ const RELEASE_NOTES = [
     intro: ["A new look, a new player and less searching.", "Nuevo diseño, nuevo reproductor y menos buscar."],
     added: [
       { title: ["Episodes in full screen", "Episodios en pantalla completa"], text: ["Choose another episode or season without leaving the video. Key E.", "Elige otro episodio o temporada sin salir del vídeo. Tecla E."] },
+      { title: ["I've seen it", "Ya lo vi"], text: ["Mark a season or an episode you watched somewhere else. With Undo.", "Marca la temporada o el episodio que ya viste en otro sitio. Con Deshacer."] },
+      { title: ["Cleaner lists", "Listas más limpias"], text: ["The library opens on its titles, with the filters behind a button, and every menu has the look of the app.", "La biblioteca se abre con sus títulos, con los filtros tras un botón, y todos los menús tienen el aspecto de la app."] },
       { title: ["Releases", "Estrenos"], text: ["What comes out each month, with its date and its trailer.", "Lo que sale cada mes, con su fecha y su tráiler."], go: "releases" },
       { title: ["New episodes by themselves", "Episodios nuevos al momento"], text: ["They appear on Home without reloading the page.", "Aparecen en Inicio sin recargar la página."], go: "home" },
       { title: ["Random anime", "Anime al azar"], text: ["For when you don't know what to watch.", "Para cuando no sabes qué ver."] },

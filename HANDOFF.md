@@ -2,6 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1201 · Ya lo vi, filters and dropdowns (NOT published)
+
+- "Ya lo vi": button on every title (marks the season on screen, with Undo) and a check on every episode (key W). Made in AnimeTV-app-polish and joined here.
+- Library filters always start hidden; the button shows how many are on. This and the dropdown design exist only in this folder, not in AnimeTV-app-polish.
+- Every <select> uses `appearance: base-select` where the browser has it, and the native list elsewhere. The minifier drops `@starting-style`: use keyframes. Enter opens a focused dropdown; an open one keeps its own keys.
+- merge.mjs also joins two additions at the end of the same file.
+
 ## v1200 · app-polish joined with the published version
 
 Everything from AnimeTV-app-polish (v1200: episodes inside the full screen player, What is new, Feedback, poster recovery, season headings) on top of v1190. Kept from v1190, because app-polish never had them: adult charts, HentaiLA sources, direct WebVTT captions and the 44px touch targets of the player.

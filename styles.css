@@ -15367,3 +15367,87 @@ body[data-route="home"] .adult-shelf.is-expanded .poster-grid {
 @media (max-width: 490px) {
   #adultRankings .weekly.is-expanded .poster-grid { --wide-cols: 1; }
 }
+
+
+/* ── "Ya lo vi" ─────────────────────────────────────────────────────────────
+   A ring with a check: an outline when it is pending, filled once it has been seen.
+   The same one on the page of the title and at the end of each episode. */
+.icon-action[hidden] { display: none !important; }
+.watch-overlay.cinematic .watch-actions #seenButton.is-active { background: rgba(167, 139, 255, 0.24); }
+:is(#seenButton.is-active .nav-ico, .ep-row.is-watched .ep-mark svg) circle { fill: #fff; stroke: #fff; }
+:is(#seenButton.is-active .nav-ico, .ep-row.is-watched .ep-mark svg) path { stroke: #17142a; stroke-width: 2.4; }
+#seenButton.is-active .nav-ico { animation: seen-in 260ms cubic-bezier(0.05, 0.7, 0.1, 1); }
+@keyframes seen-in { from { scale: 0.7; } }
+.watch-side .ep-row:has(.ep-mark) { grid-template-columns: 8.25rem minmax(0, 1fr) 2.75rem; }
+@media (max-width: 1500px) { .watch-side .ep-row:has(.ep-mark) { grid-template-columns: 7rem minmax(0, 1fr) 2.75rem; } }
+.ep-mark { display: grid; place-items: center; align-self: center; width: 2.75rem; height: 2.75rem; margin-right: -0.35rem; border-radius: 50%; color: rgba(226, 224, 240, 0.5); cursor: pointer; transition: color 160ms, background-color 160ms; }
+.ep-mark svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ep-mark:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.ep-row:has(.ep-mark) .ep-seen { display: none; }
+@media (prefers-reduced-motion: reduce) { #seenButton.is-active .nav-ico { animation: none; } }
+body.reduce-motion #seenButton.is-active .nav-ico { animation: none; }
+/* On a phone: playing takes the whole line, and the icons the next one. */
+@media (max-width: 480px) {
+  :is(#_#_, .watch-overlay.cinematic .watch-actions) { flex-wrap: wrap; }
+  :is(#_#_, .watch-overlay.cinematic .watch-actions > .primary-action) { flex: 1 0 100%; }
+  :is(#_#_, .watch-actions > .icon-action) { flex: 0 0 var(--btn-h-bar); }
+}
+
+/* ── Dropdowns and windows ─────────────────────────────────────────────────
+   One raised surface for everything that opens over the page: lists, menus and dialogs.
+   Where the browser cannot style the list of a <select> it keeps its own, in our colors. */
+:root { --pop: #1b1828; --pop-window: #171522; --pop-edge: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.07); --pop-shadow: 0 1.25rem 3rem rgba(0, 0, 0, 0.55); --pop-on: rgba(255, 255, 255, 0.1); --pop-text: #f6f3ff; --pop-check: #b7a3ff; }
+body[data-theme="light"]:not(.adult-mode) { --pop: #fff; --pop-edge: inset 0 0 0 1px rgba(21, 18, 31, 0.12); --pop-shadow: 0 1.25rem 3rem rgba(21, 18, 31, 0.2); --pop-on: rgba(21, 18, 31, 0.07); --pop-text: #15121f; --pop-check: #6d4bd8; }
+:is(#_#_, .ss-modal, .watch-language-dialog, .user-dropdown-menu) { background: var(--pop-window); }
+body[data-theme="light"]:not(.adult-mode) :is(#_#_, .ss-modal, .watch-language-dialog, .user-dropdown-menu) { background: #fff; }
+:is(#_#_, select) option { background: var(--pop); color: var(--pop-text); }
+.filter-count { display: inline-grid; place-items: center; min-width: 1.35rem; height: 1.35rem; padding: 0 0.35rem; border-radius: 1rem; background: #fff; color: #17142a; font-size: 0.8rem; font-style: normal; font-weight: 700; line-height: 1; }
+.filter-count[hidden] { display: none; }
+.filter-count b { font-weight: inherit; }
+
+/* The whole field is the control, so the whole field takes the focus ring. */
+:is(#_#_, .library-select-wrap, .library-sort-wrap) select:is(:focus-visible, .is-tv-focused) { outline: 0; box-shadow: none; }
+:is(#_#_, .library-select-wrap, .library-sort-wrap):has(select.is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: -0.16rem; }
+@keyframes list-in { from { opacity: 0; translate: 0 -0.35rem; } }
+@supports (appearance: base-select) {
+  :is(#_#_, select), :is(#_#_, select)::picker(select) { -webkit-appearance: base-select; appearance: base-select; }
+  :is(#_#_, select) { align-items: center; }
+  select::picker-icon { content: ""; flex: none; width: 1rem; height: 1rem; margin-left: auto; background: currentColor; opacity: 0.75; transition: rotate 180ms cubic-bezier(0.2, 0, 0, 1);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+  select:open::picker-icon { rotate: 180deg; }
+  /* One arrow per field: the one of the browser's list, which turns when it opens. */
+  :is(.library-select-wrap, .library-sort-wrap)::after { display: none; }
+  :is(#_#_, .source-filter-select.language-select) { background-image: none; }
+  :is(#_#_, .library-select-wrap, .library-sort-wrap) { anchor-name: --field; anchor-scope: --field; }
+  :is(#_#_, .library-select-wrap, .library-sort-wrap) select { align-self: stretch; height: auto; padding: 0; }
+  :is(#_#_, .library-select-wrap, .library-sort-wrap) select::picker(select) { position-anchor: --field; }
+
+  select::picker(select) {
+    box-sizing: border-box; min-width: max(anchor-size(width), 9rem); max-height: min(27rem, 60vh); margin: 0.4rem 0; padding: 0.35rem; overflow-y: auto; border: 0; border-radius: 0.75rem;
+    background: var(--pop); box-shadow: var(--pop-edge), var(--pop-shadow); color: var(--pop-text); font-family: inherit; scrollbar-width: thin; scrollbar-color: rgba(140, 134, 170, 0.5) transparent; overscroll-behavior: contain;
+    animation: list-in 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
+  :is(#_#_, select) option { display: flex; align-items: center; gap: 1rem; min-height: 2.6rem; padding: 0 0.75rem; border-radius: 0.5rem; background: none; color: inherit; font-size: 0.95rem; font-weight: 500; white-space: nowrap; cursor: pointer; }
+  :is(#_#_, select) option:is(:hover, :focus-visible) { outline: 0; background: var(--pop-on); }
+  :is(#_#_, select) option:focus-visible { box-shadow: inset 0 0 0 2px var(--pop-check); }
+  :is(#_#_, select) option:checked { font-weight: 700; }
+  :is(#_#_, select) option:disabled { opacity: 0.45; cursor: default; }
+  option::checkmark { content: ""; order: 1; flex: none; width: 1.05rem; height: 1.05rem; margin-left: auto; background: var(--pop-check);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat; }
+  @media (pointer: coarse) { :is(#_#_, select) option { min-height: 2.9rem; } }
+  @media (prefers-reduced-motion: reduce) { select::picker(select), select::picker-icon { animation: none; transition: none; } }
+  body.reduce-motion select::picker(select), body.reduce-motion select::picker-icon { animation: none; transition: none; }
+}
+
+/* The rest of what opens: previews, notices, the account menu and the trailer. */
+:is(#_#_, .card-preview, .user-dropdown-menu) { background: var(--pop); }
+:is(#_#_, .user-dropdown-menu) { border: 0; border-radius: 0.75rem; padding: 0.35rem; box-shadow: var(--pop-edge), var(--pop-shadow); }
+:is(#_#_, .user-dropdown-menu) .dropdown-item { min-height: 2.6rem; padding: 0 0.75rem; border-radius: 0.5rem; font-size: 0.95rem; font-weight: 500; }
+:is(#_#_, .trailer-modal) { background: rgba(6, 5, 12, 0.9); }
+:is(#_#_, .ss-modal-close) { width: 2.5rem; height: 2.5rem; border: 0; background: rgba(255, 255, 255, 0.1); color: inherit; }
+:is(#_#_, .ss-modal-close):is(:hover, :focus-visible, .is-tv-focused) { background: rgba(255, 255, 255, 0.2); transform: none; }
+:is(#_#_, .ss-modal-close):is(:focus-visible, .is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: 0.16rem; }
+:is(#_#_, .source-filter-select.language-select):is(:hover, :focus-visible, .is-tv-focused) { border-color: transparent; box-shadow: none; }
+:is(#_#_, .source-filter-select.language-select):is(:focus-visible, .is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: 0.16rem; }

@@ -66,3 +66,23 @@ test("removing an anime keeps watched episodes watched, and Undo restores the ca
   assert.deepEqual(keys(c), ["a:s1:e2", "b:s1:e1"]);
   assert.equal(c._watchMapCache["a:s1:e1"].dismissed, undefined);
 });
+
+test("marking a season as seen skips what is not out, and Undo restores what there was", () => {
+  const shows = [show("a", [{ episode: 1 }, { episode: 2 }, { episode: 3, airingAt: 9 }])];
+  const c = row(mapOf(entry("a", 1, 10)), { shows });
+  Object.assign(c, { getAnimeTrackId: (s) => s.id, getShowTitle: (s) => s.id, playerWords: (en) => en, syncSeenButton: () => {},
+    scheduleContinueWatchingRefresh: () => {}, renderEpisodeList: () => {} });
+  Object.assign(c.state, { activeShow: shows[0], activeSeasonIndex: 0 });
+  vm.runInContext(section("function episodesOut(", "function syncSeenButton("), c);
+  c.toggleSeasonSeen();
+  assert.equal(c.isSeasonSeen(shows[0]), true);
+  assert.deepEqual(Object.keys(c._watchMapCache), ["a:s1:e1", "a:s1:e2"]);
+  assert.deepEqual(keys(c), [], "nothing is left to continue");
+  c.toasts[0].run();
+  assert.equal(c._watchMapCache["a:s1:e1"].progress, 40);
+  assert.equal(c._watchMapCache["a:s1:e2"], undefined);
+  c.toggleEpisodeSeen(1);
+  assert.equal(c._watchMapCache["a:s1:e2"].watched, true);
+  c.toggleEpisodeSeen(1);
+  assert.equal(c._watchMapCache["a:s1:e2"], undefined);
+});

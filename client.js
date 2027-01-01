@@ -769,6 +769,7 @@ function applyAppLanguage() {
   if (typeof syncPlayLabel === "function") syncPlayLabel(); else if (fakePlay) fakePlay.textContent = t("play");
   if (castButton) castButton.textContent = t("cast");
   setFavoriteButtonState(Boolean(state.activeShow && isFavoriteShow(state.activeShow)));
+  if (typeof syncSeenButton === "function") syncSeenButton();
   if (state.activeShow && overlay && !overlay.hidden) renderWatchDescription(state.activeShow);
   updateInstallRecommendationCopy();
   document.querySelector("#videoFrame [data-i18n-placeholder]")?.removeAttribute("data-i18n-placeholder");
@@ -5432,7 +5433,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1200";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1201";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10705,7 +10706,8 @@ function renderSettings() {
       [L("Full screen", "Pantalla completa"), "F"],
       [L("Next episode", "Siguiente episodio"), "Shift + N"],
       [L("Previous episode", "Episodio anterior"), "Shift + P"],
-      [L("Episodes, in full screen", "Episodios, en pantalla completa"), "E"]
+      [L("Episodes, in full screen", "Episodios, en pantalla completa"), "E"],
+      [L("Mark an episode of the list as watched", "Marcar como visto un episodio de la lista"), "W"]
     ]))
     + group(L("Navigation", "Navegación"), keys([
       [L("Move around", "Moverse"), "← ↑ → ↓"],
@@ -10721,7 +10723,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1200" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1201" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -11528,10 +11530,9 @@ function fitHomeScreens(limit, available) {
   }));
 }
 
-// The library opens with its filters in view: they fill the room over the first row.
-// Where a whole row would no longer fit under them they wait behind their button, and
-// what the viewer chooses with that button is kept.
-const LIBRARY_FILTERS_KEY = "anime-tv-library-filters";
+// The library opens on its titles and the filters wait behind their button, which says how
+// many are on. What the viewer opens stays open until the page is loaded again.
+let libraryFiltersWanted = false;
 let libraryFiltersFor = "";
 function showLibraryFilters(open) {
   const panel = document.querySelector(".library-filter-panel");
@@ -11543,20 +11544,17 @@ function showLibraryFilters(open) {
   toggle.classList.toggle("is-active", open);
 }
 
-function fitLibraryFilters(grid, height, limit) {
-  // In a search the best answer takes that room, and the filters wait unless one is on.
-  const windowKey = `${window.innerWidth}x${window.innerHeight}|${Math.round(height)}|${state.search ? "search" : ""}`;
-  if (libraryFiltersFor === windowKey) return;
-  libraryFiltersFor = windowKey;
-  if (state.search) return showLibraryFilters(libraryFiltersInUse());
-  let chosen = null;
-  try { chosen = localStorage.getItem(LIBRARY_FILTERS_KEY); } catch {}
-  showLibraryFilters(chosen !== "closed");
-  if (!chosen && grid.getBoundingClientRect().top + window.scrollY + height > limit) showLibraryFilters(false);
+function fitLibraryFilters() {
+  // In a search the best answer takes that room.
+  const moment = state.search ? "search" : "all";
+  if (libraryFiltersFor === moment) return;
+  libraryFiltersFor = moment;
+  showLibraryFilters(!state.search && libraryFiltersWanted);
 }
 
-const libraryFiltersInUse = () => state.libraryLetter !== "all" || [state.libraryType, state.libraryGenre, state.libraryYear, state.libraryStatus]
-  .some((value) => value && value !== "all");
+const libraryFilterCount = () => [state.libraryLetter, state.libraryType, state.libraryGenre, state.libraryYear, state.libraryStatus]
+  .filter((value) => value && value !== "all").length;
+const libraryFiltersInUse = () => libraryFilterCount() > 0;
 
 // A search says so on top, with how much it found, and its first answer gets the room over
 // the rows: what it is, in the picture of that anime (syncPageBackdrop).
@@ -11573,6 +11571,13 @@ function showLibraryAnswer(list) {
   const write = (selector, text) => { const node = document.querySelector(selector); if (node && node.textContent !== text) node.textContent = text; };
   write("#library .section-heading h2", heading);
   write("#libraryIntro", intro);
+  const inUse = libraryFilterCount();
+  const badge = document.getElementById("libraryFilterCount");
+  if (badge) {
+    badge.hidden = !inUse;
+    write("#libraryFilterCount b", String(inUse));
+    write("#libraryFilterCount small", es ? (inUse === 1 ? " activo" : " activos") : " on");
+  }
   const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
   const before = _libraryAnswer?.show;
   _libraryAnswer = searching && count ? { show: bestLibraryAnswer(list), count } : null;
@@ -11782,7 +11787,7 @@ function fitListScreens(main, limit, available) {
     // Nothing found: something to watch goes under the words.
     const empty = state.route === "library" && document.getElementById("emptyLibrary");
     if (empty && !empty.hidden) {
-      fitLibraryFilters(empty, 0, limit);
+      fitLibraryFilters();
       const room = limit - (empty.getBoundingClientRect().bottom + window.scrollY) - 16;
       const height = placePageShelf(section, empty, true, room, section.querySelector(".page-intro").clientWidth);
       if (height) {
@@ -11805,7 +11810,7 @@ function fitListScreens(main, limit, available) {
   const answerAbove = () => document.getElementById("topAnswer")?.parentElement === section ? document.getElementById("topAnswer").offsetHeight : 0;
   const firstAt = () => firstBlock.getBoundingClientRect().top + window.scrollY;
   setFit(section, "--drop", 0);
-  if (state.route === "library") fitLibraryFilters(grids[0], height, limit);
+  if (state.route === "library") fitLibraryFilters();
   const firstTop = firstAt() - shelfAbove() - answerAbove();
   // Every screen after the first has the name of its section on top: the month's own
   // heading, or the fixed title that stands exactly where that heading would be.
@@ -15444,6 +15449,8 @@ function renderEpisodeList(show, options = {}) {
   // keep the Gallery one. Set before the markup so the two can never disagree.
   episodeList.classList.toggle("is-adult-detail", !!isAdultDetailShow);
   if (typeof syncPlayLabel === "function") syncPlayLabel(show);
+  state.activeSeasonWords = multiSeason ? heading.main : "";
+  if (typeof syncSeenButton === "function") syncSeenButton();
   const markup = `
     ${isAdultDetailShow ? `
     <div class="detail-tabs detail-tabs-2" role="tablist" aria-label="Anime details">
@@ -15543,6 +15550,7 @@ function renderEpisodeList(show, options = {}) {
               <small class="ep-row-meta">${justOut
                 ? `<b class="ep-new">${playerWords("New", "Nuevo")}</b>${metaLine ? " \u00b7 " : ""}` : ""}${escapeHtml(metaLine)}</small>
             </span>
+            ${locked ? "" : `<span class="ep-mark" data-ep-mark="${episodeIndex}" title="${watch?.watched ? playerWords("Mark as not watched", "Marcar como no visto") : playerWords("I've seen it", "Ya lo vi")}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.300 2.700 2.700L16 9.700"/></svg></span>`}
           </button>`;
         }).join("") : `
           <p class="ep-empty">${activeSeason?.playable === false
@@ -19664,7 +19672,8 @@ function recordWatchProgress({ show, season, episode, positionSec, durationSec, 
     lastPosition: pos,
     position: pos,
     duration: dur,
-    watched: progress >= 90,
+    watched: progress >= 90 || Boolean(prev.marked), // marked by hand: playing it again does not undo it
+    ...(prev.marked ? { marked: true } : {}),
     lastWatchedAt: Date.now(),
     updatedAt: Date.now(),
     isAdult: isAdult || prev.isAdult || false
@@ -19865,6 +19874,127 @@ function getSeasonStats(show, season, seasonNumber) {
     total,
     percent: total ? Math.round((watched / total) * 100) : 0
   };
+}
+
+// ── "Ya lo vi": what was watched somewhere else ─────────────────────────────
+// The season on screen, or one episode, in one press and always with a way back.
+// Episodes that are not out yet are never marked.
+function episodesOut(show, seasonIndex = state.activeSeasonIndex) {
+  const season = show && getDetailSeasons(show)[seasonIndex];
+  const seasonNumber = Number(season?.season) || seasonIndex + 1;
+  return (season?.episodes || []).map((episode, index) => {
+    const number = getCanonicalEpisodeNumber(episode, index + 1);
+    return { episode, index, season, seasonNumber, number, key: buildWatchKey(show, seasonNumber, number) };
+  }).filter(({ episode }) => !isEpisodeUnavailable(episode) && !(Date.parse(episode.airDate || episode.date || "") > Date.now()));
+}
+
+function isSeasonSeen(show) {
+  const out = episodesOut(show);
+  return out.length > 0 && out.every(({ key }) => getWatchMap()[key]?.watched);
+}
+
+function setSeen(show, rows, seen, message) {
+  const map = getWatchMap();
+  const changed = rows.filter(({ key }) => Boolean(map[key]?.watched) !== seen);
+  if (!changed.length) return;
+  const before = changed.map(({ key }) => map[key]);
+  const now = Date.now();
+  const length = (Number(show.duration) || 24) * 60;
+  const isAdult = Boolean(show.isAdult || show.adult || show.adultSource
+    || (typeof AdultMode !== "undefined" && AdultMode.isAdultContent(show)));
+  changed.forEach((row, at) => {
+    if (!seen) { delete map[row.key]; return; }
+    const last = at === changed.length - 1;
+    const duration = Number(map[row.key]?.duration) || length;
+    map[row.key] = {
+      episodeKey: row.key, animeId: getAnimeTrackId(show), showId: show.id || null,
+      anilistId: show.anilistId || null, malId: show.malId || null,
+      title: getShowTitle(show) || show.title || "", season: row.seasonNumber, episode: row.number,
+      episodeTitle: row.episode.title || "", thumb: last ? episodeThumb(row.episode, row.season, show) : "",
+      poster: last ? show.image || "" : "", progress: 100, position: duration,
+      lastPosition: 0, // played again, it starts from the beginning
+      duration, watched: true, marked: true, lastWatchedAt: now, updatedAt: now, isAdult,
+      // Only the last one may offer the next episode in Continue Watching.
+      ...(last ? {} : { dismissed: true })
+    };
+    sanitizeWatchEntry(map[row.key]);
+  });
+  const written = changed.map(({ key }) => map[key]);
+  const refresh = () => {
+    persistWatchMap();
+    _continueItems = null;
+    scheduleContinueWatchingRefresh();
+    syncSeenOnServer(changed.map(({ key }) => key));
+    if (state.activeShow === show) renderEpisodeList(show);
+    syncSeenButton();
+  };
+  refresh();
+  showToast(message, 7000, {
+    label: playerWords("Undo", "Deshacer"),
+    run: () => {
+      changed.forEach(({ key }, at) => {
+        if (map[key] !== written[at]) return; // watched since then: newer than what is being put back
+        if (before[at]) map[key] = before[at];
+        else delete map[key];
+      });
+      refresh();
+    }
+  });
+}
+
+// Leaves these episodes in the account as they are on this device.
+function syncSeenOnServer(keys) {
+  if (!supabaseClient || !state.user) return;
+  const map = getWatchMap();
+  const report = ({ error }) => { if (error) console.warn("Watched sync error:", error.message); };
+  for (let i = 0; i < keys.length; i += 100) {
+    const part = keys.slice(i, i + 100);
+    const kept = part.filter((key) => map[key]);
+    const gone = part.filter((key) => !map[key]);
+    if (gone.length) supabaseClient.from("watch_progress").delete().eq("user_id", state.user.id).in("episode_id", gone).then(report);
+    if (kept.length) supabaseClient.from("watch_progress").upsert(kept.map((key) => ({
+      user_id: state.user.id, anime_id: map[key].animeId, episode_id: key, episode_number: String(map[key].episode),
+      anime_title: map[key].title || "", episode_title: map[key].episodeTitle || "", poster_url: map[key].thumb || map[key].poster || "",
+      progress_seconds: map[key].position || 0, duration_seconds: map[key].duration || 0,
+      updated_at: new Date(map[key].updatedAt || Date.now()).toISOString()
+    }))).then(report);
+  }
+}
+
+function toggleSeasonSeen() {
+  const show = state.activeShow;
+  const rows = episodesOut(show);
+  if (!rows.length) return;
+  const seen = !isSeasonSeen(show);
+  const what = state.activeSeasonWords || getShowTitle(show);
+  setSeen(show, rows, seen, seen
+    ? rows.length > 1 ? playerWords(`${what}: ${rows.length} episodes watched`, `${what}: ${rows.length} episodios vistos`) : playerWords(`${what}: watched`, `${what}: visto`)
+    : playerWords(`${what}: not watched`, `${what}: sin ver`));
+}
+
+function toggleEpisodeSeen(episodeIndex) {
+  const show = state.activeShow;
+  const row = episodesOut(show).find(({ index }) => index === episodeIndex);
+  if (!row) return;
+  const seen = !getWatchMap()[row.key]?.watched;
+  setSeen(show, [row], seen, seen
+    ? playerWords(`Episode ${row.number} watched`, `Episodio ${row.number} visto`)
+    : playerWords(`Episode ${row.number} not watched`, `Episodio ${row.number} sin ver`));
+}
+
+function syncSeenButton() {
+  const button = document.querySelector("#seenButton");
+  if (!button) return;
+  const show = state.activeShow;
+  button.hidden = !show || !episodesOut(show).length;
+  if (button.hidden) return;
+  const seen = isSeasonSeen(show);
+  const season = state.activeSeasonWords;
+  const label = (seen ? playerWords("Watched", "Visto") : playerWords("I've seen it", "Ya lo vi")) + (season ? ` · ${season}` : "");
+  button.classList.toggle("is-active", seen);
+  button.setAttribute("aria-pressed", String(seen));
+  button.setAttribute("aria-label", label);
+  button.dataset.tip = label;
 }
 
 // Most-recent in-progress episodes (progress 1–89%), newest first.
@@ -26726,7 +26856,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1200")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1201")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -27553,7 +27683,7 @@ document.getElementById("libraryFilterToggle")?.addEventListener("click", () => 
     if (!calm && Math.abs(moved) > 1) grid.animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], timing);
   };
   // What is opened during a search is for that search only.
-  if (!state.search) { try { localStorage.setItem(LIBRARY_FILTERS_KEY, open ? "open" : "closed"); } catch {} }
+  if (!state.search) libraryFiltersWanted = open;
   parts().forEach((part) => part.getAnimations?.().forEach((animation) => animation.cancel()));
   if (open || calm) {
     place();
@@ -27738,6 +27868,24 @@ document.getElementById("watchDescriptionToggle")?.addEventListener("click", () 
   if (!watchDescriptionExpanded) document.querySelector("#watchDescription")?.scrollTo?.(0, 0);
 });
 favoriteButton.addEventListener("click", toggleFavorite);
+document.querySelector("#seenButton")?.addEventListener("click", toggleSeasonSeen);
+// The check of a row sits inside the button that plays it, so it is answered first.
+episodeList?.addEventListener("click", (event) => {
+  const mark = event.target.closest?.("[data-ep-mark]");
+  if (!mark) return;
+  event.preventDefault();
+  event.stopPropagation();
+  toggleEpisodeSeen(Number(mark.dataset.epMark));
+}, true);
+episodeList?.addEventListener("keydown", (event) => {
+  const row = event.target.closest?.(".ep-row");
+  if (!row || !/^w$/i.test(event.key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const index = Number(row.dataset.episodeIndex);
+  toggleEpisodeSeen(index);
+  episodeList.querySelector(`.ep-row[data-episode-index="${index}"]`)?.focus({ preventScroll: true });
+});
 watchVersionToggle?.addEventListener("click", (event) => {
   const button = event.target.closest?.("[data-watch-version]");
   if (!button || button.disabled) return;
@@ -28339,8 +28487,22 @@ function setupTvTextInputs() {
   });
 }
 
+// An open dropdown answers its own keys: arrows, letters, Enter and Escape.
+function isDropdownOpen(target) {
+  const select = target?.closest?.("select");
+  if (!select) return false;
+  try { return target !== select || select.matches(":open"); } catch { return target !== select; }
+}
+
 document.addEventListener("keydown", (event) => {
   lastInputWasPointer = false;
+  if (isDropdownOpen(event.target)) return;
+  // OK on the remote, and Enter, open it: the arrows only move between controls.
+  if (event.key === "Enter" && event.target?.tagName === "SELECT" && typeof event.target.showPicker === "function") {
+    event.preventDefault();
+    try { event.target.showPicker(); } catch {}
+    return;
+  }
 
   // Intercept player shortcuts
   const cinema = document.querySelector(".vidstream-player.is-cinema");
@@ -29340,7 +29502,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1200");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1201");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

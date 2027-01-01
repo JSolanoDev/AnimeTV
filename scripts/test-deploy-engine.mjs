@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { createEngine, exclusionReason, isWebAsset } from "../tools/deploy/engine.mjs";
+import { settle } from "../tools/deploy/merge.mjs";
 import { DAILY_LIMIT, WriterError, askCloudflare, checkDraft, collectChanges, countRequest, insertNote } from "../tools/deploy/notes.mjs";
 
 const ANDROID = "android/app/src/main/assets";
@@ -77,13 +78,14 @@ async function fixture(t, { gates = {}, conclusions = ["success"], liveLag = 0, 
   return { root, origin, engine, botPush, git, main: (path) => git(origin, "show", `main:${path}`), head: () => git(origin, "rev-parse", "main") };
 }
 
+// Another length than "one": git may miss a same-size edit made in the instant of the commit.
 test("publishes edits with one new version and a matching Android copy, never the protected files", async (t) => {
   const f = await fixture(t, { liveLag: 3 });
-  write(f.root, { "client.js": "two\n", "js/new [1].js": "n\n", "package-lock.json": "local", "deploy-vercel.ps1": "local", ".env.local": "KEY=1" });
+  write(f.root, { "client.js": "second\n", "js/new [1].js": "n\n", "package-lock.json": "local", "deploy-vercel.ps1": "local", ".env.local": "KEY=1" });
   await f.engine.start("publish", 'Título con "comillas" & acentos');
   assert.equal(f.engine.state.phase, "success", JSON.stringify(f.engine.state.result));
-  assert.equal(f.main("client.js"), "two");
-  assert.equal(f.main(`${ANDROID}/client.js`), "two");
+  assert.equal(f.main("client.js"), "second");
+  assert.equal(f.main(`${ANDROID}/client.js`), "second");
   assert.equal(f.main(`${ANDROID}/js/new [1].js`), "n");
   assert.match(f.main("index.html"), /v=11/);
   assert.match(f.main(`${ANDROID}/service-worker.js`), /v11/);
@@ -373,4 +375,13 @@ test("the request stays free, and its failures say what to do", async (t) => {
   for (let i = 0; i < DAILY_LIMIT; i += 1) assert.ok(countRequest(file, "2027-01-01"));
   assert.equal(countRequest(file, "2027-01-01"), false);
   assert.ok(countRequest(file, "2027-01-02"));
+});
+
+test("joining two versions keeps both sides, and asks when they disagree", () => {
+  const clash = (ours, base, theirs, after = "") => `start\n<<<<<<< a\n${ours}||||||| b\n${base}=======\n${theirs}>>>>>>> c\n${after}`;
+  assert.equal(settle(clash("one\n", "", "one\ntwo\n", "end\n")), "start\none\ntwo\nend\n", "the longer one holds both");
+  assert.equal(settle(clash("one\n", "", "two\n")), "start\none\n\ntwo\n", "two additions at the end of a file");
+  assert.equal(settle(clash("one\n", "", "two\n", "end\n")), null, "in the middle a person decides");
+  assert.equal(settle(clash("new\n", "old\n", "other\n")), null);
+  assert.equal(settle(clash("", "old\n", "old\nmore\n", "end\n")), null, "what one side deleted is not brought back");
 });
