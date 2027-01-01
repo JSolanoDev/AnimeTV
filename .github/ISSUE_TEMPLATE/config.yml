@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/JSolanoDev/AnimeTV/security/policy
+    about: Report it in private. Please do not open a public issue.
+  - name: Troubleshooting guide
+    url: https://github.com/JSolanoDev/AnimeTV/blob/main/docs/TROUBLESHOOTING.md
+    about: Common problems and their fixes.

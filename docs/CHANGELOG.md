@@ -1,6 +1,24 @@
 # Changelog
 
+Every release has a number, shown in the asset URLs (`?v=1190`). This file lists what viewers and contributors will notice.
+
 ## Unreleased
+
+- Added ZenkaiTV Deploy, a Windows app that checks, publishes and confirms a release.
+- Rewrote the README and the deployment guide for the current Cloudflare setup.
+
+## v1184 to v1190 (January 2027)
+
+- New look across the app: top navigation on wide screens, one violet accent and one poster size per window.
+- New episodes appear in Latest Episodes while the page is open.
+- Added the release calendar, with upcoming titles by year and month.
+- Added official trailers on the home page, title pages and cards, with a setting to turn them off.
+- Continue Watching shows one card per anime, the time left and the next episode. Removing a card can be undone.
+- Reorganized Settings into six sections, in English and Spanish.
+- Added player shortcuts, a next-episode card and Spanish player controls.
+- Fixed standalone WebVTT captions on HLS releases.
+
+## Earlier 3.x releases
 
 - Added responsive web, phone, tablet, Android mobile, and Android TV layouts.
 - Added a recent-release carousel with stable high-resolution artwork and blur-until-ready loading.

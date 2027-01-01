@@ -1,6 +1,7 @@
 # ZenkaiTV (AnimeTV) — Project Guide
 
-TV-first anime streaming hub. Production: https://zenkaitv.com (Vercel auto-deploys on push to `main`).
+TV-first anime streaming hub. Production: https://zenkaitv.com (Cloudflare; `cloudflare-production.yml` deploys on push to `main`).
+`ZenkaiTV-Deploy.exe` (`tools/deploy/`) commits, checks, pushes and confirms a release; see docs/DEPLOY.md.
 Repo: `JSolanoDev/AnimeTV`.
 
 ## Scope of work
@@ -47,8 +48,8 @@ global-scope interdependency survived it (see "Verification" below).
    throws `ReferenceError`), and bump `CACHE_NAME` in `service-worker.js`. Keep them in sync.
 3. **Keep `android/app/src/main/assets/` in sync with the repo root.** These copies sometimes carry
    their own edits — diff before overwriting; prefer applying the same targeted edit to both.
-4. **Deploys upload the working tree**, not just committed files. Uncommitted WIP can leak to
-   production. Check `git status` before deploying.
+4. **ZenkaiTV Deploy publishes the whole working tree** (it lists every file first). Uncommitted WIP
+   can leak to production. Check `git status` before deploying.
 5. **Supabase keys served to the browser must be the anon/publishable key — never `service_role`.**
 
 ## Conventions
@@ -62,7 +63,7 @@ global-scope interdependency survived it (see "Verification" below).
 
 ## Verification — important
 
-`npm run dev` (`animetv-local.js`, port 4180) **works**. It boots in ~3 s and serves the whole
+`npm run dev` (`animetv-local.js`, port 4173) **works**. It boots in ~3 s and serves the whole
 app, so the local preview *is* usable for verifying UI, routing, and rendering. It used to hang on
 the initial catalog load; that is fixed. Ignore older notes claiming otherwise.
 
@@ -81,7 +82,7 @@ the initial catalog load; that is fixed. Ignore older notes claiming otherwise.
 - Real stream playback, scrapers, and OAuth login still realistically get verified **on the
   deployed site** after a push.
 - Don't claim playback works without evidence; say what was and wasn't verified.
-- If port 4180 is stuck: find the orphaned `node animetv-local.js` and `Stop-Process -Id <PID> -Force`.
+- If port 4173 is stuck: find the orphaned `node animetv-local.js` and `Stop-Process -Id <PID> -Force`.
 
 ## Architecture notes
 
@@ -211,7 +212,7 @@ bundler, so translate the verification steps as follows. Run what exists; don't 
 | Production build | `npm run vercel-build` → `scripts/build-static.mjs` (copies repo root → `dist/` + `public/`, then minifies). |
 | Perf audit | `npm run perf:audit`. |
 | Security audit | `npm run security:audit`. |
-| UI / responsive / console checks | `npm run dev` (port 4180) + the browser tools — this works, so actually do it. Emulate desktop/tablet/mobile, read the console, inspect computed styles. Real playback and OAuth still need the deployed site. See "Verification" above. |
+| UI / responsive / console checks | `npm run dev` (port 4173) + the browser tools — this works, so actually do it. Emulate desktop/tablet/mobile, read the console, inspect computed styles. Real playback and OAuth still need the deployed site. See "Verification" above. |
 
 ### Reconciling "Prefer TypeScript" with this codebase
 

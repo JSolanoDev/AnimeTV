@@ -1,12 +1,12 @@
 # FAQ
 
-## Does AnimeTV host video files?
+## Does ZenkaiTV host video files?
 
-No. AnimeTV is a local app that displays metadata and connects to configured sources.
+No. ZenkaiTV shows metadata and connects to configured sources.
 
 ## Can English subtitles be translated to Spanish?
 
-For direct text subtitle tracks, yes. For cross-origin iframe players, AnimeTV cannot rewrite the provider's internal subtitle track, but it can pass language preferences when the player supports them.
+For direct text subtitle tracks, yes. For cross-origin iframe players, ZenkaiTV cannot rewrite the provider's internal subtitle track, but it can pass language preferences when the player supports them.
 
 ## Can I cast AniPub iframes?
 

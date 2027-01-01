@@ -1,6 +1,6 @@
 # Code of Conduct
 
-AnimeTV is a project for respectful collaboration.
+ZenkaiTV is a project for respectful collaboration.
 
 - Be kind and specific in feedback.
 - Help keep issues focused and reproducible.

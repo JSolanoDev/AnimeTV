@@ -1,4 +1,4 @@
-# AnimeTV API
+# ZenkaiTV API
 
 ## Health
 

@@ -1,20 +1,27 @@
-# Contributing to AnimeTV
+# Contributing to ZenkaiTV
 
-Thanks for helping improve AnimeTV.
+## Set up
 
-## Local Setup
+Install Node.js 20.9 or newer, then run `npm install` and `npm run dev`. The app opens at <http://localhost:4173>.
 
-1. Install Node.js 18 or newer.
-2. Start AnimeTV with `start-all.bat` on Windows or `node animetv-local.js`.
-3. Optional: run Anime1v at `http://localhost:3001` for Japanese audio and Spanish subtitle sources.
+## Before you write code
 
-## Pull Requests
+- The client is plain JavaScript with a shared global scope, on purpose. Please do not propose a framework, bundler or TypeScript migration in a feature pull request.
+- For anything larger than a fix, open an issue first so we can agree on the approach.
+- Only connect sources you are allowed to use.
 
-- Keep UI changes consistent with the TV layout.
-- Run `npm run check` before opening a PR.
-- Do not remove upstream project credits from third-party integrations.
-- Keep iframe embeds isolated from the direct `<video>` player path.
+## Rules the checks enforce
 
-## Source Safety
+- **Versions.** If you change a site file, run `npm run version:bump` once. Browsers keep each version for a year, so a skipped bump leaves viewers with old code.
+- **Android copy.** Files under `android/app/src/main/assets/` must match their originals at the root.
+- **No secrets.** Keys belong in `.env.local`, which Git ignores.
 
-AnimeTV supports user-provided and local sources. Only connect sources and video URLs you are allowed to access.
+Do not include changes to `package-lock.json` or `deploy-vercel.ps1`.
+
+## Open a pull request
+
+1. Run `npm run check`, `npm test` and `npm run build`.
+2. For interface changes, check the page in a browser at desktop and phone sizes, and attach screenshots.
+3. Describe what changes for the viewer and what you could not test.
+
+Embedded players must stay in their own frame, apart from the direct video player. Keep the credits of third-party projects.

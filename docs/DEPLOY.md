@@ -1,6 +1,50 @@
 # Deployment
 
-## Recommended: Vercel
+## Production
+
+<https://zenkaitv.com> runs on Cloudflare: a Worker serves the static files and a container runs the Node server. Every push to `main` starts [Deploy Cloudflare production](../.github/workflows/cloudflare-production.yml), which repeats the checks, builds both parts from the same commit, publishes them and waits for a healthy response. It takes about four minutes. Catalog updates use the same workflow.
+
+### With ZenkaiTV Deploy (Windows)
+
+1. Open `ZenkaiTV-Deploy.exe` in the project folder. Right-click it to create a desktop shortcut; the file itself has to stay in the folder.
+2. Review the list of changes and describe the release.
+3. Press **Publicar** and confirm.
+
+It needs Git, Node.js 20 or newer, and a GitHub session that can push to `main`. Before pushing it:
+
+- commits every change except `package-lock.json`, `deploy-vercel.ps1`, files that may hold keys and files over 25 MB, all marked in the list;
+- includes whatever reached `main` in the meantime, usually catalog updates;
+- raises the asset version when the site changes, and copies changed files to the Android app;
+- runs `npm run check`, `npm test` and the production build.
+
+If any of this fails, nothing is published and the changes stay in the folder. After the push it follows the workflow and checks that the site answers with the new version. **Solo comprobar** runs the checks without publishing.
+
+On other systems, `node tools/deploy/server.mjs` prints the address of the same window. The code and build steps are in [tools/deploy](../tools/deploy/README.md).
+
+### By hand
+
+```bash
+npm run version:bump   # only when site files changed
+npm run check
+npm test
+npm run build && npm run build:verify
+git push origin main
+```
+
+### Rollback
+
+Revert the commit and publish the revert as a new release. The asset version has to go up, never down: browsers keep each version for a year.
+
+```bash
+git revert <commit>
+npm run version:bump
+```
+
+Copy the reverted files to `android/app/src/main/assets/` if `npm run check` asks for it, commit, and push.
+
+## Alternative: Vercel
+
+Production no longer uses Vercel, but the repository still supports it.
 
 ZenkaiTV is a static application plus one catch-all Node Function. The repository already contains:
 
@@ -17,8 +61,6 @@ ZenkaiTV is a static application plus one catch-all Node Function. The repositor
 4. Use `dist` as the output directory.
 5. Add only the optional environment variables the deployment needs.
 6. Deploy. Future pushes to `main` can deploy automatically through the Git integration.
-
-The live production site is <https://zenkaitv.com>.
 
 The standard `build` script is required even though `vercel-build` remains available for
 existing deploy helpers. Without `build`, a clean Git checkout can select the root
@@ -89,7 +131,6 @@ After deployment:
 curl -I https://zenkaitv.com/
 curl -I https://zenkaitv.com/api/catalog
 curl https://zenkaitv.com/api/health
-npm run build:verify -- --url=https://zenkaitv.com/
 ```
 
 Verify the homepage, search, title details, seasons, episode selection, playback, Cast controls, schedule, favorites, adult-mode isolation, and a mobile viewport. A warm `/api/catalog` request should report an edge cache hit in Vercel response headers.
