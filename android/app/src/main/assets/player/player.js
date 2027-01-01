@@ -3563,6 +3563,15 @@
     return { ...loaders, fLoader: KeepingLoader };
   }
 
+  // Some masters point directly at a single WebVTT file for each language.
+  // hls.js expects a playlist there and treats the VTT header as a fatal error.
+  // Hand those captions to Artplayer without changing the video or audio ladder.
+  function directVttTracks(url, renditions) {
+    if (!/^https:\/\/octopusmanifest\.org\//i.test(url) || !Array.isArray(renditions)) return [];
+    return renditions.filter(track => /^https:\/\/octopusmanifest\.org\/[a-z0-9_.%/-]+\.vtt$/i.test(track.url))
+      .map(track => ({ url: track.url, label: track.name || track.lang, language: track.lang }));
+  }
+
   function loadHls(video, url) {
     destroyHls();
     if (!window.Hls || !window.Hls.isSupported()) {
@@ -3619,6 +3628,23 @@
       });
     }
     hls.on(window.Hls.Events.MANIFEST_PARSED, (_, data) => {
+      const captions = directVttTracks(url, data?.subtitleTracks);
+      if (captions.length) {
+        hls.subtitleTrack = -1;
+        if (!subtitle && !tracks.length && art?.subtitle?.switch) {
+          tracks.push(...captions);
+          const choice = buildSubtitleConfig();
+          if (choice) {
+            const instance = art;
+            choice.escape = true;
+            Promise.resolve().then(() => instance.subtitle.switch(choice.url, choice)).then(() => {
+              if (instance !== art) return;
+              instance.option.subtitle = choice;
+              instance.subtitle.show = true;
+            }).catch(() => { /* A missing caption must not stop video playback. */ });
+          }
+        }
+      }
       const levels = (data?.levels || []).map((level, index) => ({
         index,
         height: level.height,

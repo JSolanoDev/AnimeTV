@@ -135,3 +135,17 @@ check("corrupt storage reads as empty memory", () => {
 });
 
 console.log(process.exitCode ? "player timeline/codec checks FAILED" : `all ${passed} player timeline/codec checks passed`);
+
+{
+  const c = vm.createContext({});
+  vm.runInContext(take("function directVttTracks("), c);
+  const base = "https://octopusmanifest.org/";
+  const renditions = [{ lang: "es", url: base + "es.vtt" }, { lang: "fr", url: base + "fr.m3u8" },
+    { lang: "en", url: "https://example.invalid/en.vtt" }];
+  assert.equal(c.directVttTracks("https://example.invalid/base.m3u8", renditions).length, 0);
+  assert.equal(c.directVttTracks(base + "playlist.m3u8", null).length, 0);
+  const selected = c.directVttTracks(base + "playlist.m3u8", renditions);
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].language, "es");
+  assert.equal(selected[0].url, base + "es.vtt");
+}

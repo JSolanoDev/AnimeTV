@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1185 · Direct WebVTT captions
+
+Handle standalone .vtt language tracks with Artplayer on matched HLS releases. Leaving hls.js to request these as playlists caused a fatal parsing error. On a sample, both standard and VP9 reached readyState 4 with the Spanish caption loaded. No playlist or video rewriting.
+
 ## v1184 · Web release
 
 Integrated the app-polish changes up to v1183, the newer catalog artwork and the Android asset mirror. Home now shares the same dark palette, poster breakpoints, typography and navigation across modes. In adult mode the weekly and all-time charts come from VeoHentai, with one card per series and links to the ranked episodes. A failed chart request can be retried. The 18+ confirmation remains in place.
