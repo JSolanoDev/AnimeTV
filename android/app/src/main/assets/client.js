@@ -1067,7 +1067,9 @@ function scheduleDiscoveryReleaseRefresh() {
   window.clearTimeout(_discoveryReleaseTimer);
   _discoveryReleaseTimer = 0;
   if (!discoveryReleaseRefreshAllowed()) return;
-  const lastCheck = Math.max(Number(state.av1LatestAt || 0), _discoveryReleaseAttemptAt);
+  // From its own last turn: the episode list is also asked for on its own, more often.
+  _discoveryReleaseAttemptAt ||= Number(state.av1LatestAt || 0);
+  const lastCheck = _discoveryReleaseAttemptAt;
   const delay = Math.max(1000, DISCOVERY_RELEASE_REFRESH_MS - (Date.now() - lastCheck));
   _discoveryReleaseTimer = window.setTimeout(refreshDiscoveryReleases, delay);
 }
@@ -4247,18 +4249,31 @@ async function loadAnimeAv1Latest(force = false) {
     if (!res.ok) throw new Error(`AnimeAV1 latest HTTP ${res.status}`);
     const json = await res.json();
     if (Array.isArray(json.items) && json.items.length) {
-      const isChanged = JSON.stringify(state.av1Latest) !== JSON.stringify(json.items);
-      state.av1Latest = json.items;
+      const previous = state.av1Latest || [];
+      const items = keepFirstReleaseTimes(json.items, previous);
+      const isChanged = releaseFeedSignature(previous) !== releaseFeedSignature(items);
+      // The first answer of a visit is the page loading; only later ones bring news.
+      const isLive = state.av1LatestLive === true && typeof NewEpisodes !== "undefined";
+      const arrivals = isLive ? NewEpisodes.arrivalsIn(items, previous) : [];
+      state.av1LatestLive = true;
+      state.av1Latest = items;
       state.av1LatestAt = Date.now();
       reconcileAnimeAv1LatestInventory(state.av1Latest, state.shows);
 
       // Keep the memory update even when a device has exhausted localStorage.
       // sessionStorage is a reload-safe fallback with an independent quota.
-      writeAnimeAv1LatestCache(json.items, state.av1LatestAt);
+      writeAnimeAv1LatestCache(items, state.av1LatestAt);
 
       if (isChanged) {
-        resetReleaseCarouselLineup();
-        render();   // repaint the rail in AnimeAV1 order
+        if (isLive) keepCarouselSlide();
+        else resetReleaseCarouselLineup();
+        if (arrivals.length) {
+          NewEpisodes.receive(arrivals);
+          renderNow();
+          NewEpisodes.show();
+        } else {
+          render();   // repaint the rail in AnimeAV1 order
+        }
         scheduleVisibleMetadataWarm();
       }
     }
@@ -4267,6 +4282,20 @@ async function loadAnimeAv1Latest(force = false) {
   } finally {
     state.av1LatestLoading = false;
   }
+}
+
+// The provider only says "1 hour ago", so the same release gets a new time with every
+// answer. The earliest one is the closest to the truth, and it keeps the order still.
+function keepFirstReleaseTimes(items, previous = []) {
+  const known = new Map(previous.map((item) => [`${item.slug}:${item.episode}`, Date.parse(item.releasedAt || "")]));
+  return items.map((item) => {
+    const first = known.get(`${item.slug}:${item.episode}`);
+    return first < Date.parse(item.releasedAt || "") ? { ...item, releasedAt: new Date(first).toISOString() } : item;
+  });
+}
+
+function releaseFeedSignature(items = []) {
+  return JSON.stringify(items.map((item) => ({ ...item, releasedAt: undefined })));
 }
 
 // AniList cover sizes can have different filenames. Use the catalog URL verbatim.
@@ -5173,6 +5202,13 @@ function resetReleaseCarouselLineup() {
   }
 }
 
+// A release that arrives takes its place in the line-up without changing the title the
+// viewer is looking at.
+function keepCarouselSlide() {
+  const index = recentReleaseCarouselShows(8).findIndex((show) => String(show.id || "") === _carouselPaintedId);
+  if (index >= 0) state.carouselIndex = index;
+}
+
 function recentReleaseCarouselShows(limit = 8) {
   if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
     const ready = [];
@@ -5389,7 +5425,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1185";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1190";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -7622,6 +7658,8 @@ function cardTemplate(show, index = 0) {
         ${showHasLatinoDub(show) ? '<span class="latino-pill">LATINO</span>' : ""}
         ${show._weeklyRank
           ? `<span class="adult-position" aria-hidden="true">${String(show._weeklyRank).padStart(2, "0")}</span>`
+          : typeof NewEpisodes !== "undefined" && NewEpisodes.isNewOnCard(show)
+          ? `<span class="episode-pill is-new"><b>${state.appLanguage === "es" ? "Nuevo" : "New"}<i aria-hidden="true"> \u00b7 </i></b>${cardKind(show) === "movie" ? cardEpisodeLabel(show) : `EP ${cardEpisodeNumber(show)}`}</span>`
           : `<span class="episode-pill" data-kind="${cardKind(show)}">${cardEpisodeLabel(show)}</span>`}
         ${show._viewLabel ? `<span class="adult-views"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-7 10-7 10 7 10 7-3.7 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>${escapeHtml(show._viewLabel)}</span>` : ""}
       </span>
@@ -7715,20 +7753,47 @@ function cardMeta(show) {
   return pieces.join(" · ");
 }
 
-function renderCards(container, list) {
+// Draws the row again around the cards that are still right: they keep their element, so
+// their picture, their focus and their place in an animation are not lost.
+function replaceCardsKeeping(container, list, keys) {
+  const kept = new Map([...container.children].filter((card) => card._cardKey).map((card) => [card._cardKey, card]));
+  const focusedId = container.contains(document.activeElement) ? document.activeElement.dataset.openShow : "";
+  const holder = document.createElement("template");
+  const cards = list.map((show, index) => {
+    const old = kept.get(keys[index]);
+    if (old) {
+      old.style.setProperty("--card-index", index);
+      old.classList.add("is-settled");
+      return old;
+    }
+    holder.innerHTML = cardTemplate(show, index);
+    return holder.content.querySelector(".show-card");
+  });
+  const wanted = new Set(cards);
+  [...container.childNodes].forEach((node) => { if (!wanted.has(node)) node.remove(); });
+  cards.forEach((card, index) => {
+    if (container.children[index] !== card) container.insertBefore(card, container.children[index] || null);
+  });
+  if (focusedId && !container.contains(document.activeElement)) {
+    cards.find((card) => card.dataset.openShow === focusedId)?.focus({ preventScroll: true });
+  }
+}
+
+function renderCards(container, list, options = {}) {
   if (!container) return;
   // Skip redundant repaints. render() runs on many background events (catalog
   // enrichment, trailer lookups, route syncs); re-writing identical cards replays
   // the staggered entrance animation and reloads every <img>, which reads as a
   // flash/"blink". Only touch the DOM when the cards (order + badge + favourite
   // state + available poster art) actually change.
-  const signature = list
+  const keys = list
     .map((show) => {
       const posterKey = [show._shelfImage || getCardPosterCandidates(show)[0], show._weeklyRank, show._viewLabel].join(":");
       const favorite = isFavoriteShow(show);
-      return `${show.id}:${getShowTitle(show)}:${cardEpisodeLabel(show)}:${favorite ? 1 : 0}:${showHasLatinoDub(show) ? 1 : 0}:${cardMeta(show, favorite)}:${posterKey}`;
-    })
-    .join("|");
+      const isNew = typeof NewEpisodes !== "undefined" && NewEpisodes.isNewOnCard(show);
+      return `${show.id}:${getShowTitle(show)}:${isNew ? "new " : ""}${cardEpisodeLabel(show)}:${favorite ? 1 : 0}:${showHasLatinoDub(show) ? 1 : 0}:${cardMeta(show, favorite)}:${posterKey}`;
+    });
+  const signature = keys.join("|");
   const previousSignature = container.dataset.cardsSig || "";
   const previousCount = Number(container.dataset.cardsCount || 0);
   if (previousSignature === signature) {
@@ -7760,7 +7825,9 @@ function renderCards(container, list) {
   container.dataset.cardsSig = signature;
   container.dataset.cardsCount = String(list.length);
   container.classList.remove("is-skeleton-loading");
-  container.innerHTML = list.map((show, index) => cardTemplate(show, index)).join("");
+  if (options.keep && previousCount > 0) replaceCardsKeeping(container, list, keys);
+  else container.innerHTML = list.map((show, index) => cardTemplate(show, index)).join("");
+  if (options.keep) [...container.children].forEach((card, index) => { card._cardKey = keys[index]; });
   syncCompletedArtwork(container);
   return { changed: true, appendedFrom: 0 };
 }
@@ -10608,7 +10675,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1185" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1190" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -10962,6 +11029,11 @@ function replaceStandInCover() {
   applyWatchBackdrop(show, seasons[state.activeSeasonIndex] || seasons[0] || null);
 }
 
+function latestRowList() {
+  return buildLatestEpisodesList(typeof AdultMode !== "undefined" && AdultMode.isEnabled()
+    ? HOME_CARD_LIMIT : state.homeCardLimit || HOME_INITIAL_CARD_LIMIT);
+}
+
 function _render() {
   if (typeof replaceStandInCover === "function") replaceStandInCover();
   const isHome = state.route === "home";
@@ -10983,11 +11055,14 @@ function _render() {
     }
   } else {
     if (isHome) {
-      const limit = typeof AdultMode !== "undefined" && AdultMode.isEnabled()
-        ? HOME_CARD_LIMIT : state.homeCardLimit || HOME_INITIAL_CARD_LIMIT;
-      const latest = buildLatestEpisodesList(limit);
-      renderAdultShelves(latest);
-      renderCards(latestGrid, latest);
+      if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) {
+        const latest = latestRowList();
+        renderAdultShelves(latest);
+        renderCards(latestGrid, latest);
+      } else {
+        if (latestGrid.closest?.(".adult-shelf")) renderAdultShelves([]);
+        if (typeof NewEpisodes === "undefined" || !NewEpisodes.holdsRow()) renderCards(latestGrid, latestRowList(), { keep: true });
+      }
     }
     if (isLibrary) {
       const libraryFiltered = sortLibraryShows(
@@ -12135,6 +12210,7 @@ async function openShow(id, target = {}) {
     if (!state.shows.some((entry) => entry.id === show.id)) state.shows = [...state.shows, show];
   }
   if (!show) return;
+  if (typeof NewEpisodes !== "undefined") NewEpisodes.opened(show);
   const jojoTarget = resolveDiamondOpenTarget(show, target) || resolveJojoOpenTarget(show, target);
   if (jojoTarget) {
     show = jojoTarget.show;
@@ -13019,6 +13095,7 @@ function closeShow(options = {}) {
     if (savedY > 0) window.scrollTo({ top: savedY, behavior: "auto" });
     // Returning to Home — resume the hero cover→trailer cycle.
     if (state.route === "home") renderCarousel();
+    if (typeof NewEpisodes !== "undefined") NewEpisodes.closed();
     if (typeof syncVideoPreviews === "function") syncVideoPreviews();
     // The show is closed, so the connections openShow handed to it are free
     // again. Replays whatever was requested while it was open, and shows the
@@ -15457,7 +15534,9 @@ function renderEpisodeList(show, options = {}) {
             ? Math.max(1, Math.round((watch.duration * (1 - pct / 100)) / 60)) : 0;
           const length = left ? playerWords(`${left} min left`, `quedan ${left} min`) : Number(show.duration) ? `${Number(show.duration)} min` : "";
           const status = locked || episode.sourceOptionsPending ? episodeDisplaySubtitle(episode) : "";
-          const metaLine = status || [date, length].filter(Boolean).join(" · ");
+          // Just out: that says more than its planned date, which may still be to come.
+          const justOut = typeof NewEpisodes !== "undefined" && !watch && NewEpisodes.isNewInList(show, activeSeason, seasons, num);
+          const metaLine = status || [justOut ? "" : date, length].filter(Boolean).join(" · ");
           const progressBar = (pct > 0 || watch?.watched)
             ? `<span class="ep-progress"><span style="width:${watch?.watched ? 100 : pct}%"></span></span>`
             : "";
@@ -15475,7 +15554,8 @@ function renderEpisodeList(show, options = {}) {
             </span>
             <span class="ep-row-body">
               <strong class="ep-row-title">${escapeHtml(numberWords(rowTitle))}</strong>
-              <small class="ep-row-meta">${escapeHtml(metaLine)}</small>
+              <small class="ep-row-meta">${justOut
+                ? `<b class="ep-new">${playerWords("New", "Nuevo")}</b>${metaLine ? " \u00b7 " : ""}` : ""}${escapeHtml(metaLine)}</small>
             </span>
           </button>`;
         }).join("") : `
@@ -26391,7 +26471,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1185")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1190")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -26754,14 +26834,29 @@ function showToast(message, duration = 3000, action = null) {
   const toast = document.createElement("div");
   toast.className = "custom-toast";
   toast.setAttribute("role", "status");
+  if (action?.picture) {
+    const picture = document.createElement("img");
+    picture.className = "toast-picture";
+    picture.alt = "";
+    picture.referrerPolicy = "no-referrer";
+    picture.onerror = () => picture.remove();
+    picture.src = action.picture;
+    toast.append(picture);
+  }
   const words = document.createElement("span");
-  words.textContent = text;
+  words.className = "toast-words";
+  if (action?.kicker) {
+    const kicker = document.createElement("small");
+    kicker.textContent = action.kicker;
+    words.append(kicker);
+  }
+  words.append(text);
   toast.append(words);
   if (action) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "toast-action focusable";
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
+    button.innerHTML = action.icon ?? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>';
     button.append(action.label);
     button.addEventListener("click", () => { toast.remove(); action.run(); });
     toast.append(button);
@@ -26781,9 +26876,11 @@ function showToast(message, duration = 3000, action = null) {
     toast.addEventListener("pointerenter", () => { window.clearTimeout(timer); left = Math.max(1200, left - (Date.now() - since)); toast.classList.add("is-held"); });
     toast.addEventListener("pointerleave", () => { toast.classList.remove("is-held"); wait(); });
     if (typeof refreshFocusables === "function") refreshFocusables();
-    // The control that was used may have left with what it removed.
+    // The control that was used may have left with what it removed. News nobody asked
+    // for never takes the focus.
     const active = document.activeElement;
-    if (!active || active === document.body || !active.getClientRects().length) toast.querySelector("button").focus({ preventScroll: true });
+    if (action.quiet) { /* stays where it is */ }
+    else if (!active || active === document.body || !active.getClientRects().length) toast.querySelector("button").focus({ preventScroll: true });
   }
   wait();
 }
@@ -27955,6 +28052,7 @@ wireSmartPreload();
 document.addEventListener("visibilitychange", () => { if (document.hidden) clearMegaPreparation(); });
 document.addEventListener("visibilitychange", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pageshow", scheduleDiscoveryReleaseRefresh);
+if (typeof NewEpisodes !== "undefined") NewEpisodes.start();
 window.addEventListener("pagehide", () => {
   window.clearTimeout(_discoveryReleaseTimer);
   _discoveryReleaseTimer = 0;
@@ -28985,7 +29083,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1185");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1190");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

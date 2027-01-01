@@ -229,6 +229,7 @@ const VideoPreviews = (() => {
     if (active?.kind === "card") stop();
     panel.classList.remove("is-open");
     setTimeout(() => panel.remove(), 160);
+    if (typeof NewEpisodes !== "undefined") NewEpisodes.previewClosed();
     sync();
   }
 

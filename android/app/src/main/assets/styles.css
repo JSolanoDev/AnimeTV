@@ -10275,7 +10275,7 @@ body.adult-mode #schedule {
   display: none !important;
 }
 
-/* Navigation and card transitions. */
+/* Smooth the swap between the regular and mature palettes. */
 .app-shell,
 .topbar,
 .nav-link,
@@ -10300,6 +10300,35 @@ body.adult-mode #schedule {
   100% { opacity: 0; }
 }
 body.reduce-motion .theme-flash { animation-duration: 1ms; }
+
+/* Special Red Highlight and pulse animation for 18+ Mode Toggle in Settings */
+.settings-line.adult-mode-highlight {
+  border: 1px solid rgba(225, 29, 72, 0.4);
+  box-shadow: 0 0 10px rgba(225, 29, 72, 0.2);
+  animation: adultHighlightPulse 2s infinite ease-in-out;
+  transition: all 0.3s ease;
+}
+
+.settings-line.adult-mode-highlight > span {
+  color: #f43f5e !important; /* soft red / rose */
+}
+
+.settings-line.adult-mode-highlight .settings-switch {
+  border-color: rgba(225, 29, 72, 0.8) !important;
+}
+
+@keyframes adultHighlightPulse {
+  0%, 100% {
+    border-color: rgba(225, 29, 72, 0.4);
+    box-shadow: 0 0 8px rgba(225, 29, 72, 0.2);
+    background: rgba(225, 29, 72, 0.04);
+  }
+  50% {
+    border-color: rgba(225, 29, 72, 0.95);
+    box-shadow: 0 0 16px rgba(225, 29, 72, 0.5);
+    background: rgba(225, 29, 72, 0.12);
+  }
+}
 
 /* ──────────────────────────────────────────────────────────────────────────
    Supabase Authentication UI & Profiles
@@ -12244,6 +12273,10 @@ body.reduce-motion .carousel-backdrop-blur {
   box-shadow: none;
 }
 
+.settings-line.adult-mode-highlight:hover {
+  background: linear-gradient(90deg, transparent, rgba(225, 29, 72, 0.07), transparent);
+}
+
 .settings-segment,
 .settings-legal-tabs {
   width: auto;
@@ -13784,6 +13817,7 @@ body[data-theme="light"] .settings-choice.settings-choice.is-selected { color: #
 /* ── V3: a picture behind every page ───────────────────────────────────────── */
 body { --release-accent: #a78bff; --release-strong: #6f4ae6; --tint-strong: #6f4ae6; --tint: #8f6bff; --tint-soft: #a78bff; --tint-text: #d6cbff; --tint-rgb: 143, 107, 255; }
 body { --route-schedule: #a78bff; }
+body.adult-mode:not([data-theme="light"]) :is(.content-band, main) { --route-accent: var(--tint); }
 .page-backdrop { position: absolute; top: 0; right: 0; z-index: -1; display: none; height: clamp(22rem, 46vw, 46rem); max-width: 100%; aspect-ratio: 16 / 9; pointer-events: none; }
 body:is([data-route="library"], [data-route="schedule"], [data-route="releases"], [data-route="favorites"], [data-route="settings"], [data-route="sources"], [data-route="profile"], [data-route="not-found"]) .page-backdrop { display: block; }
 .page-backdrop img {
@@ -13830,11 +13864,11 @@ body[data-theme="light"] .page-intro.page-intro { color: var(--muted); }
 
 /* Posters per row. fitColumns() in client.js replaces it with the fewest, and so the
    largest, that still let two whole rows into the window. */
-:root { --cols: 10; --home-cols: 10; }
-@media (max-width: 1024px) { :root { --cols: 6; --home-cols: 6; } }
-@media (max-width: 760px) { :root { --cols: 2; --home-cols: 2; } }
-@media (min-width: 761px) and (max-width: 1024px) and (orientation: landscape) { :root { --cols: 8; --home-cols: 8; } }
-@media (min-width: 981px) and (min-aspect-ratio: 22/10) { :root { --cols: 12; --home-cols: 12; } }
+:root { --cols: 10; }
+@media (max-width: 1024px) { :root { --cols: 6; } }
+@media (max-width: 760px) { :root { --cols: 2; } }
+@media (min-width: 761px) and (max-width: 1024px) and (orientation: landscape) { :root { --cols: 8; } }
+@media (min-width: 981px) and (min-aspect-ratio: 22/10) { :root { --cols: 12; } }
 /* Calendars use the poster grid of the library. */
 .release-grid.release-grid,
 :is(#library, #favorites) .rail-shell .poster-grid.poster-grid { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--row-gap, 1.6rem) clamp(0.65rem, 1vw, 0.95rem); }
@@ -13944,23 +13978,7 @@ body[data-theme="light"] :is(.show-card .show-title.show-title, .trailer-card .s
 .show-card .show-meta.show-meta { margin-top: 0.1rem; line-height: 1.25; }
 .continue-open .continue-card-title.continue-card-title { color: #fff; font-size: 1.05rem; font-weight: 650; line-height: 1.235rem; letter-spacing: -0.012em; }
 body[data-theme="light"] .continue-open .continue-card-title.continue-card-title { color: #15121f; }
-body[data-route="home"] {
-  --cols: var(--home-cols);
-  --home-section-size: clamp(1.25rem, 1.55vw, 1.65rem);
-  --home-card-size: .95rem;
-  --home-art-radius: .6rem;
-}
-body[data-route="home"] .section-heading.section-heading.section-heading h2 {
-  font-size: var(--home-section-size); letter-spacing: -.02em; font-weight: 700; line-height: 1.25;
-}
-body[data-route="home"] .show-card .show-title.show-title { font-size: var(--home-card-size); font-weight: 600; }
-body[data-route="home"] .show-card .thumb-art { border-radius: var(--home-art-radius); }
-@media (max-width: 760px) {
-  body[data-route="home"] .section-heading .shelf-more { min-height: var(--btn-h-bar, 2.75rem); }
-}
-@media (min-width: 1900px) and (min-aspect-ratio: 21/10) {
-  body[data-route="home"] { --home-cols: 12; }
-}
+body[data-route="home"] .section-heading.section-heading.section-heading h2 { font-size: clamp(1.35rem, 1.7vw, 1.8rem); line-height: 1.1; }
 /* The card in focus swaps its details for one more line of the name, in the same
    room, so the row does not move. */
 .show-card:is(:focus-visible, .is-tv-focused) .show-title.show-title.is-cut { -webkit-line-clamp: 3; line-clamp: 3; }
@@ -14174,7 +14192,7 @@ body[data-theme="light"] .continue-card-sub > em { color: #5b3bd0; }
 
 /* ── V3: the mark ──────────────────────────────────────────────────────────── */
 .topbar .brand .brand-mark.brand-mark { width: 2.5rem; height: 2.2rem; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; filter: none; }
-.brand-mark .brand-logo.brand-logo { display: block; width: 100%; height: auto; border-radius: 0; fill: var(--tint, #8f6bff); filter: none; transform: none; animation: none; }
+.brand-mark .brand-logo.brand-logo { display: block; width: 100%; height: auto; border-radius: 0; fill: #2479f7; filter: none; transform: none; animation: none; }
 
 @media (max-width: 760px) {
   main { --page-gutter: 1rem; }
@@ -14199,7 +14217,7 @@ body[data-theme="light"] .continue-card-sub > em { color: #5b3bd0; }
 
 /* ── V3: opening screen ────────────────────────────────────────────────────── */
 .app-loader { display: grid; place-content: center; justify-items: center; gap: 1.1rem; background: #070914; transition: opacity 320ms ease, visibility 0s linear 420ms; }
-.app-loader .loader-mark { width: 7.2rem; height: auto; border-radius: 0; overflow: visible; fill: var(--tint, #8f6bff); background: none; box-shadow: none; animation: splash-reveal 620ms cubic-bezier(0.22, 0.8, 0.3, 1) both; transition: transform 420ms ease; }
+.app-loader .loader-mark { width: 7.2rem; height: auto; border-radius: 0; overflow: visible; fill: #2479f7; background: none; box-shadow: none; animation: splash-reveal 620ms cubic-bezier(0.22, 0.8, 0.3, 1) both; transition: transform 420ms ease; }
 .app-loader strong { margin: 0; color: #fff; font-size: 1.7rem; font-weight: 800; letter-spacing: -0.03em; animation: splash-name 420ms 260ms ease both; }
 .app-loader::after { content: ""; width: 9rem; height: 0.16rem; margin-top: 0.9rem; border-radius: 1rem; box-shadow: none; background: linear-gradient(90deg, transparent, var(--tint), transparent) 0 0 / 45% 100% no-repeat, rgba(255, 255, 255, 0.1); animation: splash-track 1.3s 700ms ease-in-out infinite both; }
 .app-loader.is-hidden { opacity: 0; visibility: hidden; }
@@ -14898,12 +14916,15 @@ body[data-theme="light"] .ask-mark { color: #ad1941; }
   .ask-window.is-install .ask-note { margin-top: 0.7rem; }
 }
 
-/* Keep the active 18+ control visible in the shared navigation. */
-body.adult-mode .brand-mark .brand-logo.brand-logo { filter: none; fill: var(--tint); }
+/* The adult side: the mark in its colour, the 18+ button lit, and soft pictures behind the
+   pages, which there are small ones. */
 body.adult-mode .adult-mode-badge.adult-mode-badge { display: none; }
 body.adult-mode .nav-link.nav-link .nav-age.nav-age.nav-age { border-color: var(--tint-strong); background: var(--tint-strong); color: #fff; }
 body.adult-mode .page-backdrop.page-backdrop img { filter: blur(0.6rem); }
 @media (max-width: 860px) { .watch-overlay.cinematic .watch-side .episode-list.is-adult-detail { margin-top: 0; padding-top: 0; border-top: 0; } }
+
+/* The switch to 18+ is a setting like the rest: its red says what it is, without blinking. */
+.settings-line.adult-mode-highlight.adult-mode-highlight { animation: none; box-shadow: none; background: rgba(225, 29, 72, 0.08); }
 
 /* The picture viewer. */
 .picture-viewer {
@@ -15057,6 +15078,28 @@ body.adult-mode .page-backdrop.page-backdrop img { filter: blur(0.6rem); }
 .hero .today-carousel.today-carousel, .hero .carousel-stage.carousel-stage { z-index: auto; isolation: auto; }
 .hero .carousel-stage > :is(.carousel-info, .carousel-indicators, .preview-sound) { z-index: 6; }
 
+/* ── New episodes ── what arrives is lit once, and then only its label stays lit. */
+.show-card.is-settled { animation: none; }
+.show-card .episode-pill.episode-pill.is-new { background: var(--tint-strong); color: #fff; }
+.episode-pill.is-new b { font-weight: inherit; }
+.episode-pill.is-new i { font-style: normal; opacity: 0.6; }
+@media (min-width: 761px) and (max-width: 1280px) { #latest .episode-pill.is-new b { display: none; } }
+.arrival-light { position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(105deg, transparent 32%, rgba(255, 255, 255, 0.12) 42%, rgba(214, 203, 255, 0.5) 50%, rgba(255, 255, 255, 0.12) 58%, transparent 68%) 0 0 / 260% 100% no-repeat; animation: arrival-light 1100ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes arrival-light { from { opacity: 1; background-position: 130% 0; } 80% { opacity: 1; } to { opacity: 0; background-position: -30% 0; } }
+.ep-row-meta .ep-new { color: var(--tint-text); font-weight: 700; }
+:is(#_#_, .new-episodes-button) { display: inline-flex; flex: none; align-items: center; gap: 0.5rem; min-height: var(--btn-h-choice); margin: -0.5rem 0 -0.5rem 0.9rem; padding: 0 0.85rem; border: 0; border-radius: 0.4rem; background: var(--btn-soft); color: #fff; font: inherit; font-size: 0.95rem; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; transition: background-color 160ms ease, scale 160ms cubic-bezier(0.2, 0, 0, 1); animation: new-episodes-button 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+:is(#_#_, .new-episodes-button)::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--tint-soft); }
+:is(#_#_, .new-episodes-button):is(:hover, :focus-visible, .is-tv-focused) { background: var(--btn-soft-hover); }
+:is(#_#_, .new-episodes-button):is(:focus-visible, .is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: 0.16rem; }
+:is(#_#_, .new-episodes-button):active { scale: 0.96; }
+@keyframes new-episodes-button { from { opacity: 0; transform: translateX(-0.5rem); } }
+.toast-words { display: block; min-width: 0; }
+.toast-words small { display: block; margin-bottom: 0.1rem; color: var(--tint-text); font-size: 0.85rem; font-weight: 600; }
+.custom-toast:has(.toast-picture) { gap: 0.9rem; padding-left: 0.5rem; }
+.custom-toast:has(.toast-picture) .toast-words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.toast-picture { flex: none; width: 2.6rem; aspect-ratio: 2 / 3; border-radius: 0.4rem; background: #151826; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { .new-episodes-button.new-episodes-button { animation: none; } }
+
 :is(#_#_, .play-action, .primary-action, .ss-btn, .secondary-action, .release-icon-button, .ep-nav-btn):disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 860px) {
   :is(#_#_, .watch-tools .icon-action) { width: var(--btn-h-bar); height: var(--btn-h-bar); }
@@ -15067,8 +15110,6 @@ body.adult-mode .page-backdrop.page-backdrop img { filter: blur(0.6rem); }
 /* The episode panel stands under the buttons of the title: its shade must not fall on them. */
 @media (max-width: 860px) { :is(#_#_, .watch-overlay.cinematic .watch-side) { box-shadow: none; } }
 
-body[data-route="home"] .poster-grid .show-card .show-title.show-title { -webkit-line-clamp: 2; line-clamp: 2; }
-body[data-route="home"] .poster-grid .show-card:is(:focus-visible, .is-tv-focused) .show-title.show-title.is-cut { -webkit-line-clamp: 3; line-clamp: 3; }
 #adultRankings .shelf-more[hidden] { display: none; }
 #adultRankings .empty-state button { background: var(--btn-soft); color: var(--text); }
 #adultRankings .empty-state button:hover { background: var(--btn-soft-hover); }

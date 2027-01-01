@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1190 · Local home parity
+
+Integrated the v1189 app-polish preview on port 4310, including NewEpisodes, video previews, and the original responsive fit, logo, title and card styles. Both catalogs use the local home sizing. Keep the separate adult charts, source matches, v16 catalog cache and v1185 player fixes. The app-polish worktree remains independent.
+
 ## v1185 · Direct WebVTT captions
 
 Handle standalone .vtt language tracks with Artplayer on matched HLS releases. Leaving hls.js to request these as playlists caused a fatal parsing error. On a sample, both standard and VP9 reached readyState 4 with the Spanish caption loaded. No playlist or video rewriting.
