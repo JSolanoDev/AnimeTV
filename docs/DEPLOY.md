@@ -7,7 +7,7 @@
 ### With ZenkaiTV Deploy (Windows)
 
 1. Open `ZenkaiTV-Deploy.exe` in the project folder. Right-click it to create a desktop shortcut; the file itself has to stay in the folder.
-2. Review the list of changes and describe the release.
+2. Review the list of changes. Describe the release, or leave the box empty and let the AI do it.
 3. Press **Publicar** and confirm.
 
 It needs Git, Node.js 20 or newer, and a GitHub session that can push to `main`. Before pushing it:
@@ -18,6 +18,12 @@ It needs Git, Node.js 20 or newer, and a GitHub session that can push to `main`.
 - runs `npm run check`, `npm test` and the production build.
 
 If any of this fails, nothing is published and the changes stay in the folder. After the push it follows the workflow and checks that the site answers with the new version. **Solo comprobar** runs the checks without publishing.
+
+#### Written with AI
+
+With the box empty, **Publicar** first has an AI read the unpublished changes and describe them, and shows the text for approval. **Escribir con IA** does the same at any time; text you already wrote is kept as the starting point. When the site has `js/release-notes.js`, the same request writes its news in English and Spanish, and the release adds them to the app unless you untick them or wrote that file's newest entry yourself.
+
+The model is `gpt-oss-120b` on Cloudflare Workers AI, in the account that hosts the site, so nothing runs on the computer. It stays within the free daily allowance: the app stops at 15 requests a day. It uses the sign-in that wrangler keeps on the computer (`wrangler login`), so the project holds no key. The model gets the new comments, screen texts and test names, and short pieces of code when a change has none: never files marked as possible keys, catalog data, images, Android copies or the adult section. What it says must point to one of those facts, or it is dropped. If it fails or nobody is signed in, the release goes on without it.
 
 On other systems, `node tools/deploy/server.mjs` prints the address of the same window. The code and build steps are in [tools/deploy](../tools/deploy/README.md).
 

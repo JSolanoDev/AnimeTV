@@ -25,8 +25,16 @@
       </div>
 
       <div id="compose" hidden>
-        <label for="message">Qué cambia en esta versión</label>
-        <textarea id="message" rows="2" maxlength="500" placeholder="Ej.: Corrige el reproductor en móviles"></textarea>
+        <div class="compose-head">
+          <label for="message">Qué cambia en esta versión</label>
+          <button class="quiet" id="write" type="button">Escribir con IA</button>
+        </div>
+        <textarea id="message" rows="2" maxlength="500" placeholder="Déjalo vacío y la IA lo escribe al publicar" aria-describedby="draftText"></textarea>
+        <p class="draft" id="draft" role="status"><span id="draftText"></span><button class="link" id="draftAction" type="button" hidden></button></p>
+        <div class="news" id="news" hidden>
+          <label class="check"><input type="checkbox" id="newsOn" checked> Añadir también a Novedades, dentro de la app</label>
+          <div id="newsList"></div>
+        </div>
       </div>
 
       <div class="files" id="files" hidden>
@@ -43,7 +51,7 @@
     <aside>
       <h2 id="routeTitle">Qué pasará al publicar</h2>
       <ol class="route" id="route"></ol>
-      <h2>Últimos despliegues</h2>
+      <div class="aside-head"><h2>Últimos despliegues</h2><a href="https://github.com/JSolanoDev/AnimeTV/actions/workflows/cloudflare-production.yml" target="_blank" rel="noreferrer">Ver todos</a></div>
       <ul class="history" id="history"></ul>
     </aside>
   </main>
@@ -57,6 +65,8 @@
   <dialog id="confirm" aria-labelledby="confirmTitle">
     <h2 id="confirmTitle"></h2>
     <p id="confirmText"></p>
+    <blockquote id="confirmMessage"></blockquote>
+    <p id="confirmNews"></p>
     <div><button id="confirmNo" type="button">Volver</button><button class="primary" id="confirmYes" type="button">Publicar ahora</button></div>
   </dialog>
   <script src="/app.js"></script>

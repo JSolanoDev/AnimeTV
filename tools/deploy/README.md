@@ -7,6 +7,7 @@ The window behind `ZenkaiTV-Deploy.exe`. How to use it: [docs/DEPLOY.md](../../d
 | `launcher/Launcher.cs` | Source of the `.exe`. Finds Node.js and starts the server without a console |
 | `server.mjs` | Serves the window on `127.0.0.1`, behind a token that changes on every start |
 | `engine.mjs` | The release steps: Git, checks, GitHub and the live site |
+| `notes.mjs` | What the AI reads, what it may answer, and how the news enter the app |
 | `ui/` | The window |
 
 Changes to the `.mjs` files and `ui/` apply the next time it opens. Only a change to the launcher needs a new `.exe`, built with the compiler that ships with Windows. From the project root, in PowerShell:

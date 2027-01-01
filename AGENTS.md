@@ -4,20 +4,6 @@ TV-first anime streaming hub. Production: https://zenkaitv.com (Cloudflare; `clo
 `ZenkaiTV-Deploy.exe` (`tools/deploy/`) commits, checks, pushes and confirms a release; see docs/DEPLOY.md.
 Repo: `JSolanoDev/AnimeTV`.
 
-## Scope of work
-
-This is an adults-only media platform. Work only on the software engineering side: UI
-architecture, authentication, database, search, media delivery, performance, responsive design,
-testing, and deployment.
-
-- Do not inspect or generate sexually explicit media or descriptions.
-- Treat media assets as opaque files — referenced by URL/ID, never by their content.
-- Use neutral placeholder data during development, in examples, tests, and fixtures.
-- "Adults-only" is a hard requirement on the content itself, not just on the audience: any
-  source wired into the platform must be one that carries adult-only material. A provider known
-  for sexualized depictions of minors (real or drawn) is out of scope regardless of how the
-  integration is built.
-
 ## Stack — read this before proposing changes
 
 This is a **vanilla-JavaScript app**, deliberately. There is no build step for the app code.

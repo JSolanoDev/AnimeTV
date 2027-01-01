@@ -6,9 +6,11 @@
 // with the new version. Anything that fails before the push is undone, leaving
 // the changes uncommitted in the working tree.
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { LOGIN_COMMAND, NOTES_FILE, WriterError, askCloudflare, collectChanges, insertNote, topNote } from "./notes.mjs";
 
 const ANDROID = "android/app/src/main/assets/";
 const WORKFLOW = "cloudflare-production.yml";
@@ -85,30 +87,34 @@ export function createEngine({
   livePollMs = 5000,
   deployTimeoutMs = 40 * 60000,
   githubToken = null,
+  writer = askCloudflare,
   onState = () => {},
   onLog = () => {}
 }) {
   const state = {
     phase: "idle", mode: "", steps: [], repo: null, repoError: null, refreshing: false,
-    live: { version: 0, status: "unknown" }, history: [], result: null, cancellable: false
+    live: { version: 0, status: "unknown" }, history: [], result: null, cancellable: false,
+    draft: { status: "idle" }
   };
   let token = githubToken;
   let child = null;
   let cancelled = false;
   let busy = false;
+  let drafting = null;
 
   const publish = () => onState(state);
   const log = (text) => { for (const line of String(text).split(/\r?\n/)) if (line.trim()) onLog(line); };
 
   // ---------- processes ----------
-  function run(command, args, { shell = false, input, quiet = false, timeout = 0, tracked = false } = {}) {
+  function run(command, args, { shell = false, input, quiet = false, timeout = 0, tracked = false, cwd = root, onSpawn } = {}) {
     return new Promise((resolve, reject) => {
       if (tracked && cancelled) return reject(new DeployError("Cancelado"));
       const proc = spawn(command, args, {
-        cwd: root, shell, windowsHide: true, detached: process.platform !== "win32",
+        cwd, shell, windowsHide: true, detached: process.platform !== "win32",
         env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_EDITOR: "true", FORCE_COLOR: "0", NO_COLOR: "1" }
       });
       if (tracked) child = proc;
+      onSpawn?.(proc);
       let stdout = "";
       let all = "";
       let timedOut = false;
@@ -201,8 +207,82 @@ export function createEngine({
     return {
       branch, files, commits, behind, mainVersion, localVersion, web,
       nextVersion: web ? (localVersion > mainVersion ? localVersion : mainVersion + 1) : mainVersion,
-      publishable: new Set(going).size
+      publishable: new Set(going).size,
+      news: web && await canAddNews()
     };
+  }
+
+  // ---------- what changed, in words ----------
+  /** The app shows its news, and nobody has already written them by hand for this release. */
+  async function canAddNews() {
+    const path = join(root, NOTES_FILE);
+    if (!existsSync(path)) return false;
+    const mine = topNote(readFileSync(path, "utf8"));
+    const main = await git(["show", `origin/main:${NOTES_FILE}`]);
+    return Boolean(mine) && mine === topNote(main.code === 0 ? main.stdout : "");
+  }
+
+  async function readChanges() {
+    const base = (await gitOk(["merge-base", "origin/main", "HEAD"])).trim();
+    const pending = (await changedFiles()).filter((f) => !f.excluded);
+    const files = new Map(lines(await gitOk(["diff", "--name-status", "--no-renames", "origin/main...HEAD"])).map((line) => {
+      const [code, path] = line.split("\t");
+      return [path, { path, kind: { A: "new", D: "deleted" }[code] || "changed" }];
+    }));
+    for (const { path, kind } of pending) files.set(path, { path, kind: files.get(path)?.kind === "new" && kind !== "deleted" ? "new" : kind });
+    return collectChanges({
+      files: [...files.values()],
+      commits: lines(await gitOk(["log", "--format=%h %s", "origin/main..HEAD"])),
+      readDiff: async (path, kind) => kind === "new" && existsSync(join(root, path))
+        ? readFileSync(join(root, path), "utf8")
+        : gitOk(["--literal-pathspecs", "diff", "--no-ext-diff", "--no-color", "--no-renames", "--unified=2", base, "--", path])
+    });
+  }
+
+  /** Has the AI describe the changes. Repeats the last answer while nothing has changed. */
+  async function draft(hint = "", again = false) {
+    if (busy || drafting || !state.repo?.publishable) return false;
+    const job = { proc: null, stopped: false, abort: new AbortController() };
+    drafting = job;
+    const before = state.draft;
+    state.draft = { ...before, status: "working", startedAt: Date.now() };
+    publish();
+    let next;
+    try {
+      const changes = await readChanges();
+      if (!again && before.key === changes.key && before.hint === hint && before.status === "ready") next = before;
+      else {
+        if (!changes.read) throw new WriterError("nothing", "Solo hay datos o copias automáticas.");
+        const tracked = (command, args, options) => run(command, args, { ...options, onSpawn: (proc) => { job.proc = proc; if (job.stopped) kill(proc); } });
+        const { message, notes } = await writer(tracked, changes, hint, { root, signal: job.abort.signal });
+        if (!message) throw new WriterError("failed", "La respuesta llegó vacía.");
+        next = { status: "ready", id: randomUUID(), key: changes.key, hint, message, notes, read: changes.read, partial: changes.partial };
+      }
+    } catch (error) {
+      if (!job.stopped) log(`IA: ${error.message}`);
+      next = { status: job.stopped ? "idle" : error.kind || "failed" };
+    }
+    if (drafting === job) drafting = null;
+    state.draft = next;
+    publish();
+    return true;
+  }
+
+  function cancelDraft() {
+    if (!drafting) return false;
+    drafting.stopped = true;
+    drafting.abort.abort();
+    kill(drafting.proc);
+    return true;
+  }
+
+  /** Opens Cloudflare's own sign-in in a window of its own. The account never passes through here. */
+  function signIn() {
+    if (process.platform === "win32") {
+      spawn("cmd.exe", [`/d /c start "Cloudflare" cmd /d /c "${LOGIN_COMMAND}"`], { windowsVerbatimArguments: true, windowsHide: true, stdio: "ignore" }).on("error", (error) => log(error.message));
+    } else log(`Ejecuta en una terminal: ${LOGIN_COMMAND}`);
+    state.draft = { status: "idle" };
+    publish();
   }
 
   async function refresh() {
@@ -326,9 +406,25 @@ export function createEngine({
     await gitOk(amend ? ["commit", "--amend", "--no-edit", "--quiet"] : ["commit", "--quiet", "-F", "-"], { input: message });
   }
 
+  /** Adds the news to the app and its Android copy. They are never worth stopping a release. */
+  async function addNews({ id, notes }) {
+    if (!(await canAddNews())) return;
+    const path = join(root, NOTES_FILE);
+    const mirror = join(root, ANDROID + NOTES_FILE);
+    const before = readFileSync(path, "utf8");
+    const now = new Date();
+    const after = insertNote(before, { id, date: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`, ...notes });
+    if (!after) return log("No pude añadir las novedades a la app; la versión sigue sin ellas.");
+    const same = existsSync(mirror) && readFileSync(mirror, "utf8") === before;
+    writeFileSync(path, after);
+    if (same) writeFileSync(mirror, after);
+    log("Novedades añadidas a la app.");
+  }
+
   /** Mirrors and versions whatever sits on top of origin/main. Returns {version, committed}. */
-  async function finishRelease(own) {
+  async function finishRelease(own, news) {
     const source = (await gitOk(["rev-parse", "HEAD"])).trim();
+    if (news) await addNews(news);
     await syncAndroid();
     const version = await bumpVersion();
     const extra = (await changedFiles()).filter((f) => !f.excluded).map((f) => f.path);
@@ -355,12 +451,13 @@ export function createEngine({
     }
   }
 
-  async function publishRelease(message) {
+  async function publishRelease(message, withNews) {
     let own = false;      // the top commit was created by this run and can be undone
     let pushed = false;
     let version = 0;
     let release = null;
-    const finish = async () => { release = await finishRelease(own); ({ version, committed: own } = release); };
+    let news = null;
+    const finish = async () => { release = await finishRelease(own, news); ({ version, committed: own } = release); };
     try {
       await runStep("prepare", async () => {
         const repo = await inspect();
@@ -368,6 +465,9 @@ export function createEngine({
         if (!repo.publishable) throw new DeployError("No hay cambios por publicar");
         await dependencyGuard();
         await gitOk(["reset", "--quiet"]);
+        const { draft: written } = state;
+        // Notes about files that changed after they were written could be wrong: leave them out.
+        if (withNews && repo.news && written.notes && (await readChanges()).key === written.key) news = written;
         const paths = (await changedFiles()).filter((f) => !f.excluded).map((f) => f.path);
         if (paths.length) {
           await addAndCommit(paths, message || `Update ZenkaiTV v${repo.nextVersion}`);
@@ -485,8 +585,9 @@ export function createEngine({
     throw new DeployError("Se desplegó, pero no pude confirmarlo en el sitio", `${last}. Abre el sitio y compruébalo.`);
   }
 
-  async function start(mode, message = "") {
+  async function start(mode, message = "", { news = false } = {}) {
     if (busy || !STEPS[mode]) return false;
+    cancelDraft();
     busy = true;
     cancelled = false;
     Object.assign(state, {
@@ -496,8 +597,9 @@ export function createEngine({
     publish();
     try {
       if (mode === "check") await runGates();
-      else await publishRelease(String(message).trim().slice(0, 2000));
+      else await publishRelease(String(message).trim().slice(0, 2000), news);
       state.phase = "success";
+      if (mode === "publish") state.draft = { status: "idle" };
     } catch (error) {
       log(error.stack && !(error instanceof DeployError) ? error.stack : error.message);
       state.phase = cancelled ? "cancelled" : "failed";
@@ -522,5 +624,5 @@ export function createEngine({
     publish();
   }
 
-  return { state, refresh, start, cancel, dismiss, isBusy: () => busy, webUrl, liveUrl };
+  return { state, refresh, start, cancel, dismiss, draft, cancelDraft, signIn, isBusy: () => busy, webUrl, liveUrl };
 }

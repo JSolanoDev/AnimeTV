@@ -81,9 +81,12 @@ export function createApp({ engineOptions = {}, token = randomBytes(24).toString
       if (engine.isBusy() || !["publish", "check"].includes(data.mode)) return reply(409, { error: "busy" });
       logs.length = 0;
       clients.forEach((c) => send(c, "logreset", []));
-      engine.start(data.mode, data.message);
+      engine.start(data.mode, data.message, { news: data.news === true });
       return reply(202, { ok: true });
     }
+    if (url.pathname === "/draft") { engine.draft(String(data.hint || "").trim().slice(0, 500), data.again === true); return reply(202, { ok: true }); }
+    if (url.pathname === "/draft/cancel") return reply(200, { ok: engine.cancelDraft() });
+    if (url.pathname === "/signin") { engine.signIn(); return reply(202, { ok: true }); }
     if (url.pathname === "/cancel") return reply(200, { ok: engine.cancel() });
     if (url.pathname === "/refresh") { engine.refresh(); return reply(202, { ok: true }); }
     if (url.pathname === "/dismiss") { engine.dismiss(); return reply(200, { ok: true }); }

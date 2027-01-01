@@ -2,14 +2,19 @@
 const $ = (id) => document.getElementById(id);
 const token = location.hash.slice(1);
 const PLAN = [
-  ["Preparar la versión", "Guarda tus cambios y sube el número de versión"], ["Revisar el código", "Sintaxis, Android y seguridad"],
+  ["Preparar la versión", "Guarda y numera tus cambios"], ["Revisar el código", "Sintaxis, Android y seguridad"],
   ["Pasar las pruebas", "Si algo falla, no se publica"], ["Compilar el sitio", ""], ["Subir a GitHub", ""],
   ["Desplegar en Cloudflare", "Unos 4 minutos"], ["Confirmar en vivo", "Espera a que el sitio responda"]
 ];
+const ANDROID = "android/app/src/main/assets/";
 const KIND = { new: "Nuevo", changed: "Modificado", deleted: "Eliminado" };
 const ICON = { done: "M4 12.5 9.5 18 20 6.500", failed: "M6 6l12 12M18 6 6 18" };
 let state = null;
 let connected = true;
+let written = "";       // what the AI put in the box, to tell it from what the user typed
+let shownDraft = "";    // the draft already taken into the box
+let undo = null;        // the user's own text, when the AI replaced it
+let publishing = false; // "Publicar" was pressed and is waiting for the AI
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -90,13 +95,82 @@ function describe() {
     : `No tocan la parte visible del sitio, así que la versión sigue en ${version}.`;
   if (repo.behind) view.note = `GitHub tiene ${plural(repo.behind, "actualización", "actualizaciones")} más; se incluyen al publicar.`;
   view.compose = repo.files.some((f) => !f.excluded);
-  view.primary = [repo.web ? `Publicar ${version}` : "Publicar", () => askConfirm(repo, version), refreshing];
+  const writing = state.draft.status === "working";
+  view.primary = [publishing ? "Preparando" : repo.web ? `Publicar ${version}` : "Publicar", preparePublish, refreshing || writing];
+  if (writing && publishing) view.secondary = ["Seguir sin IA", () => post("/draft/cancel")];
   return view;
 }
 
-function askConfirm(repo, version) {
+const own = () => { const text = $("message").value.trim(); return text === written ? "" : text; };
+const withNews = () => Boolean(state.repo?.news && state.draft.status === "ready" && state.draft.notes && $("newsOn").checked);
+
+/** The AI writes what is missing before asking: the text when the box is empty, and the app's news. */
+function preparePublish() {
+  const { repo } = state;
+  const asked = ["signin", "limit", "nothing"].includes(state.draft.status) && !publishing;
+  const needed = repo.files.some((f) => !f.excluded) && (!own() || (repo.news && $("newsOn").checked));
+  if (needed && !asked) { publishing = true; post("/draft", { hint: own() }); render(); }
+  else askConfirm(repo);
+}
+
+function takeDraft() {
+  const { draft, repo } = state;
+  if (draft.status === "ready" && draft.id !== shownDraft) {
+    shownDraft = draft.id;
+    // Text typed by the user stays when they only pressed "Publicar".
+    if (!publishing || !own()) {
+      undo = own() || null;
+      written = draft.message;
+      $("message").value = draft.message;
+    }
+  }
+  const box = $("message");
+  const files = plural(draft.read || 0, "archivo", "archivos");
+  const [text, action, run] = {
+    working: ["Leyendo tus cambios. Suele tardar menos de un minuto.", publishing ? "" : "Cancelar", () => post("/draft/cancel")],
+    ready: [`Escrito con IA a partir de ${files}${draft.partial ? `; ${draft.partial === 1 ? "uno es muy largo y se leyó" : `${draft.partial} son muy largos y se leyeron`} en parte` : ""}. Revísalo antes de publicar.`,
+      undo ? "Volver a mi texto" : "", () => { box.value = undo; undo = null; render(); }],
+    signin: ["Para que la IA lo escriba, entra con tu cuenta de Cloudflare. Es gratis.", "Iniciar sesión", () => post("/signin")],
+    limit: ["Ya usaste los textos gratis de hoy. Mañana podrás pedir más.", "", null],
+    nothing: ["Solo hay datos o copias automáticas: no hay nada que contar.", "", null],
+    failed: ["La IA no pudo escribirlo. El motivo está en el registro técnico.", "Reintentar", () => post("/draft", { hint: own(), again: true })]
+  }[draft.status] || ["", "", null];
+  $("draft").className = `draft ${draft.status}`;
+  if ($("draftText").textContent !== text) $("draftText").textContent = text;
+  setButton($("draftAction"), action ? [action, run] : null);
+  $("write").disabled = draft.status === "working" || !repo?.publishable || state.refreshing;
+  $("write").textContent = draft.status === "ready" ? "Escribir de nuevo" : "Escribir con IA";
+
+  const notes = draft.status === "ready" && repo?.news ? draft.notes : null;
+  $("news").hidden = !notes;
+  $("news").classList.toggle("off", !$("newsOn").checked);
+  if (notes) {
+    const list = el("dl");
+    for (const [title, items] of [["Nuevo", notes.added], ["Mejorado", notes.changed], ["Arreglado", notes.fixed]]) {
+      items.forEach((item, i) => {
+        const line = el("dd", "", `${item.title[1]}. `);
+        line.append(el("span", "", item.text[1]));
+        list.append(el("dt", "", i ? "" : title), line);
+      });
+    }
+    $("newsList").replaceChildren(list);
+  }
+  if (publishing && draft.status !== "working" && takeDraft.last === "working") {
+    publishing = false;
+    if (repo?.publishable && state.phase === "idle") askConfirm(repo);
+  }
+  takeDraft.last = draft.status;
+}
+
+function askConfirm(repo) {
+  const version = `v${repo.nextVersion}`;
+  const message = $("message").value.trim();
   $("confirmTitle").textContent = `¿Publicar ${repo.web ? version : "los cambios"} en zenkaitv.com?`;
   $("confirmText").textContent = `${plural(repo.publishable, "archivo", "archivos")} para todos tus usuarios. Primero se revisa y se prueba; si algo falla, no se publica.`;
+  $("confirmMessage").textContent = message || (repo.files.some((f) => !f.excluded) ? `Update ZenkaiTV ${version}` : "");
+  const why = { signin: "falta iniciar sesión en Cloudflare", limit: "ya usaste los textos gratis de hoy", failed: "la IA no pudo escribirlo" }[state.draft.status];
+  $("confirmNews").textContent = withNews() ? "Las novedades de la lista se añadirán también dentro de la app."
+    : why && !message ? `Saldrá con un texto genérico: ${why}.` : "";
   $("confirm").showModal();
 }
 
@@ -134,9 +208,15 @@ function renderRoute() {
 }
 
 function renderFiles(repo) {
-  const rows = repo.files.map((file) => {
+  // The Android copy of a file that is already in the list adds nothing to read.
+  const paths = new Set(repo.files.map((f) => f.path));
+  const shown = repo.files.filter((f) => !f.path.startsWith(ANDROID) || !paths.has(f.path.slice(ANDROID.length)));
+  const rows = shown.map((file) => {
     const row = el("li", file.excluded ? "excluded" : file.kind);
-    row.append(el("span", "path", file.path), el("span", "tag", file.excluded ? `No se sube: ${file.excluded.toLowerCase()}` : KIND[file.kind]));
+    const cut = file.path.lastIndexOf("/") + 1;
+    const path = el("span", "path");
+    path.append(el("i", "", file.path.slice(0, cut)), file.path.slice(cut));
+    row.append(path, el("span", "tag", file.excluded ? `No se sube: ${file.excluded.toLowerCase()}` : KIND[file.kind]));
     return row;
   });
   for (const commit of repo.commits) {
@@ -144,8 +224,23 @@ function renderFiles(repo) {
     row.append(el("span", "path", commit.replace(/^\S+ /, "")), el("span", "tag", "Commit sin publicar"));
     rows.push(row);
   }
-  $("fileCount").textContent = rows.length;
+  const copies = repo.files.length - shown.length;
+  const count = `${rows.length}${copies ? `, más ${plural(copies, "copia", "copias")} para Android` : ""}`;
+  const signature = JSON.stringify([repo.files, repo.commits]);
+  if (renderFiles.last === signature) return; // keeps the place in a long list
+  renderFiles.last = signature;
+  $("fileCount").textContent = count;
   $("fileList").replaceChildren(...rows);
+  edges();
+}
+
+/** Fades the last row only while there is more below, and keeps the keyboard off deploys that do not fit. */
+function edges() {
+  const list = $("fileList");
+  list.classList.toggle("more", list.scrollHeight - list.clientHeight - list.scrollTop > 4);
+  const items = [...$("history").children];
+  const fits = items.filter((item) => item.offsetLeft === items[0].offsetLeft);
+  items.forEach((item) => { item.inert = !fits.includes(item); item.classList.toggle("last", item === fits.at(-1)); });
 }
 
 function renderHistory() {
@@ -157,7 +252,9 @@ function renderHistory() {
     const label = { success: "", running: "En marcha", cancelled: "Cancelado", skipped: "Omitido" }[run.status] ?? "Falló";
     if (label) small.append(el("span", label === "Falló" ? "bad" : label === "En marcha" ? "run" : "", label), " · ");
     small.append(`${ago(run.at)} · ${run.sha}`);
-    link.append(el("span", "what", run.title), small);
+    link.title = run.title;
+    const what = run.title.replace(/^\w+(?:\([^)]*\))?!?:\s*/, "");
+    link.append(el("span", "what", what.charAt(0).toUpperCase() + what.slice(1)), small);
     item.append(link);
     return item;
   });
@@ -166,6 +263,7 @@ function renderHistory() {
 
 function render() {
   if (!state) return;
+  takeDraft();
   const view = describe();
   if ($("title").textContent !== view.title) $("title").textContent = view.title;
   if ($("subtitle").textContent !== view.subtitle) $("subtitle").textContent = view.subtitle;
@@ -190,15 +288,20 @@ function render() {
   document.body.classList.toggle("working", working);
   if (working !== render.working) $("logBox").open = working;
   render.working = working;
-  if (state.phase === "success" && state.mode === "publish" && render.last === "running") $("message").value = "";
+  if (state.phase === "success" && state.mode === "publish" && render.last === "running") { $("message").value = written = ""; undo = null; }
   render.last = state.phase;
   renderRoute();
   renderHistory();
+  edges();
 }
 
+$("fileList").onscroll = edges;
+addEventListener("resize", edges);
+$("write").onclick = () => post("/draft", { hint: own(), again: true });
+$("newsOn").onchange = () => render();
 $("refresh").onclick = () => post("/refresh");
 $("confirmNo").onclick = () => $("confirm").close();
-$("confirmYes").onclick = () => { $("confirm").close(); post("/start", { mode: "publish", message: $("message").value }); };
+$("confirmYes").onclick = () => { $("confirm").close(); post("/start", { mode: "publish", message: $("message").value, news: withNews() }); };
 $("copyLog").onclick = async (event) => {
   event.preventDefault();
   await navigator.clipboard.writeText($("log").textContent);
@@ -217,7 +320,7 @@ setInterval(() => {
 }, 1000);
 
 const events = new EventSource(`/events?token=${token}`);
-events.addEventListener("state", (event) => { connected = true; state = JSON.parse(event.data); render(); });
+events.addEventListener("state", (event) => { connected = true; state = { draft: { status: "idle" }, ...JSON.parse(event.data) }; render(); });
 events.addEventListener("logreset", () => { $("log").textContent = ""; });
 events.addEventListener("log", (event) => {
   const box = $("log");
