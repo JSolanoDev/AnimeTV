@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ZenkaiTV Deploy</title>
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <svg class="mark" viewBox="0 0 242 166" aria-hidden="true"><path d="M26 0H183L78 128H156V45L242 98 143 166H0L97 38H26Z"/></svg>
+    <p class="name">ZenkaiTV <span>Deploy</span></p>
+    <a class="live" id="live" target="_blank" rel="noreferrer"><i></i><span id="liveText">Comprobando el sitio</span></a>
+    <button class="quiet" id="refresh" type="button">Actualizar</button>
+  </header>
+
+  <main>
+    <section class="stage" aria-labelledby="title">
+      <div class="headline" aria-live="polite">
+        <h1 id="title">Leyendo el proyecto</h1>
+        <p id="subtitle">Comparando tu copia con lo que hay en GitHub.</p>
+        <p class="links" id="links"></p>
+      </div>
+
+      <div id="compose" hidden>
+        <label for="message">Qué cambia en esta versión</label>
+        <textarea id="message" rows="2" maxlength="500" placeholder="Ej.: Corrige el reproductor en móviles"></textarea>
+      </div>
+
+      <div class="files" id="files" hidden>
+        <h2>Cambios <span id="fileCount"></span></h2>
+        <ul id="fileList" tabindex="0" aria-label="Archivos con cambios"></ul>
+      </div>
+
+      <details class="log" id="logBox">
+        <summary>Registro técnico <button class="quiet" id="copyLog" type="button">Copiar</button></summary>
+        <pre id="log" tabindex="0"></pre>
+      </details>
+    </section>
+
+    <aside>
+      <h2 id="routeTitle">Qué pasará al publicar</h2>
+      <ol class="route" id="route"></ol>
+      <h2>Últimos despliegues</h2>
+      <ul class="history" id="history"></ul>
+    </aside>
+  </main>
+
+  <footer>
+    <p id="footnote"></p>
+    <button id="secondary" type="button">Solo comprobar</button>
+    <button class="primary" id="primary" type="button" disabled>Publicar</button>
+  </footer>
+
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div><button id="confirmNo" type="button">Volver</button><button class="primary" id="confirmYes" type="button">Publicar ahora</button></div>
+  </dialog>
+  <script src="/app.js"></script>
+</body>
+</html>

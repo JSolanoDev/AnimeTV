@@ -39,5 +39,8 @@ jobs:
       - name: Lint without dependency edits
         run: npm exec --yes --package=eslint@8 -- eslint client.js animetv-local.js animetv-server.js "js/*.js" "player/*.js" "scripts/*.mjs" "api/**/*.js" service-worker.js
 
+      - name: Release app tests
+        run: npm run test:deploy
+
       - name: Production build
         run: npm run build && npm run build:verify
