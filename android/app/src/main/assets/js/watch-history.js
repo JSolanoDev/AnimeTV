@@ -223,7 +223,7 @@ function renderContinueCardHtml(e, lookup = null) {
     <button class="continue-open focusable" type="button" aria-label="${escapeHtml(`${e.title}, ${place}, ${left}`)}"
             data-continue-key="${escapeHtml(e.episodeKey)}" data-show-id="${escapeHtml(String(e.showId || e.animeId))}">
       <span class="continue-thumb">
-        ${img ? `<img class="continue-img" referrerpolicy="no-referrer" src="${escapeHtml(imageDeliveryUrl(img, 500, 84))}"${fallback ? ` data-fallback="${escapeHtml(imageDeliveryUrl(fallback, 500, 84))}"` : ""} alt="" loading="lazy" decoding="async" onerror="continueImageFailed(this)">` : ""}
+        ${img ? `<img class="continue-img" referrerpolicy="no-referrer" src="${escapeHtml(imageDeliveryUrl(img, 500, 84))}"${fallback ? ` data-fallback="${escapeHtml(imageDeliveryUrl(fallback, 500, 84))}"` : ""} alt="" loading="lazy" decoding="async">` : ""}
         <span class="continue-play" aria-hidden="true"></span>
         ${e.nextUp ? "" : `<span class="continue-bar-outside"><span style="width:${Math.max(3, Number(e.progress) || 0)}%"></span></span>`}
       </span>

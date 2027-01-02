@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1217 · Only the code a page uses, one language at a time, and a strict list of what may run
+
+- Code per page: `js/detail-artwork.js`, `player-page.js`, `playback.js` and `playback-start.js` are written in index.html as inert tags (`data-title-part`). `window.ZenkaiTitleParts()` loads them in order: at once on /anime, /watch and TV, otherwise on the first touch or key, or once the page is at rest. `openShow` waits for it. Code of the other parts must not call them while loading, and asks `typeof fn === "function"` first. `js/tv.js` is only written on TV.
+- Languages: what index.html says itself is translated by `translatePage()` with `PAGE_WORDS_ES` (js/translations.js); single words with `pageWord()`. New text goes there, in `playerWords` or in `t()`.
+- Security: script-src has no 'unsafe-inline'. Inline scripts go by hash and the CDN by exact file. `scripts/update-csp.mjs` writes the rule in vercel.json, gateway.mjs and animetv-server.js (the version bump runs it) and `scripts/test-csp.mjs` guards it. No onclick="" or onerror="" in markup: image failures are heard in one place, near the end of client.js. The nonce is only for the script Cloudflare injects.
+
 ## v1215 · A TV that keeps up with the remote
 
 - Movement (js/tv.js): arrows are walked one by one at a steady pace (`moveTvFocus`, `stepTv`), rows and page follow a spring (`glideOnTv`), and a frame of its own (`.tv-ring`) stays still while the row slides under it. The browser's focus waits until the remote rests (`restOnTv`): focusing costs 10-20 ms on a 2026 Hisense. Real presses are never dropped; OK walks the ones still waiting first (`endTvSteps`).

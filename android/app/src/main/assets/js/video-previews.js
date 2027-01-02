@@ -359,7 +359,7 @@ const VideoPreviews = (() => {
       <section class="content-band discover-band" aria-label="${title}">
         <div class="section-heading"><h2>${title}</h2><button class="shelf-more focusable" type="button" data-open-releases aria-label="${escapeHtml(t("seeAll"))}: ${title}">${escapeHtml(t("seeAll"))}</button></div>
         <div class="rail-shell">
-          <button class="rail-arrow rail-arrow-left focusable" data-scroll-rail="trailerGrid" data-scroll-dir="-1" aria-label="Scroll trailers left">‹</button>
+          <button class="rail-arrow rail-arrow-left focusable" data-scroll-rail="trailerGrid" data-scroll-dir="-1" aria-label="${pageWord("Scroll trailers left")}">‹</button>
           <div class="trailer-grid" id="trailerGrid">${items.map((show) => {
             const name = escapeHtml(getShowTitle(show));
             const date = escapeHtml(premiereLabel(show));
@@ -372,7 +372,7 @@ const VideoPreviews = (() => {
               <span class="show-meta"><b>${date}</b>${detail ? ` · ${escapeHtml(detail)}` : ""}</span>
             </button>`;
           }).join("")}</div>
-          <button class="rail-arrow rail-arrow-right focusable" data-scroll-rail="trailerGrid" data-scroll-dir="1" aria-label="Scroll trailers right">›</button>
+          <button class="rail-arrow rail-arrow-right focusable" data-scroll-rail="trailerGrid" data-scroll-dir="1" aria-label="${pageWord("Scroll trailers right")}">›</button>
         </div>
       </section>`;
     // A few videos have no WebP: fall back to the JPEG the server checked.

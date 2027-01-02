@@ -8,7 +8,8 @@ import { parse } from "acorn";
 
 const client = readFileSync("client.js", "utf8");
 const html = readFileSync("index.html", "utf8");
-const position = (file) => html.search(new RegExp(`<script defer src="${file.replace(/[.]/g, "\\.")}\\?v=`));
+// Some parts are only asked for by the pages that use them (data-title-part).
+const position = (file) => html.search(new RegExp(`<script (?:defer src|type="text/plain" data-title-part)="${file.replace(/[.]/g, "\\.")}\\?v=`));
 const parts = [...client.matchAll(/^\/\/ @part (js\/[\w-]+\.js)\r?$/gm)].map((match) => match[1]);
 const problems = [];
 

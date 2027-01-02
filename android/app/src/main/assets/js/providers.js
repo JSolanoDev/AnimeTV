@@ -1136,6 +1136,7 @@ async function hydrateAnimeAv1Slug(show, options = {}) {
 let _playerShellPrefetched = false;
 
 function prefetchPlayerShell() {
+  if (typeof PLAYER_SHELL_VERSION === "undefined") return; // asked again when a title is opened
   if (_playerShellPrefetched) return;
   _playerShellPrefetched = true;
   const version = PLAYER_SHELL_VERSION ? `?v=${encodeURIComponent(PLAYER_SHELL_VERSION)}` : "";

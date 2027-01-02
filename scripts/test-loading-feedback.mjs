@@ -859,6 +859,7 @@ function libraryHarness() {
       scrollWidth: 1400, clientWidth: 1000, scrollLeft: 400,
       setAttribute(key, value) { this[key] = value; } },
     libraryAutoLoader: { hidden: true, classList: { add: key => classes.add(key), remove: key => classes.delete(key) } },
+    pageWord: (text) => text,
     libraryAutoLoaderStatus: { textContent: "" },
     renderNow: () => {}
   });
@@ -1062,7 +1063,7 @@ function scheduleImageLifecycleHarness() {
   });
   vm.runInContext(section("function advanceArtworkCandidate(", "function markCurrentArtworkCandidateLowQuality("), c);
   vm.runInContext(section("function handleArtworkImageError(", "function moveCarousel("), c);
-  vm.runInContext(section('document.addEventListener("error", (event) => handleArtworkImageError', "window.openPlayer = openPlayer"), c);
+  vm.runInContext(section('document.addEventListener("error", (event) => {\n  const img = event.target;', "// Cast lives in the PLAYER IFRAME"), c);
   return { c, failed, listeners, FixtureImage, placeholders: () => placeholders, assignments: () => assignments };
 }
 

@@ -7,6 +7,7 @@
 // users to a script ~150 versions stale. Run this instead of editing by hand.
 //
 // Run: node scripts/bump-asset-version.mjs [version]   (default: current + 1)
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync } from "node:fs";
 
 const cur = Number(readFileSync("index.html", "utf8").match(/\?v=(\d+)/)?.[1]);
@@ -39,3 +40,5 @@ for (const f of files) {
   if (after !== before) { writeFileSync(f, after); touched++; console.log(`  bumped ${f}`); }
 }
 console.log(`\nv${cur} -> v${next} across ${touched} file(s).`);
+// A version inside an inline script changes its hash.
+if (existsSync("scripts/update-csp.mjs")) execFileSync(process.execPath, ["scripts/update-csp.mjs"], { stdio: "inherit" });

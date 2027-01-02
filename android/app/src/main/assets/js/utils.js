@@ -440,6 +440,12 @@ async function fetchWithRetry(url, options = {}, attempts = 1) {
   throw lastError || new Error("Request failed");
 }
 
+function legacyIframeFullscreenAttribute() {
+  // The modern allow policy already grants fullscreen; retain the old fallback only when needed.
+  return typeof HTMLIFrameElement !== "undefined" && "allow" in HTMLIFrameElement.prototype
+    ? "" : "allowfullscreen";
+}
+
 function wait(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }

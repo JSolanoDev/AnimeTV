@@ -639,7 +639,7 @@ function applySidebarState() {
   document.body.classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
   if (sidebarToggle) {
     sidebarToggle.setAttribute("aria-pressed", String(state.sidebarCollapsed));
-    sidebarToggle.setAttribute("aria-label", state.sidebarCollapsed ? "Show sidebar labels" : "Hide sidebar labels");
+    sidebarToggle.setAttribute("aria-label", pageWord(state.sidebarCollapsed ? "Show sidebar labels" : "Hide sidebar labels"));
     // The chevron is a static inline SVG in index.html and CSS rotates the span on
     // collapse, so there is nothing to sync here. This used to force the span's
     // textContent back to the "‹" glyph on every call, which silently deleted the
@@ -738,6 +738,7 @@ function applyAppLanguage() {
   navLabel("favorites", "navFavorites");
   navLabel("settings", "navSettings");
   if (typeof translateLibraryFilters === "function") translateLibraryFilters();
+  if (typeof translatePage === "function") translatePage();
   document.querySelectorAll("#randomButton, #randomToggle").forEach((button) => {
     button.dataset.tip = state.appLanguage === "es" ? "Anime al azar" : "Random anime";
     button.setAttribute("aria-label", button.dataset.tip);
@@ -780,6 +781,35 @@ function applyAppLanguage() {
   if (state.activeShow && overlay && !overlay.hidden) renderWatchDescription(state.activeShow);
   updateInstallRecommendationCopy();
   document.querySelector("#videoFrame [data-i18n-placeholder]")?.removeAttribute("data-i18n-placeholder");
+}
+
+function pageWord(text) {
+  return state.appLanguage === "es" && PAGE_WORDS_ES[text] || text;
+}
+
+// The page is written in English. What it says in its own HTML is looked up once, and put
+// in the language of the viewer whenever that changes.
+let _pageWords = null;
+function translatePage() {
+  if (!_pageWords) {
+    if (state.appLanguage !== "es") return;
+    _pageWords = [];
+    document.querySelectorAll("[aria-label], [title]").forEach((node) => ["aria-label", "title"].forEach((name) => {
+      const word = node.getAttribute(name);
+      if (word && PAGE_WORDS_ES[word]) _pageWords.push({ node, name, word, now: word });
+    }));
+    document.querySelectorAll(".sr-only, .releases-kicker, .page-intro, footer *, .app-loader *, #libraryAutoLoader *").forEach((node) => {
+      const word = node.childElementCount ? "" : node.textContent.trim().replace(/\s+/g, " ");
+      if (word && PAGE_WORDS_ES[word]) _pageWords.push({ node, name: "", word, now: word });
+    });
+  }
+  _pageWords.forEach((entry) => {
+    const { node, name } = entry;
+    // Changed meanwhile by something that speaks both languages already.
+    if ((name ? node.getAttribute(name) : node.textContent.trim().replace(/\s+/g, " ")) !== entry.now) return;
+    entry.now = pageWord(entry.word);
+    if (name) node.setAttribute(name, entry.now); else node.textContent = entry.now;
+  });
 }
 
 function setText(selector, key) {
@@ -1729,12 +1759,12 @@ function setLibraryAutoLoadPending(isPending, immediate = false) {
     libraryAutoLoadStartedAt = performance.now();
     libraryAutoLoader.hidden = false;
     libraryAutoLoader.classList.remove("is-complete");
-    if (libraryAutoLoaderStatus) libraryAutoLoaderStatus.textContent = "Loading titles";
+    if (libraryAutoLoaderStatus) libraryAutoLoaderStatus.textContent = pageWord("Loading titles");
     return;
   }
   if (!wasPending) return;
   libraryAutoLoader.classList.add("is-complete");
-  if (libraryAutoLoaderStatus) libraryAutoLoaderStatus.textContent = "Titles ready";
+  if (libraryAutoLoaderStatus) libraryAutoLoaderStatus.textContent = pageWord("Titles ready");
   // Keep quick completion feedback readable without delaying the actual cards.
   libraryAutoLoadIndicatorTimer = window.setTimeout(() => {
     if (!libraryAutoLoadPending) libraryAutoLoader.hidden = true;
@@ -5634,6 +5664,13 @@ function scrollToRoute(route) {
 }
 
 async function openShow(id, target = {}) {
+  // The page of a title has code of its own (index.html, data-title-part), and this is in the last of it.
+  if (typeof clearMegaPreparation !== "function") {
+    const from = location.pathname;
+    try { await window.ZenkaiTitleParts(); }
+    catch { await wait(700); await window.ZenkaiTitleParts(); }
+    if (location.pathname !== from) return; // gone somewhere else meanwhile
+  }
   const openStartedAt = Date.now();
   const wantedId = String(id || "");
   // Remember the card + scroll offset so closing the detail view returns the
@@ -6548,12 +6585,13 @@ function closeShow(options = {}) {
   closeShow.count = (closeShow.count || 0) + 1;
   const closeToken = `watch-close:${closeShow.count}`;
   state.activeOpenToken = closeToken;
-  clearMegaPreparation();
+  const played = typeof clearMegaPreparation === "function";
+  if (played) clearMegaPreparation();
   state.playIntent = false;
   if (typeof smartPreload !== "undefined") {
     smartPreload?.cancelAll();
     smartPreload?.playEnded();
-    dropPreparedVodFragments();
+    if (played) dropPreparedVodFragments();
   }
   stopActivePlayback();
   state.pendingLatestEpisodeReveal = null;
@@ -6836,6 +6874,7 @@ function isPlaybackAttemptCurrent(context, show = context?.show, episode = conte
 }
 
 function stopActivePlayback() {
+  if (typeof teardownPlayerAutoHide !== "function") return; // nothing has been played yet
   // Source discovery, embed resolution and health checks can all finish after a
   // viewer presses Next. Invalidate them before tearing down the old frame so a
   // late completion cannot replace the newly selected episode.
@@ -7026,13 +7065,13 @@ function resetVideoFrame(knownSeasons = null) {
   const sourceCount = show ? getEpisodePlaybackSources(show.episodes?.[0] || {}).length : 0;
 
   const hintLine = totalEps
-    ? `${totalEps} episode${totalEps === 1 ? "" : "s"} · select one below to watch`
+    ? playerWords(`${totalEps} episode${totalEps === 1 ? "" : "s"} · select one below to watch`, `${totalEps} episodio${totalEps === 1 ? "" : "s"} · elige uno para verlo`)
     : "Select an episode below to load playback sources";
 
   const sourceLine = sourceCount
     ? `${sourceCount} source${sourceCount === 1 ? "" : "s"} ready`
     : show?.source
-      ? `Source: ${escapeHtml(show.source)}`
+      ? `${playerWords("Source", "Fuente")}: ${escapeHtml(show.source)}`
       : "";
 
   const deliveredCandidates = watchPosterDeliveryCandidates(show, activeSeason);
@@ -7046,7 +7085,7 @@ function resetVideoFrame(knownSeasons = null) {
       <div class="watch-ready-poster-wrap" data-artwork-title="${escapeHtml(getShowTitle(show))}">
         ${
           watchPosterUrl
-            ? `<img referrerpolicy="no-referrer" class="watch-poster" src="${escapeHtml(watchPosterUrl)}" alt="${escapeHtml(getShowTitle(show))}" loading="eager" fetchpriority="high" decoding="async"${watchFallbackData} onerror="handleWatchPosterError(this)">`
+            ? `<img referrerpolicy="no-referrer" class="watch-poster" src="${escapeHtml(watchPosterUrl)}" alt="${escapeHtml(getShowTitle(show))}" loading="eager" fetchpriority="high" decoding="async"${watchFallbackData}>`
             : `<div class="watch-poster-placeholder" aria-hidden="true"><span class="watch-poster-placeholder-mark">Z</span><span class="watch-poster-placeholder-copy">${escapeHtml(getShowTitle(show))}</span></div>`
         }
       </div>
@@ -7280,7 +7319,7 @@ function animateFavoriteButton(isAdding) {
 const SPANISH_CATALOG_WORDS = {
   Action: "Acción", Adventure: "Aventura", Comedy: "Comedia", Fantasy: "Fantasía", Horror: "Terror",
   "Mahou Shoujo": "Chica mágica", Music: "Música", Mystery: "Misterio", Psychological: "Psicológico",
-  "Sci-Fi": "Ciencia ficción", "Slice of Life": "Vida cotidiana", Sports: "Deportes", Supernatural: "Sobrenatural", Thriller: "Suspense",
+  "Sci-Fi": "Ciencia ficción", "Slice of Life": "Vida cotidiana", "Slice Of Life": "Vida cotidiana", Sports: "Deportes", Supernatural: "Sobrenatural", Thriller: "Suspense",
   Airing: "En emisión", Finished: "Finalizado", Upcoming: "Próximamente", Cancelled: "Cancelado", Hiatus: "En pausa",
   Movie: "Película", Special: "Especial", "TV Short": "Corto de TV", Older: "Anteriores", All: "Todos",
   Filters: "Filtros", "Type:": "Tipo:", "Genre:": "Género:", "Year:": "Año:", "Status:": "Estado:", Reset: "Restablecer",
@@ -7347,7 +7386,7 @@ function updateTrailerButton(show) {
     return;
   }
   trailerButton.dataset.galleryMode = "";
-  trailerButton.setAttribute("aria-label", "Watch trailer");
+  trailerButton.setAttribute("aria-label", pageWord("Watch trailer"));
   trailerButton.dataset.tip = "Trailer";
   const cached = show.anilistId ? _readTrailerCache(show.anilistId) : null;
   if (cached && cached.id) {
@@ -8067,7 +8106,6 @@ function renderPlayerPopupMessage(frame, title = "Loading episode", message = "P
 
 function handleWatchPosterError(image) {
   if (!image) return;
-  image.onerror = null;
   if (!image.isConnected) return;
   try { ImageResolver.markImageFailed(image.src); } catch { /* resolver optional */ }
   const frame = document.querySelector("#videoFrame");
@@ -8856,8 +8894,8 @@ async function castActiveEpisode() {
     frame.innerHTML = `
       <div class="episode-video-empty is-loading">
         <div class="play-symbol" aria-hidden="true"></div>
-        <strong>Preparing Cast...</strong>
-        <p>Checking this episode for a direct full-quality stream.</p>
+        <strong>${pageWord("Preparing Cast...")}</strong>
+        <p>${pageWord("Checking this episode for a direct full-quality stream.")}</p>
       </div>
     `;
     url = await resolveEpisodeStream(activeEpisode);
@@ -8910,9 +8948,9 @@ function renderCastMessage(title, message) {
   frame.innerHTML = `
     <div class="episode-video-empty cast-message">
       ${poster ? `<img referrerpolicy="no-referrer" class="cast-mini-poster" src="${poster}" alt="">` : `<div class="play-symbol" aria-hidden="true"></div>`}
-      <strong>${title}</strong>
-      <p>${message}</p>
-      <button class="external-play-button focusable" type="button" data-cast-play>Play Here</button>
+      <strong>${pageWord(title)}</strong>
+      <p>${pageWord(message)}</p>
+      <button class="external-play-button focusable" type="button" data-cast-play>${pageWord("Play Here")}</button>
     </div>
   `;
   frame.querySelector("[data-cast-play]")?.addEventListener("click", () => playActiveShow());
@@ -8924,7 +8962,7 @@ function renderCastToast(message) {
   if (!frame || frame.querySelector(".cast-toast")) return;
   const toast = document.createElement("div");
   toast.className = "cast-toast";
-  toast.textContent = message;
+  toast.textContent = pageWord(message);
   frame.appendChild(toast);
   window.setTimeout(() => toast.remove(), 3600);
 }
@@ -9193,7 +9231,13 @@ if (typeof ResizeObserver === "function" && overlay?.querySelector?.(".watch-sta
   new ResizeObserver(() => { if (!overlay.hidden) placeArtwork(); }).observe(overlay.querySelector(".watch-stage"));
 }
 
-document.addEventListener("error", (event) => handleArtworkImageError(event.target), true);
+document.addEventListener("error", (event) => {
+  const img = event.target;
+  handleArtworkImageError(img);
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.classList.contains("continue-img")) continueImageFailed(img);
+  else if (img.classList.contains("watch-poster") && !img.dataset.failed) { img.dataset.failed = "1"; handleWatchPosterError(img); }
+}, true);
 
 document.addEventListener("load", (event) => {
   const img = event.target;
@@ -9202,7 +9246,6 @@ document.addEventListener("load", (event) => {
   } else if (img instanceof HTMLImageElement && img.classList.contains("continue-img")) fitArtworkToFrame(img);
 }, true);
 
-window.openPlayer = openPlayer;
 
 // Cast lives in the PLAYER IFRAME (player/player.js), because that is where the
 // Cast SDK is initialised and where the video element is. DevTools evaluates
@@ -10010,13 +10053,13 @@ function preloadEpisodeStream(show, selection, priority = 1) {
   smartPreload.request("stream", {
     key,
     priority,
-    run: ({ signal, addBytes }) => warmEpisodePlaybackIntent(show, episode, seasonNumber, {
+    run: ({ signal, addBytes }) => Promise.resolve(typeof warmEpisodePlaybackIntent === "function" || window.ZenkaiTitleParts()).then(() => warmEpisodePlaybackIntent(show, episode, seasonNumber, {
       timeoutMs: 6500,
       prefetchSegment: true,
       signal,
       onBytes: addBytes,
       owner: { show, episode, prepared: key }
-    }).then((source) => hasFreshVerifiedPlaybackSource(source || {}))
+    })).then((source) => hasFreshVerifiedPlaybackSource(source || {}))
   });
   return true;
 }
@@ -10141,7 +10184,7 @@ function wireSmartPreload() {
 }
 wireSmartPreload();
 
-document.addEventListener("visibilitychange", () => { if (document.hidden) clearMegaPreparation(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && typeof clearMegaPreparation === "function") clearMegaPreparation(); });
 document.addEventListener("visibilitychange", scheduleDiscoveryReleaseRefresh);
 window.addEventListener("pageshow", scheduleDiscoveryReleaseRefresh);
 if (typeof NewEpisodes !== "undefined") NewEpisodes.start();
@@ -10164,6 +10207,7 @@ window.addEventListener("pagehide", () => {
 // mode (see keydown); leaving the field re-locks it. Desktop is untouched.
 function setupTvTextInputs() {
   if (!window.ZenkaiNative || !isAndroidTV()) return;
+  if (typeof lockTvField !== "function") return; // js/tv.js comes with the TV app only
   // The TV WebView runs on a weak GPU (often at 4K). Flag it so the stylesheet can
   // drop expensive backdrop-filter blurs and the continuous backdrop zoom, which
   // can OOM/crash the renderer.
@@ -10596,7 +10640,7 @@ if ("serviceWorker" in navigator) {
 let catalogModeChangeGeneration = 0;
 
 function handleCatalogModeChange(on) {
-  clearMegaPreparation();
+  if (typeof clearMegaPreparation === "function") clearMegaPreparation();
   const generation = ++catalogModeChangeGeneration;
   resetCatalogModeControls();
   if (on) state.sourcePickerFilter = "all";
@@ -10690,7 +10734,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1216");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1217");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

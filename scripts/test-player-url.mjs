@@ -19,6 +19,9 @@ const end = src.indexOf("\nfunction buildPlayerUrl(", start);
 const ctx = vm.createContext({});
 vm.runInContext(src.slice(start, end), ctx, { filename: "client.js extract" });
 const playerPosterParam = vm.runInContext("playerPosterParam", ctx);
+const utils = fs.readFileSync(ROOT + "/js/utils.js", "utf8");
+const fullscreenAt = utils.indexOf("function legacyIframeFullscreenAttribute(");
+vm.runInContext(utils.slice(fullscreenAt, utils.indexOf("\n}", fullscreenAt) + 2), ctx, { filename: "js/utils.js extract" });
 
 const rows = [];
 const check = (name, got, want) => {

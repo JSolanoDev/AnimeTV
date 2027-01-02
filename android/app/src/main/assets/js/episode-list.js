@@ -763,7 +763,7 @@ function renderEpisodeList(show, options = {}) {
   if (episodeHint) {
     const count = seasons.reduce((sum, season) => sum + (season.episodes?.length || 0), 0);
     episodeHint.textContent = count
-      ? `${count} episode${count === 1 ? "" : "s"} · select one below to watch`
+      ? playerWords(`${count} episode${count === 1 ? "" : "s"} · select one below to watch`, `${count} episodio${count === 1 ? "" : "s"} · elige uno para verlo`)
       : "Select an episode below to load playback sources";
   }
   if (state.activeSeasonIndex >= seasons.length) state.activeSeasonIndex = 0;
@@ -1413,11 +1413,11 @@ function episodeFacts(show, season, seasonNum, seasons, episode, num, epMeta) {
 }
 
 function episodeDisplaySubtitle(episode = {}) {
-  if (episode.sourceOptionsPending) return "Checking servers...";
+  if (episode.sourceOptionsPending) return playerWords("Checking servers...", "Buscando servidores...");
   if (isEpisodeUnavailable(episode)) return episodeAvailabilityText(episode);
   // Aired but not yet resolved (servers load on click) — invite a tap instead of
   // implying the episode is missing/locked.
-  if (!getEpisodePlaybackSources(episode).length && !getEpisodeUrl(episode)) return "▶ Play";
+  if (!getEpisodePlaybackSources(episode).length && !getEpisodeUrl(episode)) return playerWords("▶ Play", "▶ Reproducir");
   return episode.server || episode.title || "Episode";
 }
 

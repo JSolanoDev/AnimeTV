@@ -538,12 +538,6 @@ function playerPosterParam(poster) {
   return value;
 }
 
-function legacyIframeFullscreenAttribute() {
-  // The modern allow policy already grants fullscreen; retain the old fallback only when needed.
-  return typeof HTMLIFrameElement !== "undefined" && "allow" in HTMLIFrameElement.prototype
-    ? "" : "allowfullscreen";
-}
-
 function buildPlayerUrl(videoUrl = "", title = "", options = {}) {
   const playerUrl = new URL("/player/player.html", location.origin);
   if (PLAYER_SHELL_VERSION) playerUrl.searchParams.set("v", PLAYER_SHELL_VERSION);

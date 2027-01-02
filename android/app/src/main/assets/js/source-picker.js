@@ -265,7 +265,7 @@ function renderSourcePickerInSidePanel() {
         <div class="source-picker-option source-picker-option-checking" data-source-provider="${escapeHtml(def.label)}" data-source-provider-key="${escapeHtml(sourceFilterKey(def.label))}" data-source-type="" data-source-type-key="">
           <div class="source-picker-left">
             <span class="source-provider-title">${escapeHtml(def.label)}</span>
-            <span class="source-type-subtitle">Checking…</span>
+            <span class="source-type-subtitle">${pageWord("Checking…")}</span>
           </div>
           <div class="source-picker-right">
             <div class="source-filename">${escapeHtml(def.desc)}</div>
@@ -598,7 +598,7 @@ function renderSourcePickerIn(frame) {
         <div class="source-picker-option source-picker-option-checking" data-source-provider="${escapeHtml(def.label)}" data-source-provider-key="${escapeHtml(sourceFilterKey(def.label))}" data-source-type="" data-source-type-key="">
           <div class="source-picker-left">
             <span class="source-provider-title">${escapeHtml(def.label)}</span>
-            <span class="source-type-subtitle">Checking…</span>
+            <span class="source-type-subtitle">${pageWord("Checking…")}</span>
           </div>
           <div class="source-picker-right">
             <div class="source-filename">${escapeHtml(def.desc)}</div>
