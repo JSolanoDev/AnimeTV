@@ -347,18 +347,25 @@
   let enhancer = null;
   let enhanceTurn = 0;
   let enhanceSize = "";   // what it draws now, said in the options
-  function enhanceWanted() {
-    // "light": this machine has shown it needs the smaller network.
-    try { return /^(?:on|light)$/.test(localStorage.getItem(ENHANCE_KEY)); } catch (error) { return false; }
+  // "natural" stays closest to the original; "strong" draws the lines again, more
+  // marked. Saved with "-light" when this machine has shown it needs the smaller network.
+  function savedEnhance() {
+    let saved = "";
+    try { saved = localStorage.getItem(ENHANCE_KEY) || ""; } catch (error) { /* Off. */ }
+    return { level: /^strong/.test(saved) ? "strong" : /^(?:on|light|natural)/.test(saved) ? "natural" : "off", light: /light$/.test(saved) };
   }
+  function enhanceLevel() { return savedEnhance().level; }
+  function enhanceWanted() { return enhanceLevel() !== "off"; }
   function canEnhance() {
     return Boolean(navigator.gpu && window.HTMLVideoElement?.prototype.requestVideoFrameCallback)
       && !compactPlayer() && !document.documentElement.classList.contains("ztv-tv");
   }
-  function setEnhance(on) {
-    try { localStorage.setItem(ENHANCE_KEY, on ? "on" : "off"); } catch (error) { /* Only for this visit. */ }
-    if (on) startEnhancer(true);
-    else stopEnhancer();
+  function setEnhance(level) {
+    // The same one pressed again gives the large network another chance.
+    if (level === enhanceLevel() && (level === "off" || (enhancer && !savedEnhance().light))) return;
+    try { localStorage.setItem(ENHANCE_KEY, level); } catch (error) { /* Only for this visit. */ }
+    stopEnhancer();
+    if (level !== "off") startEnhancer(true);
   }
   function stopEnhancer() {
     enhanceTurn += 1;
@@ -406,6 +413,7 @@
     const video = art?.video;
     if (enhancer || !video || !canEnhance()) return;
     const turn = ++enhanceTurn;
+    const saved = savedEnhance();
     const say = (text) => { if (art?.video === video) art.notice.show = text; };
     const ended = (reason) => {
       if (turn !== enhanceTurn) return;
@@ -424,8 +432,9 @@
       let telling = 0;
       const started = await window.ZtvEnhance.start({
         video,
-        light: localStorage.getItem(ENHANCE_KEY) === "light",
-        onLight: () => localStorage.setItem(ENHANCE_KEY, "light"),
+        light: saved.light,
+        strong: saved.level === "strong",
+        onLight: () => { try { localStorage.setItem(ENHANCE_KEY, `${saved.level}-light`); } catch (error) { /* Only for this visit. */ } },
         onStop: ended,
         onSize: (width, height) => {
           // Said when it is turned on and when it changes, as in full screen: once the
@@ -3584,9 +3593,14 @@
       menus.push({
         id: "enhance",
         label: tr("Enhance picture", "Mejorar imagen"),
-        info: enhanceSize,
-        isOn: enhanceWanted,
-        toggle: () => setEnhance(!enhanceWanted())
+        info: enhanceSize && `${enhanceLevel() === "strong" ? tr("Intense", "Intenso") : "Natural"} · ${enhanceSize}`,
+        options: [
+          { id: "off", label: tr("Off", "No") },
+          { id: "natural", label: "Natural", detail: tr("closest to the original", "fiel al original") },
+          { id: "strong", label: tr("Intense", "Intenso"), detail: tr("stronger lines", "líneas más marcadas") }
+        ],
+        current: enhanceLevel,
+        apply: setEnhance
       });
       if (enhanceSize) menus.push({ id: "compare", label: tr("Hold to compare", "Mantén para comparar"), info: "Original", hold: holdToCompare });
     }

@@ -26,7 +26,14 @@ test("the enhanced picture is off until it is asked for, and only then fetched",
   c.phone = true; assert.equal(c.canEnhance(), false, "not on a phone");
   c.phone = false; c.tv = true; assert.equal(c.canEnhance(), false, "not on a TV");
   c.tv = false; c.navigator.gpu = undefined; assert.equal(c.canEnhance(), false, "not without the graphics card");
-  stored["ztv-enhance-picture"] = "on"; assert.equal(c.enhanceWanted(), true);
+  for (const [saved, level, light] of [["on", "natural", false], ["light", "natural", true], ["natural", "natural", false], ["strong", "strong", false], ["strong-light", "strong", true], ["off", "off", false], ["other", "off", false]]) {
+    stored["ztv-enhance-picture"] = saved;
+    assert.deepEqual({ ...c.savedEnhance() }, { level, light }, saved);
+  }
+});
+
+test("the enhanced picture is over the video, not behind it", () => {
+  assert.match(css, /\.ztv-enhanced \{[^}]*z-index: 10;/);
 });
 
 test("its script only defines how to start, and keeps the licence of what it uses", () => {

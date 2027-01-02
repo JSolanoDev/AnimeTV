@@ -2,6 +2,11 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1211 · The enhanced picture is seen, and has two levels
+
+- In v1209 and v1210 the canvas was drawn BEHIND the video (Artplayer gives `.art-video` z-index 10): nothing changed on screen. Check this kind of thing with the pixels of a screenshot, on and off, not with the canvas size or the frame count.
+- Natural (Upscale Denoise x2 VL) or Intense (Restore CNN M first, then the same, and more sharpening). Saved as natural / strong, with "-light" when the machine needed the small network (two slow counts in a row). On screen, sharper lines than the browser's: natural 6-13 %, intense 26-54 %. Two Restores in a row deform shapes.
+
 ## v1210 · The enhanced picture says what it does
 
 - The options show the size it is drawing (`enhanceSize`) and a row to hold down that shows the video as it came (`holdToCompare`). The notice is said again when the size changes, as in full screen.

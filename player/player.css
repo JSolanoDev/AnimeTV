@@ -774,7 +774,7 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
 .ztv-sheet.is-floating .ztv-sheet-scrim { bottom: var(--sheet-bar, 96px); background: none; }
 .ztv-sheet.is-floating.is-open :is(.ztv-sheet-scrim, .ztv-sheet-panel) { pointer-events: auto; }
 .ztv-sheet.is-floating .ztv-sheet-panel {
-  width: 316px;
+  width: 348px;
   padding-bottom: 0;
   border-radius: 16px;
   box-shadow: 0 0 0 1px #ffffff1c, 0 16px 48px #000a;
@@ -1426,7 +1426,8 @@ body {
 
 /* --- Light around the picture --- */
 /* The sharper picture, over the video and under everything else. */
-.ztv-enhanced { position: absolute; box-sizing: border-box; pointer-events: none; }
+/* Artplayer lifts its video to 10: without the same, this is drawn behind it, unseen. */
+.ztv-enhanced { position: absolute; z-index: 10; box-sizing: border-box; pointer-events: none; }
 .ztv-enhanced[hidden] { display: none; }
 
 .ztv-ambient {
