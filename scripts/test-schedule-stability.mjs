@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -5,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 const normalize = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
 const require = createRequire(import.meta.url);
 

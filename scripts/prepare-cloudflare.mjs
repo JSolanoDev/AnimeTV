@@ -24,7 +24,13 @@ export function prepareCloudflare(sourceDirectory = resolve(root, "dist"), outpu
   }
   const headers = ["/*", ...Object.entries({ ...SECURITY_HEADERS, ...(production ? {} : { "X-Robots-Tag": "noindex, nofollow" }) })
     .map(([key, value]) => `  ${key}: ${value}`)];
-  for (const name of files) {
+  // Facts for the Worker: one rule for all of them, and nothing for search engines to list.
+  const scripts = files.filter((name) => /^js\/[^/]+\.js$/.test(name));
+  const pages = files.filter((name) => !name.startsWith("seo/") && !scripts.includes(name));
+  headers.push("", "/seo/*", "  Cache-Control: public, max-age=0, must-revalidate", "  X-Robots-Tag: noindex");
+  // The parts of the app share one rule too, or every new one would use up the limit of 100.
+  if (scripts.length) headers.push("", "/js/*.js", "  Cache-Control: public, max-age=31536000, immutable");
+  for (const name of pages) {
     let policy = "public, max-age=0, must-revalidate";
     if (/\.(?:js|css|svg|webmanifest|ico|png|webp|jpg|jpeg|woff2?|ttf|eot)$/i.test(name)) {
       policy = "public, max-age=31536000, immutable";
@@ -32,7 +38,7 @@ export function prepareCloudflare(sourceDirectory = resolve(root, "dist"), outpu
     if (name === "service-worker.js") policy = "no-cache, max-age=0, must-revalidate";
     headers.push("", `/${name}`, `  Cache-Control: ${policy}`);
   }
-  if (files.length + 1 > 100 || headers.some((line) => line.length > 2000)) {
+  if (pages.length + 3 > 100 || headers.some((line) => line.length > 2000)) {
     throw new Error("Generated static headers exceed Cloudflare header limits");
   }
   writeFileSync(join(stagingDirectory, "_headers"), headers.join("\n") + "\n");

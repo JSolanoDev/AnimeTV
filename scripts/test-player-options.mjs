@@ -1,5 +1,6 @@
 // The player's options and the enhanced picture.
 // Run: node --test scripts/test-player-options.mjs
+import { readAppSource } from "./lib/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -59,7 +60,7 @@ test("the options go with their styles to the page that holds the player", () =>
 
 test("cinema mode is gone", () => {
   assert.doesNotMatch(player, /Cinema mode|ztv-can-cinema|"ztv-view"/);
-  assert.doesNotMatch(read("client.js"), /"Cinema mode"|togglePlayerView|playerView/);
+  assert.doesNotMatch(readAppSource(), /"Cinema mode"|togglePlayerView|playerView/);
 });
 
 // A sound desk that only remembers what is plugged where.

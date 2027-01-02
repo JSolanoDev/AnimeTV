@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -16,7 +17,7 @@ const { diamondEntryScope } = require("../js/season-normalization.js");
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 
 test("exact season background repairs override stale artwork without changing other identities", () => {
-  const code = read("client.js");
+  const code = readAppSource();
   const backdrop = "https://image.tmdb.org/t/p/original/4ATJwDwspxLCYEZaRbCpIyxd7Wo.jpg";
   const failed = new Set();
   const context = vm.createContext({
@@ -254,7 +255,7 @@ test("batched metadata records confirmed schedules without changing episodes or 
 });
 
 test("a new-title client row reuses the latest feed's baked artwork and description", () => {
-  const code = read("client.js");
+  const code = readAppSource();
   const start = code.indexOf("function makeAv1OnlyShow(");
   const end = code.indexOf("function registerAv1Show", start);
   const context = vm.createContext({
@@ -276,7 +277,7 @@ test("a new-title client row reuses the latest feed's baked artwork and descript
 });
 
 test("new-title cards display confirmed local weekday and AM/PM, never the upload clock", () => {
-  const code = read("client.js");
+  const code = readAppSource();
   const utils = read("js/utils.js");
   const context = vm.createContext({
     Date: class extends Date { static now() { return Date.UTC(2026, 9, 5, 12); } },
@@ -303,7 +304,7 @@ test("new-title cards display confirmed local weekday and AM/PM, never the uploa
 });
 
 test("a latest-only client card retains today's completed provider slot", () => {
-  const code = read("client.js");
+  const code = readAppSource();
   const utils = read("js/utils.js");
   const context = vm.createContext({
     Date: class extends Date { static now() { return Date.UTC(2026, 9, 5, 20); } },
@@ -329,7 +330,7 @@ test("a latest-only client card retains today's completed provider slot", () => 
 });
 
 test("new-title schedule day and time move together across viewer timezones", () => {
-  const code = read("client.js");
+  const code = readAppSource();
   const utils = read("js/utils.js");
   for (const [timeZone, day, time] of [
     ["America/Denver", "Sat", "6:30 PM"], ["Asia/Tokyo", "Sun", "9:30 AM"]

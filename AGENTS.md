@@ -8,7 +8,7 @@ Repo: `JSolanoDev/AnimeTV`.
 
 This is a **vanilla-JavaScript app**, deliberately. There is no build step for the app code.
 
-- `client.js` — the whole SPA (~14k lines). Classic script, **global scope**, no modules.
+- `client.js` — the core of the SPA (~10.7k lines). Classic script, **global scope**, no modules. Its parts are the `js/*.js` files marked `// @part` in it: declarations only.
 - `js/*.js` — helpers loaded as separate classic `<script defer>` tags (`constants`, `utils`,
   `normalize`, `season-normalization`, `image-resolver`, `adult-mode`, `router`, …).
   They share one global namespace with `client.js`; load order in `index.html` matters.

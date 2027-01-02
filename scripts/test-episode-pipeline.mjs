@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -10,7 +11,7 @@ const SeasonNormalization = require("../js/season-normalization.js");
 const sourceClassification = require("../js/source-classification.js");
 const normalizeSource = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
 const routerSource = readFileSync(new URL("../js/router.js", import.meta.url), "utf8");
-const clientSource = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const clientSource = readAppSource();
 const playerSource = readFileSync(new URL("../player/player.js", import.meta.url), "utf8");
 const serverSource = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 

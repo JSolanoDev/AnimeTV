@@ -1,9 +1,10 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 const start = client.indexOf("function warmPlayableStream(");
 const end = client.indexOf("function warmEpisodeSourceById(", start);
 assert.ok(start >= 0 && end > start);

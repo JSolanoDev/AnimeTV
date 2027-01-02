@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -231,7 +232,7 @@ test("preferred provider is still codec gated; adult source behavior is unchange
 });
 
 test("verified public Omega MP4s avoid video relay; other hosts and Cast keep their existing path", () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const client = readAppSource();
   const sandbox = vm.createContext({ URL, isAnimeYTSource: classification.isAnimeYTSource,
     originalStreamUrlFromProxy: url => new URL(url).searchParams.get("url") || url });
   vm.runInContext(client.slice(client.indexOf("function animeYTDirectPlaybackUrl("), client.indexOf("function buildApkPlayerUrl(")), sandbox);
@@ -252,7 +253,7 @@ test("verified public Omega MP4s avoid video relay; other hosts and Cast keep th
 });
 
 test("late lookup cannot cross a language switch and absent titles invoke no function", async () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const client = readAppSource();
   const from = client.indexOf("const animeYTEpisodeCache =");
   const to = client.indexOf("// AnimeNeon is queried first", from);
   let language = "sub";
@@ -279,7 +280,7 @@ test("late lookup cannot cross a language switch and absent titles invoke no fun
 });
 
 test("a coalesced lookup cannot replace verified media with a duplicate raw source", async () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const client = readAppSource();
   const from = client.indexOf("const animeYTEpisodeCache =");
   const show = { animeytSlug: "sample-series", animeytSeason: 1 };
   const verified = { id: "animeyt-sub-sample", videoUrl: "/api/source?url=media", verifiedPlayable: true };
@@ -296,7 +297,7 @@ test("a coalesced lookup cannot replace verified media with a duplicate raw sour
 });
 
 test("Archive discovery yields only to the same pending episode and keeps the language guard", async () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const client = readAppSource();
   const from = client.indexOf("const animeYTEpisodeCache =");
   for (const [pendingKey, retry, expected] of [["series:1:SUB", false, 1], ["series:2:SUB", false, 0], ["series:1:SUB", true, 0]]) {
     const show = { animeytSlug: "sample-series", animeytSeason: 1 };
@@ -367,7 +368,7 @@ test("a recovered video clears its old error only when playback actually resumes
 });
 
 test("an identical previously verified mirror adopts AnimeYT priority without losing its id or health", async () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+  const client = readAppSource();
   const from = client.indexOf("const animeYTEpisodeCache =");
   const show = { animeytSlug: "sample-series", animeytSeason: 1 };
   const episode = { canonicalSeason: 1, canonicalEpisode: 1, sourceOptions: [

@@ -5,6 +5,7 @@
 // we lift the Cast block out and run it in a vm with the handful of globals it
 // touches. That keeps the test honest about the ACTUAL source text - if the
 // control flow in player.js changes, this test sees the change.
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 import crypto from "node:crypto";
@@ -584,7 +585,7 @@ const TWO = [
 
 /* 17. The parent keeps Cast on AnimeAV1 before its final JKAnime fallback. */
 {
-  const client = fs.readFileSync("client.js", "utf8");
+  const client = readAppSource();
   const backupStart = client.indexOf("const CAST_BACKUP_PREPARE_TIMEOUT_MS");
   const backupEnd = client.indexOf("// The poster travels in the player iframe's QUERY STRING", backupStart);
   if (backupStart < 0 || backupEnd < 0) throw new Error("could not slice Cast backup preparation");

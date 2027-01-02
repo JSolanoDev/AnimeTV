@@ -2,6 +2,17 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1213 · A page per anime for search engines, client.js in parts, and a TV layout
+
+- `client.js` went from 30,055 to about 10,660 lines. 19 parts live in `js/` (mirrored in android), marked in client.js with `// @part`. They only declare; what must run once is in one block near the end of client.js. Tests read the whole app with `scripts/lib/app-source.mjs`; `scripts/check-app-parts.mjs` (in `npm run check`) guards the rule. This is for upkeep, not speed.
+- `/anime/<slug>` and `/watch/<slug>/<episode>` leave the Worker with their own title, description, picture, canonical and JSON-LD (`ops/cloudflare/anime-page.mjs`). The facts are built into `seo/*.json` by `scripts/build-anime-pages.mjs` (4,425 pages, also added to the built sitemap). Anything unknown gets the plain app. `js/routes.js` writes the same title and canonical once the app runs.
+- `_headers` groups `/seo/*` and `/js/*.js`, 56 rules out of 100.
+- TV: everything that only a TV does is in `js/tv.js` and the last block of `styles.css`. The app on the set loads this web page, so it all arrives by publishing. Top menu, arrows by distance (`tvNext`), Back by layers (`closeTvLayer`), one row at a time, white focus without growing (growing cost 0.52 s of painting against 0.30), the whole name at the bottom when a card cuts it, nothing that moves by itself. Heavy catalog work waits for the remote to be still (`yieldToViewer`, `tvQuiet`).
+- TV, measured on a Hisense with Android 12: worst frame on Home 783 → 83-150 ms, usual frame 17 ms. Measure with requestAnimationFrame, not with CDP tracing, which adds a 400 ms frame by itself. The logo waits for the hero and the first row (ceiling 4 s).
+- TV, video: the title page prepares the likely episode at once (`smartPreload` is on for TVs, only that lane), and a check reads 64 KB instead of whole segments, because the app's own player asks for the video again. OK to picture: 7.3 s → 0.7-2 s.
+- The app's Back arrives as an untrusted Escape on `document`, and the app closes if nobody calls preventDefault. An open select closes only by taking it out of the page and back.
+- Releases: posters are cut less (`POSTER_CROP_LIMIT`), and the month stays stuck only while its own days are on screen.
+
 ## v1212 · Home opens lighter
 - Hero and detail trailers wait for the first sign of a viewer (pointer, key, wheel, touch) or 8 s after `load`. YouTube's player cost about 7 MB and doubled long-task time on a computer (local, CPU x4: 2549 → 1215 ms). `someoneThere` in js/video-previews.js, covered by scripts/test-video-previews.mjs.
 - Trailer shelf: `srcset` with YouTube's 640px WebP; the checked JPEG remains as the fallback. `imageDeliveryUrl` remembers its answers. Selected episode range has enough contrast (4.15 → 4.87).

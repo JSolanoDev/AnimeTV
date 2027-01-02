@@ -5,6 +5,7 @@
 // (the Doraemon 1973/1979/2005 bug) and against combining episode totals across
 // different AniList IDs.
 
+import { readAppSource } from "./lib/app-source.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -160,7 +161,7 @@ const sameTitleDifferentWorks = mergeServerShows([
 check("Different AniList identities are never collapsed by title", sameTitleDifferentWorks.length === 2);
 
 console.log("\n# Canonical cinematic artwork delivery");
-const clientSource = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const clientSource = readAppSource();
 const serverSource = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const normalizeSource = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
 const normalizeContext = { getShowKey };

@@ -1,5 +1,6 @@
 // The hero must show what is CURRENT, not what is popular. These drive the real
 // ranking helpers out of js/utils.js.
+import { readAppSource } from "./lib/app-source.mjs";
 import {
   currentAnimeSeason,
   isCurrentSeasonShow,
@@ -86,7 +87,7 @@ check("single item survives", sortCarouselCurrency([A], NOW, () => null).map((s)
 
 /* ---- production wiring: the Home hero follows provider releases only ---- */
 {
-  const client = fs.readFileSync("client.js", "utf8");
+  const client = readAppSource();
   const between = (from, to) => client.slice(client.indexOf(from), client.indexOf(to, client.indexOf(from)));
   const recentFallback = between("function recentlyAiredShows(", "function todayShows(");
   const releasePool = between("function recentReleaseCarouselShows(", "// Hero backdrop:");

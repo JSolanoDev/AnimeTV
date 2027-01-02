@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const { normalizeAniSkipResults } = require("../animetv-server.js");
-const clientSource = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+const clientSource = readAppSource();
 
 function skipContext(fetchWithTimeout) {
   const start = clientSource.indexOf("const _skipTimesByMal");

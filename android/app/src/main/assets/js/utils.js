@@ -452,6 +452,12 @@ function yieldToPage() {
     : Promise.resolve();
 }
 
+// The same for work nobody is waiting for. A TV has little to spare: while the remote is in
+// use, it all goes to the remote.
+function yieldToViewer() {
+  return typeof onTv === "function" && onTv() ? tvQuiet() : yieldToPage();
+}
+
 function normalizeTitle(value) {
   return String(value)
     .toLowerCase()

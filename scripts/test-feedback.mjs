@@ -1,4 +1,5 @@
 // What's new and Feedback, in Settings.
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -112,7 +113,7 @@ test("every note is complete in both languages, newest first", () => {
 });
 
 test("the popup guard lets out only the app's own links, pressed by a person", () => {
-  const client = read("client.js");
+  const client = readAppSource();
   const guard = client.slice(client.indexOf("function installAdBlockGuards"), client.indexOf("// TRANSLATIONS is defined"));
   let listen;
   const c = vm.createContext({ console: { info() {}, warn() {} }, window: {}, document: { addEventListener: (_name, fn) => { listen = fn; } } });

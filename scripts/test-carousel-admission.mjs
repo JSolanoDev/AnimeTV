@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
@@ -51,7 +52,7 @@ test("carousel uses the same recent or upcoming provider slot as the weekly cale
 });
 
 test("a feed-only title updates its episode target without losing registered inventory", () => {
-  const code = fs.readFileSync(new globalThis.URL("../client.js", import.meta.url), "utf8");
+  const code = readAppSource();
   const registered = { id: "animeav1-neutral", title: "Neutral", episode: 1,
     sourceEpisodeIds: [1, 2], sourceInventoryChecked: true };
   const context = vm.createContext({
@@ -116,7 +117,7 @@ test("probes are bounded; provider throttling stops without retries or approval"
 });
 
 test("carousel filters before taking eight; pending titles remain in the catalog", () => {
-  const code = fs.readFileSync(new globalThis.URL("../client.js", import.meta.url), "utf8");
+  const code = readAppSource();
   const cards = Array.from({ length: 12 }, (_, i) => ({ id: String(i), title: "Neutral title",
     tmdbBackdrop: URL, carouselArtwork: i < 4 ? null : proof, confirmedNextAiringAt: Date.now() + 3600000 }));
   const context = vm.createContext({ state: { av1Latest: [1] }, HOME_CARD_LIMIT: 120,

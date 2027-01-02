@@ -20,7 +20,7 @@
       "/.well-known/*",
       "/xmlrpc.php",
       "/vendor/*",
-      "/cgi-bin/*"
+      "/cgi-bin/*", "/anime/*", "!/anime/player/*", "/watch/*"
     ]
   },
   "vars": {

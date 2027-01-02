@@ -5,6 +5,7 @@
 //
 // Loads the REAL js/image-resolver.js in a VM so the assertions track the
 // shipped module rather than a restatement of it.
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -12,7 +13,7 @@ import vm from "node:vm";
 
 const ROOT = process.argv[2] || ".";
 const src = fs.readFileSync(ROOT + "/js/image-resolver.js", "utf8");
-const clientSrc = fs.readFileSync(ROOT + "/client.js", "utf8");
+const clientSrc = readAppSource();
 const utilsSrc = fs.readFileSync(ROOT + "/js/utils.js", "utf8");
 const metadataFetchSrc = utilsSrc.slice(utilsSrc.indexOf("const metadataJsonCache ="), utilsSrc.indexOf("async function fetchWithRetry("));
 const require = createRequire(import.meta.url);

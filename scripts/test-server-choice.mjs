@@ -3,12 +3,13 @@
 // viewer nothing, and the 18+ side keeps its own way. The functions are cut out of
 // client.js and player/player.js, so this is the shipped code with neutral fixtures.
 // In a real browser: scripts/browser-check-server-choice.mjs.
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const client = readAppSource().replace(/\r\n/g, "\n");
 const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 function section(source, start, end) {

@@ -1,10 +1,11 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 const section = (s, a, b) => {
   const from = s.indexOf(a), to = s.indexOf(b, from);
   assert.ok(from >= 0 && to > from);

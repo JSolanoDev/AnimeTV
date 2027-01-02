@@ -1,9 +1,10 @@
 // Exercises the REAL functions lifted out of client.js, so the test tracks the
 // shipped source rather than a restatement of it.
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const src = fs.readFileSync("client.js", "utf8");
+const src = readAppSource();
 const slice = (startMarker, endMarker) => {
   const s = src.indexOf(startMarker);
   if (s < 0) { console.error("MISS " + startMarker); process.exit(1); }

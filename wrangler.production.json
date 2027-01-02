@@ -11,7 +11,7 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*", "/*/.env*", "/*/.git", "/*/.git/*", "/.env*", "/.git", "/.git/*", "/wp-*", "/.well-known/*", "/xmlrpc.php", "/vendor/*", "/cgi-bin/*"]
+    "run_worker_first": ["/api", "/api/*", "/*/.env*", "/*/.git", "/*/.git/*", "/.env*", "/.git", "/.git/*", "/wp-*", "/.well-known/*", "/xmlrpc.php", "/vendor/*", "/cgi-bin/*", "/anime/*", "!/anime/player/*", "/watch/*"]
   },
   "containers": [{
     "name": "zenkai-backend-production",

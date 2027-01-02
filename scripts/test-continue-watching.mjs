@@ -1,12 +1,13 @@
 // The Continue Watching row: one card per anime, the next episode after a finished
 // one, and removal that can be undone without forgetting what was watched.
 // Run: node --test scripts/test-continue-watching.mjs
+import { readAppSource } from "./lib/app-source.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const client = readAppSource().replace(/\r\n/g, "\n");
 const section = (from, to) => {
   const start = client.indexOf(from);
   const end = client.indexOf(to, start + from.length);

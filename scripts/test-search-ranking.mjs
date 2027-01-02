@@ -1,9 +1,10 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 const seasons = readFileSync(new URL("../js/season-normalization.js", import.meta.url), "utf8");
 const section = (start, end) => client.slice(client.indexOf(start), client.indexOf(end, client.indexOf(start)));
 function harness(shows, query, sort = "default") {

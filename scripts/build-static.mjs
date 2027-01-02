@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { minify as terserMinify } from "terser";
 import CleanCSS from "clean-css";
 import { writeHomepageBootstrap } from "./build-homepage-bootstrap.mjs";
+import { ANIME_PAGE_INPUTS, writeAnimePages } from "./build-anime-pages.mjs";
 import { buildInputHash, canReuseStaticBuild, listStaticFiles, writeBuildManifest } from "./static-build-artifacts.mjs";
 
 const require = createRequire(import.meta.url);
@@ -104,8 +105,8 @@ async function buildStatic() {
   const vercelAnalytics = process.env.VERCEL === "1";
   const assetFiles = [...files, "client.js", ...["js", "player", "mascot", "install"].flatMap((directory) =>
     existsSync(directory) ? listStaticFiles(directory).map((file) => directory + "/" + file) : [])];
-  const inputsSha256 = buildInputHash([...assetFiles, "package.json", "scripts/build-static.mjs",
-    "scripts/build-homepage-bootstrap.mjs", "scripts/static-build-artifacts.mjs"], {
+  const inputsSha256 = buildInputHash([...new Set([...assetFiles, ...ANIME_PAGE_INPUTS])].concat(["package.json", "scripts/build-static.mjs",
+    "scripts/build-homepage-bootstrap.mjs", "scripts/static-build-artifacts.mjs"]), {
     vercelAnalytics,
     terser: require("terser/package.json").version,
     cleanCss: require("clean-css/package.json").version
@@ -144,6 +145,7 @@ async function buildStatic() {
     console.log(`Minifying ${outDir}...`);
     const { jsSaved, cssSaved } = await minifyDir(outDir);
     console.log(`  JS: -${(jsSaved / 1024).toFixed(1)} KiB  |  CSS: -${(cssSaved / 1024).toFixed(1)} KiB`);
+    console.log(`  ${writeAnimePages(outDir)} anime pages described`);
     writeBuildManifest(outDir, inputsSha256);
   }
 

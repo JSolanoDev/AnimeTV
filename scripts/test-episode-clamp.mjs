@@ -4,11 +4,12 @@
 // only the first. mergeAiredEpisodeMetadata treated "no date" and "future date"
 // identically, so `latest` came out 1, was written to latestAiredEp, and
 // getSeasonEpisodeLimit clamped the list to a single row.
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 
 const ROOT = process.argv[2] || ".";
-const src = fs.readFileSync(ROOT + "/client.js", "utf8");
+const src = readAppSource();
 
 const slice = (start, end) => {
   const a = src.indexOf(start);

@@ -1,3 +1,5 @@
+import { animePage } from "./anime-page.mjs";
+
 // Keep parity with vercel.json; the migration tests reject header drift.
 export const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
@@ -160,7 +162,7 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
     return errorResponse(503, "This configuration is staging-only");
   }
   if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
-    const asset = await env.ASSETS.fetch(request);
+    const asset = await animePage(request, env.ASSETS) || await env.ASSETS.fetch(request);
     // Machine-readable discovery files: the single-page fallback would answer a
     // missing one with the home page, which clients then report as malformed.
     if (url.pathname.startsWith("/.well-known/") && (asset.headers.get("content-type") || "").includes("text/html")) {

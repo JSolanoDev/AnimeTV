@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -7,7 +8,7 @@ import vm from "node:vm";
 
 const base = "e746d05606dfa77193e09b6a12fd07cb3b8bef03";
 const baseline = execFileSync("git", ["show", `${base}:client.js`], { encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
-const candidate = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const candidate = readAppSource();
 const extract = source => source.slice(source.indexOf("function warmPlayableStream("), source.indexOf("function warmEpisodeSourceById("));
 const records = new Map();
 const chunk = Buffer.alloc(32 * 1024);

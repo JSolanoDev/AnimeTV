@@ -19,7 +19,7 @@ test("all asset configurations send nested private-file probes to the existing g
     for (const path of ["/bot/.env", "/dashboard/.env", "/deep/path/.env.local", "/foo/.git/config"]) {
       assert.ok(routes.some(r => r.test(path)), file + " misses " + path);
     }
-    for (const path of ["/", "/anime/neutral-series", "/player/player.html", "/client.js"]) {
+    for (const path of ["/", "/player/player.html", "/client.js"]) {
       assert.equal(routes.some(r => r.test(path)), false, file + " intercepts " + path);
     }
   }

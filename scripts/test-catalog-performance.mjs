@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -6,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { CompositeAdultSourceAdapter, UnderHentaiAdultSourceAdapter, HentaiOceanAdultSourceAdapter } = require("../js/adult-source-adapter.js");
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const client = readAppSource().replace(/\r\n/g, "\n");
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const utils = readFileSync(new URL("../js/utils.js", import.meta.url), "utf8");
 const normalize = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
@@ -1514,7 +1515,7 @@ test("adult episode list builds screenshot groups only when Gallery is opened", 
 });
 
 test("the full catalog is prepared in slices, keeps its order, and still works without scheduler.yield", async () => {
-  const source = section(client, "async function fetchLocalMetadataCatalog(", "async function fetchExternalCatalog(");
+  const source = `${section(utils, "function yieldToPage(", "function normalizeTitle(")}\n${section(client, "async function fetchLocalMetadataCatalog(", "async function fetchExternalCatalog(")}`;
   const items = Array.from({ length: 40 }, (_, id) => ({ id, skip: id === 7 }));
   const run = async (scheduler) => {
     let now = 0;
@@ -1528,7 +1529,7 @@ test("the full catalog is prepared in slices, keeps its order, and still works w
   const expected = items.filter((item) => !item.skip).map((item) => [item.id, item.id]);
   let yields = 0;
   assert.deepEqual(await run({ yield: async () => { yields += 1; } }), expected);
-  assert.equal(yields, 13);
+  assert.equal(yields, 14); // one before the text is split, then one per slice
   assert.deepEqual(await run(null), expected);
 });
 
@@ -1572,7 +1573,7 @@ test("poster sizes match the drawn card, and the hidden Schedule never names a l
   assert.equal(smallest(1, poster), "https://image.tmdb.org/t/p/w185/fixture.jpg 185w");
   for (const dense of [1.25, 1.5, 2, 3]) assert.equal(smallest(dense, poster), `${poster} 342w`, "a dense screen is never offered w185");
   assert.equal(smallest(1, "/api/image?src=fixture&w=280"), "/api/image?src=fixture&w=280 342w");
-  assert.match(card, /sizes="\(max-width: 760px\) 46vw, \(max-width: 900px\) 17\.5vw, \(max-width: 1024px\) 21vw, \(max-width: 1440px\) 11\.5vw, 14vw"/);
+  assert.match(card, /"\(max-width: 760px\) 46vw, \(max-width: 900px\) 17\.5vw, \(max-width: 1024px\) 21vw, \(max-width: 1440px\) 11\.5vw, 14vw"/);
   const enrich = section(client, "async function enrichCatalogAiringData(", "function scheduleExternalSourcesLoad(");
   assert.match(enrich, /if \(state\.route === "schedule" && typeof renderSchedule === "function"\)/);
 });
@@ -1775,7 +1776,7 @@ function catalogInstall({ shows, open = null, route = "home", adultMode = false,
     AdultMode: { isEnabled: () => adultMode, isAdultContent: (show) => Boolean(show.adult) },
     mergeShows: (items) => { h.steps.push("merge"); return [...items]; },
     buildCatalogKeyIndex: (list) => { h.steps.push("index"); h.indexed = list; },
-    yieldToPage: async () => { h.steps.push("yield"); onYield(h.c.state, h.steps.filter((step) => step === "yield").length); },
+    yieldToViewer: async () => { h.steps.push("yield"); onYield(h.c.state, h.steps.filter((step) => step === "yield").length); },
     reconcileAnimeAv1LatestInventory: () => { h.steps.push("swap"); }, _render: () => { h.steps.push("draw"); },
     window: { setTimeout: () => 1, clearTimeout() {}, requestAnimationFrame: () => 1 },
     invalidateScheduleData() {}, scheduleAiringEnrichment() {}, signalAppLoader() {}, resetCarouselIndexForFreshCatalog() {},
@@ -2044,7 +2045,7 @@ test("the weekly airing list stays out of the way", async () => {
   assert.equal(options.priority, "low");
   // The airing merge changes no ids, so its draw can wait for a click.
   assert.match(section(client, "async function enrichCatalogAiringData(", "function scheduleExternalSourcesLoad("),
-    /await yieldToPage\(\);\s*render\(\);/);
+    /await yieldToViewer\(\);\s*render\(\);/);
 });
 
 test("the catalog is written one title per line and read title by title", async () => {
@@ -2060,7 +2061,7 @@ test("the catalog is written one title per line and read title by title", async 
   assert.equal(text.split("\n").length, items.length + 2);
   assert.deepEqual(JSON.parse(s.catalogJson({ items: [] })), { items: [] });
 
-  const source = section(client, "async function fetchLocalMetadataCatalog(", "async function fetchExternalCatalog(");
+  const source = `${section(utils, "function yieldToPage(", "function normalizeTitle(")}\n${section(client, "async function fetchLocalMetadataCatalog(", "async function fetchExternalCatalog(")}`;
   const read = async (body) => {
     let longest = 0;
     const c = vm.createContext({

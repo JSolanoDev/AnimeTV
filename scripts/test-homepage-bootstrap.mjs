@@ -1,10 +1,11 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { buildHomepageBootstrap } from "./build-homepage-bootstrap.mjs";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 const normalizer = readFileSync(new URL("../js/normalize.js", import.meta.url), "utf8");
 const constants = readFileSync(new URL("../js/constants.js", import.meta.url), "utf8");
 const section = (start, end) => {

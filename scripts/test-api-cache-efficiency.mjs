@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import nodeCrypto from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,7 @@ import embeds from "../lib/underhentai-embeds.cjs";
 import { handleGateway } from "../ops/cloudflare/gateway.mjs";
 
 const server = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 const section = (source, start, end) => {
   const from = source.indexOf(start);
   assert.notEqual(from, -1, `missing ${start}`);

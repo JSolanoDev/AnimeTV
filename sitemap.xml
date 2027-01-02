@@ -16,13 +16,8 @@
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://zenkaitv.com/favorites</loc>
+    <loc>https://zenkaitv.com/releases</loc>
     <changefreq>weekly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://zenkaitv.com/settings</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.3</priority>
+    <priority>0.6</priority>
   </url>
 </urlset>

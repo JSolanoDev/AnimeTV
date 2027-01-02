@@ -1,11 +1,12 @@
 // Guards the player iframe URL against the 431 that a data: URI poster caused.
 // Lifts the real playerPosterParam out of client.js so the test tracks shipped
 // source rather than restating it.
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 
 const ROOT = process.argv[2] || ".";
-const src = fs.readFileSync(ROOT + "/client.js", "utf8");
+const src = readAppSource();
 const appCss = fs.readFileSync(ROOT + "/styles.css", "utf8");
 const playerCss = fs.readFileSync(ROOT + "/player/player.css", "utf8");
 const playerJs = fs.readFileSync(ROOT + "/player/player.js", "utf8");

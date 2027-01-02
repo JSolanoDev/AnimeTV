@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
@@ -9,7 +10,7 @@ const require = createRequire(import.meta.url);
 const utils = require("../js/utils.js");
 const SeasonNormalization = require("../js/season-normalization.js");
 const metadataSource = readFileSync(new URL("../js/anilist-metadata.js", import.meta.url), "utf8");
-const clientSource = readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const clientSource = readAppSource();
 const imageSource = readFileSync(new URL("../js/image-resolver.js", import.meta.url), "utf8");
 const serverSource = readFileSync(new URL("../animetv-server.js", import.meta.url), "utf8");
 const utilsSource = readFileSync(new URL("../js/utils.js", import.meta.url), "utf8");

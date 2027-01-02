@@ -1,9 +1,10 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import test from "node:test";
 
-const client = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8");
+const client = readAppSource();
 function section(start, end) {
   const from = client.indexOf(start);
   const to = client.indexOf(end, from + start.length);

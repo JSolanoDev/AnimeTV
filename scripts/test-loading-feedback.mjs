@@ -1,9 +1,10 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const client = readAppSource().replace(/\r\n/g, "\n");
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
 function section(start, end) {
@@ -1002,7 +1003,7 @@ test("loading feedback respects the app's reduced-motion preference", () => {
 });
 
 test("release posters share the cached-image ready and fallback lifecycle", () => {
-  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const client = readAppSource().replace(/\r\n/g, "\n");
   const releases = readFileSync(new URL("../js/adult-releases.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
   assert.match(client, /class="schedule-thumb-img release-poster-img"/);
@@ -1061,6 +1062,7 @@ function scheduleImageLifecycleHarness() {
   });
   vm.runInContext(section("function advanceArtworkCandidate(", "function markCurrentArtworkCandidateLowQuality("), c);
   vm.runInContext(section("function handleArtworkImageError(", "function moveCarousel("), c);
+  vm.runInContext(section('document.addEventListener("error", (event) => handleArtworkImageError', "window.openPlayer = openPlayer"), c);
   return { c, failed, listeners, FixtureImage, placeholders: () => placeholders, assignments: () => assignments };
 }
 
@@ -1128,7 +1130,8 @@ test("carousel loading conceals incomplete artwork without hiding ready selector
 
 test("only the phone layout replaces carousel photos with bars", () => {
   const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
-  const bars = [...css.matchAll(/\.carousel-dot(?:\.carousel-dot)?\s*>\s*\*\s*\{\s*display:\s*none/g)];
+  // A TV has its own, in its own block at the end of the file.
+  const bars = [...css.matchAll(/(?<!:root\.tv[^{}]*)\.carousel-dot(?:\.carousel-dot)?\s*>\s*\*\s*\{\s*display:\s*none/g)];
   assert.equal(bars.length, 1);
   const preceding = css.slice(0, bars[0].index);
   assert.match(preceding.slice(preceding.lastIndexOf("@media")), /^@media \(max-width: 760px\)/);

@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -5,7 +6,7 @@ import vm from "node:vm";
 
 const modeSource = readFileSync(new URL("../js/adult-mode.js", import.meta.url), "utf8");
 const adapterSource = readFileSync(new URL("../js/adult-source-adapter.js", import.meta.url), "utf8");
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const client = readAppSource().replace(/\r\n/g, "\n");
 function section(start, end) {
   const from = client.indexOf(start);
   const to = client.indexOf(end, from + start.length);

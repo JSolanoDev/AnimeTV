@@ -25,7 +25,8 @@ const files = [
   "android/app/src/main/assets/index.html",
   "android/app/src/main/assets/service-worker.js",
   "android/app/src/main/assets/client.js",
-  ...(existsSync("js") ? readdirSync("js").filter((f) => f.endsWith(".js")).map((f) => `js/${f}`) : [])
+  ...(existsSync("js") ? readdirSync("js").filter((f) => f.endsWith(".js"))
+    .flatMap((f) => [`js/${f}`, `android/app/src/main/assets/js/${f}`]) : [])
 ];
 
 let touched = 0;

@@ -14140,7 +14140,15 @@ body:is([data-route="library"], [data-route="schedule"], [data-route="releases"]
 @media (max-width: 980px) {
   .settings-rail.settings-rail.settings-rail { top: var(--screen-top, 0px); z-index: 18; background: var(--bg); box-shadow: 0 0 0 0.35rem var(--bg); }
 }
-body.reduce-motion .list-title { transition: none; }
+/* A month or a day does not need that copy: its own heading stays under the bar while its
+   cards go by, and the next one pushes it away. The ground behind it comes only then. */
+.release-month-group > .release-month-heading.release-month-heading { position: sticky; top: calc(var(--screen-top, 4.25rem) - 1px); z-index: 19; margin: 0; padding-bottom: 1rem; }
+.release-month-heading::before { content: ""; position: absolute; z-index: -1; inset: -0.6rem calc(50% - 50vw) 0; background: linear-gradient(var(--bg) calc(100% - 0.9rem), transparent); opacity: 0; transition: opacity 160ms ease; pointer-events: none; }
+.release-month-heading.is-stuck::before { opacity: 1; }
+.release-month-heading.is-past { visibility: hidden; }
+@media (min-width: 761px) { body.month-stuck:not([data-theme="light"]):is([data-route="releases"], [data-route="schedule"]) .topbar.topbar.topbar { background: var(--bg); } }
+@media (max-width: 760px) { .release-month-group > .release-month-heading.release-month-heading { top: calc(var(--screen-top, 0px) + 0.6rem); } }
+body.reduce-motion :is(.list-title, .release-month-heading::before) { transition: none; }
 body[data-route="home"] .content-band.content-band,
 body[data-route="home"] #latest#latest { padding-top: var(--fit-top, 0px); padding-bottom: calc(clamp(1.25rem, 2.2vw, 2rem) + var(--fit-bottom, 0px)); }
 :is(#library, #favorites) .rail-shell { margin-top: var(--drop, 0px); }
@@ -14228,6 +14236,8 @@ img.is-whole { object-fit: contain !important; padding: 0 !important; }
 .art-fill { position: absolute !important; inset: -8%; z-index: 0; width: 116% !important; height: 116% !important; max-width: none; object-fit: cover; opacity: 1; filter: blur(16px) brightness(0.5); pointer-events: none; }
 :is(.ep-thumb, .release-poster, .thumb-art, .continue-thumb) { overflow: hidden; }
 .art-fill + img { z-index: 2; }
+.release-poster > .art-fill { opacity: 1; transition: none; }
+.release-poster > .art-fill + img { position: relative; }
 
 @media (min-width: 761px) {
   /* The banner keeps its 16:9 shape against the right edge and fades into the
@@ -14455,7 +14465,7 @@ body:not([data-theme="light"]) .page-backdrop.is-answer img.is-ready { opacity: 
 .page-backdrop.page-backdrop.page-backdrop { left: 0; right: 0; width: 100%; max-width: none; aspect-ratio: auto; }
 .page-backdrop.page-backdrop img {
   width: 100%; object-position: 50% 28%;
-  --across: linear-gradient(90deg, transparent, rgba(0,0,0,0.03) 10%, rgba(0,0,0,0.12) 22%, rgba(0,0,0,0.32) 35%, rgba(0,0,0,0.62) 48%, rgba(0,0,0,0.88) 62%, #000 76%);
+  --across: linear-gradient(90deg, transparent, rgba(0,0,0,0.03) 10%, rgba(0,0,0,0.12) 22%, rgba(0,0,0,0.32) 35%, rgba(0,0,0,0.62) 48%, rgba(0,0,0,0.88) 62%, #000 76%, #000 86%, rgba(0,0,0,0.55) 94%, transparent);
   --down: linear-gradient(#000 38%, rgba(0,0,0,0.86) 50%, rgba(0,0,0,0.58) 64%, rgba(0,0,0,0.28) 78%, rgba(0,0,0,0.08) 90%, transparent);
   -webkit-mask-image: var(--across), var(--down); mask-image: var(--across), var(--down);
 }
@@ -15444,7 +15454,9 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 
 /* The whole field is the control, so the whole field takes the focus ring. */
 :is(#_#_, .library-select-wrap, .library-sort-wrap) select:is(:focus-visible, .is-tv-focused) { outline: 0; box-shadow: none; }
-:is(#_#_, .library-select-wrap, .library-sort-wrap):has(select.is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: -0.16rem; }
+/* Not with :has(): watching the class of the focus from there made every press of the
+   remote, and every Tab, look again at the whole page (61 ms on a TV, 28 without it). */
+:is(#_#_, .library-select-wrap, .library-sort-wrap) select.is-tv-focused { outline: 0.16rem solid var(--tint-soft); outline-offset: 0; border-radius: 0.5rem; }
 @keyframes list-in { from { opacity: 0; translate: 0 -0.35rem; } }
 @supports (appearance: base-select) {
   :is(#_#_, select), :is(#_#_, select)::picker(select) { -webkit-appearance: base-select; appearance: base-select; }
@@ -15519,3 +15531,184 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
   .hero .carousel-stage.carousel-stage { padding-bottom: 1.9rem; }
   .hero .carousel-info.carousel-info :is(h2, .eyebrow, .carousel-meta-line) { text-shadow: 0 1px 10px rgba(5, 6, 12, 0.75); }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   Television. index.html puts .tv on the page inside the TV app and lays it out
+   960 wide, whatever the panel, so these sizes are the same on every set: 48 at
+   the sides and 27 above and below are kept clear, as some sets cut the edges.
+   Seen from the sofa: larger posters, one clear focus, and nothing that has
+   to be painted again while the page moves: on a 2026 Hisense, shadows, masks and a card
+   that grows took 3.0 s of painting for eight presses, and without them 0.9 s.
+   ══════════════════════════════════════════════════════════════════════════ */
+:root.tv { --page-gutter: 48px; --bar-edge: 48px; }
+:root.tv body, :root.tv body[data-route] { --cols: 6; --rail-gap: 20px; --page-gutter: 48px; --bar-edge: 48px; }
+:root.tv body main { --page-gutter: 48px; padding-inline: 48px; }
+:root.tv body .topbar.topbar.topbar { padding-inline: 48px; height: 76px; padding-top: 12px; }
+:root.tv :is(.topbar .search-box, .rail-arrow, .hero-motion, .carousel-backdrop-blur, .install-recommendation, .bottom-bar) { display: none !important; }
+:root.tv :is(.carousel-backdrop, .carousel-backdrop-image, .watch-backdrop, .page-backdrop, .brand-mark) { animation: none !important; }
+:root.tv .watch-overlay .watch-stage { padding-left: 48px; }
+:root.tv .watch-overlay .close-button { left: 48px; }
+
+:root.tv .focusable { outline: 3px solid transparent; outline-offset: 3px; }
+:root.tv body .topbar .focusable.is-tv-focused.is-tv-focused { outline-offset: -2px; border-radius: 10px; }
+:root.tv, :root.tv * { scrollbar-width: none; scrollbar-gutter: auto; }
+:root.tv ::-webkit-scrollbar { display: none; }
+:root.tv body .focusable:is(.is-tv-focused, :focus) { outline: 3px solid #fff !important; box-shadow: none !important; }
+:root.tv body main.main, :root.tv body[data-route] main { padding-bottom: 64px; }
+/* The page is exactly as wide as the screen: there is no scroll bar to make room for. */
+:root.tv.tv { scrollbar-gutter: auto; }
+/* Shelves out of sight are not drawn. They reach the edges of the screen, or the ring of
+   their first card would be cut. */
+:root.tv body[data-route="home"] :is(main > .content-band, .home-rails > *) { content-visibility: auto; contain-intrinsic-size: auto 300px; margin-inline: -48px; padding-inline: 48px; }
+:root.tv main *, :root.tv .topbar * { box-shadow: none !important; text-shadow: none !important; }
+:root.tv main :not(.page-backdrop, .page-backdrop *) { filter: none !important; }
+/* The picture behind a page fades with a plain layer on top, which costs nothing to move. */
+:root.tv .page-backdrop.page-backdrop.page-backdrop img { mask-image: none; -webkit-mask-image: none; }
+:root.tv .page-backdrop.page-backdrop.page-backdrop::after { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 62%, transparent), color-mix(in srgb, var(--bg) 70%, transparent) 40%, var(--bg)) !important; }
+:root.tv :is(.focusable, .focusable *) { transition: none !important; }
+:root.tv body :is(.show-card, .release-card, .trailer-card, .wide-card, .carousel-dot):is(.is-tv-focused, :focus) { transform: none !important; }
+:root.tv body :is(.show-card, .release-card, .trailer-card):is(.is-tv-focused, :focus) { outline: 0 !important; }
+:root.tv body :is(.show-card, .release-card, .trailer-card):is(.is-tv-focused, :focus) :is(.thumb-art, .release-poster, .trailer-thumb) { outline: 3px solid #fff !important; outline-offset: 2px; transform: none !important; }
+/* The sheen of every card still waiting for its picture ran for ever, in dozens of them at
+   once. */
+:root.tv .art-sheen::after { display: none !important; animation: none !important; }
+
+/* ── The layout ──
+   Six posters across on the twelve columns Android TV asks for (52 wide, 20 between), and
+   four distances only: 8 inside a group, 14 from a heading to its shelf, 20 between cards,
+   36 between shelves. No text under 13, which is 26 on the panel of a 1080p set. */
+:root.tv body .topbar .main-nav { gap: 4px; flex: 1; }
+:root.tv body .topbar .nav-link.nav-link { min-height: 40px; padding-inline: 14px; font-size: 15px; }
+:root.tv body .topbar .nav-link.nav-link.is-tv-focused { color: #0a0c14; background: #fff; outline: 0 !important; border-radius: 999px; }
+:root.tv body .topbar .nav-link.is-tv-focused::after { display: none; }
+:root.tv .tv-search svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; display: block; }
+:root.tv .tv-clock { order: 9; margin-left: 14px; font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, 0.86); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* On a TV these are in Settings, or have nothing to do. */
+:root.tv body :is(.random-toggle, #adultModeToggleHeader, #shareButton, #randomButton, #stageFullscreen, .preview-sound) { display: none !important; }
+:root.tv :is([data-settings-nav="shortcuts"], .settings-group:has([data-install-app]), .settings-group:has(.feedback-topics)) { display: none !important; }
+
+:root.tv body { --hero-overlap: 30px; }
+:root.tv body .hero.hero { height: 440px; margin-bottom: -30px; }
+:root.tv body .hero .carousel-stage.carousel-stage { padding-top: 92px; padding-bottom: 92px; }
+:root.tv body .hero .carousel-info.carousel-info { max-width: 600px; gap: 0; }
+:root.tv body .hero #carouselMeta#carouselMeta { font-size: 15px; margin: 10px 0 0; }
+:root.tv body .hero #carouselText#carouselText { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-height: none; margin: 8px 0 0; font-size: 15px; line-height: 1.45; }
+:root.tv body .hero .hero-actions { margin-top: 20px; gap: 14px; }
+:root.tv body .hero .carousel-indicators.carousel-indicators { bottom: 58px; left: 48px; right: auto; width: auto; gap: 6px; padding: 0; overflow: visible; }
+:root.tv body .hero .carousel-dot.carousel-dot { flex: none; width: 18px; height: 4px; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: rgba(255, 255, 255, 0.32); opacity: 1; }
+:root.tv body .hero .carousel-dot.carousel-dot.is-selected { width: 34px; background: #fff; }
+:root.tv .carousel-dot > * { display: none; }
+
+:root.tv body :is(.content-band, .page-shelf, .home-rails > *) .section-heading :is(h2, h3) { font-size: 20px; line-height: 1.2; }
+:root.tv body .show-card :is(.show-meta, .show-sub, small) { font-size: 13px; }
+
+/* A title: what it is on the left, its episodes on the right with room for their names. */
+:root.tv body .watch-overlay.cinematic .watch-panel { --panel-w: 400px; --stage-rail: 48px; }
+:root.tv body .watch-overlay.cinematic .watch-side.watch-side { margin: 27px 48px 27px 0; height: calc(100dvh - 54px); max-height: calc(100dvh - 54px); }
+
+/* Settings: the sections in a column, like every television. */
+:root.tv body .settings-grid.settings-grid { display: grid; grid-template-columns: 208px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+:root.tv body .settings-rail.settings-rail.settings-rail { position: sticky; top: 92px; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; border: 0; background: none; overflow: visible; }
+:root.tv body .settings-rail .settings-rail-item.settings-rail-item { justify-content: flex-start; min-height: 44px; padding: 0 14px; font-size: 15px; }
+
+/* Search: letters on the left, what they find on the right. */
+:root.tv .tv-keys { display: none; }
+:root.tv body.tv-searching #library { padding-left: 348px; }
+:root.tv body.tv-searching #library :is(.section-heading, .page-intro, .library-filter-panel, .library-letter-row) { display: none; }
+:root.tv body.tv-searching #library { --cols: 4; }
+:root.tv body.tv-searching .library-search { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+:root.tv body.tv-searching .tv-keys { display: block; position: fixed; left: 48px; top: 96px; width: 264px; }
+:root.tv .tv-query { margin: 0 0 18px; padding-bottom: 10px; border-bottom: 2px solid rgba(255, 255, 255, 0.24); font-size: 24px; font-weight: 700; line-height: 1.2; min-height: 41px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root.tv .tv-query.is-empty { color: rgba(255, 255, 255, 0.5); font-weight: 500; }
+:root.tv .tv-letters { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+:root.tv .tv-letters button { height: 40px; border: 0; border-radius: 8px; color: #fff; background: rgba(255, 255, 255, 0.08); font: 600 17px/1 inherit; font-family: inherit; text-transform: uppercase; }
+:root.tv .tv-letters .is-wide { grid-column: span 2; font-size: 13px; text-transform: none; }
+:root.tv .tv-letters .is-wide:last-child { grid-column: 1 / -1; }
+:root.tv .tv-letters button.is-tv-focused { color: #0a0c14; background: #fff; outline: 0 !important; }
+:root.tv body .settings-panel.settings-panel.settings-panel.is-active { columns: 1 !important; max-width: 608px; }
+:root.tv body .settings-panel > .settings-group:not(:first-of-type) { margin-top: 24px; }
+:root.tv .show-card.show-card::after { display: none; }
+:root.tv body[data-route] .rail-shell .poster-grid.poster-grid { padding-top: 8px; row-gap: 30px; column-gap: 20px; }
+:root.tv body .release-grid.release-grid { column-gap: 20px; row-gap: 30px; }
+:root.tv body .watch-overlay .watch-meta-row.watch-meta-row { flex-wrap: nowrap; white-space: nowrap; font-size: 14px; gap: 0; }
+:root.tv body .watch-overlay .watch-meta-row .watch-meta-studio { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* A shelf runs to the edge of the screen: the card that shows a little says there is more. */
+:root.tv body[data-route="home"] .rail-shell.rail-shell { margin-right: -48px; }
+:root.tv body[data-route="home"] .rail-shell .poster-grid.poster-grid { grid-auto-columns: 127px; column-gap: 20px; padding-right: 48px; }
+:root.tv body :is(#library, #favorites) .rail-shell .poster-grid.poster-grid { column-gap: 20px !important; row-gap: 30px !important; }
+:root.tv body .watch-overlay .watch-meta-row.watch-meta-row { gap: 7px; }
+/* The copy behind a picture of another shape: dark and plain, as a blur is dear here. */
+:root.tv .art-fill { opacity: 0.28 !important; }
+
+/* ── What opens on top ──
+   One look for all of it: a menu keeps its own ring inside its edges, and a trailer takes
+   the whole screen, as a video on a TV does. */
+:root.tv body .library-select-wrap:focus-within, :root.tv body .library-sort-wrap:focus-within { outline: 3px solid #fff !important; outline-offset: 2px; border-color: transparent !important; }
+:root.tv body :is(.library-select-wrap, .library-sort-wrap) select.select.select, :root.tv body :is(#library, #releases) :is(.library-select-wrap, .library-sort-wrap) select.focusable { outline: 0 !important; }
+:root.tv body .watch-side :is(.season-card, .ep-row, .ep-main, button).focusable:is(.is-tv-focused, :focus) { outline-offset: -3px; }
+:root.tv body .watch-overlay .watch-summary-toggle { padding: 4px 8px; margin-left: -8px; border-radius: 8px; }
+:root.tv body .watch-overlay .watch-summary.watch-summary { font-size: 15px; line-height: 22px; }
+.tv body .watch-overlay.cinematic .watch-summary.watch-summary:not(.is-expanded) { max-height: 88px; }
+:root.tv body .watch-overlay .watch-summary.is-expanded.is-expanded { max-height: 154px; overflow: hidden; }
+:root.tv body .watch-overlay .watch-meta-row .watch-meta-chip + .watch-meta-chip::before { margin: 0 8px 0 1px; }
+:root.tv .trailer-modal-inner.trailer-modal-inner { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; padding: 0; gap: 0; transform: none; }
+:root.tv .trailer-modal-frame.trailer-modal-frame { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; aspect-ratio: auto; }
+:root.tv .trailer-modal.trailer-modal { padding: 0; background: #000; }
+:root.tv :is(.trailer-modal-actions, .trailer-modal-inner > :not(.trailer-modal-frame, .trailer-modal-close, header, .trailer-modal-head)) { display: none !important; }
+:root.tv :is(.trailer-modal-head, .trailer-modal-inner > header) { position: absolute; z-index: 2; inset: 27px 48px auto; }
+:root.tv .custom-toast.custom-toast { top: auto; bottom: 40px; font-size: 15px; }
+:root.tv .settings-line:has([data-toggle-pref="focusGlow"]) { display: none; }
+/* The video has its own title, and Back closes it. */
+:root.tv .trailer-modal-head { opacity: 0; }
+/* Further down a page its picture is only noise behind the cards. */
+:root.tv .page-backdrop { transition: opacity 200ms linear; }
+:root.tv body.is-scrolled .page-backdrop.page-backdrop { opacity: 0; }
+
+/* ── Names, whole ──
+   Two lines in a card, and all of it along the bottom for the one with the focus. Text that slides, as on other systems, is painted again in every frame. */
+:root.tv body .hero #carouselTitle#carouselTitle { display: block; max-width: 600px; margin: 0; overflow: visible; font-size: 34px; line-height: 1.12; -webkit-line-clamp: none; }
+:root.tv body .hero #carouselTitle#carouselTitle.is-long-title { font-size: 29px; }
+:root.tv body .hero #carouselTitle#carouselTitle.is-xlong-title { font-size: 24px; line-height: 1.16; }
+:root.tv body .hero #carouselText#carouselText { max-width: 520px; }
+:root.tv body .show-card.show-card > span:last-child { display: block; height: 58px; min-height: 0; overflow: visible; margin-top: 9px; }
+:root.tv body .show-card .show-title.show-title.show-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-size: 14px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
+:root.tv body .show-card .show-meta.show-meta { margin-top: 3px; font-size: 13px; line-height: 17px; }
+:root.tv body[data-route="home"] .content-band.content-band, :root.tv body[data-route="home"] .home-rails > * { padding-bottom: 30px; }
+:root.tv body .release-card.release-card h3 { min-height: 38px; font-size: 14px; line-height: 19px; -webkit-line-clamp: 2; }
+:root.tv body .watch-side .ep-row .ep-row-title { font-size: 15px; line-height: 20px; }
+:root.tv body .watch-side .ep-row:focus-within .ep-row-title { -webkit-line-clamp: 3; }
+:root.tv body .trailer-card .show-title { font-size: 14px; line-height: 18px; white-space: normal; -webkit-line-clamp: 2; }
+:root.tv body .show-card.is-tv-focused .show-title.show-title.show-title.is-cut { -webkit-line-clamp: 2; }
+:root.tv body .show-card.is-tv-focused .show-title.is-cut + .show-meta { display: block; }
+.tv-name { display: none; }
+:root.tv .tv-name { display: flex; align-items: baseline; gap: 14px; position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; margin: 0; padding: 40px 48px 25px; background: linear-gradient(transparent, rgba(5, 7, 14, 0.94) 46%); pointer-events: none; visibility: hidden; }
+:root.tv .tv-name.is-shown { visibility: visible; }
+:root.tv .tv-name strong { font-size: 18px; line-height: 23px; font-weight: 700; text-wrap: pretty; }
+:root.tv .tv-name span { flex: none; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+
+/* ── What has the focus, and what is pressed ──
+   On the screen there is one white thing, and it is the one the remote is on: buttons turn
+   white, pictures get a white ring. What is merely chosen is
+   violet, and the main button of a page is only white while it has the focus. */
+:root.tv body :is(.play-action, .primary-action, .ss-btn-primary):not(#_#_):not(.is-tv-focused, :focus) { background: rgba(255, 255, 255, 0.2) !important; color: #fff !important; }
+:root.tv body :is(button, a.nav-link).focusable:not(.show-card, .release-card, .trailer-card, .wide-card, .season-card, .ep-row, .settings-switch, .continue-open, .carousel-dot, .card-preview-play):is(.is-tv-focused, :focus) { background: #fff !important; color: #0a0c14 !important; border-color: transparent !important; outline-color: transparent !important; }
+:root.tv body :is(button, a.nav-link).focusable:not(.show-card, .release-card, .trailer-card, .wide-card, .season-card, .ep-row, .settings-switch, .continue-open, .carousel-dot):is(.is-tv-focused, :focus) :is(span, small, b, i) { color: inherit !important; }
+:root.tv body :is(.library-select-wrap, .library-sort-wrap):focus-within { background: #fff !important; outline-color: transparent !important; }
+:root.tv body :is(.library-select-wrap, .library-sort-wrap):focus-within :is(span, select) { color: #0a0c14 !important; background: none !important; }
+:root.tv body select:is(.is-tv-focused, :focus) option { color: var(--pop-text) !important; }
+:root.tv body select option:is(:focus, :focus-visible) { background: #fff !important; color: #0a0c14 !important; box-shadow: none; }
+/* A picture that comes forward as well took the Hisense 0.52 s of painting for eight presses, and 0.30 without. */
+:root.tv body .focusable.is-pressed.is-pressed:not(.show-card, .release-card, .trailer-card, .ep-row), :root.tv body :is(.show-card, .release-card, .trailer-card).is-pressed.is-pressed :is(.thumb-art, .release-poster, .trailer-thumb) { scale: 0.96; }
+
+/* ── How things come and go ──
+   Arriving takes 200 ms and leaving 120, always by fading and a few pixels, which the set
+   does without painting. */
+:root.tv body .watch-overlay:not([hidden]) { animation: overlay-fade 200ms ease-out both; }
+:root.tv body .watch-overlay :is(.watch-panel, .watch-stage-body) { animation: none; }
+:root.tv body .watch-overlay.is-closing { animation: overlay-fade-out 120ms ease-in both; }
+:root.tv body :is(.library-filter-panel, .tv-keys) { animation: tv-in 200ms cubic-bezier(0.05, 0.7, 0.1, 1); }
+:root.tv body :is(.ss-modal-backdrop, .trailer-modal) { animation: overlay-fade 200ms ease-out; }
+@keyframes tv-in { from { opacity: 0; transform: translateY(-8px); } }
+:root.tv body.reduce-motion :is(.watch-overlay, .library-filter-panel, .tv-keys, .ss-modal-backdrop, .trailer-modal) { animation: none !important; }
+:root.tv body .ep-season-btn:is(.is-tv-focused, :focus) .ep-season-caret { color: inherit; }
+:root.tv body #releases .releases-year-nav select:is(.is-tv-focused, :focus) { background: #fff !important; color: #0a0c14 !important; outline-color: transparent !important; }

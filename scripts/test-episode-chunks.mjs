@@ -1,7 +1,8 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const source = fs.readFileSync("client.js", "utf8");
+const source = readAppSource();
 const start = source.indexOf("function episodeChunkContextKey(");
 const end = source.indexOf("function renderEpisodeList(", start);
 if (start < 0 || end <= start) throw new Error("Could not locate episode chunk helpers");

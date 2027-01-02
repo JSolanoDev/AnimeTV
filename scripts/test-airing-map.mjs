@@ -4,6 +4,7 @@
 // only be fetched by the nightly GitHub Actions job and committed. These checks
 // cover the two halves that have to agree: what build-airing-map.mjs SHAPES, and
 // what client.js does with it.
+import { readAppSource } from "./lib/app-source.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -479,7 +480,7 @@ check("and no airing instant it does not have", solo.nextAiringAt, null);
 }
 
 /* ── 3. The client half ───────────────────────────────────────────────────── */
-const src = fs.readFileSync(path.join(ROOT, "client.js"), "utf8");
+const src = readAppSource();
 const slice = (start, end) => {
   const a = src.indexOf(start);
   if (a < 0) { console.error("MISS " + start); process.exit(1); }

@@ -1,3 +1,4 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -658,7 +659,7 @@ test("the real refresh transaction rolls back an artwork outage before the relea
 
 test("server and client preserve the prepared high-quality background over gallery fallbacks", async () => {
   const server = await readFile(new URL("../animetv-server.js", import.meta.url), "utf8");
-  const client = await readFile(new URL("../client.js", import.meta.url), "utf8");
+  const client = readAppSource();
   const serverContext = { URL, UNDERHENTAI_BASE: "https://www.underhentai.net", decodeUnderHentaiImage: value => value };
   runInNewContext(server.slice(server.indexOf("function isUnderHentaiPlaceholderArtwork("), server.indexOf("function isBlockedPlaybackUrl(")), serverContext);
   assert.equal(serverContext.getUnderHentaiArtwork({ highQualityBackground: ART_BACKGROUND, screenshots: [ART_POSTER] }).backgroundArtwork, ART_BACKGROUND);

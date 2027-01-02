@@ -1,10 +1,11 @@
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import { isAnimeWork, isOtherKindOfWork } from "./lib/anime-work.mjs";
 
-const source = fs.readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const source = readAppSource().replace(/\r\n/g, "\n");
 const section = (from, to) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
 const rejected = new Set();
 const app = vm.createContext({

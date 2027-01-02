@@ -1,10 +1,11 @@
 // The episodes inside the player, and full screen that outlives an episode.
+import { readAppSource } from "./lib/app-source.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 
-const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const client = readAppSource().replace(/\r\n/g, "\n");
 const player = readFileSync(new URL("../player/player.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const section = (source, from, to) => {
   const start = source.indexOf(from);
