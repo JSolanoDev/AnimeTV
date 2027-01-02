@@ -14911,7 +14911,6 @@ body.player-window .watch-overlay.cinematic .watch-side {
 body.player-window .watch-side .video-frame { position: static; flex: none; width: 0; height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: visible; }
 body.player-window .video-frame > .player-episode-actions, body.player-window .watch-side .video-frame::after { display: none; }
 .vidstream-player.is-cinema.is-cinema { transition: none; }
-body.player-view-moving .vidstream-player.is-cinema.is-cinema { transition: top 320ms cubic-bezier(0.2, 0, 0, 1), left 320ms cubic-bezier(0.2, 0, 0, 1), width 320ms cubic-bezier(0.2, 0, 0, 1), height 320ms cubic-bezier(0.2, 0, 0, 1); }
 body.player-window .vidstream-player.is-cinema { top: var(--panel-gap); left: var(--pw-left); width: var(--pw-w); height: var(--pw-h); border-radius: 0.9rem; box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.45); }
 body.player-window .player-bar :is(.player-bar-title, .vid-topbar-nav) { visibility: hidden; }
 /* The anime's picture stays behind, out of focus and dark enough to read on. */

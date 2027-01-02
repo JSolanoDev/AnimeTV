@@ -14,15 +14,17 @@ const section = (from, to) => {
   return client.slice(start, end);
 };
 
-function row(map, { shows = [], user = null } = {}) {
-  const toasts = [];
+function row(map, { shows = [], user = null, tier = "full" } = {}) {
+  const toasts = [], synced = [];
   const c = vm.createContext({
     Date, Map, Set, Object, Number, String, Infinity, console, toasts,
-    state: { shows, user, appLanguage: "en" }, supabaseClient: null, document: {},
+    state: { shows, user, appLanguage: "en", catalogTier: tier }, supabaseClient: null, document: {},
     getWatchMap: () => c._watchMapCache, persistWatchMap: () => {}, renderContinueWatching: () => {},
     reconcileWatchMapSeasons: () => false, sanitizeWatchEntry: () => {},
-    findShowForWatchEntry: (entry) => shows.find((show) => show.id === entry.showId) || null,
-    buildWatchShowLookup: () => null, getDetailSeasons: (show) => show.seasons,
+    findShowForWatchEntry: (entry) => shows.find((show) => show.id === entry.showId)
+      || shows.find((show) => show.anilistId && show.anilistId === entry.anilistId) || null,
+    buildWatchShowLookup: (list) => ({ byRow: new Map(list.map((s) => [String(s.id), s])) }),
+    isEntryAdult: () => false, getAnimeTrackId: (s) => s.id, getShowTitle: (s) => s.title || s.id, syncSeenOnServer: (list) => synced.push(...list), synced, getDetailSeasons: (show) => show.seasons,
     getCanonicalEpisodeNumber: (episode, fallback) => Number(episode.episode || fallback),
     isEpisodeUnavailable: (episode) => Boolean(episode.missing || episode.airingAt),
     buildWatchKey: (show, season, episode) => `${show.id}:s${season}:e${episode}`,
@@ -30,7 +32,7 @@ function row(map, { shows = [], user = null } = {}) {
   });
   vm.runInContext(`var _watchMapCache = ${JSON.stringify(map)};
     ${section("function isResumableWatchEntry(", "function authoritativeWatchSeason(")}
-    ${section("function getContinueWatchingList(", "let _cwTimer = null;")}`, c);
+    ${section("function adoptMovedWatchEntries(", "let _cwTimer = null;")}`, c);
   return c;
 }
 const entry = (showId, episode, at, extra = {}) => ({
@@ -85,4 +87,26 @@ test("marking a season as seen skips what is not out, and Undo restores what the
   assert.equal(c._watchMapCache["a:s1:e2"].watched, true);
   c.toggleEpisodeSeen(1);
   assert.equal(c._watchMapCache["a:s1:e2"], undefined);
+});
+
+test("an anime saved under two ids is one card, and its episodes move to the catalog's id", () => {
+  const row1 = { ...show("source-odebu", [{ episode: 1 }, { episode: 2 }]), anilistId: 207782 };
+  const saved = () => mapOf(entry("premiere-207782", 1, 30, { anilistId: 207782 }), entry("source-odebu", 1, 20, { anilistId: 207782 }));
+  const early = row(saved(), { shows: [row1], tier: "bootstrap" });
+  assert.equal(keys(early).length, 1, "one card while the catalog is arriving");
+  assert.equal(Object.keys(early._watchMapCache).length, 2, "and nothing is moved yet");
+  const c = row(saved(), { shows: [row1] });
+  assert.deepEqual(keys(c), ["source-odebu:s1:e1"]);
+  assert.deepEqual(Object.keys(c._watchMapCache), ["source-odebu:s1:e1"]);
+  assert.equal(c._watchMapCache["source-odebu:s1:e1"].lastWatchedAt, 30, "the latest one is kept");
+  assert.deepEqual([...c.synced].sort(), ["premiere-207782:s1:e1", "source-odebu:s1:e1"]);
+});
+
+test("different works never become one: rows of their own, or an id two rows share", () => {
+  const tv = { ...show("ajin-tv", [{ episode: 1 }]), anilistId: 7 }, ova = { ...show("ajin-ova", [{ episode: 1 }]), anilistId: 7 };
+  const c = row(mapOf(entry("ajin-tv", 1, 30), entry("ajin-ova", 1, 20)), { shows: [tv, ova] });
+  assert.equal(keys(c).length, 2);
+  const lost = row(mapOf(entry("gone", 1, 30, { anilistId: 7 })), { shows: [tv, ova] });
+  lost.continueWatchingItems();
+  assert.deepEqual(Object.keys(lost._watchMapCache), ["gone:s1:e1"]);
 });

@@ -152,19 +152,10 @@
   window.addEventListener("message", onParentCommand);
   // Known before the first frame, so the title bar does not flash by.
   try {
-    if (window.parent !== window && window.parent.document.body.classList.contains("player-window")) showView({ windowed: true, fits: true });
+    if (window.parent !== window && window.parent.document.body.classList.contains("player-window")) showView({ windowed: true });
   } catch (error) { /* another origin: the page will say */ }
   window.addEventListener("keydown", onKeydown, true);
   document.addEventListener("visibilitychange", onPlaybackVisibilityChange);
-  // The "..." control is CSS-hidden above 760px, where the desktop gear takes
-  // over. Rotating a phone or widening a window while the sheet is open would
-  // otherwise leave it stranded with no way back to it.
-  if (window.matchMedia) {
-    const phone = window.matchMedia("(max-width: 760px)");
-    const onWidthChange = (event) => { if (!event.matches) closeOptionsSheet(); };
-    if (phone.addEventListener) phone.addEventListener("change", onWidthChange);
-    else if (phone.addListener) phone.addListener(onWidthChange);
-  }
   window.addEventListener("beforeunload", () => {
     window.removeEventListener("keydown", onKeydown, true);
     document.removeEventListener("visibilitychange", onPlaybackVisibilityChange);
@@ -347,6 +338,254 @@
     playerCleanups.push(() => { clearInterval(timer); drawAmbient = null; canvas.remove(); });
   }
 
+  // ── A sharper picture ─────────────────────────────────────────────────────
+  // The servers send 1080p with little data. Asked for in the options, the graphics
+  // card cleans what the compression left and redraws the picture at the size of the screen, up to 4K
+  // (enhance.js, fetched then). It is a canvas over the video: whatever goes wrong, it
+  // goes and the video is there. Not offered on a phone or a TV, which could not.
+  const ENHANCE_KEY = "ztv-enhance-picture";
+  let enhancer = null;
+  let enhanceTurn = 0;
+  function enhanceWanted() {
+    // "light": this machine has shown it needs the smaller network.
+    try { return /^(?:on|light)$/.test(localStorage.getItem(ENHANCE_KEY)); } catch (error) { return false; }
+  }
+  function canEnhance() {
+    return Boolean(navigator.gpu && window.HTMLVideoElement?.prototype.requestVideoFrameCallback)
+      && !compactPlayer() && !document.documentElement.classList.contains("ztv-tv");
+  }
+  function setEnhance(on) {
+    try { localStorage.setItem(ENHANCE_KEY, on ? "on" : "off"); } catch (error) { /* Only for this visit. */ }
+    if (on) startEnhancer(true);
+    else stopEnhancer();
+  }
+  function stopEnhancer() {
+    enhanceTurn += 1;
+    enhancer?.stop();
+    enhancer = null;
+  }
+
+  function loadEnhancer() {
+    if (window.ZtvEnhance) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = document.querySelector('meta[name="ztv-enhance-script"]').content;
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(new Error("unavailable")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  async function startEnhancer(asked = false) {
+    const video = art?.video;
+    if (enhancer || !video || !canEnhance()) return;
+    const turn = ++enhanceTurn;
+    const say = (text) => { if (art?.video === video) art.notice.show = text; };
+    const ended = (reason) => {
+      if (turn !== enhanceTurn) return;
+      enhancer = null;
+      if (reason === "slow") {
+        // Remembered, or every episode would start with the same stutter.
+        try { localStorage.setItem(ENHANCE_KEY, "off"); } catch (error) { /* Only for this visit. */ }
+        say(tr("This computer cannot keep up with the enhanced picture, so it is off.", "Este equipo no puede con la imagen mejorada: se ha apagado."));
+      } else if (asked) say(tr("The picture cannot be enhanced with this video.", "Con este video no se puede mejorar la imagen."));
+      refreshOptionsSheet();
+    };
+    try {
+      await loadEnhancer();
+      if (turn !== enhanceTurn) return;
+      let told = false;
+      const started = await window.ZtvEnhance.start({
+        video,
+        light: localStorage.getItem(ENHANCE_KEY) === "light",
+        onLight: () => localStorage.setItem(ENHANCE_KEY, "light"),
+        onStop: ended,
+        onSize: (width, height) => {
+          if (asked && !told) say(tr(`Enhanced picture: ${width} × ${height}`, `Imagen mejorada: ${width} × ${height}`));
+          told = true;
+        }
+      });
+      if (turn !== enhanceTurn) { started.stop(); return; }
+      enhancer = started;
+      video.after(started.canvas);
+      followVideo(video, started);
+    } catch (error) { ended("unavailable"); }
+  }
+
+  // The canvas is always exactly where the video is, with its shape and its mirror.
+  function followVideo(video, { canvas, refresh }) {
+    const host = art.template.$player;
+    let queued = 0;
+    const place = () => {
+      queued = 0;
+      const look = getComputedStyle(video);
+      Object.assign(canvas.style, {
+        left: `${video.offsetLeft}px`, top: `${video.offsetTop}px`,
+        width: `${video.offsetWidth}px`, height: `${video.offsetHeight}px`,
+        objectFit: look.objectFit, transform: look.transform, padding: look.padding
+      });
+      // In its own small window, or on the TV, the video shows itself.
+      canvas.hidden = document.pictureInPictureElement === video || host.classList.contains("ztv-is-casting");
+      if (video.paused) refresh();
+    };
+    const soon = () => { queued ||= requestAnimationFrame(place); };
+    const looks = new MutationObserver(soon);
+    looks.observe(video, { attributes: true, attributeFilter: ["style", "class"] });
+    looks.observe(host, { attributes: true });
+    looks.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    const sizes = new ResizeObserver(soon);
+    sizes.observe(video);
+    ["enterpictureinpicture", "leavepictureinpicture", "loadedmetadata"].forEach((name) => video.addEventListener(name, soon));
+    const gone = new MutationObserver(() => {
+      if (canvas.isConnected) return;
+      [looks, sizes, gone].forEach((watcher) => watcher.disconnect());
+      ["enterpictureinpicture", "leavepictureinpicture", "loadedmetadata"].forEach((name) => video.removeEventListener(name, soon));
+      cancelAnimationFrame(queued);
+    });
+    gone.observe(host, { childList: true });
+    place();
+  }
+
+  // It waits for the video to be running: starting must not be slower for it.
+  function wireEnhancer() {
+    playerCleanups.push(stopEnhancer);
+    if (!enhanceWanted()) return;
+    const begin = () => { if (art?.video?.currentTime > 0 && !enhancer) { art.off("video:progress", begin); art.off("video:playing", begin); startEnhancer(); } };
+    art.on("video:playing", begin);
+    art.on("video:progress", begin);
+  }
+
+  // ── Clearer voices and night sound ────────────────────────────────────────
+  // What the big players call voice boost and stable volume, made here with the
+  // browser's own audio tools: the voice band is raised, the bass under it lowered,
+  // and the distance between a whisper and an explosion made smaller. The numbers were
+  // set measuring real episodes. Nothing is connected until it is asked for.
+  const SOUND_KEY = "ztv-sound-mode";
+  const SOUND_MODES = {
+    voices: { bass: [180, -4], voice: 5, squeeze: [-32, 18, 3.5, 0.005, 0.25], level: -4 },
+    night: { bass: [120, -6], voice: 2, squeeze: [-45, 12, 8, 0.003, 0.4], level: -5 }
+  };
+  let sound = null;
+  function soundMode() {
+    try { const mode = localStorage.getItem(SOUND_KEY); return SOUND_MODES[mode] ? mode : "normal"; } catch (error) { return "normal"; }
+  }
+  // Safari plays HLS outside the reach of these tools, and a TV has its own.
+  function canShapeSound() {
+    const agent = navigator.userAgent;
+    return Boolean(window.AudioContext) && !(/AppleWebKit/.test(agent) && !/Chrome|Chromium/.test(agent))
+      && !document.documentElement.classList.contains("ztv-tv") && !isCasting();
+  }
+  // A video from another site that does not allow it would go silent for good once
+  // connected. Its picture is refused by the same rule, so that is asked first.
+  function soundIsOpen(video) {
+    if (!(video?.readyState >= 2)) return false;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      const pen = canvas.getContext("2d");
+      pen.drawImage(video, 0, 0, 1, 1);
+      pen.getImageData(0, 0, 1, 1);
+      return true;
+    } catch (error) { return false; }
+  }
+
+  function buildSound(context, mode) {
+    const { bass, voice, squeeze, level } = SOUND_MODES[mode];
+    const filter = (type, frequency, gain) => {
+      const node = context.createBiquadFilter();
+      node.type = type;
+      node.frequency.value = frequency;
+      node.Q.value = 0.7;
+      node.gain.value = gain;
+      return node;
+    };
+    const compressor = (...values) => {
+      const node = context.createDynamicsCompressor();
+      ["threshold", "knee", "ratio", "attack", "release"].forEach((name, i) => { node[name].value = values[i]; });
+      return node;
+    };
+    const gain = context.createGain();
+    gain.gain.value = 10 ** (level / 20);
+    const nodes = [filter("lowshelf", ...bass), filter("peaking", 2500, voice), compressor(...squeeze), gain, compressor(-3, 0, 20, 0.001, 0.1)];
+    nodes.reduce((from, to) => from.connect(to));
+    return nodes;
+  }
+
+  function connectSound() {
+    const { context, source, before, after } = sound;
+    const mode = soundMode();
+    if (sound.mode === mode) return;
+    sound.mode = mode;
+    source.disconnect();
+    before.disconnect();
+    sound.nodes.at(-1)?.disconnect();
+    sound.nodes = mode === "normal" ? [] : buildSound(context, mode);
+    if (!sound.nodes.length) { source.connect(context.destination); return; }
+    source.connect(before);
+    before.connect(sound.nodes[0]);
+    sound.nodes.at(-1).connect(after);
+  }
+
+  // The viewer's volume comes before all this, and low it would leave nothing to even
+  // out: it is undone on the way in and put back on the way out.
+  function followVolume() {
+    if (!sound?.source) return;
+    const volume = Math.max(0.05, art?.video?.volume ?? 1);
+    sound.before.gain.value = 1 / volume;
+    sound.after.gain.value = volume;
+  }
+
+  function startSound(asked = false) {
+    const video = art?.video;
+    if (sound?.source) { connectSound(); return; }
+    if (sound || soundMode() === "normal" || !canShapeSound()) return;
+    if (!soundIsOpen(video)) {
+      if (asked) art.notice.show = tr("This server does not allow changing the sound.", "Este servidor no permite cambiar el sonido.");
+      return;
+    }
+    let context;
+    try { context = new AudioContext(); } catch (error) { return; }
+    const mine = sound = { context, source: null, nodes: [], mode: "" };
+    // A browser may keep it asleep until the page is touched, and a video connected to
+    // it then would be silent: it is connected only once it runs.
+    const wake = () => {
+      if (sound !== mine) return;
+      if (context.state !== "running") { context.resume().catch(() => {}); return; }
+      if (mine.source || art?.video !== video || !soundIsOpen(video)) return;
+      mine.source = context.createMediaElementSource(video);
+      mine.before = context.createGain();
+      mine.after = context.createGain();
+      mine.after.connect(context.destination);
+      followVolume();
+      connectSound();
+    };
+    context.onstatechange = wake;
+    const touches = ["pointerup", "keydown"];
+    touches.forEach((name) => document.addEventListener(name, wake, true));
+    video.addEventListener("playing", wake);
+    video.addEventListener("volumechange", followVolume);
+    mine.stop = () => {
+      touches.forEach((name) => document.removeEventListener(name, wake, true));
+      video.removeEventListener("playing", wake);
+      video.removeEventListener("volumechange", followVolume);
+      context.onstatechange = null;
+      context.close().catch(() => {});
+    };
+    wake();
+  }
+
+  function setSoundMode(mode) {
+    try { localStorage.setItem(SOUND_KEY, mode); } catch (error) { /* Only for this visit. */ }
+    startSound(true);
+  }
+
+  function wireSound() {
+    playerCleanups.push(() => { sound?.stop(); sound = null; });
+    if (soundMode() === "normal") return;
+    const begin = () => { if (art?.video?.readyState >= 2) { art.off("video:playing", begin); startSound(); } };
+    art.on("video:playing", begin);
+  }
+
   function firstParam(...keys) {
     for (const key of keys) {
       const value = params.get(key);
@@ -490,18 +729,8 @@
       autoSize: false,
       autoMini: false,
       screenshot: false,
-      setting: true,
-      settings: [{
-        name: "ztv-ambient",
-        html: tr("Ambient light", "Luz ambiental"),
-        icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="7" y="8" width="10" height="8" rx="1.5" style="fill:none"/><path d="M3.5 7v10M20.5 7v10M8 4.5h8M8 19.5h8"/></svg>',
-        switch: ambientEnabled(),
-        onSwitch(item) {
-          const on = !item.switch;
-          setAmbientEnabled(on);
-          return on;
-        }
-      }],
+      // The gear is a control of our own (ztv-more): one panel for every screen.
+      setting: false,
       loop: false,
       flip: true,
       playbackRate: true,
@@ -593,30 +822,17 @@
       tooltip: tr("Playback speed", "Velocidad"),
       click: (control, event) => {
         event.stopPropagation();
-        openOptionsSheet("speed");
+        if (optionsSheetOpen() && sheet.shortcut) closeOptionsSheet();
+        else openOptionsSheet("speed");
       }
     });
-    playerOptions.controls.push({
-      name: "ztv-view", position: "right", index: 65,
-      html: '<span class="ztv-view"><svg class="ztv-glyph ztv-view-cinema" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="6" width="19" height="12" rx="2"/></svg>'
-        + '<svg class="ztv-glyph ztv-view-window" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.500" y="5" width="19" height="14" rx="2"/><path d="M15.500 5v14"/></svg></span>',
-      tooltip: tr("Cinema mode", "Modo cine"),
-      click: (_component, event) => {
-        event.stopPropagation();
-        send("view");
-      }
-    });
-    // Phone-only overflow. The bar keeps transport + volume + fullscreen; every
-    // secondary control that the <=760px rules hide lives behind this one button
-    // instead of being crammed back onto the row. CSS (not a matchMedia check at
-    // construction time) decides when it shows, so rotating a phone or resizing
-    // a window switches between the sheet and the desktop gear with no re-init.
+    // The gear, on every screen: it opens the options (openOptionsSheet).
     playerOptions.controls.push({
       name: "ztv-more",
       position: "right",
       index: 35,
       html: playerOptions.icons.setting,
-      tooltip: tr("More options", "Más opciones"),
+      tooltip: tr("Options", "Opciones"),
       click: (_component, event) => {
         event.stopPropagation();
         toggleOptionsSheet();
@@ -2439,10 +2655,13 @@
     wireClock();
     watchPictureInsets();
     startAmbientLight();
+    wireEnhancer();
+    wireSound();
     syncNextEpisodeControl();
     mountSkipLayer();
     mountUpNext();
     wireServerMenu();
+    keepSheetInPlace();
     // Up front, not on click: the SDK has to be loaded and the context configured
     // before anything can know whether a receiver exists.
     if (castSupported) prepareCastHandoff();
@@ -2618,7 +2837,7 @@
       const target = event.target;
       // A tap on the bar, the settings popover or the options sheet is the user
       // *using* the controls - only taps on the picture itself count here.
-      if (target && target.closest && target.closest(".art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-shelf, .ztv-transport, .ztv-corner-button")) return;
+      if (target && target.closest && target.closest(".art-bottom, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-shelf, .ztv-transport, .ztv-corner-button")) return;
 
       if (!wasVisible) return;
       // Deferred: Artplayer shows the controls from its own click handler, so
@@ -2672,23 +2891,6 @@
         close: () => control.classList.remove("is-volume-open")
       });
       mountVolumeSlider(control);
-    }
-
-    // Settings opens on click only - Artplayer's own handler does that. All this
-    // adds is the closing half: it holds open while the pointer is on the button
-    // or the panel, and closes shortly after it leaves both.
-    // The popover is a sibling of its button rather than a child, so the pointer
-    // leaves the button on the way to the panel; both have to count as "inside"
-    // or it would shut in transit.
-    const settingButton = elements.player.querySelector(".art-control-setting");
-    const settingPanel = elements.player.querySelector(".art-settings");
-    if (settingButton && settingPanel && art?.setting) {
-      wirePanelLinger({
-        parts: [settingButton, settingPanel],
-        openOnHover: false,
-        open: () => {},
-        close: () => { try { art.setting.show = false; } catch (error) {} }
-      });
     }
   }
 
@@ -2833,7 +3035,6 @@
   function openShelf() {
     if (!canShowShelf() || !mountShelf()) return;
     closeOptionsSheet({ silent: true });
-    try { art.setting.show = false; } catch (error) { /* The menu was never opened. */ }
     shelf.root.inert = false;
     shelf.root.classList.add("is-open");
     art.template.$player.classList.add("has-shelf");
@@ -3245,16 +3446,12 @@
 
   // ── Servers ─────────────────────────────────────────────────────────────
   // The page knows this episode's servers, checks the one that is pressed and
-  // replaces this player once it has answered. Here they are only listed: in the
-  // settings popover on wide players and in the options sheet on phones. A page
-  // that sends no list (the 18+ side, a direct player link) gets no row.
-  // Artplayer fills its icons, so the two lamps are holes in the boxes.
-  const SERVER_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#fff" fill-rule="evenodd" d="M5 4.5h14a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1zM6.5 6.75v2h2v-2zM5 13h14a1 1 0 0 1 1 1v4.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V14a1 1 0 0 1 1-1zM6.5 15.25v2h2v-2z"/></svg>';
-
+  // replaces this player once it has answered. Here they are only listed, in the
+  // options. A page that sends no list (the 18+ side, a direct player link) gets
+  // no row.
   function wireServerMenu() {
     drawnServerMenu = "";
     syncServerRow();
-    art.on("setting", (open) => { if (open) askForServers(); });
   }
 
   function askForServers() {
@@ -3280,7 +3477,6 @@
   function chooseServer(id) {
     const server = serverMenu.servers.find((entry) => entry.id === id);
     closeOptionsSheet();
-    art.setting.show = false;
     if (!server || (id === serverMenu.current && !serverMenu.checking)) return;
     // The TV has the episode: replacing this player would take the session with it.
     if (art.template.$player.classList.contains("ztv-is-casting")) {
@@ -3293,51 +3489,31 @@
   }
 
   function syncServerRow() {
-    if (!art?.setting) return;
+    if (!art) return;
     const wanted = serverMenu?.servers.length > 1 ? JSON.stringify(serverMenu) : "";
     if (wanted === drawnServerMenu) return;
     drawnServerMenu = wanted;
     refreshOptionsSheet();
     art.template.$player.classList.toggle("ztv-has-servers", Boolean(wanted));
-    if (!wanted) {
-      art.setting.remove("ztv-server");
-      return;
-    }
-    // Artplayer's popover cannot take focus. From the keyboard its gear opens the
-    // options sheet, or a wide player would have no way to a server without a mouse.
-    makeControlAccessible("setting", openOptionsSheet);
-    // Redrawing goes back to the popover's first level. A viewer who is further in
-    // stays there: the next press would land on something else.
-    const level = art.setting.show && art.setting.active[0]?.$parent ? art.setting.active : null;
-    const place = art.template.$setting.scrollTop;
-    // Artplayer inserts these as HTML and the names come from providers.
-    const asText = (value) => {
-      const node = document.createElement("span");
-      node.textContent = value;
-      return node.innerHTML;
-    };
-    const row = art.setting.update({
-      name: "ztv-server",
-      html: tr("Server", "Servidor"),
-      icon: SERVER_ICON,
-      width: 300,
-      tooltip: asText(serverMenuValue()),
-      selector: serverMenu.servers.map((server) => ({
-        html: asText(server.label),
-        value: server.id,
-        default: server.id === serverMenu.current
-      })),
-      onSelect: (item) => {
-        chooseServer(item.value);
-        // Artplayer has already ticked the pressed name; only the page knows what plays.
-        drawnServerMenu = "";
-        syncServerRow();
-        return asText(serverMenuValue());
-      }
-    });
-    if (!level) return;
-    art.setting.render(level[0].$parent === row ? row.selector : level);
-    art.template.$setting.scrollTop = place;
+  }
+
+  const row = (body) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+  const SHEET_ICONS = {
+    episodes: row('<rect x="2.500" y="9.500" width="14.500" height="10.500" rx="2"/><path d="M6 6.250h12A2.750 2.750 0 0 1 20.750 9v8.500"/>'),
+    quality: row('<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.300"/><circle cx="8.500" cy="17" r="2.300"/>'),
+    server: row('<rect x="3.500" y="4.500" width="17" height="6.200" rx="1.800"/><rect x="3.500" y="13.300" width="17" height="6.200" rx="1.800"/><path d="M7.500 7.600h.01M7.500 16.400h.01"/>'),
+    enhance: row('<path d="m10.500 4 1.700 4.800L17 10.500l-4.800 1.700L10.500 17l-1.700-4.800L4 10.500l4.800-1.700ZM18 15.500l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8Z"/>'),
+    sound: row('<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>'),
+    speed: row('<path d="M5.200 18.500a9 9 0 1 1 13.600 0"/><path d="m12 13.500 3.600-4.200"/>'),
+    aspect: row('<rect x="2.500" y="5" width="19" height="14" rx="2.500"/><path d="M6.500 11V9h2.500m8.500 4v2H15"/>'),
+    flip: row('<path d="M12 4v16M8.500 7 3 17h5.500ZM15.500 7 21 17h-5.500Z"/>'),
+    ambient: row('<rect x="7" y="8" width="10" height="8" rx="1.500"/><path d="M3.500 7v10M20.500 7v10M8 4.500h8M8 19.500h8"/>'),
+    pip: row('<rect x="2.500" y="4.500" width="19" height="15" rx="2.500"/><rect x="12" y="11.500" width="6.500" height="5" rx="1" fill="currentColor" stroke="none"/>')
+  };
+
+  // A phone, or a player too narrow for a panel of its own over the bar.
+  function compactPlayer() {
+    return isPhonePlayer() || Boolean(window.matchMedia?.("(max-width: 760px)").matches);
   }
 
   function sheetMenus() {
@@ -3368,6 +3544,32 @@
       });
     }
 
+    if (canEnhance()) {
+      menus.push({
+        id: "enhance",
+        label: tr("Enhance picture", "Mejorar imagen"),
+        isOn: enhanceWanted,
+        toggle: () => setEnhance(!enhanceWanted())
+      });
+    }
+
+    if (canShapeSound()) {
+      const open = !(art?.video?.readyState >= 2) || soundIsOpen(art.video);
+      menus.push({
+        id: "sound",
+        label: tr("Sound", "Sonido"),
+        ...(open ? {
+          options: [
+            { id: "normal", label: "Normal" },
+            { id: "voices", label: tr("Clear voices", "Voces claras") },
+            { id: "night", label: tr("Night mode", "Modo noche") }
+          ],
+          current: soundMode,
+          apply: setSoundMode
+        } : { info: tr("Not on this server", "No en este servidor") })
+      });
+    }
+
     menus.push({
       id: "speed",
       label: tr("Playback speed", "Velocidad"),
@@ -3383,6 +3585,26 @@
       current: () => String(art?.aspectRatio || "default"),
       apply: (id) => { if (art) art.aspectRatio = id; }
     });
+
+    if (!compactPlayer()) {
+      menus.push({
+        id: "flip",
+        label: tr("Mirror", "Espejo"),
+        options: [
+          { id: "normal", label: tr("Off", "No") },
+          { id: "horizontal", label: tr("Horizontal", "Horizontal") },
+          { id: "vertical", label: tr("Vertical", "Vertical") }
+        ],
+        current: () => String(art?.flip || "normal"),
+        apply: (id) => { if (art) art.flip = id; }
+      });
+      menus.push({
+        id: "ambient",
+        label: tr("Ambient light", "Luz ambiental"),
+        isOn: ambientEnabled,
+        toggle: () => setAmbientEnabled(!ambientEnabled())
+      });
+    }
 
     if (pipSupported()) {
       menus.push({
@@ -3406,7 +3628,7 @@
   }
 
   function ensureOptionsSheet() {
-    if (sheet && sheet.root.isConnected) return sheet;
+    if (sheet) return sheet;
     const host = art?.template?.$player;
     if (!host) return null;
 
@@ -3436,6 +3658,7 @@
       event.stopPropagation();
       if (event.target.closest("[data-sheet-close]")) closeOptionsSheet();
     });
+    root.addEventListener("keydown", moveInSheet);
 
     sheet = {
       root,
@@ -3445,19 +3668,81 @@
       body: root.querySelector(".ztv-sheet-body"),
       view: "root"
     };
-    sheet.back.addEventListener("click", renderSheetRoot);
+    sheet.back.addEventListener("click", backToSheetRoot);
     root.querySelector(".ztv-sheet-close").addEventListener("click", () => closeOptionsSheet());
     host.appendChild(root);
+    dragSheetAway(sheet);
     return sheet;
   }
 
-  function sheetRow({ label, value, chevron, checked, onClick, disabled }) {
+  // Up and down walk the rows, as on a TV remote.
+  function moveInSheet(event) {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
+    const stops = [...sheet.root.querySelectorAll("button")].filter((button) => button.offsetParent);
+    const at = stops.indexOf(sheet.root.getRootNode().activeElement);
+    event.preventDefault();
+    event.stopPropagation();
+    stops[at < 0 ? 0 : Math.max(0, Math.min(stops.length - 1, at + step))]?.focus();
+  }
+
+  // On a phone the sheet follows the finger from its top, and goes if it is let go low.
+  function dragSheetAway({ root, panel }) {
+    let from = null, moved = 0, at = 0;
+    panel.addEventListener("pointerdown", (event) => {
+      if (root.classList.contains("is-floating") || !event.target.closest(".ztv-sheet-grip, .ztv-sheet-head") || event.target.closest("button")) return;
+      from = event.clientY; moved = 0; at = event.timeStamp;
+      panel.setPointerCapture?.(event.pointerId);
+    });
+    panel.addEventListener("pointermove", (event) => {
+      if (from === null) return;
+      moved = Math.max(0, event.clientY - from);
+      panel.style.transition = "none";
+      panel.style.transform = `translateY(${moved}px)`;
+    });
+    const drop = (event) => {
+      if (from === null) return;
+      const fast = moved > 24 && moved / Math.max(1, event.timeStamp - at) > 0.5;
+      from = null;
+      panel.style.transition = "";
+      panel.style.transform = "";
+      if (fast || moved > panel.offsetHeight / 3) closeOptionsSheet();
+    };
+    panel.addEventListener("pointerup", drop);
+    panel.addEventListener("pointercancel", drop);
+  }
+
+  // One level gives way to the next: the panel grows or shrinks to its size while
+  // the rows come in from the side they are on.
+  function changeSheetLevel(side, draw) {
+    const before = sheet.panel.offsetHeight;
+    draw();
+    if (!sheet.panel.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const timing = { duration: 240, easing: "cubic-bezier(.2, 0, 0, 1)" };
+    sheet.panel.animate([{ height: `${before}px` }, { height: `${sheet.panel.offsetHeight}px` }], timing);
+    sheet.body.animate([{ opacity: 0, transform: `translateX(${side * 28}px)` }, { opacity: 1, transform: "none" }], timing);
+  }
+
+  function backToSheetRoot() {
+    const from = sheet.view;
+    changeSheetLevel(-1, renderSheetRoot);
+    sheet.body.querySelector(`[data-menu="${from}"]`)?.focus({ preventScroll: true });
+  }
+
+  function sheetRow({ id, label, value, chevron, checked, isOn, onClick, disabled }) {
     const row = document.createElement(onClick ? "button" : "div");
     row.className = "ztv-sheet-row" + (checked ? " is-checked" : "") + (disabled ? " is-static" : "");
     if (onClick) {
       row.type = "button";
       row.addEventListener("click", onClick);
       if (checked !== undefined) row.setAttribute("aria-checked", String(Boolean(checked)));
+    }
+    if (id) row.dataset.menu = id;
+    if (SHEET_ICONS[id]) {
+      const icon = document.createElement("span");
+      icon.className = "ztv-sheet-row-icon";
+      icon.innerHTML = SHEET_ICONS[id];
+      row.appendChild(icon);
     }
     const text = document.createElement("span");
     text.className = "ztv-sheet-row-label";
@@ -3469,7 +3754,13 @@
       meta.textContent = value;
       row.appendChild(meta);
     }
-    if (checked) {
+    if (isOn !== undefined) {
+      row.setAttribute("role", "switch");
+      row.setAttribute("aria-checked", String(isOn));
+      const knob = document.createElement("span");
+      knob.className = "ztv-sheet-switch";
+      row.appendChild(knob);
+    } else if (checked) {
       const tick = document.createElement("span");
       tick.className = "ztv-sheet-tick";
       tick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 4 4 10-10"></path></svg>';
@@ -3487,6 +3778,7 @@
     if (!sheet) return;
     sheet.view = "root";
     sheet.back.hidden = true;
+    sheet.root.classList.add("is-root");
     sheet.title.textContent = tr("Options", "Opciones");
     sheet.body.replaceChildren();
     sheet.body.setAttribute("role", "list");
@@ -3495,19 +3787,30 @@
       if (menu.options) {
         const current = menu.options.find((option) => String(option.id) === String(menu.current()));
         sheet.body.appendChild(sheetRow({
+          id: menu.id,
           label: menu.label,
           value: menu.info || (current ? current.label : ""),
           chevron: true,
-          onClick: () => renderSheetDetail(menu.id)
+          onClick: () => changeSheetLevel(1, () => renderSheetDetail(menu.id))
         }));
+        return;
+      }
+      if (menu.toggle) {
+        const knob = sheetRow({
+          id: menu.id,
+          label: menu.label,
+          isOn: menu.isOn(),
+          onClick: () => { menu.toggle(); knob.setAttribute("aria-checked", String(menu.isOn())); }
+        });
+        sheet.body.appendChild(knob);
         return;
       }
       if (menu.action) {
         const info = typeof menu.info === "function" ? menu.info() : menu.info;
-        sheet.body.appendChild(sheetRow({ label: menu.label, value: info || "", onClick: menu.action }));
+        sheet.body.appendChild(sheetRow({ id: menu.id, label: menu.label, value: info || "", onClick: menu.action }));
         return;
       }
-      sheet.body.appendChild(sheetRow({ label: menu.label, value: menu.info, disabled: true }));
+      sheet.body.appendChild(sheetRow({ id: menu.id, label: menu.label, value: menu.info, disabled: true }));
     });
   }
 
@@ -3518,8 +3821,9 @@
     // The list of servers is drawn again while it is open, when a check ends.
     const again = menuId === "server" && sheet.view === menuId;
     const place = again ? sheet.body.scrollTop : 0;
-    const focused = again ? [...sheet.body.children].indexOf(document.activeElement) : 0;
+    const focused = again ? [...sheet.body.children].indexOf(document.activeElement) : -1;
     sheet.view = menuId;
+    sheet.root.classList.remove("is-root");
     sheet.back.hidden = Boolean(sheet.shortcut);
     sheet.title.textContent = menu.label;
     sheet.body.replaceChildren();
@@ -3533,54 +3837,134 @@
         onClick: () => {
           menu.apply(option.id);
           if (sheet.shortcut) closeOptionsSheet();
-          else renderSheetRoot();
+          else backToSheetRoot();
         }
       }));
     });
-    sheet.body.children[focused]?.focus({ preventScroll: again });
-    if (again) sheet.body.scrollTop = place;
+    if (again) {
+      sheet.body.children[focused]?.focus({ preventScroll: true });
+      sheet.body.scrollTop = place;
+      return;
+    }
+    // What is chosen now, in the middle of the list if the list is longer than the panel.
+    const chosen = sheet.body.querySelector(".is-checked") || sheet.body.firstElementChild;
+    chosen?.focus({ preventScroll: true });
+    if (chosen) sheet.body.scrollTop = chosen.offsetTop - sheet.body.offsetTop - (sheet.body.clientHeight - chosen.offsetHeight) / 2;
   }
+
+  // On a wide player the options float over the bar, by the button that opened them,
+  // and grow out of it: the picture stays clear and the bar stays in reach. On a
+  // phone they rise from the bottom, over the bar.
+  let sheetLeaving = 0;
+  let sheetPage = null;
+
+  // An upright phone has the picture at the top, too low for a list: there the sheet
+  // rises over the whole page that holds this player. Its styles go with it, in a
+  // shadow root, so neither side can change the other.
+  function pageForSheet() {
+    try {
+      if (!compactPlayer() || window.innerHeight > 460 || isFullscreen() || pageScreen()?.isFull()) return null;
+      const page = window.parent !== window ? window.parent.document : null;
+      if (!page?.body?.attachShadow || window.parent.innerHeight < window.innerHeight * 1.5) return null;
+      const place = page.createElement("div");
+      place.style.cssText = "position:fixed;inset:0;z-index:2147483000";
+      const inside = place.attachShadow({ mode: "open" });
+      const style = page.createElement("style");
+      const wanted = (rules) => [...rules].map((rule) => rule.cssRules && rule.media
+        ? `@media ${rule.media.mediaText}{${wanted(rule.cssRules)}}`
+        : rule.selectorText?.includes("ztv-sheet") ? rule.cssText : "").join("");
+      style.textContent = [...document.styleSheets].map((list) => { try { return wanted(list.cssRules); } catch (error) { return ""; } }).join("");
+      inside.appendChild(style);
+      page.body.appendChild(place);
+      return place;
+    } catch (error) { return null; } // the page is of another origin
+  }
+
+  function leavePageSheet() {
+    sheetPage?.remove();
+    sheetPage = null;
+  }
+  window.addEventListener("pagehide", leavePageSheet);
 
   function openOptionsSheet(shortcut = "") {
     const instance = ensureOptionsSheet();
     if (!instance) return;
+    const { root, panel } = instance;
+    window.clearTimeout(sheetLeaving);
+    leavePageSheet();
+    sheetPage = pageForSheet();
+    (sheetPage?.shadowRoot || art.template.$player).appendChild(root);
+    sheetControl()?.setAttribute("aria-expanded", "false");
     renderSheetRoot();
     instance.shortcut = shortcut === "speed" ? "speed" : "";
-    instance.root.hidden = false;
-    instance.root.classList.toggle("is-speed", Boolean(instance.shortcut));
-    const control = sheetControl();
-    const besideGear = control !== moreControl();
-    instance.root.classList.toggle("is-beside-gear", besideGear);
-    // The gear's popover, opened by mouse, has the same rows in the same place.
-    if (besideGear) art.setting.show = false;
-    control?.setAttribute("aria-expanded", "true");
-    // The bar would otherwise sit on top of the sheet's first rows; the sheet is
-    // the control surface while it is open. Playback is untouched.
-    try { art.controls.show = false; } catch (error) {}
-    instance.panel.focus();
-    if (instance.shortcut) {
-      renderSheetDetail("speed");
-      instance.body.querySelector(".is-checked")?.focus();
-    } else askForServers();
+    const floating = !compactPlayer();
+    root.classList.remove("is-open");
+    root.classList.toggle("is-speed", Boolean(instance.shortcut));
+    root.classList.toggle("is-floating", floating);
+    root.hidden = false;
+    art.template.$player.classList.add("has-options");
+    sheetControl()?.setAttribute("aria-expanded", "true");
+    if (instance.shortcut) renderSheetDetail("speed");
+    else askForServers();
+    try { art.controls.show = floating || Boolean(sheetPage); } catch (error) {}
+    if (floating) placeSheet();
+    else ["margin", "maxHeight", "transformOrigin"].forEach((name) => { panel.style[name] = ""; });
+    void panel.offsetHeight; // its first place, so that it moves from there
+    root.classList.add("is-open");
+    if (instance.shortcut) instance.body.querySelector(".is-checked")?.focus({ preventScroll: true });
+    else panel.focus({ preventScroll: true });
   }
 
-  function moreControl() {
-    return art?.template?.$player?.querySelector(".art-control-ztv-more") || null;
+  function placeSheet() {
+    const { panel, root } = sheet;
+    const box = art.template.$player.getBoundingClientRect();
+    const line = art.template.$player.querySelector(".art-progress")?.getBoundingClientRect();
+    const button = sheetControl()?.getBoundingClientRect();
+    const edge = Math.max(12, line ? box.right - line.right : 12);
+    const below = Math.max(64, line ? box.bottom - line.top + 10 : 96);
+    const width = panel.offsetWidth;
+    const middle = button?.width ? box.right - (button.left + button.width / 2) : edge + width / 2;
+    const right = Math.max(edge, Math.min(box.width - edge - width, middle - width / 2));
+    panel.style.margin = `0 ${right}px ${below}px 0`;
+    panel.style.maxHeight = `${Math.max(150, box.height - below - 14)}px`;
+    panel.style.transformOrigin = `${width - (middle - right)}px 100%`;
+    root.style.setProperty("--sheet-bar", `${below - 10}px`);
   }
 
-  // Where "..." is not shown, the sheet can only have been opened from the gear.
+  // The bar does not go to sleep under the panel, and the panel follows the player.
+  function keepSheetInPlace() {
+    const host = art.template.$player;
+    art.on("control", (shown) => {
+      if (!shown && optionsSheetOpen() && sheet.root.classList.contains("is-floating")) art.controls.show = true;
+    });
+    const follow = () => {
+      if (!optionsSheetOpen()) return;
+      if (sheetPage || sheet.root.classList.contains("is-floating") === compactPlayer()) closeOptionsSheet({ silent: true });
+      else if (!compactPlayer()) placeSheet();
+    };
+    window.addEventListener("resize", follow);
+    playerCleanups.push(() => window.removeEventListener("resize", follow));
+    // Another button of the bar: the panel goes and the button does its work.
+    const aside = (event) => {
+      if (optionsSheetOpen() && !event.target.closest?.(".ztv-sheet, .art-control-ztv-more, .art-control-ztv-rate")) closeOptionsSheet({ silent: true });
+    };
+    host.addEventListener("pointerdown", aside, true);
+    playerCleanups.push(() => host.removeEventListener("pointerdown", aside, true));
+  }
+
+  // The button the options belong to.
   function sheetControl() {
-    if (sheet?.shortcut) return art.template.$player.querySelector(".art-control-ztv-rate");
-    const more = moreControl();
-    return more && getComputedStyle(more).display === "none"
-      ? art.template.$player.querySelector(".art-control-setting") || more
-      : more;
+    return art?.template?.$player?.querySelector(sheet?.shortcut ? ".art-control-ztv-rate" : ".art-control-ztv-more") || null;
   }
 
   function closeOptionsSheet(options = {}) {
-    if (!sheet || sheet.root.hidden) return;
-    sheet.root.hidden = true;
+    if (!optionsSheetOpen()) return;
+    const { root } = sheet;
     const control = sheetControl();
+    root.classList.remove("is-open");
+    window.clearTimeout(sheetLeaving);
+    sheetLeaving = window.setTimeout(() => { root.hidden = true; leavePageSheet(); }, 260);
+    art?.template?.$player?.classList.remove("has-options");
     sheet.shortcut = "";
     control?.setAttribute("aria-expanded", "false");
     if (options.silent) return;
@@ -3590,12 +3974,12 @@
   }
 
   function toggleOptionsSheet() {
-    if (sheet && !sheet.root.hidden) closeOptionsSheet();
+    if (optionsSheetOpen() && !sheet.shortcut) closeOptionsSheet();
     else openOptionsSheet();
   }
 
   function optionsSheetOpen() {
-    return Boolean(sheet && !sheet.root.hidden);
+    return Boolean(sheet?.root.classList.contains("is-open"));
   }
 
   // Renditions arrive after the sheet may already be on screen (MANIFEST_PARSED
@@ -4727,15 +5111,12 @@
   function showView(view) {
     const root = document.documentElement;
     root.classList.toggle("ztv-in-page", Boolean(view?.windowed));
-    root.classList.toggle("ztv-can-cinema", Boolean(view?.fits));
     root.classList.toggle("ztv-has-episodes", Boolean(view?.episodes));
     root.classList.toggle("ztv-list-beside", Boolean(view?.list));
     root.classList.toggle("ztv-tv", Boolean(view?.tv));
     if (elements.report) elements.report.hidden = !view?.report;
     // The list of the page is in sight again.
     if (shelfOpen() && !canShowShelf()) closeShelf({ silent: true });
-    const button = document.querySelector("#player .ztv-view")?.closest(".art-control");
-    button?.setAttribute("aria-label", view?.windowed ? tr("Cinema mode (T)", "Modo cine (T)") : tr("With episodes (T)", "Con episodios (T)"));
   }
 
   function onParentCommand(event) {
@@ -4819,7 +5200,7 @@
       event.preventDefault();
       event.stopPropagation();
       if (sheet.shortcut || sheet.view === "root") closeOptionsSheet();
-      else renderSheetRoot();
+      else backToSheetRoot();
       return;
     }
     if (shelfOpen() && !event.altKey && !event.ctrlKey && !event.metaKey && shelfKey(event.key.length === 1 ? event.key.toLowerCase() : event.key)) {
@@ -4828,7 +5209,6 @@
       return;
     }
     if (!art?.video || optionsSheetOpen() || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.target?.closest?.(".art-settings")) return;
     // Space and Enter belong to the button that has the focus; the slider keeps its arrows.
     const onButton = Boolean(event.target?.closest?.("button, [role=button]"));
     const onSlider = event.target?.type === "range";
@@ -4893,7 +5273,7 @@
       showPlayerControls();
       return true;
     }
-    if (key === "t" && document.documentElement.classList.contains("ztv-can-cinema")) { send("view"); return true; }
+
     if (key === "f") { art.fullscreen = !art.fullscreen; return true; }
     if (key === "m") { if (isCasting()) return Boolean(castBridge?.mute?.()); toggleMute(); return true; }
     if (key === "s" && segmentAt(isCasting() ? currentPlaybackTime() : video.currentTime)) { skipSegment(); return true; }
@@ -5762,7 +6142,7 @@
     let last = { side: 0, at: 0, running: false };
     player.addEventListener("click", (event) => {
       if (event.pointerType ? event.pointerType !== "touch" : !isPhonePlayer()) return;
-      if (art?.isLock || event.target?.closest?.("button, .art-bottom, .art-settings, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-shelf, .ztv-transport, .ztv-up-next, .ztv-error")) return;
+      if (art?.isLock || event.target?.closest?.("button, .art-bottom, .art-contextmenus, .art-layers, .ztv-sheet, .ztv-shelf, .ztv-transport, .ztv-up-next, .ztv-error")) return;
       const box = player.getBoundingClientRect();
       const across = (event.clientX - box.left) / box.width;
       const side = across < 0.35 ? -1 : across > 0.65 ? 1 : 0;
@@ -6407,10 +6787,10 @@
       control.setAttribute("aria-expanded", "false");
       control.setAttribute("aria-label", tr("Episodes (E)", "Episodios (E)"));
     }
-    if (name === "ztv-more" || name === "setting") {
+    if (name === "ztv-more") {
       control.setAttribute("aria-haspopup", "dialog");
       control.setAttribute("aria-expanded", "false");
-      control.setAttribute("aria-label", name === "setting" ? tr("Player options", "Opciones") : tr("More options", "Más opciones"));
+      control.setAttribute("aria-label", tr("Options", "Opciones"));
     }
     control.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;

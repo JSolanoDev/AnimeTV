@@ -2,6 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1209 · One options panel, enhanced picture, no repeated cards
+
+- Player options: one panel (`.ztv-sheet`) for every screen. Artplayer's own settings are off (`setting: false`); the gear is `ztv-more`. Wide: floats over the bar by its button (`placeSheet`). Upright phone: rises over the whole page from a shadow root in the parent (`pageForSheet`), so its styles must keep "ztv-sheet" in the selector and not depend on `#player`.
+- Cinema mode is gone (button, T key, `playerView`). `is-cinema` / `setPlayerCinema` stay: they are the normal player overlay.
+- `player/enhance.js`: Anime4K v4 (Upscale Denoise x2 VL; Upscale x2 M for a slow machine, kept as "light") plus deband and a little sharpening, on WebGPU, drawn on a canvas over the video. Fetched only when turned on; off by default, never on phones or TV. Chosen by distance to the original over 12 real frames compressed again with H.264: 540p to 1080p, browser 33.5 dB, Restore + x2 M 33.2, x2 M 36.6, this one 37.1. At the size of the source it gains almost nothing (41.8 to 42.1). Measured on an RTX 3060 Ti only.
+- Sound (`SOUND_MODES`): clear voices and night mode with Web Audio. Connecting a video is for good, and one from another site without CORS would go silent: `soundIsOpen` is asked first, and it waits for the audio context to run. Not on Safari or a TV.
+- Continue Watching groups by the show an entry resolves to (`watchedWorkId`), and entries saved under a dead id move to the catalog row (`adoptMovedWatchEntries`): premieres opened from the calendar are `premiere-<anilistId>` until the catalog has them. Only with the full catalog and a single matching row.
+- Servers measured at 0.97-1.60 Mbps for 1080p; the default is already among the best.
+
 ## v1208 · HTML reader and lighter opening
 
 - cheerio is gone (10 npm audit warnings, and a hostile nested page hung it for 19 s). `lib/html.cjs` is a small reader with the same calls, on parse5 and css-select. `undici` is now a direct dependency: the container's network guard needs it. Node 20.19 or newer.

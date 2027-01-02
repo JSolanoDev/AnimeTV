@@ -13,7 +13,6 @@ function readUiPreferences() {
     playerEngine: "apk",
     playerQuality: 0,
     worksOrder: "type", // seasons, films and OVAs: "type" | "release"
-    playerView: "window", // "window" (framed, episodes beside it) | "cinema"
     metadataDetail: true,
     subtitleTranslation: true,
     titleLanguage: "romaji",  // "english" | "romaji"

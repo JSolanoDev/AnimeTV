@@ -179,13 +179,15 @@ body.ztv-controls-hidden .ztv-floating-label {
 }
 
 .ztv-artplayer,
-.artplayer-app,
-.art-video {
+.artplayer-app {
   width: 100% !important;
   height: 100% !important;
 }
 
+/* Not "important": the aspect ratio of the options gives it a size of its own. */
 .art-video {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   background: #000;
 }
@@ -225,7 +227,7 @@ body.fit-fill .art-video {
 .art-control-forward-10,
 .art-control-next-episode,
 .art-control-playbackRate,
-.art-control-setting,
+.art-control-ztv-more,
 .art-control-pip,
 .art-control-chromecast,
 .art-control-fullscreenWeb,
@@ -296,7 +298,6 @@ google-cast-launcher:focus-visible {
 .art-control-rewind-10:focus-visible,
 .art-control-forward-10:focus-visible,
 .art-control-next-episode:focus-visible,
-.art-control-setting:focus-visible,
 .art-control-ztv-more:focus-visible {
   outline: 2px solid var(--ztv-cyan);
   outline-offset: -4px;
@@ -425,16 +426,6 @@ google-cast-launcher:focus-visible {
 }
 #player .art-icon-state .ztv-glyph { width: 40px; height: 40px; }
 .ztv-transport { display: none; }
-#player .art-settings .ztv-glyph { width: 19px; height: 19px; }
-#player .art-settings .art-setting-item-right-tooltip { opacity: 1; color: #d4cfe2; }
-#player .art-settings {
-  bottom: calc(102px + var(--rail) + env(safe-area-inset-bottom)) !important;
-  border-radius: 16px;
-  border: 1px solid #ffffff20;
-  background: #0e131ef5 !important;
-}
-
-
 
 /* Keep captions above Artplayer's timeline and the device safe area. */
 .art-subtitle {
@@ -477,12 +468,6 @@ google-cast-launcher:focus-visible {
 }
 
 
-/* The overflow control is the phone counterpart of the desktop gear, so only one
-   of the two is ever on the bar. Hidden by default and switched on by the phone
-   blocks below, so desktop keeps its native settings/PiP/web-fullscreen controls
-   untouched no matter which phone rule matches. */
-.art-control-ztv-more { display: none !important; }
-
 .ztv-more-icon {
   display: block;
   width: 20px;
@@ -490,14 +475,11 @@ google-cast-launcher:focus-visible {
 }
 
 @media (max-width: 760px) {
-  .art-control-ztv-more { display: flex !important; }
-
   /* Keep the compact transport row focused on playback. The stock volume
      control remains visible and its rail now opens entirely above the timeline.
-     These three are not dropped - they move into the "..." sheet below. */
+     These are not dropped - they move into the "..." sheet below. */
   .art-control-pip,
-  .art-control-fullscreenWeb,
-  .art-control-setting { display: none !important; }
+  .art-control-fullscreenWeb { display: none !important; }
 
   /* ArtPlayer narrows its controls to 38px at phone widths. With the secondary
      controls removed above there is room to bring the remaining touch targets
@@ -578,11 +560,8 @@ google-cast-launcher:focus-visible {
    window never carries that class, so desktop is untouched. Tablets are well
    above 500px tall in either orientation and keep the desktop controls. */
 @media (max-height: 500px) {
-  .art-mobile .art-control-ztv-more { display: flex !important; }
-
   .art-mobile .art-control-pip,
-  .art-mobile .art-control-fullscreenWeb,
-  .art-mobile .art-control-setting { display: none !important; }
+  .art-mobile .art-control-fullscreenWeb { display: none !important; }
 
   .art-mobile .art-control-rewind-10,
   .art-mobile .art-control-forward-10,
@@ -743,9 +722,10 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   font-weight: 700;
 }
 
-/* ── Phone options sheet ──────────────────────────────────────────────────
-   Lives inside Artplayer's own container so it survives fullscreen, and above
-   .art-settings (z-index 90) so nothing of the player's own UI overlaps it. */
+/* ── The options ──────────────────────────────────────────────────────────
+   One panel for every screen, inside Artplayer's own container so it is there in
+   full screen too. On a phone it rises from the bottom; on a wide player it floats
+   over the bar and grows out of its button (is-floating, placed by placeSheet). */
 .ztv-sheet {
   position: absolute;
   inset: 0;
@@ -753,187 +733,161 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  overflow: hidden;
+  color: #fff;
+  font-family: "Segoe UI", system-ui, sans-serif;
 }
-
 .ztv-sheet[hidden] { display: none; }
+.ztv-sheet:not(.is-open) { pointer-events: none; }
 
 .ztv-sheet-scrim {
   position: absolute;
   inset: 0;
-  /* Dim rather than hide: the picture stays visible behind the sheet, which is
-     what makes a quality or speed change readable while it happens. */
-  background: rgba(2, 3, 10, 0.42);
+  background: #02030a80;
+  opacity: 0;
+  transition: opacity 220ms ease;
 }
+.ztv-sheet.is-open .ztv-sheet-scrim { opacity: 1; }
 
 .ztv-sheet-panel {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   /* Never the whole video, and never taller than the player itself. */
-  max-height: min(62%, 24rem);
+  max-height: min(70%, 26rem);
   display: flex;
   flex-direction: column;
   padding-bottom: env(safe-area-inset-bottom);
-  background: rgba(9, 11, 20, 0.96);
-  border-top: 1px solid var(--ztv-border);
-  border-radius: 14px 14px 0 0;
-  box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(18px);
+  overflow: hidden;
+  background: #11141ff5;
+  border-radius: 18px 18px 0 0;
+  box-shadow: 0 0 0 1px #ffffff17, 0 -18px 44px #0008;
+  backdrop-filter: blur(20px) saturate(1.3);
+  transform: translateY(100%);
+  transition: transform 220ms cubic-bezier(.4, 0, 1, 1);
 }
-
+.ztv-sheet.is-open .ztv-sheet-panel { transform: none; transition: transform 340ms cubic-bezier(.05, .7, .1, 1); }
 .ztv-sheet-panel:focus { outline: none; }
 
-/* Opened from the gear with the keyboard on a wide player: beside it, the picture stays clear. */
-.ztv-sheet.is-beside-gear { align-items: flex-end; }
-.ztv-sheet.is-beside-gear .ztv-sheet-scrim { background: none; }
-.ztv-sheet.is-beside-gear .ztv-sheet-grip { display: none; }
-
-.ztv-sheet.is-beside-gear .ztv-sheet-panel {
-  width: 22rem;
-  margin: 0 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
-  border: 1px solid var(--ztv-border);
-  border-radius: 14px;
+.ztv-sheet.is-floating { align-items: flex-end; pointer-events: none; }
+/* A press on the picture only closes the panel; the bar keeps its buttons. */
+.ztv-sheet.is-floating .ztv-sheet-scrim { bottom: var(--sheet-bar, 96px); background: none; }
+.ztv-sheet.is-floating.is-open :is(.ztv-sheet-scrim, .ztv-sheet-panel) { pointer-events: auto; }
+.ztv-sheet.is-floating .ztv-sheet-panel {
+  width: 316px;
+  padding-bottom: 0;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px #ffffff1c, 0 16px 48px #000a;
+  opacity: 0;
+  transform: translateY(6px) scale(.94);
+  transition: transform 130ms cubic-bezier(.4, 0, 1, 1), opacity 120ms ease;
 }
-
-.ztv-sheet-grip {
-  width: 36px;
-  height: 4px;
-  margin: 8px auto 2px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+.ztv-sheet.is-floating.is-open .ztv-sheet-panel {
+  opacity: 1;
+  transform: none;
+  transition: transform 240ms cubic-bezier(.05, .7, .1, 1), opacity 140ms ease;
 }
+.ztv-sheet.is-floating.is-speed .ztv-sheet-panel { width: 208px; }
+.ztv-sheet.is-floating :is(.ztv-sheet-grip, .ztv-sheet-close) { display: none; }
+.ztv-sheet.is-floating.is-root .ztv-sheet-head { display: none; }
+
+.ztv-sheet-grip { flex: none; width: 36px; height: 4px; margin: 8px auto 2px; border-radius: 99px; background: #ffffff38; }
+.ztv-sheet:not(.is-floating) :is(.ztv-sheet-grip, .ztv-sheet-head) { touch-action: none; }
 
 .ztv-sheet-head {
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding: 0.35rem calc(0.5rem + env(safe-area-inset-right)) 0.35rem calc(0.5rem + env(safe-area-inset-left));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 2px;
+  min-height: 48px;
+  padding: 0 calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left));
+  box-shadow: inset 0 -1px #ffffff14;
 }
-
 .ztv-sheet-title {
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding-inline: 0.35rem;
-  font-size: 0.95rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
+  padding-inline: 10px;
   overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-.ztv-sheet-back,
-.ztv-sheet-close {
-  flex: 0 0 auto;
+.ztv-sheet-back:not([hidden]) + .ztv-sheet-title { padding-left: 2px; }
+.ztv-sheet :is(.ztv-sheet-back, .ztv-sheet-close) {
+  flex: none;
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
   padding: 0;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--ztv-text);
+  border-radius: 50%;
+  background: none;
+  color: inherit;
   cursor: pointer;
 }
-
-.ztv-sheet-back[hidden] { display: none; }
-
-.ztv-sheet-back svg,
-.ztv-sheet-close svg {
-  width: 20px;
-  height: 20px;
-}
-
-.ztv-sheet-back:hover,
-.ztv-sheet-close:hover { background: rgba(255, 255, 255, 0.08); }
+.ztv-sheet .ztv-sheet-back[hidden] { display: none; }
+.ztv-sheet :is(.ztv-sheet-back, .ztv-sheet-close) svg { width: 20px; height: 20px; }
 
 .ztv-sheet-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 0.3rem calc(0.35rem + env(safe-area-inset-right)) 0.6rem calc(0.35rem + env(safe-area-inset-left));
+  scrollbar-width: none;
+  padding: 6px calc(6px + env(safe-area-inset-right)) 8px calc(6px + env(safe-area-inset-left));
 }
+.ztv-sheet-body::-webkit-scrollbar { display: none; }
+.ztv-sheet.is-floating .ztv-sheet-body { padding-bottom: 6px; }
 
 .ztv-sheet-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 12px;
   width: 100%;
-  /* 48px: comfortably above the 44px touch-target minimum, and the reason the
-     body scrolls instead of the rows compressing. */
   min-height: 48px;
-  padding: 0.5rem 0.75rem;
+  padding: 6px 12px;
   border: 0;
   border-radius: 10px;
-  background: transparent;
-  color: var(--ztv-text);
-  font-size: 0.92rem;
+  background: none;
+  color: inherit;
+  font: 550 14.5px/1.3 "Segoe UI", system-ui, sans-serif;
   text-align: left;
   cursor: pointer;
+  transition: background-color 120ms ease;
 }
-
-.ztv-sheet-row.is-static {
-  cursor: default;
-  color: var(--ztv-muted);
+.ztv-sheet.is-floating .ztv-sheet-row { min-height: 42px; }
+.ztv-sheet-row.is-static { cursor: default; color: #b4bac9; }
+@media (hover: hover) {
+  .ztv-sheet :is(.ztv-sheet-row:not(.is-static), .ztv-sheet-back, .ztv-sheet-close):hover { background: #ffffff17; }
 }
+.ztv-sheet-row:not(.is-static):active { background: #ffffff24; }
+.ztv-sheet :is(.ztv-sheet-row, .ztv-sheet-back, .ztv-sheet-close):focus { outline: none; }
+.ztv-sheet :is(.ztv-sheet-row, .ztv-sheet-back, .ztv-sheet-close):focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #a78bff); }
+.ztv-sheet-row.is-checked { color: #d3c8ff; }
 
-.ztv-sheet-row:not(.is-static):hover,
-.ztv-sheet-row:not(.is-static):focus-visible {
-  background: rgba(255, 255, 255, 0.08);
-  outline: none;
-}
+.ztv-sheet-row-label { flex: 1 0 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ztv-sheet:not(.is-root) .ztv-sheet-row-label { flex: 1; max-width: none; min-width: 0; }
+.ztv-sheet-row-value { flex: 0 1 auto; min-width: 0; overflow: hidden; color: #b4bac9; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+.ztv-sheet :is(.ztv-sheet-row-icon, .ztv-sheet-tick, .ztv-sheet-chevron) { flex: none; display: grid; place-items: center; width: 18px; height: 18px; }
+.ztv-sheet .ztv-sheet-row-icon { width: 22px; height: 22px; color: #cfd3e0; }
+.ztv-sheet :is(.ztv-sheet-row-icon, .ztv-sheet-tick, .ztv-sheet-chevron) svg { width: 100%; height: 100%; }
+.ztv-sheet-chevron { margin-left: -6px; color: #8f96a8; }
+.ztv-sheet-tick { color: var(--accent, #a78bff); }
 
-.ztv-sheet-row:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--ztv-cyan);
-}
+.ztv-sheet-switch { flex: none; width: 36px; height: 20px; border-radius: 99px; background: #ffffff30; transition: background-color 160ms ease; }
+.ztv-sheet-switch::after { content: ""; display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%; background: #fff; transition: translate 200ms cubic-bezier(.2, 0, 0, 1); }
+[aria-checked="true"] > .ztv-sheet-switch { background: #8f6bff; }
+[aria-checked="true"] > .ztv-sheet-switch::after { translate: 16px; }
 
-.ztv-sheet-row.is-checked { color: var(--ztv-cyan); }
-
-.ztv-sheet-row-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ztv-sheet-row-value {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--ztv-muted);
-  font-size: 0.85rem;
-}
-
-.ztv-sheet-tick,
-.ztv-sheet-chevron {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-}
-
-.ztv-sheet-chevron { color: var(--ztv-muted); }
-
-.ztv-sheet-tick svg,
-.ztv-sheet-chevron svg {
-  width: 100%;
-  height: 100%;
-}
-
-/* Landscape phone: the player is only ~283px tall, where 62% is barely two rows.
-   Give the sheet a larger share of a short player - the picture stays visible
-   above it, and the body scrolls either way. Must come after the base rule
-   above, which has the same specificity. */
+/* Landscape phone: the player is only ~283px tall, where 70% is barely three rows. */
 @media (max-height: 500px) {
-  .ztv-sheet-panel { max-height: min(78%, 16rem); }
+  .ztv-sheet:not(.is-floating) .ztv-sheet-panel { max-height: min(86%, 18rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ztv-sheet, .ztv-sheet * { transition-duration: 1ms !important; }
 }
 
 /* Phones always use the compact episode/title pill beside Back. Artplayer's
@@ -947,23 +901,6 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
 .art-mobile .ztv-floating-label {
   display: flex;
   font-size: 0.7rem;
-}
-
-/* The settings popover opened across the timeline: its bottom edge sat at 774px
-   with the progress bar spanning 758-764, so the panel covered the scrubber you
-   might be aiming for. The volume rail already clears it (bottom: 100% + 21px);
-   this lifts the settings panel to the same side of the bar.
-   !important because Artplayer sets `bottom: 38px` from its own runtime stylesheet,
-   which is injected after this file. */
-.art-settings {
-  bottom: calc(4.4rem + env(safe-area-inset-bottom)) !important;
-}
-
-/* A server's name can be longer than the popover is wide. */
-.art-setting-item[data-name="ztv-server"] .art-setting-item-right-tooltip {
-  max-width: 7.5rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* On phones and in narrow windows the page's round back button would cover the start
@@ -1069,7 +1006,6 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
 .ztv-is-casting .art-control-rewind-10,
 .ztv-is-casting .art-control-forward-10,
 .ztv-is-casting .art-control-next-episode,
-.ztv-is-casting .art-control-setting,
 .ztv-is-casting .art-control-pip,
 .ztv-is-casting .art-control-ztv-rate,
 .ztv-is-casting .art-control-progress,
@@ -1287,13 +1223,6 @@ body {
 }
 #player .ztv-floating-ep { color: #def3ff; font-size: .84em; letter-spacing: .06em; }
 #player .ztv-floating-ep:not(:empty) { padding-right: 10px; border-right: 1px solid #ffffff65; }
-#player .ztv-sheet-panel { background: #101620f5; font-family: "Segoe UI",system-ui,sans-serif; }
-#player .ztv-sheet-row { min-height: 48px; font-weight: 500; border-radius: 9px; }
-#player .ztv-sheet-row.is-checked { color: #75dcff; background: #30bfff1a; }
-#player .ztv-sheet-row-value { color: #bfcad9; }
-#player .ztv-sheet.is-speed .ztv-sheet-panel { width: 236px; margin-right: var(--edge); }
-#player .ztv-sheet.is-speed .ztv-sheet-row { min-height: 42px; }
-#player .ztv-sheet.is-speed .ztv-sheet-title { font-size: 16px; }
 
 @media (max-width: 940px), (max-height: 500px) {
   #player .art-controls-left, #player .art-controls-right { gap: 0; }
@@ -1375,7 +1304,7 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   #player .art-controls .art-control, #player .art-bottom, #player .art-bottom::before,
-  #player .art-bottom::after, #player .ztv-sheet-panel { transition: none; }
+  #player .art-bottom::after { transition: none; }
 }
 #player .art-notice {
   top: auto;
@@ -1397,7 +1326,6 @@ body {
 #player .art-video-player { --accent: #a78bff; }
 #player .art-progress-played { background: linear-gradient(90deg, #7c5cff, var(--accent)) !important; }
 #player .art-progress-indicator { box-shadow: 0 0 0 4px #a78bff33, 0 1px 5px #0005; }
-#player .ztv-sheet-row.is-checked { color: #c9baff; background: #8f6bff24; }
 #player .ztv-skip-btn { border: 0; border-radius: 8px; color: #0b0d16; background: #fff; font-weight: 700; text-shadow: none; }
 #player .ztv-skip-btn:hover, #player .ztv-skip-btn:focus-visible { background: #dfe1ea; }
 .ztv-up-next {
@@ -1434,7 +1362,8 @@ body {
 
 /* The card waits while a menu is open, and replaces the centre buttons on
    screens too small to hold both. */
-#player .art-setting-show .ztv-up-next { visibility: hidden; }
+#player .has-options :is(.ztv-up-next, .ztv-skip-layer) { visibility: hidden; }
+#player .has-options .art-control::after, #player .has-options .art-control::before { opacity: 0 !important; }
 @media (max-width: 760px), (max-height: 500px) {
   .ztv-has-up-next .ztv-transport { visibility: hidden; }
 }
@@ -1493,6 +1422,10 @@ body {
 @media (prefers-reduced-motion: reduce) { .ztv-ring { animation-duration: 2.4s; } #player .art-poster { transition: none; } }
 
 /* --- Light around the picture --- */
+/* The sharper picture, over the video and under everything else. */
+.ztv-enhanced { position: absolute; box-sizing: border-box; pointer-events: none; }
+.ztv-enhanced[hidden] { display: none; }
+
 .ztv-ambient {
   position: absolute;
   inset: 0;
@@ -1597,16 +1530,7 @@ body {
 /* ── In its frame on the page ────────────────────────────────────────────────
    The page shows the title, so the picture only keeps the way back. */
 .ztv-in-page #player :is(.ztv-player-topbar, .ztv-corner-toggle, .ztv-floating-label) { display: none !important; }
-#player .art-control-ztv-view { display: none; }
-.ztv-can-cinema #player .art-control-ztv-view { display: flex; }
-#player .ztv-view { display: grid; place-items: center; }
-#player .ztv-view svg { grid-area: 1 / 1; }
-#player .ztv-view svg * { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.ztv-in-page #player .ztv-view-window, html:not(.ztv-in-page) #player .ztv-view-cinema { display: none; }
 #player .ztv-seek-cue svg * { fill: none; }
-#player .art-settings { border: 0; box-shadow: inset 0 0 0 1px #ffffff1c, 0 12px 40px #0008; scrollbar-width: none; }
-#player .art-settings::-webkit-scrollbar { display: none; }
-#player .ztv-sheet-row.is-checked { color: #d3c8ff; background: #8f6bff2e; }
 /* On a phone the button sits under the ten-second ones, just over the line. */
 @media (max-width: 760px) and (max-height: 430px) {
   #player .ztv-transport { margin-top: -14px; }
@@ -1619,12 +1543,6 @@ body {
 /* A double tap: its arrows take the place of the buttons. */
 #player .ztv-transport { transition: opacity 120ms ease; }
 #player:has(.ztv-seek-cue.is-visible) .ztv-transport { opacity: 0; }
-/* The menu is never taller than the picture it opens over. */
-#player .art-settings { max-height: calc(100% - 102px - var(--rail, 0px) - 12px) !important; overflow-y: auto; }
-
-/* A switch of the menu, in the app's colour. */
-#player .art-setting-item-right-icon svg [fill="#00a1d6" i], #player .art-icon-switchOn svg path:first-child { fill: #8f6bff; }
-
 /* Keep the control hit area independent of the size of the glyph. */
 @media (max-width: 760px), (pointer: coarse) {
   #player .art-controls .art-control:not(.art-control-time) {

@@ -585,69 +585,41 @@ test("a player that may not change servers is never told about them", () => {
 
 // ── The player's own menu ──
 function menu() {
-  const sent = [], rows = [], removed = [], shown = [], reachable = [], classes = new Set(), on = {};
-  const c = vm.createContext({ playerWords: (english) => english,
-    tr: (english) => english,
-    sent, rows, removed, shown, reachable, classes, on, serverMenu: null, drawnServerMenu: "", sheet: 0,
-    openOptionsSheet() {}, makeControlAccessible: (name, press) => { reachable.push(name); assert.equal(press, c.openOptionsSheet); },
+  const sent = [], classes = new Set();
+  const c = vm.createContext({ playerWords: (english) => english, tr: (english) => english,
+    sent, classes, serverMenu: null, drawnServerMenu: "", sheet: 0, closed: 0,
     send: (command, value) => sent.push(value === undefined ? command : `${command} ${value}`),
-    closeOptionsSheet() {}, refreshOptionsSheet() { c.sheet += 1; },
-    document: { createElement: () => ({ set textContent(value) { this.innerHTML = String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); } }) },
-    art: { notice: { show: "" }, on: (name, fn) => { on[name] = fn; },
-      // As in Artplayer: a change of a row shows the first level again.
-      setting: { show: false, active: [{ name: "first level" }], update: (row) => { rows.push(row); c.art.setting.active = [row]; c.art.template.$setting.scrollTop = 0; return row; },
-        render: (level) => { shown.push(level); c.art.setting.active = level; }, remove: (name) => { removed.push(name); } },
-      template: { $setting: { scrollTop: 0 }, $player: { classList: { contains: (name) => classes.has(name), toggle: (name, yes) => { if (yes) classes.add(name); else classes.delete(name); } } } } }
+    closeOptionsSheet() { c.closed += 1; }, refreshOptionsSheet() { c.sheet += 1; },
+    art: { notice: { show: "" },
+      template: { $player: { classList: { contains: (name) => classes.has(name), toggle: (name, yes) => { if (yes) classes.add(name); else classes.delete(name); } } } } }
   });
-  vm.runInContext(section(player, "  const SERVER_ICON = ", "  function sheetMenus() {"), c);
+  vm.runInContext(section(player, "  function wireServerMenu() {", "  const row = (body) =>"), c);
   return c;
 }
 const two = { current: "a", checking: "", servers: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }] };
 
-test("no list from the page, no row and no question", () => {
-  const c = menu(); c.wireServerMenu(); c.on.setting(true);
-  assert.deepEqual([c.rows.length, c.removed.length, c.sent.length], [0, 0, 0]);
+test("no list from the page, no question", () => {
+  const c = menu(); c.wireServerMenu(); c.askForServers();
+  assert.deepEqual([c.sent.length, c.sheet, c.classes.size], [0, 0, 0]);
 });
 
-test("the row comes with the second server, is redrawn only for a change and goes with it", () => {
+test("the choice comes with the second server, an open panel is redrawn only for a change", () => {
   const c = menu(); c.wireServerMenu();
   c.receiveServers({ current: "a", servers: [{ id: "a", label: "Alpha" }] });
-  assert.equal(c.rows.length, 0, "one server is no choice");
+  assert.equal(c.sheet, 0, "one server is no choice");
   c.receiveServers(two); c.receiveServers(two);
-  assert.equal(c.rows.length, 1, "an equal list keeps an open menu where it is");
-  assert.equal(c.rows[0].tooltip, "Alpha");
-  assert.deepEqual(plain(c.rows[0].selector), [{ html: "Alpha", value: "a", default: true }, { html: "Beta", value: "b", default: false }]);
+  assert.equal(c.sheet, 1); assert.equal(c.serverMenuValue(), "Alpha");
   assert.equal(c.classes.has("ztv-has-servers"), true);
-  assert.equal(c.sheet, 1, "an open sheet is redrawn for a change only");
-  assert.deepEqual(plain(c.reachable), ["setting"], "the gear answers to the keyboard once there is a choice");
-  c.on.setting(true); c.on.setting(false);
-  assert.deepEqual(plain(c.sent), ["servers"], "opening the menu asks for servers found since");
-  c.receiveServers({}); assert.deepEqual(plain(c.removed), ["ztv-server"]); assert.equal(c.classes.has("ztv-has-servers"), false);
-  // A restart inside the player builds a new Artplayer: the row is drawn again.
-  c.receiveServers(two); c.wireServerMenu(); assert.equal(c.rows.length, 3);
+  c.askForServers(); assert.deepEqual(plain(c.sent), ["servers"], "opening the options asks for servers found since");
+  c.receiveServers({}); assert.equal(c.sheet, 2); assert.equal(c.classes.has("ztv-has-servers"), false);
 });
 
-test("a menu that is open further in stays there when the row changes", () => {
-  const c = menu(); c.receiveServers(two);
-  const [row] = c.rows, change = () => c.receiveServers({ ...two, checking: c.serverMenu.checking ? "" : "b" });
-  change(); assert.equal(c.shown.length, 0, "closed: nothing to keep");
-  c.art.setting.show = true; c.art.setting.active = [row]; change(); assert.equal(c.shown.length, 0, "on the first level: it is shown anyway");
-  // Artplayer updates the row it has: its entries carry it as their parent.
-  c.art.setting.update = (next) => { Object.assign(row, next); c.art.setting.active = [row]; c.art.template.$setting.scrollTop = 0; return row; };
-  c.art.setting.active = [{ $parent: row }]; c.art.template.$setting.scrollTop = 48; change();
-  assert.equal(c.shown.at(-1), row.selector, "in the list: the new list"); assert.equal(c.art.template.$setting.scrollTop, 48);
-  const speeds = [{ $parent: { name: "playback-rate" } }]; c.art.setting.active = speeds; change();
-  assert.equal(c.shown.at(-1), speeds, "elsewhere: where the viewer was");
-});
-
-test("a press shows the check and leaves the tick on what plays", () => {
-  const c = menu(); c.receiveServers(two);
-  const value = c.rows[0].onSelect({ value: "b" });
-  assert.deepEqual(plain(c.sent), ["server b"]); assert.equal(value, "Checking..."); assert.equal(c.art.notice.show, "Checking Beta..."); assert.equal(c.art.setting.show, false);
-  // Artplayer ticks the pressed name by itself: the row is drawn again.
-  assert.equal(c.rows.length, 2); assert.equal(c.rows[1].selector.find((entry) => entry.default).value, "a");
+test("a press closes the panel and shows the check, with the tick still on what plays", () => {
+  const c = menu(); c.receiveServers(two); c.chooseServer("b");
+  assert.deepEqual(plain(c.sent), ["server b"]); assert.equal(c.closed, 1);
+  assert.equal(c.art.notice.show, "Checking Beta..."); assert.equal(c.serverMenu.current, "a");
   c.receiveServers({ ...two, notice: "Beta did not respond. This one keeps playing." });
-  assert.equal(c.art.notice.show, "Beta did not respond. This one keeps playing."); assert.equal(c.rows.at(-1).tooltip, "Alpha");
+  assert.equal(c.art.notice.show, "Beta did not respond. This one keeps playing."); assert.equal(c.serverMenuValue(), "Alpha");
 });
 
 test("pressing the one that plays asks nothing, except to take a check back", () => {
@@ -665,6 +637,8 @@ test("while casting a press only explains itself", () => {
 
 test("a server's name is only ever text", () => {
   const c = menu(); c.receiveServers({ ...two, servers: [{ id: "a", label: "<img src=x onerror=1>" }, { id: "b", label: "B & C" }, { id: "", label: "no id" }, null, { id: "d" }] });
-  assert.equal(c.rows[0].tooltip, "&lt;img src=x onerror=1&gt;");
-  assert.deepEqual(plain(c.rows[0].selector.map((entry) => entry.html)), ["&lt;img src=x onerror=1&gt;", "B &amp; C"]);
+  assert.deepEqual(plain(c.serverMenu.servers.map((entry) => entry.label)), ["<img src=x onerror=1>", "B & C"]);
+  const row = section(player, "  function sheetRow(", "  function renderSheetRoot(");
+  assert.match(row, /text\.textContent = label;/); assert.match(row, /meta\.textContent = value;/);
+  assert.doesNotMatch(row, /innerHTML = (?:label|value)/);
 });

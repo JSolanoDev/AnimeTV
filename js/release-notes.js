@@ -15,6 +15,8 @@ const RELEASE_NOTES = [
       { title: ["I've seen it", "Ya lo vi"], text: ["Mark a season or an episode you watched somewhere else. With Undo.", "Marca la temporada o el episodio que ya viste en otro sitio. Con Deshacer."] },
       { title: ["Cleaner lists", "Listas más limpias"], text: ["The library opens on its titles, with the filters behind a button, and every menu has the look of the app.", "La biblioteca se abre con sus títulos, con los filtros tras un botón, y todos los menús tienen el aspecto de la app."] },
       { title: ["A remote for your TV", "Un mando para tu tele"], text: ["While you cast, the player controls the TV: time, volume, subtitles, next episode and skip opening.", "Mientras transmites, el reproductor maneja la tele: minuto, volumen, subtítulos, siguiente episodio y saltar el opening."] },
+      { title: ["Enhance picture", "Mejorar imagen"], text: ["On a computer, cleaner lines and up to 4K for your screen. Turn it on in the player's options.", "En el ordenador, líneas más limpias y hasta 4K para tu pantalla. Actívalo en las opciones del reproductor."] },
+      { title: ["Clear voices and night mode", "Voces claras y modo noche"], text: ["In the player's options: hear the dialogue better, or watch at night without sudden loud scenes.", "En las opciones del reproductor: oye mejor los diálogos, o mira de noche sin sustos de volumen."] },
       { title: ["Releases", "Estrenos"], text: ["What comes out each month, with its date and its trailer.", "Lo que sale cada mes, con su fecha y su tráiler."], go: "releases" },
       { title: ["New episodes by themselves", "Episodios nuevos al momento"], text: ["They appear on Home without reloading the page.", "Aparecen en Inicio sin recargar la página."], go: "home" },
       { title: ["Random anime", "Anime al azar"], text: ["For when you don't know what to watch.", "Para cuando no sabes qué ver."] },
@@ -28,6 +30,7 @@ const RELEASE_NOTES = [
     ],
     fixed: [
       { title: ["Opening an anime", "Abrir un anime"], text: ["It opens sooner, and Back returns you to where you were.", "Se abre antes, y Atrás te deja donde estabas."] },
+      { title: ["Repeated in Continue Watching", "Repetidos en Seguir viendo"], text: ["Each anime has one card, where you left it.", "Cada anime tiene una sola tarjeta, donde lo dejaste."], go: "home" },
       { title: ["Smoother on phones", "Más fluido en el móvil"], text: ["Scrolling is lighter, and you can swipe the banner.", "El scroll va más ligero y puedes deslizar el banner."], go: "home" },
       { title: ["Carousel and posters", "Carrusel y portadas"], text: ["Desktop previews are back. Posters no longer have a dark stripe.", "Vuelven las miniaturas en escritorio. Las portadas ya no tienen una franja oscura."], go: "home" },
       { title: ["Empty posters", "Portadas vacías"], text: ["If a picture fails, the next best one takes its place.", "Si una foto falla, entra la siguiente mejor."] },

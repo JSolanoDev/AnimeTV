@@ -5438,7 +5438,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1208";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1209";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10723,7 +10723,6 @@ function renderSettings() {
       [L("Mute", "Silenciar"), "M"],
       [L("Slower or faster", "Más lento o más rápido"), "&lt;", "&gt;"],
       [L("Skip the opening or ending", "Saltar opening o ending"), "S"],
-      [L("Cinema mode", "Modo cine"), "T"],
       [L("Full screen", "Pantalla completa"), "F"],
       [L("Next episode", "Siguiente episodio"), "Shift + N"],
       [L("Previous episode", "Episodio anterior"), "Shift + P"],
@@ -10744,7 +10743,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1208" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1209" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -13606,11 +13605,16 @@ function stopActivePlayback() {
 // show can arrive from AniList one load and AnimeAV1 the next, changing show.id -
 // which silently emptied the Favorites tab. Compared as strings so a number id
 // saved earlier still matches a string id today.
-function isFavoriteShow(show) {
-  if (!show || !Array.isArray(state.favorites) || !state.favorites.length) return false;
-  const wanted = [show.id, getShowKey(show)]
+function favoriteIdsOf(show) {
+  // The calendar's own id for a premiere the catalog did not have yet.
+  return [show.id, getShowKey(show), show.anilistId ? `premiere-${show.anilistId}` : ""]
     .filter((v) => v !== undefined && v !== null && v !== "")
     .map(String);
+}
+
+function isFavoriteShow(show) {
+  if (!show || !Array.isArray(state.favorites) || !state.favorites.length) return false;
+  const wanted = favoriteIdsOf(show);
   if (!wanted.length) return false;
   return state.favorites.some((fav) => wanted.includes(String(fav)));
 }
@@ -13632,7 +13636,7 @@ function setFavorite(show) {
     // show being served by a different source next session.
     state.favorites = normalizeFavoriteIds([...state.favorites, id, key]);
   } else {
-    const drop = [id, key].filter(Boolean).map(String);
+    const drop = favoriteIdsOf(show);
     state.favorites = state.favorites.filter((fav) => !drop.includes(String(fav)));
   }
   persistFavoriteIds(state.favorites);
@@ -13652,7 +13656,7 @@ function setFavorite(show) {
     } else {
       supabaseClient.from("favorites").delete()
         .eq("user_id", state.user.id)
-        .eq("anime_id", String(id))
+        .in("anime_id", favoriteIdsOf(show))
         .then(({ error }) => {
           if (error) console.warn("DB favorite delete error:", error.message);
         });
@@ -16521,9 +16525,8 @@ const durationWords = (minutes) => {
 
 // ── The player in the window ────────────────────────────────────────────────
 // Out of full screen the video has a 16:9 frame of its own, with what is playing
-// under it and the episodes beside it. Cinema mode (the button in the player, or
-// T) gives it the whole window instead, and stays on for the next one. A TV, a
-// phone and a window too low for both always use the whole window.
+// under it and the episodes beside it. A TV, a phone and a window too low for both
+// use the whole window.
 const PLAYER_WINDOW_ROOM = window.matchMedia("(min-width: 861px) and (min-height: 560px)");
 
 function syncPlayerView() {
@@ -16531,14 +16534,13 @@ function syncPlayerView() {
   const open = body.classList.contains("player-cinema-open");
   const frame = document.querySelector("#animePlayerFrame");
   const full = document.fullscreenElement || document.webkitFullscreenElement;
-  const fits = open && PLAYER_WINDOW_ROOM.matches && !body.classList.contains("is-tv")
+  const windowed = open && PLAYER_WINDOW_ROOM.matches && !body.classList.contains("is-tv")
     && !(full && full.closest?.("#videoFrame"));
-  const windowed = fits && state.uiPreferences.playerView !== "cinema";
   body.classList.toggle("player-window", windowed);
   if (windowed) renderWatchNow();
   if (!frame) return;
   postApkPlayerCommand(frame, "view", {
-    fits, windowed,
+    windowed,
     tv: body.classList.contains("is-tv"),
     // The list is on the page, beside the picture or under it: no need for another.
     list: windowed || Boolean(!full && pinnedPlayer()),
@@ -16692,15 +16694,6 @@ function watchPlayerFullscreen() {
 document.addEventListener("fullscreenchange", watchPlayerFullscreen);
 document.addEventListener("webkitfullscreenchange", watchPlayerFullscreen);
 
-function togglePlayerView() {
-  const body = document.body;
-  if (!body.classList.contains("player-cinema-open") || !PLAYER_WINDOW_ROOM.matches) return;
-  body.classList.add("player-view-moving");
-  saveUiPreferences({ playerView: body.classList.contains("player-window") ? "cinema" : "window" });
-  syncPlayerView();
-  setTimeout(() => body.classList.remove("player-view-moving"), 380);
-}
-
 // What is playing, under the picture: the show small, the episode large.
 function renderWatchNow() {
   const box = document.querySelector("#watchNow");
@@ -16792,7 +16785,7 @@ function renderPlayerPopupMessage(frame, title = "Loading episode", message = "P
     </div>
   `;
   const shell = frame.querySelector(".vidstream-player");
-  setPlayerCinema(shell, true, { silent: true });
+  setPlayerCinema(shell, true);
   frame.querySelector("[data-player-exit]")?.addEventListener("click", exitPlayerToSources);
   frame.querySelector("[data-player-back]")?.addEventListener("click", () => showEpisodeListTab());
   wirePlayerChrome(frame);
@@ -16839,11 +16832,10 @@ function renderVidstreamControls() {
   `;
 }
 
-function setPlayerCinema(container, enabled, options = {}) {
+function setPlayerCinema(container, enabled) {
   if (!container) return;
   container.classList.toggle("is-cinema", enabled);
   setPlayerCinemaOpen(enabled);
-  if (!options.silent) showToast(enabled ? "Cinema mode" : "Normal player");
 }
 
 // Mobile browsers do not consistently treat body overflow as the viewport
@@ -17742,7 +17734,7 @@ function renderSourcePickerIn(frame) {
   // The source picker renders INLINE in the watch-side panel (the same right
   // column that holds the episode list) — not as a full-screen takeover. Only
   // the actual video player goes cinema/full-screen.
-  setPlayerCinema(shell, false, { silent: true });
+  setPlayerCinema(shell, false);
   frame.querySelector("[data-player-exit]")?.addEventListener("click", exitPlayerToSources);
   frame.querySelector("[data-player-back]")?.addEventListener("click", () => showEpisodeListTab());
   wirePlayerChrome(frame);
@@ -18815,10 +18807,6 @@ function createApkPlayerController(iframe, options = {}) {
       toggleNativeFullscreen();
       return;
     }
-    if (command === "view") {
-      togglePlayerView();
-      return;
-    }
     if (value && typeof value === "object") {
       if (Number.isFinite(value.position)) controller._currentTime = value.position;
       if (Number.isFinite(value.duration)) controller.duration = value.duration;
@@ -19578,7 +19566,7 @@ function selectEpisodeByPosition(seasonIndex, episodeIndex, shouldPlay = true, r
     state.playIntent = true;
     Promise.resolve(playActiveShow()).catch(() => {});
     const shell = document.querySelector(".vidstream-player");
-    if (shell) setPlayerCinema(shell, true, { silent: true });
+    if (shell) setPlayerCinema(shell, true);
     renderEpisodeList(state.activeShow);
     refreshFocusables();
     return;
@@ -20284,9 +20272,62 @@ function reconcileWatchMapSeasons(map) {
   return changed;
 }
 
+// An anime can be saved under an id that no longer exists: a premiere opened from the
+// calendar is "premiere-207782" until the catalog has a row of its own. Its episodes
+// move to that row, so the card, the marks and the saved place are one again. Only
+// with the whole catalog here, and only when a single row answers to the same id.
+function adoptMovedWatchEntries(map) {
+  const shows = state.shows || [];
+  const isFull = !["none", "bootstrap", "cache", "fallback"].includes(state.catalogTier);
+  if (!isFull || !shows.length) return [];
+  const entries = Object.entries(map).filter(([, entry]) => entry && !isEntryAdult(entry));
+  if (!entries.length) return [];
+  const rows = continueShowLookup().byRow;
+  const lost = entries.filter(([, entry]) => !rows.has(String(entry.showId || "")) && !rows.has(String(entry.animeId || "")));
+  if (!lost.length) return [];
+  const byAni = new Map();
+  const byMal = new Map();
+  const note = (index, id, show) => { if (id) index.set(String(id), index.has(String(id)) ? null : show); };
+  for (const show of shows) {
+    note(byAni, show.anilistId, show);
+    note(byMal, show.malId, show);
+  }
+  const moved = new Map();
+  for (const [oldKey, entry] of lost) {
+    const aniId = entry.anilistId || /^(?:premiere|anilist)-(\d+)$/.exec(String(entry.animeId || ""))?.[1];
+    const show = byAni.get(String(aniId || "")) || (!aniId && byMal.get(String(entry.malId || ""))) || null;
+    const place = /:s(\d+):e(\d+(?:\.\d+)?)$/.exec(oldKey);
+    if (!show || !place) continue;
+    const key = buildWatchKey(show, Number(place[1]), Number(place[2]));
+    if (!key || key === oldKey) continue;
+    const there = map[key];
+    if (!there || Number(entry.lastWatchedAt || 0) > Number(there.lastWatchedAt || 0)) {
+      map[key] = { ...entry, episodeKey: key, animeId: getAnimeTrackId(show), showId: show.id,
+        anilistId: show.anilistId || null, malId: show.malId || null, title: getShowTitle(show) || show.title || entry.title || "",
+        ...(there?.marked ? { marked: true, watched: true } : {}) };
+    }
+    delete map[oldKey];
+    moved.set(oldKey, key);
+  }
+  for (const entry of Object.values(map)) {
+    if (moved.has(entry?.jojoMergedInto)) entry.jojoMergedInto = moved.get(entry.jojoMergedInto);
+  }
+  return [...moved].flat();
+}
+
+// Which anime a saved episode belongs to, whatever id it was saved under.
+function watchedWorkId(entry, lookup = null) {
+  const show = findShowForWatchEntry(entry, lookup);
+  if (show?.id) return `row:${show.id}`;
+  return entry.anilistId ? `anilist:${entry.anilistId}` : String(entry.animeId || entry.showId || entry.title);
+}
+
 function getContinueWatchingList(limit = 20) {
   const map = getWatchMap();
-  if (reconcileWatchMapSeasons(map)) persistWatchMap();
+  const moved = typeof adoptMovedWatchEntries === "function" ? adoptMovedWatchEntries(map) : [];
+  const fixed = reconcileWatchMapSeasons(map);
+  if (fixed || moved.length) persistWatchMap();
+  if (moved.length) syncSeenOnServer([...new Set(moved)]);
   const entries = Object.values(map)
     .filter(entry => !entry?.jojoMergedInto || !map[entry.jojoMergedInto])
     .filter(isResumableWatchEntry)
@@ -20313,7 +20354,7 @@ function continueWatchingItems(limit = 20) {
   const lookup = newestFirst.length ? continueShowLookup() : null;
   for (const entry of newestFirst) {
     if (byShow.size >= limit) break;
-    const id = String(entry.animeId || entry.showId || entry.title);
+    const id = watchedWorkId(entry, lookup);
     if (byShow.has(id)) continue;
     const item = entry.watched ? nextUpEntry(entry, map, lookup) : entry;
     if (item) byShow.set(id, item);
@@ -20356,8 +20397,9 @@ function removeFromContinue(key) {
   const item = continueWatchingItems().find((entry) => entry.episodeKey === key);
   if (!item) return;
   const map = getWatchMap();
-  const same = Object.entries(map).filter(([, entry]) => entry
-    && String(entry.animeId || entry.showId || entry.title) === String(item.animeId || item.showId || item.title));
+  const lookup = continueShowLookup();
+  const work = watchedWorkId(item, lookup);
+  const same = Object.entries(map).filter(([, entry]) => entry && watchedWorkId(entry, lookup) === work);
   takeOffContinue(same, state.appLanguage === "es" ? "Quitado de Seguir viendo" : "Removed from Continue Watching");
 }
 
@@ -26101,7 +26143,7 @@ function renderDirectVideoPlayer(frame, url, episode, playbackContext = null,
   frame.dataset.playbackSourceId = String(selectedSource?.id || "");
   frame.dataset.playbackLanguage = preferredWatchLanguageForEpisode(skipShow, episode);
   const shell = frame.querySelector(".vidstream-player");
-  setPlayerCinema(shell, true, { silent: true });
+  setPlayerCinema(shell, true);
   const iframe = frame.querySelector("#animePlayerFrame");
   if (megaLink) {
     iframe._zenkaiMegaLink = megaLink;
@@ -26527,7 +26569,7 @@ function renderPlaybackError(frame, episode, options = {}) {
     </div>
   `;
   const shell = frame.querySelector(".vidstream-player");
-  setPlayerCinema(shell, true, { silent: true });
+  setPlayerCinema(shell, true);
   // On phones it stands above the rows and is not pinned: show it.
   frame.closest?.(".watch-panel")?.scrollTo?.({ top: 0, behavior: "instant" });
   frame.querySelector("[data-try-another]")?.addEventListener("click", showSourcePickerPanel);
@@ -26600,7 +26642,7 @@ function playEpisodeByPosition(seasonIndex, episodeIndex) {
   Promise.resolve(playActiveShow()).then(() => {
     if (wasCinema) {
       const shell = document.querySelector(".vidstream-player");
-      if (shell) setPlayerCinema(shell, true, { silent: true });
+      if (shell) setPlayerCinema(shell, true);
     }
   });
   return true;
@@ -27078,7 +27120,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1208")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1209")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -27317,7 +27359,7 @@ function renderEmbeddedAniPubPlayer(show, externalUrl) {
   const shell = frame.querySelector(".vidstream-player");
 
   document.body.classList.add("has-embedded-player");
-  setPlayerCinema(shell, true, { silent: true });
+  setPlayerCinema(shell, true);
   frame.querySelector("[data-player-exit]")?.addEventListener("click", exitPlayerToSources);
   frame.querySelector("[data-player-back]")?.addEventListener("click", () => showEpisodeListTab());
 
@@ -27417,7 +27459,7 @@ const TOASTS_ES = {
   "Source added": "Fuente a\u00f1adida", "Player setting saved": "Ajuste del reproductor guardado", "Player controls style saved": "Estilo de controles guardado",
   "Spanish audio preferred": "Se preferir\u00e1 el audio en espa\u00f1ol", "Sub Espanol preferred": "Se preferir\u00e1n los subt\u00edtulos en espa\u00f1ol",
   "Adult catalog refreshed": "Cat\u00e1logo para adultos actualizado", "Adult catalog refresh is temporarily unavailable": "Ahora no se puede actualizar el cat\u00e1logo para adultos",
-  "Cinema mode": "Modo cine", "Normal player": "Reproductor normal", "Press F11 or Esc to exit fullscreen.": "Pulsa F11 o Esc para salir de pantalla completa.",
+  "Press F11 or Esc to exit fullscreen.": "Pulsa F11 o Esc para salir de pantalla completa.",
   "Fullscreen could not be closed.": "No se pudo cerrar la pantalla completa.", "Fullscreen blocked by this browser.": "Este navegador bloque\u00f3 la pantalla completa.",
   "Fullscreen is not supported by this browser.": "Este navegador no admite pantalla completa.", "No playable video source found.": "No hay ning\u00fan video disponible.",
   "Opening native player\u2026": "Abriendo el reproductor\u2026", "HLS is not supported.": "Este navegador no admite este video.", "No copyable link found.": "No hay ning\u00fan enlace para copiar.",
@@ -29801,7 +29843,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1208");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1209");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
