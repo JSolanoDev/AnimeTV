@@ -1569,7 +1569,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1215")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1216")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }

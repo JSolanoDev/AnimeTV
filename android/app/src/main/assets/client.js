@@ -5756,7 +5756,9 @@ async function openShow(id, target = {}) {
   // Land focus on the Play action (remote-friendly) so OK plays and D-pad reaches
   // the episode list — instead of the easily-missed close button.
   const playBtn = document.querySelector("#fakePlay");
-  if (playBtn) focusElement(playBtn); else closeOverlay.focus();
+  // On a TV the page opens at its top: where the button is need not be asked.
+  if (playBtn && typeof onTv === "function" && onTv()) { playBtn.focus({ preventScroll: true }); setTvFocus(playBtn); }
+  else if (playBtn) focusElement(playBtn); else closeOverlay.focus();
 
   // A requestAnimationFrame callback itself runs before paint. Queue the work as
   // a task from that callback so the shell above is committed first, then build
@@ -5987,7 +5989,8 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
     // Ensure every franchise entry (movies, OVAs, related seasons) has a minimal
     // show object in state.shows so openShow() can navigate to them on click.
     ensureFranchiseShowsInCatalog(show);
-    scheduleFranchiseArtworkWarm(show);
+    if (typeof onTv === "function" && onTv()) requestIdleCallback(() => scheduleFranchiseArtworkWarm(show), { timeout: 4000 });
+    else scheduleFranchiseArtworkWarm(show);
     if (typeof yieldToPage === "function") {
       await yieldToPage();
       if (state.activeOpenToken !== openToken || state.activeShow?.id !== show.id) return;
@@ -10687,7 +10690,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1215");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1216");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

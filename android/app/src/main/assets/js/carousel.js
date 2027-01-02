@@ -270,7 +270,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1215";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1216";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -1115,6 +1115,7 @@ function pictureBlankness(img) {
 
 async function rejectBlankEpisodePicture(img) {
   const src = img.currentSrc || img.src;
+  if (typeof onTv === "function" && onTv()) await new Promise((free) => requestIdleCallback(free, { timeout: 2500 }));
   if (!(await pictureBlankness(img)) || !img.isConnected || (img.currentSrc || img.src) !== src) return;
   markCurrentArtworkCandidateLowQuality(img, "episode");
   if (advanceArtworkCandidate(img)) return;

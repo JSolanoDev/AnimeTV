@@ -398,6 +398,8 @@ function seasonHeading(entry, alone = false) {
 }
 
 function resetEpisodePanelScroll() {
+  // The list of a TV scrolls in a box of its own, drawn anew and at its top.
+  if (typeof onTv === "function" && onTv()) return;
   const sidePanel = episodeList?.closest(".watch-side") || episodeList?.parentElement;
   if (sidePanel) sidePanel.scrollTop = 0;
   const rows = episodeList?.querySelector("#epRows");
@@ -461,7 +463,7 @@ function revealSelectedEpisode() {
   if (!selectedRow || episodeListMovedFor === selectedEpisodeRowKey()) return;
   episodeListMovedFor = "";
   if (state.pendingLatestEpisodeReveal && state.pendingLatestEpisodeReveal === state.activeOpenToken && !state.playIntent) {
-    revealLatestSelectedEpisode();
+    if (!(typeof onTv === "function" && onTv())) revealLatestSelectedEpisode();
     return;
   }
   const player = pinnedPlayer();
@@ -1086,7 +1088,8 @@ function renderEpisodeList(show, options = {}) {
   otherPlaces.forEach(({ selector, left, top }) => {
     if (left || top) episodeList.querySelector(selector)?.scrollTo({ left, top, behavior: "instant" });
   });
-  revealLatestSelectedEpisode();
+  // On a TV the observer does it, once the page is laid out and before it is seen.
+  if (!(typeof onTv === "function" && onTv())) revealLatestSelectedEpisode();
   observeLatestEpisodeRows();
   if (previousEpisodeRows?.size) carryEpisodeRows(previousEpisodeRows);
   syncCompletedArtwork(episodeList);

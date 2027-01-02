@@ -14272,7 +14272,8 @@ img.is-whole { object-fit: contain !important; padding: 0 !important; }
 
 /* ── V3: continue watching ─────────────────────────────────────────────────── */
 .continue-card.continue-card { position: relative; display: block; width: 100%; min-width: 0; max-width: none; }
-.continue-open { display: grid; gap: 0.25rem; width: 100%; padding: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
+/* One column of its own width: a long episode name must not widen its picture. */
+.continue-open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; width: 100%; padding: 0; color: inherit; background: none; text-align: left; cursor: pointer; }
 .continue-open .continue-thumb { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; margin-bottom: 0.4rem; overflow: hidden; border: 0; border-radius: 0.6rem; background: #151826; }
 .continue-thumb .continue-img { z-index: 2; transition: transform 260ms ease; }
 .continue-thumb::after { content: ""; position: absolute; inset: 55% 0 0; z-index: 2; background: linear-gradient(transparent, rgba(5, 7, 14, 0.72)); }

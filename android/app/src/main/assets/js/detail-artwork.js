@@ -83,9 +83,12 @@ function artworkCrop({ ratio, columns }, width, height) {
 }
 
 let placedArtwork = { url: "", reading: ART_GUESS };
+let tvRem = 0; // a TV never changes its letter size, and asking for it works out every style
 function placeArtwork(reading = placedArtwork.reading) {
   if (!overlay) return;
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const tv = typeof onTv === "function" && onTv();
+  const rem = (tv && tvRem) || parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  if (tv) tvRem = rem;
   const vw = window.innerWidth;
   const between = (low, value, high) => Math.max(low * rem, Math.min(value, high * rem));
   const rail = between(1.4, vw * 0.032, 3.4);
@@ -106,7 +109,7 @@ function placeArtwork(reading = placedArtwork.reading) {
   set("--art-gone", gone(art));
   set("--video-gone", gone(video));
   const stage = overlay.querySelector(".watch-stage");
-  const tall = Math.min(window.innerHeight, (stage?.offsetHeight || window.innerHeight) + 4 * rem);
+  const tall = tv ? window.innerHeight : Math.min(window.innerHeight, (stage?.offsetHeight || window.innerHeight) + 4 * rem);
   set("--art-height", tall);
   // Only a cover, or a picture too small for the screen: whole and sharp at its own size,
   // in the room between the words and the list, until a wide one arrives.

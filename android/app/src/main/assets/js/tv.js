@@ -299,6 +299,10 @@ function warmTvTitle(card) {
     const staying = () => document.activeElement === card;
     bakedChainFor(show);
     try {
+      await yieldToViewer();
+      ensureFranchiseShowsInCatalog(show); // the seasons its page is going to ask for
+      await yieldToViewer();
+      getFranchiseSeasonList(show);
       if (!show._tmdbResolved) await enrichTmdbImages(show, { refresh: false });
       if (!staying()) return;
       const art = getWatchBackdropArtwork(show, null);
