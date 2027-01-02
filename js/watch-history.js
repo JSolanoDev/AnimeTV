@@ -855,6 +855,16 @@ function resumeFromContinue(showId, key) {
   openShow(targetId, { seasonNumber, episodeNumber, playIntent: true });
 }
 
+// The same episode without the place where it was left.
+function playContinueFromStart(showId, key) {
+  const map = getWatchMap();
+  if (map[key]) {
+    map[key].lastPosition = 0;
+    persistWatchMap();
+  }
+  resumeFromContinue(showId, key);
+}
+
 async function clearContinueWatchingList(isAdult = false) {
   const es = state.appLanguage === "es";
   const count = continueWatchingItems().filter((entry) => isEntryAdult(entry) === isAdult).length;

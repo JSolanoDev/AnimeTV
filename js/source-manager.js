@@ -217,6 +217,8 @@ function withAnime1vApiKey(endpoint, source = null) {
   if (!apiKey) return endpoint;
   try {
     const url = new URL(String(endpoint).replace(/^\.\//, "/"), location.origin);
+    // The key is for our own server. An address that only looks like it gets nothing.
+    if (url.origin !== location.origin) return endpoint;
     url.searchParams.set("apiKey", apiKey);
     return url.toString();
   } catch (error) {

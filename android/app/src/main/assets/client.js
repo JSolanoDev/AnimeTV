@@ -8465,8 +8465,167 @@ function wirePlayerChrome(frame) {
 // ── Native (Android) player → web bridge ────────────────────────────────────
 // The TV ExoPlayer plays outside the WebView, so it calls these to persist
 // progress and refresh the home rail when the user returns. No-ops on desktop.
+// Servers that failed in the app's player, kept while the same episode is being tried.
+let _nativeTrouble = { key: "", broken: new Set(), resumeMs: 0 };
+
+// Everything the app's player says about an episode, in one piece.
+function nativeEpisode(ctx, url, type, referer, startMs) {
+  if (_nativeTrouble.key !== ctx.key) _nativeTrouble = { key: ctx.key, broken: new Set(), resumeMs: 0 };
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isAdultContent(ctx.show);
+  const next = nativeNextEpisode(ctx.show);
+  Promise.resolve(warmSkipTimes(ctx.show, ctx.entry)).then(() => {
+    const times = nativeSkipTimes(ctx);
+    if (_nativePlayContext === ctx && (times.intro || times.outro)) window.ZenkaiNative.episodeInfo(JSON.stringify({ episodeKey: ctx.key, ...times }));
+  }).catch(() => {});
+  return {
+    url, type, referer, episodeKey: ctx.key,
+    startMs: _nativeTrouble.resumeMs || startMs,
+    show: getShowTitle(ctx.show) || "",
+    title: currentEpisodeLabel(),
+    language: state.appLanguage || "",
+    hasNext: Boolean(next),
+    nextTitle: next?.title || "",
+    autoNext: state.uiPreferences.autoplayNext !== false,
+    hasEpisodes: canPickServer(ctx.show) && getEpisodeNavigationTargets().total > 1,
+    canReplace: !adult,
+    art: nativeArt(ctx),
+    ...nativeServers(ctx),
+    ...nativeSkipTimes(ctx)
+  };
+}
+
+// The same list as the "Server" row of the web player.
+function nativeServers(ctx) {
+  if (!ctx?.source || !canPickServer(ctx.show)) return {};
+  const { current, servers } = viewerServerMenu(ctx.entry, ctx.source);
+  return { server: current, servers: servers.map(({ id, label }) => {
+    // "AnimeNeon Sub Espanol - voe": the server first, and who brings it under it.
+    const [from, ...rest] = label.replace(/\bEspanol\b/g, "Espa\u00f1ol").split(" - ");
+    const name = rest.join(" \u00b7 ") || from;
+    return { id, name: name[0].toUpperCase() + name.slice(1), from: rest.length ? from : "", failed: Boolean(ctx.entry._failedSourceIds?.has(id)) };
+  }) };
+}
+
+// The list was opened: providers can have answered since the video started.
+window.ZenkaiServers = function (episodeKey) {
+  const ctx = _nativePlayContext;
+  if (ctx?.key !== episodeKey) return;
+  const tell = () => { if (_nativePlayContext === ctx) window.ZenkaiNative.episodeInfo(JSON.stringify({ episodeKey, ...nativeServers(ctx) })); };
+  tell();
+  Promise.resolve(attachPlaybackFailureFallbacks(ctx.show, ctx.entry)).then(tell, () => {});
+};
+
+// Another server pressed in the app's player. What is on screen goes on until the new one
+// has proved real video, so a dead server costs the viewer nothing.
+window.ZenkaiPickServer = async function (episodeKey, sourceId) {
+  const ctx = _nativePlayContext;
+  const source = ctx?.entry && ctx.key === episodeKey && canPickServer(ctx.show) ? findServer(pickableServers(ctx.entry), sourceId) : null;
+  const request = _nativeTrouble.picking = {};
+  const wanted = () => _nativePlayContext === ctx && _nativeTrouble.picking === request;
+  const verified = source && await checkViewerServer(ctx.entry, source, { softFailure: true });
+  if (!wanted()) return;
+  if (!verified) {
+    if (source) (ctx.entry._failedSourceIds ||= new Set()).add(source.id);
+    window.ZenkaiNative.episodeInfo(JSON.stringify({ episodeKey, deadServer: sourceId }));
+    return;
+  }
+  for (const url of [sourceDirectUrl(source), sourceDirectUrl(verified)]) _nativeTrouble.broken.delete(url);
+  await startViewerServer(ctx.show, ctx.entry, source.id, null);
+};
+
+// The same list the web player shows over the picture, for the one of the app.
+window.ZenkaiEpisodes = function (episodeKey, season = "", range = null) {
+  const ctx = _nativePlayContext;
+  if (ctx?.key !== episodeKey) return;
+  const whole = (address) => address ? new URL(address, location.origin).href : "";
+  const tell = (asked, update) => {
+    const menu = _nativePlayContext === ctx ? playerEpisodeMenu(asked) : null;
+    if (!menu) return null;
+    menu.backdrop = whole(menu.backdrop);
+    menu.items.forEach((item) => { item.pictures = item.pictures.map(whole); });
+    window.ZenkaiNative.episodeInfo(JSON.stringify({ episodeKey, episodes: { ...menu, update } }));
+    return menu;
+  };
+  const menu = tell({ season, range }, false);
+  const shown = menu && playerEpisodeSeasons().find((entry) => entry.id === menu.season);
+  if (!shown || shown.current || shown.show._relatedSeasonArtworkReady) return;
+  warmRelatedSeasonShow(shown.show).then(() => {
+    if (shown.show._relatedSeasonArtworkReady) tell({ season: menu.season, range: menu.range }, true);
+  }).catch(() => {});
+};
+
+window.ZenkaiPlayEpisode = function (episodeKey, season, index, number) {
+  if (_nativePlayContext?.key !== episodeKey || playPlayerEpisode({ season, index, number }) === false) {
+    window.ZenkaiNative?.episodeInfo?.(JSON.stringify({ episodeKey, nothing: true }));
+  }
+};
+
+// The picture of the page the viewer comes from.
+function nativeArt(ctx) {
+  const picture = getWatchBackdropArtwork(ctx.show, state.activeEpisode?.season) || "";
+  return picture ? new URL(imageDeliveryUrl(picture, 1280, 80), location.origin).href : "";
+}
+
+function nativeSkipTimes(ctx) {
+  const known = episodeSkipSegmentsPayload(ctx.show, ctx.entry);
+  const pair = (segment) => segment ? [segment.start, segment.end] : undefined;
+  return { intro: pair(known.intro), outro: pair(known.outro) };
+}
+
+function nativeNextEpisode(show) {
+  const target = getEpisodeNavigationTargets().next;
+  if (!target) return null;
+  if (target.relatedShowId) return { title: "" };
+  const season = getDetailSeasons(show)[target.seasonIndex];
+  const episode = season?.episodes?.[target.episodeIndex];
+  if (!episode || episode.locked) return null;
+  const selection = { ...target, season, episode };
+  return { selection, title: currentEpisodeLabel(selection) };
+}
+
+window.ZenkaiPlayNext = function () {
+  if (!playAdjacentEpisode("next")) window.ZenkaiNative?.episodeInfo?.(JSON.stringify({ episodeKey: _nativePlayContext?.key || "", nothing: true }));
+};
+
+// The server on screen stopped or never started: the same search the web player does.
+window.ZenkaiReplaceSource = async function (episodeKey, posMs) {
+  const ctx = _nativePlayContext;
+  const give = () => window.ZenkaiNative?.episodeInfo?.(JSON.stringify({ episodeKey, nothing: true }));
+  if (!ctx?.entry || ctx.key !== episodeKey) return give();
+  for (const url of [ctx.url, sourceDirectUrl(ctx.source || {})]) if (url) _nativeTrouble.broken.add(url);
+  _nativeTrouble.resumeMs = Math.max(0, Number(posMs) || 0);
+  if (ctx.source) {
+    // As when it fails in the web player: what proved it a moment ago no longer counts.
+    (ctx.entry._failedSourceIds ||= new Set()).add(ctx.source.id);
+    playbackSourceHealthCache.delete(playbackSourceHealthKey(ctx.source));
+    recordPlaybackFamilyHealth(ctx.source, false);
+    for (const source of [ctx.source, ...(ctx.entry.sourceOptions || [])]) if (source.id === ctx.source.id) source.verifiedAt = 0;
+    viewerServers.delete(playbackSelectionKey());
+  }
+  const isCurrent = () => _nativePlayContext === ctx; // the catalog may renew the show meanwhile
+  const search = () => findRuntimePlaybackFallback(ctx.show, ctx.entry, ctx.source, { excludedMedia: _nativeTrouble.broken, isCurrent });
+  let found = await search();
+  if (!found && isCurrent()) {
+    // The app notices within half a second, sooner than the other servers have answered.
+    await wait(1500);
+    found = isCurrent() ? await search() : null;
+  }
+  if (!found || !isCurrent()) return give();
+  selectEpisodePlaybackSource(ctx.entry, found.id);
+  await playActiveShow({ allowSourceLookup: false, restart: true, excludedMedia: _nativeTrouble.broken });
+};
+
 window.ZenkaiTrackProgress = function (episodeKey, posMs, durMs, completed) {
   try {
+    const left = (Number(durMs) || 0) - (Number(posMs) || 0);
+    if (_nativePlayContext?.key === episodeKey && !_nativePlayContext.warmed && left > 0 && left < 90000
+      && state.uiPreferences.autoplayNext !== false && window.ZenkaiNative?.playEpisode) {
+      // The next one is made ready before this one ends.
+      _nativePlayContext.warmed = true;
+      const { show } = _nativePlayContext;
+      const next = nativeNextEpisode(show)?.selection;
+      if (next) void warmEpisodePlaybackIntent(show, next.episode, selectedSeasonIdentity(show, next, next.seasonIndex).seasonNumber, { timeoutMs: 8000 });
+    }
     const posSec = Math.floor((Number(posMs) || 0) / 1000);
     const durSec = Math.floor((Number(durMs) || 0) / 1000);
     const ctx = _nativePlayContext;
@@ -8494,6 +8653,13 @@ window.ZenkaiTrackProgress = function (episodeKey, posMs, durMs, completed) {
 };
 
 window.ZenkaiRefreshHome = function () {
+  if (_nativePlayContext?.open) {
+    // Back from the app's player: the page behind was still saying that the video is coming.
+    _nativePlayContext.open = false;
+    if (!document.querySelector("#videoFrame .is-error")) {
+      Promise.resolve(exitPlayerToSources()).then(() => focusElement(document.querySelector("#fakePlay"))).catch(() => {});
+    }
+  }
   try { renderContinueWatching(); } catch (error) { /* ignore */ }
 };
 
@@ -10488,7 +10654,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1213");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1214");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

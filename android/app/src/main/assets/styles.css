@@ -15712,3 +15712,40 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 :root.tv body.reduce-motion :is(.watch-overlay, .library-filter-panel, .tv-keys, .ss-modal-backdrop, .trailer-modal) { animation: none !important; }
 :root.tv body .ep-season-btn:is(.is-tv-focused, :focus) .ep-season-caret { color: inherit; }
 :root.tv body #releases .releases-year-nav select:is(.is-tv-focused, :focus) { background: #fff !important; color: #0a0c14 !important; outline-color: transparent !important; }
+
+/* ── Continue watching ──
+   As wide as four of them, with the ring on the picture and nothing over it. What the web
+   puts on the card (the cross, the button) is in the panel that holding OK opens. */
+:root.tv body :is(.continue-remove, .clear-continue-btn, .continue-play) { display: none !important; }
+:root.tv body .rail-shell :is(#continueGrid, #continueGridAdult).poster-grid.poster-grid { grid-auto-columns: 201px; column-gap: 20px; }
+:root.tv body .show-card.show-card.continue-card > * { height: auto; margin: 0; }
+:root.tv body .continue-open.focusable.focusable { gap: 0; outline: 0 !important; }
+:root.tv body .continue-open .continue-thumb.continue-thumb { margin-bottom: 9px; border-radius: 8px; outline: 3px solid transparent; outline-offset: 2px; }
+:root.tv body .continue-open:is(.is-tv-focused, :focus) .continue-thumb.continue-thumb { outline-color: #fff; }
+:root.tv body .continue-open .continue-card-title.continue-card-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 18px; white-space: normal; }
+:root.tv body .continue-open .continue-card-sub.continue-card-sub { justify-content: flex-start; gap: 8px; margin-top: 3px; font-size: 13px; line-height: 17px; }
+:root.tv body .continue-card-sub > em::before { content: "·"; margin-right: 8px; color: rgba(255, 255, 255, 0.5); }
+:root.tv body .continue-thumb .continue-bar-outside { right: 8px; bottom: 8px; left: 8px; height: 4px; }
+:root.tv body .continue-open.is-pressed.is-pressed { scale: none; }
+:root.tv body .continue-open.is-pressed .continue-thumb { scale: 0.96; }
+:root.tv .tv-hint { margin-left: auto; font-size: 13px; color: rgba(255, 255, 255, 0.62); visibility: hidden; }
+:root.tv :is(#continueWatching, #continueWatchingAdult):focus-within .tv-hint { visibility: visible; }
+
+/* The same panel as the one of the player. */
+:root.tv .tv-menu { position: fixed; z-index: 400; inset: 0 0 0 auto; display: flex; flex-direction: column; gap: 2px; width: 340px; padding: 27px 48px 27px 28px; background: rgba(11, 13, 24, 0.97); animation: overlay-fade 180ms ease-out; }
+:root.tv .tv-menu p { margin: 0; padding: 0 14px 4px; font-size: 18px; line-height: 23px; font-weight: 700; }
+:root.tv .tv-menu span { padding: 0 14px 16px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+:root.tv body .tv-menu button.focusable { padding: 11px 14px; border-radius: 10px; background: none; color: #fff; font-size: 18px; line-height: 23px; font-weight: 450; text-align: left; }
+
+/* ── The episodes of a title ──
+   The remote has Back, and the list of seasons: the buttons for the mouse are not needed. */
+:root.tv body .watch-overlay #closeOverlay, :root.tv body .watch-side :is(.ep-nav-btn, .ep-mark) { display: none !important; }
+:root.tv body .watch-side .ep-row:has(.ep-mark) { grid-template-columns: 128px minmax(0, 1fr) auto; }
+:root.tv body .watch-side .ep-row.ep-row { grid-template-columns: 128px minmax(0, 1fr); column-gap: 14px; margin: 0; padding: 10px; border: 0; border-radius: 10px; }
+:root.tv body .watch-side .ep-row:has(.ep-mark) .ep-seen { display: grid; }
+:root.tv body .watch-side .ep-row .ep-thumb-play { display: none; }
+:root.tv body .watch-side .ep-row.is-selected { background: rgba(139, 92, 246, 0.2); }
+:root.tv body .watch-side :is(.ep-row, .season-card).focusable:is(.is-tv-focused, :focus) { background: #fff !important; outline: 0 !important; transform: none; }
+:root.tv body .watch-side :is(.ep-row, .season-card):is(.is-tv-focused, :focus) :is(.ep-row-title, .season-card-words strong, .season-card-now) { color: #0b0d18 !important; }
+:root.tv body .watch-side :is(.ep-row, .season-card):is(.is-tv-focused, :focus) :is(.ep-row-meta, .ep-row-meta *, .season-card-words small) { color: #3a3d4d !important; }
+:root.tv body .watch-side .ep-chunk-btn { min-height: 38px; border-radius: 19px; }

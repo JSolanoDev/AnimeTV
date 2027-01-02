@@ -100,10 +100,11 @@ function playerIsCasting() {
 }
 
 // What the "Server" row of the player's own menu offers.
-function viewerServerMenu(episode = state.activeEpisode?.episode) {
-  const current = String(document.querySelector("#videoFrame")?.dataset.playbackSourceId || "");
+// The app of the TV has the video in a player of its own, and says which server it has.
+function viewerServerMenu(episode = state.activeEpisode?.episode, appSource = null) {
+  const current = String(appSource ? appSource.id : document.querySelector("#videoFrame")?.dataset.playbackSourceId || "");
   const offered = pickableServers(episode);
-  const playing = offered.find((source) => source.id === current) || playerOnScreen()?._mountedPlaybackSource;
+  const playing = offered.find((source) => source.id === current) || appSource || playerOnScreen()?._mountedPlaybackSource;
   if (playing && !offered.includes(playing)) offered.unshift(playing);
   // The same video can be there twice: as a provider's page and as the address found in it.
   const media = (source) => originalStreamUrlFromProxy(sourceDirectUrl(source)) || source.externalUrl || source.id;
@@ -1568,7 +1569,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1213")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1214")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -1736,9 +1737,20 @@ function isUnderHentaiPlayerUrl(value) {
   return /^https:\/\/mega\.nz\/embed\/[A-Za-z0-9_-]{8}#[A-Za-z0-9_-]{43}$/.test(value);
 }
 
+// An embed is a page of another site: never a script address, and never this site inside itself,
+// which the sandbox would trust as its own.
+function isForeignPage(value) {
+  try {
+    const url = new URL(value, location.href);
+    return /^https?:$/.test(url.protocol) && url.origin !== location.origin;
+  } catch {
+    return false;
+  }
+}
+
 function renderEmbeddedAniPubPlayer(show, externalUrl) {
   const frame = document.querySelector("#videoFrame");
-  if (isBlockedPlaybackUrl(externalUrl)) {
+  if (!isForeignPage(externalUrl) || isBlockedPlaybackUrl(externalUrl)) {
     renderPlaybackError(frame, state.activeEpisode?.episode || {}, {
       title: "Blocked playback source",
       message: "This host cannot be embedded. Choose another available source."

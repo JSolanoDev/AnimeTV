@@ -164,7 +164,8 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
         primaryProbeMs: RELIABLE_PLAYBACK_FAST_PRIMARY_MS,
         pendingDiscovery: lookupPromise || sourceOptionsBackgroundLookups.get(activeLookupKey),
         seasonNumber,
-        prefetchSegment: true
+        prefetchSegment: true,
+        excludedMedia: options.excludedMedia
       })
     : null;
 
@@ -411,18 +412,24 @@ async function runActivePlaybackAttempt(options = {}, playbackContext) {
     _nativePlayContext = {
       show, season: seasonNum, episode: epNum, key: epKey,
       episodeTitle: currentEpisodeTitle(ae) || ae.episode?.title || "",
-      thumb: episodeThumb(ae.episode || {}, ae.season || {}, show)
+      thumb: episodeThumb(ae.episode || {}, ae.season || {}, show),
+      entry: ae.episode, source, url, open: true
     };
+    const complete = typeof window.ZenkaiNative.playEpisode === "function"; // app 1.4 and newer
+    const open = (address, type, referer) => window.ZenkaiNative.playEpisode(JSON.stringify(nativeEpisode(_nativePlayContext, address, type, referer, startMs)));
     const tracked = typeof window.ZenkaiNative.playTracked === "function";
     if (isEmbedUrl(url)) {
       const host = (url.match(/^https?:\/\/([^/]+)/) || [])[1] || "";
       const ref = host ? `https://${host}/` : "";
-      if (tracked) window.ZenkaiNative.playTracked(url, title, "embed", "{}", ref, startMs, epKey);
+      if (complete) open(url, "embed", ref);
+      else if (tracked) window.ZenkaiNative.playTracked(url, title, "embed", "{}", ref, startMs, epKey);
       else window.ZenkaiNative.play(url, title, "embed", "{}", ref);
     } else {
       const abs = new URL(proxiedStreamUrl(url), location.origin).href;
       const type = streamTypeFromUrl(abs) || streamTypeFromUrl(url) || "auto";
-      if (tracked) window.ZenkaiNative.playTracked(abs, title, type, "{}", "", startMs, epKey);
+      // What goes through our own relay has been seen to be video: no need to look for it in a page.
+      if (complete) open(abs, type === "auto" && /\/api\/source\?/.test(abs) ? "file" : type, "");
+      else if (tracked) window.ZenkaiNative.playTracked(abs, title, type, "{}", "", startMs, epKey);
       else window.ZenkaiNative.play(abs, title, type, "{}", "");
     }
     if (typeof onTv !== "function" || !onTv()) showToast("Opening native player…"); // on a TV it covers the screen at once

@@ -35,6 +35,8 @@ function onTv() {
 }
 
 function tvItems() {
+  const menu = document.querySelector(".tv-menu");
+  if (menu) return [...menu.querySelectorAll("button")];
   return getFocusableItems().filter((element) => !element.matches(TV_SKIP));
 }
 
@@ -122,6 +124,7 @@ function chosenTab(target, from) {
 }
 
 function moveTvFocus(direction) {
+  if (direction === "left" && closeTvMenu()) return;
   const items = tvItems();
   if (!items.length) return;
   const focused = document.activeElement;
@@ -194,6 +197,104 @@ function keepTvScreen() {
   if (clock && clock.textContent !== now) clock.textContent = now;
 }
 
+// ── Holding OK ──
+// What can be done with a title without opening it, in the panel the player also has.
+let tvMenuOpener = null;
+
+function openTvMenu(title, detail, choices, opener) {
+  closeTvMenu();
+  tvMenuOpener = opener;
+  const menu = document.createElement("div");
+  menu.className = "tv-menu";
+  menu.setAttribute("role", "dialog");
+  menu.setAttribute("aria-label", title);
+  menu.innerHTML = `<p>${escapeHtml(title)}</p><span>${escapeHtml(detail)}</span>${choices.map(([name]) => `<button type="button" class="focusable">${escapeHtml(name)}</button>`).join("")}`;
+  menu.querySelectorAll("button").forEach((button, i) => button.addEventListener("click", () => {
+    closeTvMenu();
+    choices[i][1]();
+  }));
+  document.body.append(menu);
+  focusElement(menu.querySelector("button"));
+}
+
+function closeTvMenu() {
+  const menu = document.querySelector(".tv-menu");
+  if (!menu) return false;
+  menu.remove();
+  if (tvMenuOpener?.isConnected) focusElement(tvMenuOpener);
+  return true;
+}
+
+function openContinueMenu(card) {
+  const { continueKey: key, showId } = card.dataset;
+  const entry = getWatchMap()[key];
+  const show = findShowForWatchEntry(entry || { showId });
+  const row = [...card.closest(".poster-grid").querySelectorAll(".continue-open")];
+  const at = row.indexOf(card);
+  const choices = [[playerWords("Continue", "Continuar"), () => card.click()]];
+  if (entry && Number(entry.lastPosition) > 8) choices.push([playerWords("Play from the start", "Ver desde el principio"), () => playContinueFromStart(showId, key)]);
+  if (show) choices.push([playerWords("Episodes and details", "Episodios y ficha"), () => openShow(show.id)]);
+  choices.push([playerWords("Remove from this row", "Quitar de esta fila"), () => {
+    removeFromContinue(key);
+    const left = document.querySelectorAll("#continueGrid .continue-open");
+    const next = left[Math.min(at, left.length - 1)] || document.querySelector("#latestGrid .show-card");
+    if (next) focusElement(next);
+  }]);
+  openTvMenu(card.querySelector(".continue-card-title")?.title || "", card.querySelector(".continue-card-sub > span")?.textContent || "", choices, card);
+}
+
+// OK on release, or the panel if it was held. Kept away from the button itself, which would
+// act again with each repetition of the key.
+function watchHeldOk() {
+  let card = null;
+  let timer = 0;
+  const stop = (event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") { clearTimeout(timer); card = null; return; }
+    if (event.repeat && !card) { if (document.querySelector(".tv-menu")) stop(event); return; }
+    const pressed = event.repeat ? card : document.activeElement?.closest?.(".continue-open");
+    if (!pressed) return;
+    stop(event);
+    if (event.repeat) return;
+    card = pressed;
+    timer = setTimeout(() => { const held = card; card = null; if (held?.isConnected) openContinueMenu(held); }, 550);
+  }, true);
+  window.addEventListener("keyup", (event) => {
+    if (event.key !== "Enter" || !card) return;
+    clearTimeout(timer);
+    const pressed = card;
+    card = null;
+    stop(event);
+    pressed.click();
+  }, true);
+  // The menu key of the remotes that have one.
+  window.addEventListener("keydown", (event) => {
+    const pressed = event.key === "ContextMenu" && document.activeElement?.closest?.(".continue-open");
+    if (pressed) { stop(event); openContinueMenu(pressed); }
+  }, true);
+  for (const section of document.querySelectorAll("#continueWatching, #continueWatchingAdult")) {
+    const hint = document.createElement("span");
+    hint.className = "tv-hint";
+    hint.textContent = playerWords("Hold OK for more options", "Mant\u00e9n OK para m\u00e1s opciones");
+    section.querySelector(".section-heading")?.append(hint);
+  }
+}
+
+// A season or a hundred episodes was opened: what comes next is choosing one of them, so the
+// remote is already on the first. Another season can take a moment to arrive.
+function goToFirstEpisode(event) {
+  if (!event.target.closest?.("[data-season-card], [data-chunk-index]")) return;
+  const key = tvKeyAt;
+  for (const delay of [0, 80, 200, 400, 800, 1500]) {
+    setTimeout(() => {
+      const first = document.querySelector("#epRows .ep-row");
+      if (!first || overlay.hidden || state.playIntent || tvKeyAt !== key || document.activeElement === first) return;
+      first.closest("#epRows").scrollTop = 0;
+      focusElement(first);
+    }, delay);
+  }
+}
+
 // Put the focus back by itself when the page drew itself again under it.
 function keepTvFocus() {
   keepTvScreen();
@@ -229,6 +330,7 @@ function startTvFocus(attempt = 0) {
 // Measure, move the page and only then mark the element: in any other order the TV works
 // out the styles of the page two or three times for one press of the remote.
 function focusOnTv(element) {
+  if (element.closest(".tv-menu")) { element.focus({ preventScroll: true }); setTvFocus(element); return; }
   const name = cutName(element);
   revealOnTv(element);
   showTvName(name);
@@ -342,6 +444,7 @@ function steerTvTrailer(frame, player, event) {
 
 // Back, before leaving a page: from far down, to its start. Says whether it did anything.
 function tvBack() {
+  if (closeTvMenu()) return true;
   if (!overlay.hidden) return false;
   if (document.body.classList.contains("tv-searching")) {
     // From the results to the letters, and from there out.
@@ -421,6 +524,9 @@ function prepareTv() {
   }, true);
   window.addEventListener("keyup", release, true);
   window.addEventListener("blur", release);
+
+  watchHeldOk();
+  document.addEventListener("click", goToFirstEpisode);
 
   window.addEventListener("keydown", (event) => {
     if (!/^MediaPlay(Pause)?$/.test(event.key) || document.querySelector(".vidstream-player")) return;

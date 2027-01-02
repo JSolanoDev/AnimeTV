@@ -2,6 +2,13 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1214 · What the new player of the TV app needs, and a Continue Watching made for the remote
+
+- The app 1.4 has its own player controls (Media3 1.9.5). Its source is a copy next to this repository, `AnimeTV-tv-app/android`, not yet in git. It talks to the page: the page opens an episode with `ZenkaiNative.playEpisode(json)` (`nativeEpisode` in client.js) and adds what it learns later with `episodeInfo(json)`. The app calls `ZenkaiPlayNext`, `ZenkaiReplaceSource` (a server failed), `ZenkaiServers` / `ZenkaiPickServer` (the server panel; the video goes on while the other one is checked) and `ZenkaiEpisodes` / `ZenkaiPlayEpisode` (the episode list over the picture, the same data as the web player's). Apps before 1.4 keep using `playTracked`.
+- TV: cards of Continue Watching have no cross, no play button and no "Clear". Holding OK opens a panel (`openContinueMenu` in js/tv.js) with continue, from the start, details and remove.
+- TV: opening a season or a range of episodes focuses its first episode (`goToFirstEpisode`). The on-screen Back, the season arrows and the "seen" marks of the rows are not shown there.
+- Security: `renderEmbeddedAniPubPlayer` only frames pages of other sites (`isForeignPage`), and `withAnime1vApiKey` only adds the key for our own origin.
+
 ## v1213 · A page per anime for search engines, client.js in parts, and a TV layout
 
 - `client.js` went from 30,055 to about 10,660 lines. 19 parts live in `js/` (mirrored in android), marked in client.js with `// @part`. They only declare; what must run once is in one block near the end of client.js. Tests read the whole app with `scripts/lib/app-source.mjs`; `scripts/check-app-parts.mjs` (in `npm run check`) guards the rule. This is for upkeep, not speed.

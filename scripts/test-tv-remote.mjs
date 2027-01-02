@@ -63,3 +63,73 @@ test("Back closes an open list first, then the seasons, and only then the page",
   grid = null;
   assert.equal(closeTvLayer(), false);
 });
+
+test("OK opens a card of Continue Watching when it is let go, and its panel when it is held", () => {
+  const heard = {};
+  const calls = [];
+  let timer = null;
+  const card = { isConnected: true, click: () => calls.push("open"), closest: () => card };
+  const { watchHeldOk } = load(["watchHeldOk"], {
+    window: { addEventListener: (type, run) => (heard[type] ||= []).push(run) },
+    document: { activeElement: card, querySelector: () => null, querySelectorAll: () => [] },
+    openContinueMenu: () => calls.push("panel"),
+    setTimeout: (run) => { timer = run; return 1; },
+    clearTimeout: () => { timer = null; }
+  });
+  watchHeldOk();
+  const press = (type, repeat = false) => heard[type].forEach((run) => run({ key: "Enter", repeat, preventDefault() {}, stopImmediatePropagation() {} }));
+  press("keydown");
+  press("keyup");
+  assert.deepEqual(calls, ["open"]);
+  press("keydown");
+  press("keydown", true);
+  timer();
+  press("keyup");
+  assert.deepEqual(calls, ["open", "panel"]);
+});
+
+test("opening a season or a hundred episodes leaves the remote on the first one, unless it has moved", () => {
+  const list = { scrollTop: 900 };
+  const first = { closest: () => list };
+  const focused = [];
+  const waiting = [];
+  const globals = { document: { querySelector: () => first, activeElement: null }, overlay: { hidden: false }, state: {}, tvKeyAt: 1,
+    setTimeout: (run) => waiting.push(run), focusElement: (element) => focused.push(element) };
+  const { goToFirstEpisode } = load(["goToFirstEpisode"], globals);
+  goToFirstEpisode({ target: { closest: () => null } });
+  assert.equal(waiting.length, 0);
+  goToFirstEpisode({ target: { closest: () => ({}) } });
+  waiting[0]();
+  assert.deepEqual(focused, [first]);
+  assert.equal(list.scrollTop, 0);
+  globals.tvKeyAt = 2;
+  waiting[1]();
+  assert.equal(focused.length, 1);
+});
+
+test("the app's player gets its servers by name, and a dead one leaves the video alone", async () => {
+  const client = readFileSync(new URL("../client.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const piece = (from, to) => client.slice(client.indexOf(from), client.indexOf(to, client.indexOf(from)) + to.length);
+  const told = [];
+  const started = [];
+  const sources = [{ id: "a", label: "AnimeAV1 - HLS" }, { id: "b", label: "AnimeNeon Sub Espanol - voe" }];
+  const entry = {};
+  const context = vm.createContext({
+    window: { ZenkaiNative: { episodeInfo: (json) => told.push(JSON.parse(json)) } },
+    _nativePlayContext: { key: "k", show: {}, entry, source: sources[0] }, _nativeTrouble: { broken: new Set(["b url"]) },
+    canPickServer: () => true, viewerServerMenu: () => ({ current: "a", servers: sources }), pickableServers: () => sources,
+    findServer: (all, id) => all.find((source) => source.id === id), sourceDirectUrl: (source) => `${source.id} url`,
+    checkViewerServer: async (_, source) => source.alive ? source : null,
+    startViewerServer: async (_show, _entry, id) => { started.push(id); }
+  });
+  vm.runInContext(`${piece("function nativeServers(", "\n}")}\n${piece("window.ZenkaiPickServer =", "\n};")}\nthis.nativeServers = nativeServers`, context);
+  const { servers } = context.nativeServers(context._nativePlayContext);
+  assert.deepEqual(servers.map(({ name, from }) => `${name} / ${from}`), ["HLS / AnimeAV1", "Voe / AnimeNeon Sub Espa\u00f1ol"]);
+  await context.window.ZenkaiPickServer("k", "b");
+  assert.deepEqual(told.at(-1), { episodeKey: "k", deadServer: "b" });
+  assert.deepEqual(started, []);
+  sources[1].alive = true;
+  await context.window.ZenkaiPickServer("k", "b");
+  assert.deepEqual(started, ["b"]);
+  assert.equal(context._nativeTrouble.broken.size, 0);
+});
