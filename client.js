@@ -5436,7 +5436,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1206";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1207";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10739,7 +10739,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1206" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1207" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -16125,7 +16125,7 @@ function episodeFacts(show, season, seasonNum, seasons, episode, num, epMeta) {
   // Just out: that says more than its planned date, which may still be to come.
   const justOut = typeof NewEpisodes !== "undefined" && !watch && NewEpisodes.isNewInList(show, season, seasons, num);
   const date = justOut ? "" : episodeAirDateLabel({ ...episode, aired: episode.aired || epMeta?.aired });
-  return { locked, watch, pct, justOut, metaLine: status || [date, length].filter(Boolean).join(" · ") };
+  return { locked, watch, pct, justOut, metaLine: status || (left ? [length] : [date, length]).filter(Boolean).join(" · ") };
 }
 
 function episodeDisplaySubtitle(episode = {}) {
@@ -27015,7 +27015,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1206")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1207")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -29738,7 +29738,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1206");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1207");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

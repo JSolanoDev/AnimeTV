@@ -3910,6 +3910,8 @@ function readArtworkMap() {
     // the series: TMDB has none per season, and a scene of an episode is no cover.
     for (const art of Object.values(_artworkMapCache || {})) {
       if (art.seasonPoster) art.tmdbPoster = art.seasonPoster;
+      // A year ("Season 2017") or an id read as a season is no season of the series.
+      if (Number(art.canonicalSeasonNumber) > 100) delete art.canonicalSeasonNumber;
     }
   } catch {
     _artworkMapCache = null; // not built yet - the client chain still resolves at runtime

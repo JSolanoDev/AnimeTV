@@ -27,7 +27,8 @@ export function explicitOfflineSeasonNumber(entry = {}) {
     let match = title.match(/\b(?:season|temporada)\s*(\d+)\b/);
     if (!match) match = title.match(/\b(\d+)(?:st|nd|rd|th)\s+season\b/);
     if (!match) match = title.match(/\bs\s*(\d+)\b/);
-    if (match) numbers.push(Number(match[1]));
+    // "Season 2017" names a year, not the 2017th season.
+    if (match && Number(match[1]) <= 100) numbers.push(Number(match[1]));
   }
   return numbers.length ? Math.max(...numbers) : null;
 }

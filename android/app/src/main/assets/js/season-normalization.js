@@ -325,8 +325,8 @@ const SeasonNormalization = (function() {
 
   // "The Final" names a season only when it closes the title or opens a part of
   // it ("Fruits Basket: The Final", "The Final Part 2"). In "...Reincarnated as
-  // the Villainess... by the Final Boss" it is just an adjective.
-  const FINAL_SEASON_TITLE = /\bfinal\s+season\b|\bthe\s+final\s*(?:$|[:\-–—(\[]|\d|(?:part|season|cour|act)\b)/i;
+  // the Villainess... by the Final Boss" or "The Final-Boss Prince" it is an adjective.
+  const FINAL_SEASON_TITLE = /\bfinal\s+season\b|\bthe\s+final\s*(?:$|[:–—(\[]|-(?!\w)|\d|(?:part|season|cour|act)\b)/i;
 
   function parseTitle(title) {
     const t = String(title).toLowerCase().trim();
@@ -372,8 +372,8 @@ const SeasonNormalization = (function() {
           const context = t.substring(0, trailingNumMatch.index).trim();
           const isPartOrEp = /\b(part|cour|episode|ep|v|vol|volume|movie|recap|special)\s*$/i.test(context);
           // Years ('98), decimals (9.5), fractions (22/7), ranges (17-26) and
-          // anything past 20 (Area 88) belong to the name.
-          const isNamePart = num > 20 || /(?:['’]|\d\s*[./-]|\bno\.)$/i.test(context);
+          // an opponent (vs Genius 10) and anything past 20 (Area 88) belong to the name.
+          const isNamePart = num > 20 || /(?:['’]|\d\s*[./-]|\bno\.)$|\bvs\b/i.test(context);
           if (!isPartOrEp && !isNamePart) {
             seasonNumber = num;
           }

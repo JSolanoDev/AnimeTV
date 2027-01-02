@@ -36,6 +36,8 @@ test("Diamond cour numbering overrides stale Season 2 without rewriting inventor
     assert.equal(SeasonNormalization.parseTitle(title).seasonNumber, expected);
     assert.equal(explicitOfflineSeasonNumber({ title, synonyms: ["Act II Season 2"] }), expected);
   }
+  assert.equal(explicitOfflineSeasonNumber({ title: "Neutral Show Season 2017" }), null);
+  assert.equal(explicitOfflineSeasonNumber({ title: "Neutral Show 2nd Season", synonyms: ["Neutral Show Season 2017"] }), 2);
   assert.equal(SeasonNormalization.diamondEntryScope({ title: "Diamond no Ace Second Season OVA", format: "OVA" }), null);
   assert.equal(SeasonNormalization.diamondEntryScope({ ...diamondRows[4], adultSource: "NeutralFixture" }), null);
   assert.equal(SeasonNormalization.diamondEntryScope({ title: "Diamond no Ace act II Second Season Part 3" }), null);

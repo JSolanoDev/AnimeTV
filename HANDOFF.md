@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1207 · Season names, second pass
+
+- "The Final-Boss" (joined by a hyphen) is not a final season. Test names with the real title from the catalog, not an invented one.
+- Season numbers over 100 in artwork-map.json are years or ids: dropped on load and no longer written by resolve-from-offline-db.
+- A started episode shows only what is left ("23 min left"); with the date it was cut off.
+
 ## v1206 · Opening, names, safety and the TV remote
 
 - Opening a show freezes the page under it (`freezePage`); the browser's Back keeps the scroll (`keepScroll`). `posterColumns` in index.html sets --cols before the first paint.
