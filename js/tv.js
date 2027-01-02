@@ -537,6 +537,7 @@ function keepTvFocus() {
   if (!back) return;
   back.focus({ preventScroll: true });
   setTvFocus(back);
+  showTvName(cutName(back));
 }
 
 // The banner on a TV: the picture on screen and the ones at either side of it are layers of
@@ -641,6 +642,12 @@ function focusOnTv(element) {
   try { element.focus({ preventScroll: true }); } catch { element.focus(); }
   setTvFocus(element);
   warmTvTitle(element);
+  // The sections of Settings show what they have when the remote stops on them.
+  if (element.matches("[data-settings-nav]:not(.is-selected)")) tvRestTimer = setTimeout(() => {
+    if (document.activeElement !== element) return;
+    element.click();
+    setTvFocus(document.activeElement);
+  }, 220);
 }
 
 // A card has room for two lines. When its name needs more, the whole of it is read along
@@ -692,9 +699,11 @@ function revealOnTv(element) {
     left.y = glideOnTv(list, "y", Math.min(row - place.height * 0.6, Math.max(from, row + place.height * 1.6 - b.height)));
     return left;
   }
-  // A shelf shows its heading too; in a grid, the row stands where a shelf would.
-  const start = heading && place.top - heading.top < window.innerHeight * 0.3 ? heading.top : place.top - 56;
-  const target = Math.max(0, Math.round(top + start - (heading && element.closest(".release-month-group") ? 74 : 84)));
+  // A shelf shows its heading too. In a grid the row stands right under the bar, or under the
+  // name of its month, and nothing of the one above is seen.
+  const month = heading && element.closest(".release-month-group");
+  const start = heading && place.top - heading.top < window.innerHeight * 0.3 ? heading.top : place.top - (month ? 43 : 12);
+  const target = Math.max(0, Math.round(top + start - (month ? 74 : 84)));
   // The first controls of a page belong with its title.
   left.y = glideOnTv(window, "y", place.bottom + top < window.innerHeight - 40 ? 0 : target);
   return left;

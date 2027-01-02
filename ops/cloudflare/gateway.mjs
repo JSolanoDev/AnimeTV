@@ -3,7 +3,7 @@ import { animePage } from "./anime-page.mjs";
 // Keep parity with vercel.json; the migration tests reject header drift.
 export const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
-  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'nonce-woReEJjotSzYywCHK590va' 'sha256-hA9h0mFxF7rclMFMsE1SZCP1n4mm1nSOs9gKz/CtRI8=' 'sha256-QCjso4GWVMC69BkElJvjQiahLPp4vxeXIyhPUKDnxu8=' 'sha256-VlnB/S6GGrNvJKQ7freBUmun+YC+MskMWeV+0Sb8Fs8=' 'sha256-D29ysPpLPLXNqSlWduBO0jBww5BP9IDK4PubMT544BQ=' 'sha256-C1/H2Z26aBqWIlPNsAQrLJdkTR6jFhNDJXBrhJ/tTXM=' 'sha256-I+FpYb1eT96tI7739cJ7Lyd7SsWUIEZvzy8rCxvDR70=' 'sha256-vZD/MNhr+ITLFwFTtEa1xJGpLkGGmgpA9WsGjOLMelE=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.108.1/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js https://www.gstatic.com https://cdn.vercel-insights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; connect-src 'self' http: https: ws: wss:; frame-src 'self' http: https: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'sha256-hA9h0mFxF7rclMFMsE1SZCP1n4mm1nSOs9gKz/CtRI8=' 'sha256-QCjso4GWVMC69BkElJvjQiahLPp4vxeXIyhPUKDnxu8=' 'sha256-VlnB/S6GGrNvJKQ7freBUmun+YC+MskMWeV+0Sb8Fs8=' 'sha256-D29ysPpLPLXNqSlWduBO0jBww5BP9IDK4PubMT544BQ=' 'sha256-C1/H2Z26aBqWIlPNsAQrLJdkTR6jFhNDJXBrhJ/tTXM=' 'sha256-I+FpYb1eT96tI7739cJ7Lyd7SsWUIEZvzy8rCxvDR70=' 'sha256-vZD/MNhr+ITLFwFTtEa1xJGpLkGGmgpA9WsGjOLMelE=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.108.1/dist/umd/supabase.js https://cdn.jsdelivr.net/npm/artplayer@5.4.0/dist/artplayer.js https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js https://cdn.jsdelivr.net/npm/megajs@1.3.10/dist/main.browser-umd.js https://www.gstatic.com https://cdn.vercel-insights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: http: https:; media-src 'self' blob: http: https:; connect-src 'self' http: https: ws: wss:; frame-src 'self' http: https: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "SAMEORIGIN",
@@ -38,6 +38,12 @@ const CACHE_EXPIRY_HEADER = "X-Zenkai-Cache-Expires-At";
 const METADATA_CACHE_MAX_BYTES = 256 * 1024;
 const HOP_HEADERS = ["host", "connection", "keep-alive", "transfer-encoding", "upgrade",
   "proxy-authorization", "proxy-authenticate", "trailer", "te"];
+
+// For the script Cloudflare adds to pages on their way out. Ours go by hash (scripts/update-csp.mjs).
+function policyWithNonce() {
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+  return SECURITY_HEADERS["Content-Security-Policy"].replace("script-src 'self'", `script-src 'self' 'nonce-${nonce}'`);
+}
 
 function secureResponse(response, extraHeaders = {}, encodeBody = "automatic") {
   const headers = new Headers(response.headers);
@@ -169,7 +175,7 @@ export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cach
       void asset.body?.cancel().catch(() => {});
       return errorResponse(404, "Not found");
     }
-    return secureResponse(asset);
+    return secureResponse(asset, asset.ok && (asset.headers.get("content-type") || "").includes("text/html") ? { "Content-Security-Policy": policyWithNonce() } : {});
   }
   let backend;
   try { backend = backendOrigin(env, url); } catch { return errorResponse(503, "Staging backend is not configured safely"); }

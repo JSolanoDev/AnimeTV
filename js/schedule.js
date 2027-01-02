@@ -438,7 +438,7 @@ function renderSchedule() {
     ? t("scheduleAllDays")
     : scheduleDayName(_scheduleSelectedDay);
   if (scheduleCount) {
-    scheduleCount.textContent = `${visibleCount} ${t("scheduleEpisodes")} · ${selectedLabel}${_scheduleSelectedDay === todayIdx ? ` · ${t("scheduleToday")}` : ""}`;
+    scheduleCount.textContent = `${visibleCount} ${t(visibleCount === 1 ? "scheduleEpisode" : "scheduleEpisodes")} · ${selectedLabel}${_scheduleSelectedDay === todayIdx ? ` · ${t("scheduleToday")}` : ""}`;
   }
   if (scheduleTimeZone) {
     let zone = "";
@@ -463,7 +463,7 @@ function renderSchedule() {
       <section class="release-month-group schedule-day-group"${dayIndex === todayIdx ? ' aria-current="date"' : ""}>
         <div class="release-month-heading">
           <h2>${escapeHtml(scheduleDayName(dayIndex))}</h2>
-          <span>${shows.length} ${escapeHtml(t("scheduleEpisodes"))}${escapeHtml(todayLabel)}</span>
+          <span>${shows.length} ${escapeHtml(t(shows.length === 1 ? "scheduleEpisode" : "scheduleEpisodes"))}${escapeHtml(todayLabel)}</span>
         </div>
         <div class="release-grid">
           ${shows.map((show) => {

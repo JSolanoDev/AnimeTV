@@ -3,8 +3,9 @@
 // 'unsafe-inline' is gone: a piece of text that reaches the page with an onerror="" or a
 // <script> in it can no longer run. What is written in our own pages is allowed by its
 // hash, and of the public CDN only the exact files the app asks for.
-// The nonce is for Cloudflare alone: it puts a script of its own in every page (its check
-// for robots) and signs it with the nonce it reads in this header. Nothing of ours uses it.
+// Cloudflare puts a script of its own in every page (its check for robots) and signs it with
+// the nonce it reads in this header. gateway.mjs adds one, new in every answer, to the pages
+// it writes. Static pages have none, and never a fixed one: anybody could read it there and use it.
 //
 // Any change inside an inline script changes its hash, so bump-asset-version.mjs runs this,
 // and test-csp.mjs fails when the three places and the pages do not agree.
@@ -27,8 +28,7 @@ export function scriptPolicy(read = (name) => readFileSync(name, "utf8")) {
   const pages = PAGES.map(read);
   const hashes = new Set(pages.flatMap(inlineScripts).map((body) => `'sha256-${createHash("sha256").update(body).digest("base64")}'`));
   const files = new Set(CODE.filter((name) => existsSync(name)).flatMap((name) => read(name).match(/https:\/\/cdn\.jsdelivr\.net\/[^"'`\s)]+\.js\b/g) || []));
-  const nonce = createHash("sha256").update(pages.join("\0")).digest("base64url").slice(0, 22);
-  return ["script-src 'self'", `'nonce-${nonce}'`, ...hashes, ...[...files].sort(), "https://www.gstatic.com", "https://cdn.vercel-insights.com"].join(" ");
+  return ["script-src 'self'", ...hashes, ...[...files].sort(), "https://www.gstatic.com", "https://cdn.vercel-insights.com"].join(" ");
 }
 
 export function policyOf(text) {

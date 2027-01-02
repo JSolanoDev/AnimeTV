@@ -8947,7 +8947,7 @@ function renderCastMessage(title, message) {
   const poster = state.activeShow?.image || state.activeShow?.banner || "";
   frame.innerHTML = `
     <div class="episode-video-empty cast-message">
-      ${poster ? `<img referrerpolicy="no-referrer" class="cast-mini-poster" src="${poster}" alt="">` : `<div class="play-symbol" aria-hidden="true"></div>`}
+      ${poster ? `<img referrerpolicy="no-referrer" class="cast-mini-poster" src="${escapeHtml(poster)}" alt="">` : `<div class="play-symbol" aria-hidden="true"></div>`}
       <strong>${pageWord(title)}</strong>
       <p>${pageWord(message)}</p>
       <button class="external-play-button focusable" type="button" data-cast-play>${pageWord("Play Here")}</button>

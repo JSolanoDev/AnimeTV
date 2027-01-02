@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { POLICY_FILES, policyOf, scriptPolicy } from "./update-csp.mjs";
 
 const wanted = scriptPolicy();
-assert.doesNotMatch(wanted, /unsafe-inline|unsafe-eval/);
+assert.doesNotMatch(wanted, /unsafe-inline|unsafe-eval|nonce-/);
 for (const name of POLICY_FILES) {
   assert.equal(policyOf(readFileSync(name, "utf8")), wanted, `${name}: run node scripts/update-csp.mjs`);
 }

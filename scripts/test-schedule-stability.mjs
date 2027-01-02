@@ -372,7 +372,7 @@ test("new latest-feed releases enter today's calendar before the full catalog re
   context.state.av1LatestAt = 1;
   context.renderSchedule();
   assert.match(list.innerHTML, /New Monday release/);
-  assert.equal(context.scheduleCount.textContent, "1 scheduleEpisodes · Monday · scheduleToday");
+  assert.equal(context.scheduleCount.textContent, "1 scheduleEpisode · Monday · scheduleToday");
   context.state.shows.push(...latest);
   context.renderSchedule();
   assert.equal((list.innerHTML.match(/New Monday release/g) || []).length, 1);
@@ -389,7 +389,7 @@ test("latest provider slots replace duplicate metadata clocks while preserving t
   h.context.buildAnimeAv1ReleaseCards = () => [{ id: "feed-title", title: "Provider Release", animeAv1Slug: "neutral-release",
     status: "RELEASING", day: "Mon", time: "7:00 AM", animeytScheduleAt: 123456 }];
   h.context.renderSchedule();
-  assert.equal(h.context.scheduleCount.textContent, "1 scheduleEpisodes · Monday · scheduleToday");
+  assert.equal(h.context.scheduleCount.textContent, "1 scheduleEpisode · Monday · scheduleToday");
   const [show] = h.context._scheduleMemo.value;
   assert.equal(show.id, "catalog-title");
   assert.equal(show.title, "Canonical Release");

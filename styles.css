@@ -15582,6 +15582,12 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
    Six posters across on the twelve columns Android TV asks for (52 wide, 20 between), and
    four distances only: 8 inside a group, 14 from a heading to its shelf, 20 between cards,
    36 between shelves. No text under 13, which is 26 on the panel of a 1080p set. */
+/* What goes behind the bar is gone, not half seen through it. */
+:root.tv body:is(.is-scrolled, :not([data-route="home"])) .topbar.topbar.topbar { background: #080a13; }
+:root.tv body .list-title { display: none !important; } /* the bar says it already */
+/* The last day or month can go up to the top as the others do, and nothing is left cut in half. */
+:root.tv body .release-month-group:last-of-type { min-height: calc(100vh - 74px); }
+:root.tv body .release-month-group > .release-month-heading.release-month-heading { background: linear-gradient(#080a13 82%, rgba(8, 10, 19, 0)); }
 :root.tv body .topbar .main-nav { gap: 4px; flex: 1; }
 :root.tv body .topbar .nav-link.nav-link { min-height: 40px; padding-inline: 14px; font-size: 15px; }
 :root.tv body .topbar .nav-link.nav-link.is-tv-focused { color: #0a0c14; background: #fff; outline: 0 !important; border-radius: 999px; }
@@ -15719,8 +15725,8 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 :root.tv body .watch-overlay.cinematic #watchBackdropBlur.watch-backdrop-blur { display: none; }
 :root.tv body .watch-overlay.cinematic :is(#watchBackdrop, #watchPreview):is(#watchBackdrop, #watchPreview) { -webkit-mask-image: none; mask-image: none; }
 :root.tv body .watch-overlay.cinematic #watchBackdrop.watch-backdrop { transition: opacity 260ms ease-out; will-change: opacity; }
-:root.tv body .watch-overlay.cinematic #watchBackdrop.watch-backdrop.has-art::after { content: ""; display: block; inset: 0; z-index: 0;
-  background: linear-gradient(90deg, #07070f, rgba(7, 7, 15, 0) max(1px, var(--fade, 0px)), rgba(7, 7, 15, 0) calc(var(--gone, 100%) - 11rem), #07070f var(--gone, 100%)); }
+:root.tv body .watch-overlay.cinematic #watchBackdrop.watch-backdrop.has-art::after { content: ""; display: block; inset: 0 -2px 0 0; z-index: 0;
+  background: linear-gradient(90deg, #07070f, rgba(7, 7, 15, 0) max(1px, var(--fade, 0px)), rgba(7, 7, 15, 0) calc(var(--gone, 100%) - 11rem), #07070f calc(var(--gone, 100%) - 4px)); }
 :root.tv body .watch-overlay :is(.watch-ready-poster-wrap, .watch-ready-cta, .watch-ready-arrow) { animation: none; filter: none; }
 :root.tv body .watch-overlay :is(.watch-panel, .watch-stage-body) { animation: none; }
 :root.tv body .watch-overlay.is-closing { animation: overlay-fade-out 120ms ease-in both; }
