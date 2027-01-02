@@ -867,6 +867,9 @@ body.ztv-chrome-hidden .ztv-corner-toggle svg {
 .ztv-sheet :is(.ztv-sheet-row, .ztv-sheet-back, .ztv-sheet-close):focus { outline: none; }
 .ztv-sheet :is(.ztv-sheet-row, .ztv-sheet-back, .ztv-sheet-close):focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #a78bff); }
 .ztv-sheet-row.is-checked { color: #d3c8ff; }
+.ztv-sheet-row.is-held { background: #ffffff24; }
+.ztv-sheet-row[data-menu="compare"] .ztv-sheet-row-value { visibility: hidden; }
+.ztv-sheet-row[data-menu="compare"].is-held .ztv-sheet-row-value { visibility: visible; color: #d3c8ff; }
 
 .ztv-sheet-row-label { flex: 1 0 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ztv-sheet:not(.is-root) .ztv-sheet-row-label { flex: 1; max-width: none; min-width: 0; }

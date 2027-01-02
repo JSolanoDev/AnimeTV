@@ -109,3 +109,19 @@ test("sound: the volume of the viewer is undone on the way in and put back", () 
   const gains = desk.made.filter((it) => it.kind === "gain").map((it) => it.gain.value);
   assert.ok(gains.includes(4) && gains.includes(0.25), gains.join());
 });
+
+test("compare: the video shows as it came only while the row is held", () => {
+  const heard = {}, on = {}, style = {};
+  const c = vm.createContext({ window: { addEventListener() {}, removeEventListener() {} } });
+  vm.runInContext(`let enhancer = null; ${section("  function holdToCompare(", "  function loadEnhancer(")}; this.turnOn = (it) => { enhancer = it; }; this.compare = holdToCompare;`, c);
+  const row = { classList: { add() {}, remove() {} }, addEventListener: (name, run) => { on[name] = run; },
+    ownerDocument: { addEventListener: (name, run) => { heard[name] = run; }, removeEventListener: (name) => { delete heard[name]; } } };
+  c.compare(row);
+  on.pointerdown({ type: "pointerdown" }); assert.equal(heard.pointerup, undefined, "nothing to compare while it is off");
+  c.turnOn({ canvas: { style } });
+  on.keydown({ type: "keydown", key: "ArrowDown" }); assert.equal(style.visibility, undefined);
+  for (const [down, up] of [[{ type: "pointerdown" }, "pointerup"], [{ type: "keydown", key: "Enter" }, "keyup"]]) {
+    on[down.type](down); assert.equal(style.visibility, "hidden");
+    heard[up](); assert.equal(style.visibility, ""); assert.deepEqual(Object.keys(heard), []);
+  }
+});

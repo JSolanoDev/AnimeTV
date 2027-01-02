@@ -346,6 +346,7 @@
   const ENHANCE_KEY = "ztv-enhance-picture";
   let enhancer = null;
   let enhanceTurn = 0;
+  let enhanceSize = "";   // what it draws now, said in the options
   function enhanceWanted() {
     // "light": this machine has shown it needs the smaller network.
     try { return /^(?:on|light)$/.test(localStorage.getItem(ENHANCE_KEY)); } catch (error) { return false; }
@@ -363,6 +364,31 @@
     enhanceTurn += 1;
     enhancer?.stop();
     enhancer = null;
+    enhanceSize = "";
+    refreshOptionsSheet();
+  }
+
+  // Held down, the video shows as it came; let go, the enhanced picture is back. The
+  // release is heard from the whole page: the row may be drawn again meanwhile.
+  function holdToCompare(row) {
+    const page = row.ownerDocument;
+    const ends = ["pointerup", "pointercancel", "keyup"];
+    const release = () => {
+      ends.forEach((name) => page.removeEventListener(name, release, true));
+      window.removeEventListener("blur", release);
+      if (enhancer) enhancer.canvas.style.visibility = "";
+      row.classList.remove("is-held");
+    };
+    const hold = (event) => {
+      if (!enhancer || event.repeat || (event.type === "keydown" && !["Enter", " "].includes(event.key))) return;
+      enhancer.canvas.style.visibility = "hidden";
+      row.classList.add("is-held");
+      ends.forEach((name) => page.addEventListener(name, release, true));
+      window.addEventListener("blur", release);
+    };
+    row.addEventListener("pointerdown", hold);
+    row.addEventListener("keydown", hold);
+    row.addEventListener("contextmenu", (event) => event.preventDefault());
   }
 
   function loadEnhancer() {
@@ -384,6 +410,7 @@
     const ended = (reason) => {
       if (turn !== enhanceTurn) return;
       enhancer = null;
+      enhanceSize = "";
       if (reason === "slow") {
         // Remembered, or every episode would start with the same stutter.
         try { localStorage.setItem(ENHANCE_KEY, "off"); } catch (error) { /* Only for this visit. */ }
@@ -394,15 +421,23 @@
     try {
       await loadEnhancer();
       if (turn !== enhanceTurn) return;
-      let told = false;
+      let telling = 0;
       const started = await window.ZtvEnhance.start({
         video,
         light: localStorage.getItem(ENHANCE_KEY) === "light",
         onLight: () => localStorage.setItem(ENHANCE_KEY, "light"),
         onStop: ended,
         onSize: (width, height) => {
-          if (asked && !told) say(tr(`Enhanced picture: ${width} × ${height}`, `Imagen mejorada: ${width} × ${height}`));
-          told = true;
+          // Said when it is turned on and when it changes, as in full screen: once the
+          // size has settled, not at every step of a window being dragged.
+          const tell = asked || enhanceSize;
+          enhanceSize = `${width} × ${height}`;
+          clearTimeout(telling);
+          telling = setTimeout(() => {
+            if (turn !== enhanceTurn || !enhanceSize) return;
+            if (tell) say(tr(`Enhanced picture: ${enhanceSize}`, `Imagen mejorada: ${enhanceSize}`));
+            refreshOptionsSheet();
+          }, 250);
         }
       });
       if (turn !== enhanceTurn) { started.stop(); return; }
@@ -3504,6 +3539,7 @@
     server: row('<rect x="3.500" y="4.500" width="17" height="6.200" rx="1.800"/><rect x="3.500" y="13.300" width="17" height="6.200" rx="1.800"/><path d="M7.500 7.600h.01M7.500 16.400h.01"/>'),
     enhance: row('<path d="m10.500 4 1.700 4.800L17 10.500l-4.800 1.700L10.500 17l-1.700-4.800L4 10.500l4.800-1.700ZM18 15.500l.8 2.200 2.200.8-2.200.8-.8 2.200-.8-2.200-2.200-.8 2.200-.8Z"/>'),
     sound: row('<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3"/>'),
+    compare: row('<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M12 3v18"/><path d="M12 5h6.500A2.500 2.500 0 0 1 21 7.500v9a2.500 2.500 0 0 1-2.500 2.500H12Z" fill="currentColor" stroke="none"/>'),
     speed: row('<path d="M5.200 18.500a9 9 0 1 1 13.600 0"/><path d="m12 13.500 3.600-4.200"/>'),
     aspect: row('<rect x="2.500" y="5" width="19" height="14" rx="2.500"/><path d="M6.500 11V9h2.500m8.500 4v2H15"/>'),
     flip: row('<path d="M12 4v16M8.500 7 3 17h5.500ZM15.500 7 21 17h-5.500Z"/>'),
@@ -3548,9 +3584,11 @@
       menus.push({
         id: "enhance",
         label: tr("Enhance picture", "Mejorar imagen"),
+        info: enhanceSize,
         isOn: enhanceWanted,
         toggle: () => setEnhance(!enhanceWanted())
       });
+      if (enhanceSize) menus.push({ id: "compare", label: tr("Hold to compare", "Mantén para comparar"), info: "Original", hold: holdToCompare });
     }
 
     if (canShapeSound()) {
@@ -3799,10 +3837,17 @@
         const knob = sheetRow({
           id: menu.id,
           label: menu.label,
+          value: menu.info,
           isOn: menu.isOn(),
           onClick: () => { menu.toggle(); knob.setAttribute("aria-checked", String(menu.isOn())); }
         });
         sheet.body.appendChild(knob);
+        return;
+      }
+      if (menu.hold) {
+        const held = sheetRow({ id: menu.id, label: menu.label, value: menu.info, onClick: () => {} });
+        menu.hold(held);
+        sheet.body.appendChild(held);
         return;
       }
       if (menu.action) {
@@ -3986,8 +4031,12 @@
   // fires late on a slow manifest), so re-render rather than showing a stale list.
   function refreshOptionsSheet() {
     if (!optionsSheetOpen()) return;
-    if (sheet.view === "root") renderSheetRoot();
-    else renderSheetDetail(sheet.view);
+    if (sheet.view === "root") {
+      // Whoever moves with the keys stays on the same row.
+      const focused = sheet.root.getRootNode().activeElement?.dataset?.menu;
+      renderSheetRoot();
+      if (focused) sheet.body.querySelector(`[data-menu="${focused}"]`)?.focus({ preventScroll: true });
+    } else renderSheetDetail(sheet.view);
   }
   // Archive MP4s can return a valid 206 and still lose Chrome's demuxer
   // on a second seek. Use the same validated file through the bounded relay

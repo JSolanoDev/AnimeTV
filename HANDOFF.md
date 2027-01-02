@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1210 · The enhanced picture says what it does
+
+- The options show the size it is drawing (`enhanceSize`) and a row to hold down that shows the video as it came (`holdToCompare`). The notice is said again when the size changes, as in full screen.
+
 ## v1209 · One options panel, enhanced picture, no repeated cards
 
 - Player options: one panel (`.ztv-sheet`) for every screen. Artplayer's own settings are off (`setting: false`); the gear is `ztv-more`. Wide: floats over the bar by its button (`placeSheet`). Upright phone: rises over the whole page from a shadow root in the parent (`pageForSheet`), so its styles must keep "ztv-sheet" in the selector and not depend on `#player`.
