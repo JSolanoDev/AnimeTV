@@ -12,11 +12,15 @@ const VideoPreviews = (() => {
   const MAX_PLAY_MS = { hero: 45000, detail: 180000, card: 60000 };
   const START_DELAY_MS = { hero: 700, detail: 700, card: 0 };
   const CARD_DWELL_MS = 650;
+  // YouTube's player is about 7 MB and doubles the work of opening the app. It waits for
+  // the first sign of a viewer, or for this long once everything else has loaded.
+  const NOBODY_YET_MS = 8000;
   const SOUND_ICON = '<svg class="nav-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z"/><path class="sound-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="sound-off" d="m16 9.5 5 5m0-5-5 5"/></svg>';
 
   let active = null;      // { key, kind, host, phase, frame, timers }
   let finishedKey = "";   // what has just played is not started again in place
   let heroVisible = true;
+  let someoneThere = false;
   let muted = true;
   let card = null;
   let cardTimer = 0;
@@ -192,7 +196,7 @@ const VideoPreviews = (() => {
   }
 
   function wanted() {
-    if (!allowed() || document.querySelector(".trailer-modal")) return null;
+    if (!someoneThere || !allowed() || document.querySelector(".trailer-modal")) return null;
     if (!overlay.hidden) {
       const show = state.activeShow;
       const body = document.body.classList;
@@ -363,7 +367,7 @@ const VideoPreviews = (() => {
             const detail = label.season || (show.genres?.length ? genreLabel(show.genres[0]) : "");
             return `
             <button class="trailer-card focusable" type="button" data-trailer="${escapeHtml(show.trailer.id)}" title="${name}" aria-label="${escapeHtml(t("trailer"))}: ${name}, ${date}">
-              <span class="trailer-card-art"><img src="${escapeHtml(show.trailerImage)}" alt="" width="1280" height="720" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="trailer-card-play" aria-hidden="true"></span></span>
+              <span class="trailer-card-art"><img ${trailerPicture(show)} alt="" width="1280" height="720" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="trailer-card-play" aria-hidden="true"></span></span>
               <span class="show-title">${escapeHtml(label.name)}</span>
               <span class="show-meta"><b>${date}</b>${detail ? ` · ${escapeHtml(detail)}` : ""}</span>
             </button>`;
@@ -371,6 +375,9 @@ const VideoPreviews = (() => {
           <button class="rail-arrow rail-arrow-right focusable" data-scroll-rail="trailerGrid" data-scroll-dir="1" aria-label="Scroll trailers right">›</button>
         </div>
       </section>`;
+    // A few videos have no WebP: fall back to the JPEG the server checked.
+    host.querySelectorAll(".trailer-card-art img[srcset]").forEach((image) =>
+      image.addEventListener("error", () => image.removeAttribute("srcset"), { once: true }));
     host.querySelector("[data-open-releases]").addEventListener("click", () => setRoute("releases"));
     host.querySelectorAll("[data-trailer]").forEach((button, index) => {
       button.addEventListener("click", () => {
@@ -391,8 +398,32 @@ const VideoPreviews = (() => {
     return label === String(genre).toLowerCase() ? genre : label;
   }
 
+  function waitForViewer() {
+    const signs = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"];
+    const arrived = () => {
+      if (someoneThere) return;
+      someoneThere = true;
+      signs.forEach((name) => window.removeEventListener(name, arrived, true));
+      sync();
+    };
+    signs.forEach((name) => window.addEventListener(name, arrived, { passive: true, capture: true }));
+    const later = () => setTimeout(arrived, NOBODY_YET_MS);
+    if (document.readyState === "complete") later();
+    else window.addEventListener("load", later, { once: true });
+  }
+
+  // The 1280px picture of a trailer weighs up to 400 KB and its card is a quarter of that
+  // wide: let the browser take the 640px one unless the screen really needs the other.
+  function trailerPicture(show) {
+    const large = escapeHtml(show.trailerImage);
+    if (!/\/maxresdefault\.jpg$/.test(show.trailerImage)) return `src="${large}"`;
+    const webp = `https://i.ytimg.com/vi_webp/${encodeURIComponent(show.trailer.id)}`;
+    return `src="${large}" srcset="${webp}/sddefault.webp 640w, ${webp}/maxresdefault.webp 1280w" sizes="(max-width: 760px) 68vw, 24vw"`;
+  }
+
   function init() {
     wireCards();
+    waitForViewer();
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("resize", sync, { passive: true });
     if (typeof IntersectionObserver === "function") {

@@ -4329,7 +4329,20 @@ function isRetiredAdultArtwork(url = "") {
   }
 }
 
+// The same few hundred pictures are asked for on every redraw, and the answer never changes.
 function imageDeliveryUrl(url, width = 360, quality = 70, height = 0, fit = "", forceProxy = false) {
+  const known = imageDeliveryUrl.known || (imageDeliveryUrl.known = new Map());
+  const key = `${width}|${quality}|${height}|${fit}|${forceProxy}|${url || ""}`;
+  let answer = known.get(key);
+  if (answer === undefined) {
+    answer = buildImageDeliveryUrl(url, width, quality, height, fit, forceProxy);
+    if (known.size >= 4000) known.clear();
+    known.set(key, answer);
+  }
+  return answer;
+}
+
+function buildImageDeliveryUrl(url, width, quality, height, fit, forceProxy) {
   const raw = String(url || "").trim();
   if (!raw || raw.startsWith("data:") || raw.startsWith("blob:") || raw.startsWith("./") || raw.startsWith("/")) return raw;
   if (!/^https?:$/i.test(location.protocol)) return raw;
@@ -5438,7 +5451,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1211";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1212";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10743,7 +10756,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1211" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1212" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -27120,7 +27133,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1211")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1212")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -29843,7 +29856,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1211");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1212");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

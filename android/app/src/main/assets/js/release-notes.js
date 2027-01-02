@@ -30,6 +30,7 @@ const RELEASE_NOTES = [
     ],
     fixed: [
       { title: ["Opening an anime", "Abrir un anime"], text: ["It opens sooner, and Back returns you to where you were.", "Se abre antes, y Atrás te deja donde estabas."] },
+      { title: ["Faster to open", "Abre más rápido"], text: ["Home downloads less: the trailer waits for you, and its pictures fit your screen.", "Inicio descarga menos: el tráiler te espera y sus fotos se ajustan a tu pantalla."], go: "home" },
       { title: ["Repeated in Continue Watching", "Repetidos en Seguir viendo"], text: ["Each anime has one card, where you left it.", "Cada anime tiene una sola tarjeta, donde lo dejaste."], go: "home" },
       { title: ["Smoother on phones", "Más fluido en el móvil"], text: ["Scrolling is lighter, and you can swipe the banner.", "El scroll va más ligero y puedes deslizar el banner."], go: "home" },
       { title: ["Carousel and posters", "Carrusel y portadas"], text: ["Desktop previews are back. Posters no longer have a dark stripe.", "Vuelven las miniaturas en escritorio. Las portadas ya no tienen una franja oscura."], go: "home" },

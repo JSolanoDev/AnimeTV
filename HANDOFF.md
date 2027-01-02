@@ -2,6 +2,10 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1212 · Home opens lighter
+- Hero and detail trailers wait for the first sign of a viewer (pointer, key, wheel, touch) or 8 s after `load`. YouTube's player cost about 7 MB and doubled long-task time on a computer (local, CPU x4: 2549 → 1215 ms). `someoneThere` in js/video-previews.js, covered by scripts/test-video-previews.mjs.
+- Trailer shelf: `srcset` with YouTube's 640px WebP; the checked JPEG remains as the fallback. `imageDeliveryUrl` remembers its answers. Selected episode range has enough contrast (4.15 → 4.87).
+
 ## v1211 · The enhanced picture is seen, and has two levels
 
 - In v1209 and v1210 the canvas was drawn BEHIND the video (Artplayer gives `.art-video` z-index 10): nothing changed on screen. Check this kind of thing with the pixels of a screenshot, on and off, not with the canvas size or the frame count.
