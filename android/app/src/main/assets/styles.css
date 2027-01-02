@@ -1417,15 +1417,6 @@ body:not([data-route="home"]) .stremio-search {
     linear-gradient(135deg, var(--thumb-a), var(--thumb-b));
 }
 
-.thumb-art::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  z-index: 2;
-  height: 46%;
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.52), transparent);
-}
-
 .content-band {
   /* No 100vh floor: it pushed the footer a full screen below short routes. */
   min-height: 0;
@@ -1871,10 +1862,6 @@ body:not([data-route="home"]) .section-heading h2 {
 .thumb-poster.img-ready,
 .ep-thumb-img.img-ready {
   opacity: 1;
-}
-
-.thumb-art::after {
-  transition: opacity 220ms ease;
 }
 
 /* Branded placeholder when poster image fails to load — shows a subtle "Z"
@@ -14030,11 +14017,31 @@ body[data-route="home"] .rail-shell :is(.poster-grid, .trailer-grid) { padding-b
   body { --hero-overlap: 10.5rem; --first-row: calc((100vw - 2 * clamp(1.4rem, 3.2vw, 3.4rem) - (var(--cols) - 1) * clamp(0.65rem, 1vw, 0.95rem)) / var(--cols) * 1.5 + 7.3rem); }
   :root[data-continue] body,
   body:has(:is(#continueWatching, #continueWatchingAdult):not(.is-hidden)) { --first-row: calc(var(--continue-height) - 0.9rem); }
-  .hero.hero { container: hero / size; height: clamp(27.6rem, calc(100svh - var(--first-row) + var(--hero-overlap)), 56.25vw); min-height: 0; margin-bottom: calc(var(--hero-overlap) * -1); }
+  .hero.hero { container: hero / size; height: clamp(29.75rem, calc(100svh - var(--first-row) + var(--hero-overlap)), 56.25vw); min-height: 0; margin-bottom: calc(var(--hero-overlap) * -1); }
   .hero .carousel-stage.carousel-stage { height: 100%; min-height: 0; padding-top: calc(var(--topbar-h) + 0.5rem); padding-bottom: calc(var(--hero-overlap) + 7.6rem); }
   .hero .today-carousel { height: 100%; }
   .hero .carousel-info.carousel-info { min-height: 0; }
-  .carousel-indicators.carousel-indicators { bottom: calc(var(--hero-overlap) + 2.1rem); right: calc(var(--page-gutter) + 4rem); }
+  .carousel-indicators.carousel-indicators {
+    --strip-gap: 0.55rem;
+    gap: var(--strip-gap);
+    bottom: calc(var(--hero-overlap) + 2.1rem);
+    right: calc(var(--page-gutter) + 4rem);
+    mask-image: none;
+  }
+  /* Keep all eight previews in the available width, including the gaps. */
+  .carousel-indicators .carousel-dot {
+    width: min(var(--preview-width, 7.2rem), calc((100% - 7 * var(--strip-gap)) / 8));
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+  .carousel-indicators .carousel-dot:is(:hover, :focus-visible, .is-tv-focused, .is-selected) {
+    transform: none;
+    box-shadow: none;
+  }
+  .carousel-indicators .carousel-dot:is(:focus-visible, .is-tv-focused) {
+    outline: 0.16rem solid var(--tint-soft);
+    outline-offset: -0.16rem;
+  }
   .carousel-stage.carousel-stage > .preview-sound { right: var(--page-gutter); bottom: calc(var(--hero-overlap) + 2.5rem); }
   /* The picture ends where the name of the first row begins. */
   .hero.hero::after { height: calc(var(--hero-overlap) + 15rem); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 45%, transparent) 28%, color-mix(in srgb, var(--bg) 88%, transparent) 50%, var(--bg) 62%); }
@@ -14098,18 +14105,16 @@ body[data-route="home"] .section-heading.section-heading.section-heading h2 { fo
 /* One dark ground: the hero ends in the same colour that the page has. */
 body:not([data-theme="light"]) { background: radial-gradient(circle at 18% 0%, rgba(var(--tint-rgb), 0.14), transparent 28rem), var(--bg); }
 body[data-route="home"]:not([data-theme="light"]) { background: var(--bg); }
-/* In a low window the thumbnails become bars, and the synopsis gives way first. */
+/* Short desktop windows keep the pictures. Only the phone layout uses bars. */
 @container hero (max-height: 45rem) {
-  .hero .carousel-stage.carousel-stage { padding-bottom: calc(var(--hero-overlap) + 3.6rem); }
+  .hero .carousel-stage.carousel-stage { padding-bottom: calc(var(--hero-overlap) + 6rem); }
   .carousel-stage.carousel-stage > .preview-sound { bottom: calc(var(--hero-overlap) + 1.6rem); }
   .carousel-stage.carousel-stage #carouselText { display: none; }
-  .carousel-indicators .carousel-dot.carousel-dot { width: 2.4rem; height: 1.1rem; padding: 0.4rem 0; border: 0; border-radius: 0; background: rgba(255, 255, 255, 0.4) content-box; box-shadow: none; transform: none; }
-  .carousel-indicators .carousel-dot.carousel-dot:is(:hover, :focus-visible, .is-tv-focused, .is-selected) { background-color: #fff; }
-  .carousel-indicators .carousel-dot.carousel-dot > * { display: none; }
-  .carousel-indicators.carousel-indicators { bottom: calc(var(--hero-overlap) + 1.6rem); padding: 0; mask-image: none; }
+  .carousel-indicators.carousel-indicators { --preview-width: 6.4rem; bottom: calc(var(--hero-overlap) + 1.4rem); }
 }
 @container hero (max-height: 35rem) {
-  .hero .carousel-stage.carousel-stage { padding-top: var(--topbar-h); padding-bottom: calc(var(--hero-overlap) + 3rem); }
+  .hero .carousel-stage.carousel-stage { padding-top: var(--topbar-h); padding-bottom: calc(var(--hero-overlap) + 4.9rem); }
+  .carousel-indicators.carousel-indicators { --preview-width: 5.25rem; bottom: calc(var(--hero-overlap) + 0.8rem); }
   .hero .carousel-info.carousel-info { gap: 0.35rem; padding-bottom: 0; }
   .hero .carousel-info.carousel-info p.eyebrow.eyebrow { display: none; }
   .hero .carousel-info.carousel-info h2 { font-size: 1.6rem; -webkit-line-clamp: 2; line-clamp: 2; }
@@ -14211,7 +14216,7 @@ body[data-route] #settings { padding-bottom: 0; }
   body:has(:is(#continueWatching, #continueWatchingAdult):not(.is-hidden)) { --phone-row: calc(var(--continue-height) - 0.6rem); }
   .carousel-stage.carousel-stage { padding-bottom: 2.4rem; }
   .carousel-stage .carousel-info.carousel-info { min-height: 0; }
-  .carousel-indicators .carousel-dot.carousel-dot { width: 2rem; height: 1.1rem; padding: 0.4rem 0; border: 0; border-radius: 0; background: rgba(255, 255, 255, 0.4) content-box; box-shadow: none; transform: none; }
+  .carousel-indicators .carousel-dot.carousel-dot { width: min(2rem, calc((100% - 7 * 0.45rem) / 8)); height: 1.1rem; padding: 0.4rem 0; border: 0; border-radius: 0; background: rgba(255, 255, 255, 0.4) content-box; box-shadow: none; transform: none; }
   .carousel-indicators .carousel-dot.carousel-dot.is-selected { background-color: #fff; }
   .carousel-indicators .carousel-dot.carousel-dot > * { display: none; }
   .carousel-indicators.carousel-indicators { bottom: 0.4rem; padding: 0; mask-image: none; }
@@ -14472,7 +14477,8 @@ body[data-theme="light"] { --glass-light: inset 0 0 0 1px rgba(21, 18, 31, 0.12)
 }
 body .search-box.search-box.search-box,
 body #releases .releases-search.releases-search,
-body #library .library-filter-toggle.library-filter-toggle,
+body :is(#library, #releases) .library-filter-toggle.library-filter-toggle,
+body #releases .release-filter-row > *,
 body #library .library-filter-panel :is(.library-letter-row, .library-select-wrap, .library-sort-wrap, .library-filter-reset),
 body :is(#schedule, #releases) .releases-months.releases-months,
 body #releases .releases-toolbar > [role="group"],
@@ -14480,7 +14486,7 @@ body #releases .releases-year-nav select { border-color: transparent; background
 body[data-theme="light"] :is(.search-box.search-box.search-box, #library .library-filter-toggle.library-filter-toggle, .library-letter-row, .library-select-wrap, .library-sort-wrap, .library-filter-reset, .releases-months) { -webkit-backdrop-filter: blur(26px) saturate(1.4); backdrop-filter: blur(26px) saturate(1.4); }
 body .search-box.search-box.search-box:focus-within, body #releases .releases-search.releases-search:focus-within { border-color: var(--tint-soft); }
 body.adult-mode :is(.search-box.search-box.search-box, #releases .releases-search.releases-search):focus-within { border-color: #f05d81; }
-body #library .library-filter-toggle.library-filter-toggle.is-active { border-color: transparent; background: var(--control-hover); }
+body :is(#library, #releases) .library-filter-toggle.library-filter-toggle.is-active { border-color: transparent; background: var(--control-hover); }
 .library-select-wrap select option, .library-sort-wrap select option, .releases-year-nav select option { background: #171522; color: #f6f3ff; }
 
 /* One way to say "selected" in every strip: letters, days, months and kinds. */
@@ -15299,14 +15305,6 @@ body[data-route="home"] .adult-shelf.is-expanded .rail-arrow { display: none; }
   fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 .adult-shelf .show-card .thumb-art { position: relative; isolation: isolate; }
-.adult-shelf .show-card .thumb-art::after {
-  content: "";
-  position: absolute;
-  inset: 45% 0 0;
-  z-index: 2;
-  background: linear-gradient(transparent, #0304098f);
-  pointer-events: none;
-}
 .adult-shelf .show-card .episode-pill {
   z-index: 3;
   top: .55rem;
@@ -15339,9 +15337,10 @@ body[data-route="home"] .adult-shelf.is-expanded .rail-arrow { display: none; }
 #adultRankings .weekly .poster-grid { --wide-cols: 4; grid-auto-columns: calc((100% - (var(--wide-cols) - 1) * var(--rail-gap)) / var(--wide-cols)); }
 #adultRankings .weekly .show-card .thumb-art { aspect-ratio: 16 / 9; height: auto; }
 #adultRankings .weekly .adult-views { top: .6rem; bottom: auto; }
-#adultRankings .weekly .thumb-art::after { inset: 0; background: linear-gradient(36deg,#060715bf, transparent 66%); }
 .adult-position {
   z-index: 4;
+  -webkit-text-stroke: 0.06em var(--bg);
+  paint-order: stroke fill;
   position: absolute;
   bottom: .5rem;
   left: .8rem;
@@ -15405,6 +15404,45 @@ body[data-theme="light"]:not(.adult-mode) :is(#_#_, .ss-modal, .watch-language-d
 .filter-count[hidden] { display: none; }
 .filter-count b { font-weight: inherit; }
 
+/* Keep the calendar's year and search in reach when the extra filters are folded. */
+#libraryFilters[hidden], #libraryFilters .library-select-wrap[hidden],
+#releaseFilterToggle[hidden], #releaseFilters[hidden] { display: none; }
+body.adult-mode .library-filter-panel .library-filter-controls { grid-template-columns: repeat(3, minmax(8rem, 1fr)) auto; }
+#releaseFilterToggle { margin: 0; flex: none; color: var(--text); }
+#releaseFilters, .release-filter-row { display: flex; gap: 0.7rem; }
+#releaseFilters { flex-direction: column; min-width: 0; }
+.release-filter-row { flex-wrap: wrap; align-items: center; justify-content: space-between; }
+#releaseFilters .library-filter-reset { border: 0; color: var(--text); padding-inline: 1rem; }
+#releaseFilters .library-filter-reset:not(:disabled):hover { background: var(--control-hover); }
+#releaseFilters .library-filter-reset:disabled { opacity: 0.5; cursor: default; }
+#releaseFilters .library-filter-reset:is(:focus-visible, .is-tv-focused),
+#releaseFilterToggle:is(:focus-visible, .is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: 0.16rem; }
+body.adult-mode #releases .releases-toolbar { flex-direction: row; align-items: center; gap: 0.7rem; padding-bottom: 0.7rem; }
+body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
+@media (max-width: 760px) {
+  #releases .releases-year-nav { margin-right: 0; }
+  #releaseFilters .releases-status-tabs { flex: 1 1 auto; }
+  #releaseFilters .library-filter-reset { margin-left: auto; }
+  #releaseFilterToggle { padding-inline: 0.7rem; }
+  body.adult-mode #releases .releases-search { flex: 1; }
+  body.adult-mode #releases .releases-search input { padding-right: 0.5rem; }
+}
+@media (max-width: 480px) {
+  #releases .releases-year-nav .release-icon-button { display: none; }
+  body.adult-mode :is(#library, #releases) { --cols: 2; }
+  #releases .release-episode { white-space: nowrap; }
+  #releases .releases-heading-copy { flex: 1; }
+  #library .library-filter-toggle { margin-left: 0; flex: none; padding-inline: 0.7rem; }
+  #library .library-filter-meta { flex-wrap: wrap; }
+  #library .library-sort-wrap { min-width: 0; max-width: 100%; }
+}
+@media (max-width: 359px) {
+  #library > .section-heading { flex-wrap: wrap; row-gap: 0.55rem; }
+  #library .library-filter-toggle.library-filter-toggle { margin-block: 0; }
+  body.adult-mode #releases .releases-toolbar { flex-wrap: wrap; }
+  body.adult-mode #releases .releases-search { flex-basis: 100%; }
+}
+
 /* The whole field is the control, so the whole field takes the focus ring. */
 :is(#_#_, .library-select-wrap, .library-sort-wrap) select:is(:focus-visible, .is-tv-focused) { outline: 0; box-shadow: none; }
 :is(#_#_, .library-select-wrap, .library-sort-wrap):has(select.is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: -0.16rem; }
@@ -15451,3 +15489,16 @@ body[data-theme="light"]:not(.adult-mode) :is(#_#_, .ss-modal, .watch-language-d
 :is(#_#_, .ss-modal-close):is(:focus-visible, .is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: 0.16rem; }
 :is(#_#_, .source-filter-select.language-select):is(:hover, :focus-visible, .is-tv-focused) { border-color: transparent; box-shadow: none; }
 :is(#_#_, .source-filter-select.language-select):is(:focus-visible, .is-tv-focused) { outline: 0.16rem solid var(--tint-soft); outline-offset: 0.16rem; }
+
+/* ── Even spacing ──────────────────────────────────────────────────────────
+   Title, controls and rows of a list follow each other closely. fitScreens() adds no
+   more than mostAir() on top of this, and nothing on a phone. */
+:is(#_#_, #releases .releases-heading, #schedule .schedule-page-heading) { padding-bottom: 1.1rem; }
+:is(#_#_, #releases .releases-toolbar) { padding-bottom: 0.8rem; }
+:is(#_#_, .releases-summary) { min-height: 2.75rem; }
+@media (max-width: 760px) {
+  :is(#_#_, #releases .releases-heading, #schedule .schedule-page-heading) { padding-bottom: 0.8rem; }
+  :is(#_#_, #releases .releases-toolbar) { gap: 0.6rem; padding-bottom: 0.6rem; }
+  :is(#_#_, .releases-summary) { min-height: 2.4rem; }
+  :is(#_#_, .release-month-group:not(:first-child)) { margin-top: 1.5rem; }
+}

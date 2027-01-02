@@ -1126,6 +1126,15 @@ test("carousel loading conceals incomplete artwork without hiding ready selector
   assert.match(css, /\.carousel-wait-track\s*\{[^}]*position: absolute;[^}]*bottom: 0;[^}]*width: 100%;/);
 });
 
+test("only the phone layout replaces carousel photos with bars", () => {
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  const bars = [...css.matchAll(/\.carousel-dot(?:\.carousel-dot)?\s*>\s*\*\s*\{\s*display:\s*none/g)];
+  assert.equal(bars.length, 1);
+  const preceding = css.slice(0, bars[0].index);
+  assert.match(preceding.slice(preceding.lastIndexOf("@media")), /^@media \(max-width: 760px\)/);
+  assert.doesNotMatch(preceding.slice(preceding.lastIndexOf("@media")), /@container hero/);
+});
+
 function indicatorHydrationHarness() {
   const pending = new Map();
   const calls = [];

@@ -789,12 +789,9 @@ function resetCatalogModeControls() {
   cancelLibraryAutoLoad();
   state.filter = "all";
   state.search = "";
-  state.libraryLetter = "all";
-  state.libraryType = "all";
-  state.libraryGenre = "all";
-  state.libraryYear = "all";
-  state.libraryStatus = "all";
-  state.librarySort = "default";
+  resetLibraryFilters();
+  resetFilterPanels();
+  clearTimeout(_liveSearchTimer);
   state.libraryVisibleLimit = LIBRARY_INITIAL_RENDER_LIMIT;
   state.libraryQuerySig = "";
   state.carouselIndex = 0;
@@ -3454,9 +3451,11 @@ function reconcileAnimeAv1LatestInventory(latestItems = [], shows = state.shows 
 }
 
 function queueLiveSearch(query) {
+  // An adult search stays in the local catalog, including across mode changes.
+  clearTimeout(_liveSearchTimer);
+  if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) return;
   const q = normalizeSearchText(query);
   if (q.length < 3) return;
-  clearTimeout(_liveSearchTimer);
   _liveSearchTimer = window.setTimeout(() => {
     if (!_liveSearchDone.has(q)) liveSearchAniList(query);
     if (!_animeAv1CatalogSearchDone.has(q)) liveSearchAnimeAv1Catalog(query);
@@ -3500,6 +3499,7 @@ async function liveSearchAnimeAv1Catalog(query) {
 }
 
 async function liveSearchAniList(query) {
+  if (typeof AdultMode !== "undefined" && AdultMode.isEnabled()) return;
   const raw = String(query || "").trim();
   const q = normalizeSearchText(raw);
   if (q.length < 3 || _liveSearchDone.has(q)) return;
@@ -5433,7 +5433,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1201";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1204";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -10201,6 +10201,14 @@ function renderAdultShelves(latest) {
     section.querySelector("h2").textContent = t("latestEpisodes");
     return;
   }
+  if (!latest.length && !state.shows.some(AdultMode.isSourceContent)) {
+    section.querySelector(".shelf-more")?.remove();
+    root.innerHTML = '<div class="empty-state" role="status"><strong></strong><span></span><button class="focusable" type="button"></button></div>';
+    const empty = root.firstElementChild;
+    showCatalogRetry(empty);
+    empty.querySelector("button").onclick = retryAdultLibrary;
+    return;
+  }
   if (!adultRankRequest && Date.now() >= adultRanksAfter) {
     adultRanksAfter = Date.now() + 60000;
     adultRankFailed = false;
@@ -10723,7 +10731,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1201" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1204" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -11101,8 +11109,12 @@ function _render() {
   const adultFeedPending = adultCatalogLoadingPromise && typeof AdultMode !== "undefined" && AdultMode.isEnabled();
   if ((isHome || isLibrary) && (state.isLoadingCatalog || adultFeedPending)
     && !state.shows.some(show => typeof AdultMode === "undefined" || AdultMode.matchesActiveCatalog(show))) {
-    if (isHome) renderSkeletonCards(latestGrid, HOME_INITIAL_CARD_LIMIT);
+    if (isHome) {
+      if (adultFeedPending) document.querySelector("#adultRankings .empty-state")?.remove();
+      renderSkeletonCards(latestGrid, HOME_INITIAL_CARD_LIMIT);
+    }
     if (isLibrary) {
+      document.getElementById("emptyLibrary").hidden = true;
       renderSkeletonCards(libraryGrid, 14);
       updateLibraryResultCount(0);
       updateLibraryAutoLoader(0, 0);
@@ -11119,14 +11131,16 @@ function _render() {
       }
     }
     if (isLibrary) {
+      const catalog = catalogShows();
+      syncLibraryOptions(catalog);
       const libraryFiltered = sortLibraryShows(
-        catalogShows()
+        catalog
           .filter(matchesShowSearch)
           .filter(matchesLibraryAdvancedFilters)
       );
       if (state.search && typeof dropLooseMatches === "function") dropLooseMatches(libraryFiltered);
       updateLibraryResultCount(libraryFiltered.length);
-      if (typeof showLibraryAnswer === "function") showLibraryAnswer(libraryFiltered);
+      if (typeof showLibraryAnswer === "function") showLibraryAnswer(libraryFiltered, !catalog.length);
       const modeKey = typeof AdultMode !== "undefined" && AdultMode.isEnabled() ? "adult" : "regular";
       const libraryQuerySig = [
         modeKey,
@@ -11313,6 +11327,12 @@ function fitColumns(available) {
   if (short) columns = fewest(true);
   if (root.style.getPropertyValue("--cols") !== String(columns)) root.style.setProperty("--cols", columns);
   return short;
+}
+
+// The most air the fitting may add in one place. What is left over after that stays at the
+// end of the screen, where the next row shows: a page never opens holes to fill a window.
+function mostAir() {
+  return window.innerWidth <= 760 ? 0 : 16;
 }
 
 function listRowGap() {
@@ -11518,15 +11538,16 @@ function fitHomeScreens(limit, available) {
   const before = screens.at(-2)?.rows.at(-1);
   const joins = Boolean(before) && last.rows.length === 1 && before.height + last.rows[0].height - last.rows[0].space <= available;
   let share = 0;
+  const most = mostAir();
   screens.forEach(({ rows: group, free }, index) => group.forEach(({ band }, position) => {
     const first = index === 0;
     const joined = joins && group === last.rows;
-    const spare = joined ? Math.max(0, available - before.height - last.rows[0].height - footer - 2 * share) / 2 : Math.max(0, free) / (group.length * 2);
+    const spare = Math.min(most, joined ? Math.max(0, available - before.height - last.rows[0].height - footer - 2 * share) / 2 : Math.max(0, free) / (group.length * 2));
     if (!first && !joined) share = spare;
     const lone = group.length === 1 && !joined;
     band.classList.toggle("is-screen-start", joins && band === before.band ? true : index > 0 && position === 0 && !joined);
     setFit(band, "--fit-top", first || lone ? 0 : joined ? Math.min(spare, share || spare) : spare);
-    setFit(band, "--fit-bottom", first ? (position === group.length - 1 && !(joins && screens.length === 2) ? Math.max(0, free) : 0) : spare);
+    setFit(band, "--fit-bottom", first ? (position === group.length - 1 && !(joins && screens.length === 2) ? Math.min(most, Math.max(0, free)) : 0) : spare);
   }));
 }
 
@@ -11534,14 +11555,72 @@ function fitHomeScreens(limit, available) {
 // many are on. What the viewer opens stays open until the page is loaded again.
 let libraryFiltersWanted = false;
 let libraryFiltersFor = "";
-function showLibraryFilters(open) {
-  const panel = document.querySelector(".library-filter-panel");
-  const toggle = document.getElementById("libraryFilterToggle");
-  if (!panel || !toggle || panel.hidden === !open) return;
+function updateFilterCount(badge, count, es) {
+  badge.hidden = !count;
+  const label = es ? (count === 1 ? " activo" : " activos") : " on";
+  if (badge.firstElementChild.textContent !== String(count)) badge.firstElementChild.textContent = String(count);
+  if (badge.lastElementChild.textContent !== label) badge.lastElementChild.textContent = label;
+}
+
+function showFilterPanel(toggle, panel, open) {
+  panel.classList.remove("is-closing");
   panel.hidden = !open;
-  panel.style.display = open ? "grid" : "none";
   toggle.setAttribute("aria-expanded", String(open));
   toggle.classList.toggle("is-active", open);
+}
+
+function showLibraryFilters(open) {
+  showFilterPanel(document.getElementById("libraryFilterToggle"), document.getElementById("libraryFilters"), open);
+}
+
+function resetFilterPanels() {
+  libraryFiltersWanted = false;
+  libraryFiltersFor = "";
+  showLibraryFilters(false);
+  updateFilterCount(document.getElementById("libraryFilterCount"), 0, state.appLanguage === "es");
+  document.getElementById("emptyLibrary").hidden = true;
+  window.clearTimeout(_libraryAnswerTimer);
+  _libraryAnswer = null;
+  // Cross-fading between two catalogs would leave the previous picture visible.
+  const backdrop = document.getElementById("pageBackdrop");
+  backdrop.replaceChildren();
+  delete backdrop.dataset.art;
+  syncLibraryOptions(AdultMode.isEnabled() ? catalogShows() : []);
+  if (typeof AdultReleases !== "undefined") AdultReleases.reset();
+}
+
+// Preserve the regular catalog's curated choices. The adult feed has no formats or
+// ratings and supplies its own genres. Rebuild only when the catalog is replaced.
+let libraryOptionSource = null;
+const regularGenres = [...document.getElementById("libraryGenreFilter").options];
+function syncLibraryOptions(catalog) {
+  const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  const source = adult ? state.shows : null;
+  if (source === libraryOptionSource) return;
+  libraryOptionSource = source;
+  const genre = document.getElementById("libraryGenreFilter");
+  const type = document.getElementById("libraryTypeFilter").parentElement;
+  type.hidden = adult;
+  const score = document.querySelector('#librarySortFilter option[value="score"]');
+  score.hidden = score.disabled = adult;
+  if (adult) {
+    const names = new Map();
+    for (const show of catalog) {
+      for (const name of show.genres || []) {
+        const label = String(name).trim();
+        if (label) names.set(label.toLowerCase(), label);
+      }
+    }
+    const choices = [...names].sort((a, b) => a[0].localeCompare(b[0]));
+    genre.replaceChildren(regularGenres[0], ...choices.map(([key, label]) => new Option(label, key)));
+  } else {
+    genre.replaceChildren(...regularGenres);
+  }
+  genre.value = state.libraryGenre;
+  const statuses = adult ? new Set(catalog.map(showStatusKey)) : null;
+  for (const option of document.getElementById("libraryStatusFilter").options) {
+    option.disabled = adult && option.value !== "all" && !statuses.has(option.value);
+  }
 }
 
 function fitLibraryFilters() {
@@ -11560,7 +11639,20 @@ const libraryFiltersInUse = () => libraryFilterCount() > 0;
 // the rows: what it is, in the picture of that anime (syncPageBackdrop).
 let _libraryAnswer = null;
 let _libraryAnswerTimer = 0;
-function showLibraryAnswer(list) {
+function showCatalogRetry(empty) {
+  const es = state.appLanguage === "es";
+  empty.querySelector("strong").textContent = es ? "Biblioteca no disponible" : "Library unavailable";
+  empty.querySelector("span").textContent = es ? "No se pudo cargar el catálogo." : "We couldn’t load the catalog.";
+  empty.querySelector("button").textContent = es ? "Reintentar" : "Try again";
+}
+
+function retryAdultLibrary() {
+  if (!AdultMode.isEnabled()) return;
+  loadAdultCatalog(true);
+  renderNow();
+}
+
+function showLibraryAnswer(list, missingCatalog) {
   const es = state.appLanguage === "es";
   const searching = Boolean(state.search);
   const count = list.length;
@@ -11571,14 +11663,8 @@ function showLibraryAnswer(list) {
   const write = (selector, text) => { const node = document.querySelector(selector); if (node && node.textContent !== text) node.textContent = text; };
   write("#library .section-heading h2", heading);
   write("#libraryIntro", intro);
-  const inUse = libraryFilterCount();
-  const badge = document.getElementById("libraryFilterCount");
-  if (badge) {
-    badge.hidden = !inUse;
-    write("#libraryFilterCount b", String(inUse));
-    write("#libraryFilterCount small", es ? (inUse === 1 ? " activo" : " activos") : " on");
-  }
-  const adult = typeof AdultMode !== "undefined" && AdultMode.isEnabled();
+  updateFilterCount(document.getElementById("libraryFilterCount"), libraryFilterCount(), es);
+  const unavailable = missingCatalog && typeof AdultMode !== "undefined" && AdultMode.isEnabled();
   const before = _libraryAnswer?.show;
   _libraryAnswer = searching && count ? { show: bestLibraryAnswer(list), count } : null;
   // The same one opens the rows, unless the viewer chose an order.
@@ -11586,11 +11672,13 @@ function showLibraryAnswer(list) {
   const empty = document.getElementById("emptyLibrary");
   if (empty) {
     const filtered = libraryFiltersInUse();
-    empty.hidden = count > 0 || state.isLoadingCatalog || !(searching || filtered);
+    empty.hidden = count > 0 || state.isLoadingCatalog || !(searching || filtered || unavailable);
+    empty.toggleAttribute("data-retry", unavailable);
     const words = es
       ? ["No encontramos ese anime", filtered ? "Prueba a quitar los filtros o a escribir otro nombre." : "Revisa c\u00f3mo est\u00e1 escrito o prueba con otro nombre.", "Ver todo el cat\u00e1logo"]
       : ["We couldn\u2019t find that anime", filtered ? "Try removing the filters or another name." : "Check the spelling or try another name.", "Browse everything"];
-    if (!empty.hidden) [...empty.querySelectorAll("strong, span, button")].forEach((node, index) => { if (node.textContent !== words[index]) node.textContent = words[index]; });
+    if (unavailable) showCatalogRetry(empty);
+    else if (!empty.hidden) [...empty.querySelectorAll("strong, span, button")].forEach((node, index) => { if (node.textContent !== words[index]) node.textContent = words[index]; });
   }
   // The picture follows the words once they stop changing.
   if (before === _libraryAnswer?.show) return;
@@ -11667,7 +11755,8 @@ function pageShelfItems(route, single) {
   // The adult catalog has no scores: there the newest comes first.
   const rating = (show) => adult ? Number(showYear(show)) || 1 : Number(show.score) || 0;
   const loaded = state.shows.length > 500;
-  const key = [route, single, loaded, adult, state.appLanguage, route === "library" ? `${state.libraryQuerySig}|${_libraryAnswer?.show.id || ""}` : "",
+  const recent = route === "releases" && adult ? adultSourceOrderedShows(36) : [];
+  const key = [route, single, loaded, adult, recent[0]?.id, recent.length, state.appLanguage, route === "library" ? `${state.libraryQuerySig}|${_libraryAnswer?.show.id || ""}` : "",
     route === "favorites" ? state.favorites.join() : "", route === "schedule" ? `${_scheduleSelectedDay}|${_scheduleMemo.key}` : ""].join("|");
   // Pictures keep arriving while the catalog loads: a short list is looked at again.
   const known = _pageShelves[route];
@@ -11694,6 +11783,9 @@ function pageShelfItems(route, single) {
     const pool = single ? shown : shown.filter(matchesShowSearch).filter(matchesLibraryAdvancedFilters);
     title = single ? (es ? "Tambi\u00e9n te puede gustar" : "You may also like") : adult ? (es ? "Lo m\u00e1s nuevo" : "Newest") : (es ? "Mejor valorados" : "Top rated");
     items = pool.sort((a, b) => rating(b) - rating(a)).filter(once).slice(0, 18).map((show) => [show, genres(show)]);
+  } else if (route === "releases" && adult) {
+    title = es ? "Ya en la biblioteca" : "Now in the library";
+    items = recent.filter(wide).filter(once).slice(0, 18).map((show) => [show, genres(show)]);
   } else if (route === "favorites") {
     const saved = catalogShows().filter((show) => isFavoriteShow(show));
     if (!single) {
@@ -11729,7 +11821,8 @@ function placePageShelf(section, list, single, free, width) {
   const gap = Math.min(0.95 * rem, Math.max(0.6 * rem, window.innerWidth * 0.01));
   // The arrangement that leaves the least over, with the largest pictures among equals.
   // A day of the schedule that goes on below keeps its own rows together.
-  const asked = free - heading - 28 >= 5.2 * rem && (single || state.route !== "schedule" || _scheduleSelectedDay === -1);
+  const asked = free - heading - 28 >= 5.2 * rem && (single || state.route !== "schedule" || _scheduleSelectedDay === -1)
+    && (state.route !== "releases" || AdultReleases.showRecent());
   const { title, items } = asked ? pageShelfItems(state.route, single) : { items: [] };
   const room = free - heading - 28;
   let columns = 0;
@@ -11822,6 +11915,14 @@ function fitListScreens(main, limit, available) {
     const group = grid.closest(".release-month-group");
     const heading = group ? grid.getBoundingClientRect().top - group.getBoundingClientRect().top : 0;
     const cards = [...grid.children].filter((card) => card.matches(CARD)).slice(0, waiting ? columns : undefined);
+    // After a resize, a card can move into the first row. The month owns that
+    // row's spacing, so remove any offsets the card had on a later screen.
+    if (group) for (const card of cards.slice(0, columns)) {
+      if (!card.style.marginTop && !card.style.scrollMarginTop) continue;
+      card.style.marginTop = "";
+      card.style.scrollMarginTop = "";
+      card.classList.remove("is-screen-start");
+    }
     return Array.from({ length: Math.ceil(cards.length / columns) }, (_, row) => {
       const starts = row === 0 && group;
       return {
@@ -11844,6 +11945,7 @@ function fitListScreens(main, limit, available) {
   let below = 0;
   let previous = null;
   let tail = null;
+  const most = mostAir();
   screens.forEach((screen, index) => {
     // The space left over goes between the rows first, then above and below them.
     const spare = Math.max(0, screen.room - screen.used);
@@ -11870,10 +11972,10 @@ function fitListScreens(main, limit, available) {
           element.style.scrollMarginTop = position === from ? `${Math.round(inset)}px` : "";
         }
       }));
-      tail = available - filled - inset;
+      tail = Math.min(24, available - filled - inset);
       return;
     }
-    const between = complete && screen.blocks.length > 1 ? Math.min(spare / screen.blocks.length, 56) : 0;
+    const between = complete && screen.blocks.length > 1 ? Math.min(spare / screen.blocks.length, most) : 0;
     const free = spare - between * (screen.blocks.length - 1);
     let above = room(screen.blocks[0]);
     if (index === 0) {
@@ -11889,18 +11991,18 @@ function fitListScreens(main, limit, available) {
       const answers = !waiting && state.route === "library" && _libraryAnswer && left >= 130;
       const shelfHeight = waiting ? 0 : placePageShelf(section, list, single, answers ? (single ? left - tall : 0) : left, grids[0].clientWidth);
       const answerHeight = placeLibraryAnswer(section, list, answers ? (single ? Math.min(left - shelfHeight, Math.max(tall, shelfHeight ? 0 : 0.5 * available)) : left) : 0);
-      const air = Math.max(0, left - shelfHeight) / 2;
-      const controls = [...section.children].filter((element) => element.offsetHeight && element.compareDocumentPosition(list) & 4 && element.matches(".library-filter-panel, .releases-toolbar, .releases-months, .releases-summary"));
-      const step = shelfHeight || answerHeight ? 0 : Math.min(44, Math.max(0, free - 16) / (controls.length + 1));
+      const air = Math.min(most + 12, Math.max(0, left - shelfHeight) / 2);
+      const controls = [...section.children].filter((element) => element.offsetHeight && element.compareDocumentPosition(list) & 4 && element.matches(".library-filter-panel, .releases-toolbar, #releaseFilters, .releases-months, .releases-summary"));
+      const step = shelfHeight || answerHeight ? 0 : Math.min(most, Math.max(0, free - 16) / (controls.length + 1));
       controls.forEach((element, position) => { element.style.translate = step ? `0 ${Math.round(step * (position + 1))}px` : ""; });
       const shelfNow = document.getElementById("pageShelf");
       if (shelfHeight) {
         setFit(shelfNow, "--shelf-top", answerHeight ? Math.min(28, Math.max(0, left - answerHeight - shelfHeight)) : air);
         setFit(shelfNow, "--shelf-bottom", single ? 0 : air);
       }
-      above = shelfHeight ? (single ? air : 0) : single ? Math.min(Math.max(0, free - 16), step * (controls.length + 1)) : Math.max(0, free - 16);
+      above = shelfHeight ? (single ? air : 0) : Math.min(Math.max(0, free - 16), step * (controls.length + 1));
       if (answerHeight) above = 0;
-      const target = firstTop + (answerHeight || (shelfHeight && !single ? free - 16 : above));
+      const target = firstTop + (answerHeight || (shelfHeight && !single ? shelfHeight + 2 * air : above));
       setFit(section, "--drop", above);
       const off = target - firstAt();
       if (Math.abs(off) > 1) setFit(section, "--drop", Math.max(0, above + off));
@@ -11910,12 +12012,12 @@ function fitListScreens(main, limit, available) {
     screen.blocks.forEach((block, position) => block.elements.forEach((element) => {
       const opens = index > 0 && position === 0;
       element.classList.toggle("is-screen-start", opens);
-      const margin = opens ? `${Math.round(below + above)}px` : position && between ? `${Math.round(between + (element.matches(".release-month-group") ? groupGap : 0))}px` : "";
+      const margin = opens ? `${Math.round(below)}px` : position && between ? `${Math.round(between + (element.matches(".release-month-group") ? groupGap : 0))}px` : "";
       if (element.style.marginTop !== margin) element.style.marginTop = margin;
       const inset = opens ? `${Math.round(above)}px` : "";
       if (element.style.scrollMarginTop !== inset) element.style.scrollMarginTop = inset;
     }));
-    below = index === 0 ? free - above : free;
+    below = Math.min(most, index === 0 ? free - above : free);
     previous = { screen, between, first: index === 0 };
   });
   // Enough room under the last rows for their screen to be reached.
@@ -12003,9 +12105,9 @@ function syncPageBackdrop() {
   const route = state.route;
   const wanted = route in PAGE_BACKDROP_START;
   const art = wanted ? pageBackdropArtwork(route) : "";
+  host.classList.toggle("is-answer", Boolean(art && route === "library" && _libraryAnswer));
   if ((host.dataset.art || "") === art) return;
   host.dataset.art = art;
-  host.classList.toggle("is-answer", Boolean(art && route === "library" && _libraryAnswer));
   [...host.children].forEach((old) => {
     old.classList.remove("is-ready");
     setTimeout(() => old.remove(), 700);
@@ -12029,8 +12131,8 @@ function pageBackdropArtwork(route) {
   if (_pageBackdrops[route]) return _pageBackdrops[route];
   if (state.isLoadingCatalog && !state.shows.length) return "";
   const landscape = (show) => adult ? (isAdultCatalogShow(show) ? getCarouselArtwork(show) : "") : show.tmdbBackdrop || verifiedCarouselArtwork(show.carouselArtwork, show.tmdbBackdrop) || "";
-  const favorites = route === "favorites" ? state.shows.filter((show) => isFavoriteShow(show)) : [];
-  const pool = favorites.length ? favorites : (adult ? catalogShows() : state.shows).slice(0, 60);
+  const favorites = route === "favorites" ? catalogShows().filter((show) => isFavoriteShow(show)) : [];
+  const pool = favorites.length ? favorites : catalogShows().slice(0, 60);
   const ready = pool.filter(landscape);
   const start = favorites.length ? 0 : PAGE_BACKDROP_START[route];
   if (ready.length) return (_pageBackdrops[route] = landscape(ready[start % ready.length]));
@@ -13834,6 +13936,9 @@ function catalogWord(word) {
 }
 // The words of the filters, which are written in the page itself.
 function translateLibraryFilters() {
+  const es = state.appLanguage === "es";
+  document.querySelector("#libraryResetFilters").setAttribute("aria-label", es ? "Restablecer filtros" : "Reset all filters");
+  document.querySelector(".library-letter-row").setAttribute("aria-label", es ? "Filtrar por inicial" : "Filter by first letter");
   document.querySelectorAll("#libraryFilterToggle span:not(.filter-icon), .library-filter-panel :is(option, .library-select-wrap > span, .library-sort-wrap > span, .library-filter-reset span:not(.reset-icon))").forEach((node) => {
     node.dataset.word ||= node.textContent.trim();
     const word = catalogWord(node.dataset.word);
@@ -26856,7 +26961,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1201")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1204")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -27661,39 +27766,42 @@ document.querySelectorAll("[data-filter]").forEach((button) => {
   });
 });
 
-// Toggle library filter panel visibility
-// The panel and the rows under it change in the same frame, so nothing flashes: the
-// panel unfolds in its place and the rows glide from where they were.
-document.getElementById("libraryFilterToggle")?.addEventListener("click", () => {
-  const panel = document.querySelector(".library-filter-panel");
-  if (!panel) return;
+// Library and Releases share one transition. Moving the results in the same frame
+// keeps the first row in place while the controls unfold.
+function toggleFilters(toggle, grid, selector) {
+  const panel = document.getElementById(toggle.getAttribute("aria-controls"));
   const open = panel.hidden || panel.classList.contains("is-closing");
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !panel.animate;
+  const calm = !motionAllowed();
   const timing = { duration: 240, easing: "cubic-bezier(0.2, 0, 0, 1)" };
   const folded = { opacity: 0, transform: "translateY(-8px)" };
   const unfolded = { opacity: 1, transform: "none" };
-  const parts = () => [...panel.querySelectorAll(".library-letter-row, .library-select-wrap, .library-sort-wrap, .library-filter-reset, #libraryResultCount")];
+  const parts = [...panel.querySelectorAll(selector)].filter(part => !part.hidden);
   const place = () => {
-    const grid = document.querySelector("#libraryGrid") || document.querySelector("#library .poster-grid");
-    const before = grid?.getBoundingClientRect().top;
-    panel.classList.remove("is-closing");
-    showLibraryFilters(open);
+    const before = grid.getBoundingClientRect().top;
+    showFilterPanel(toggle, panel, open);
     fitScreens();
-    const moved = grid ? before - grid.getBoundingClientRect().top : 0;
+    const moved = before - grid.getBoundingClientRect().top;
     if (!calm && Math.abs(moved) > 1) grid.animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], timing);
   };
-  // What is opened during a search is for that search only.
-  if (!state.search) libraryFiltersWanted = open;
-  parts().forEach((part) => part.getAnimations?.().forEach((animation) => animation.cancel()));
+  parts.forEach(part => part.getAnimations?.().forEach(animation => animation.cancel()));
   if (open || calm) {
     place();
-    if (!calm) parts().forEach((part, index) => part.animate([folded, unfolded], { ...timing, delay: index * 18, fill: "backwards" }));
+    if (!calm) parts.forEach((part, index) => part.animate([folded, unfolded], { ...timing, delay: index * 18, fill: "backwards" }));
     return;
   }
   panel.classList.add("is-closing");
-  document.getElementById("libraryFilterToggle").classList.remove("is-active");
-  const leaving = parts().map((part) => part.animate([unfolded, folded], { ...timing, duration: 160, fill: "forwards" }));
-  Promise.all(leaving.map((animation) => animation.finished)).then(() => { place(); leaving.forEach((animation) => animation.cancel()); }, () => {});
+  toggle.classList.remove("is-active");
+  const leaving = parts.map(part => part.animate([unfolded, folded], { ...timing, duration: 160, fill: "forwards" }));
+  Promise.all(leaving.map(animation => animation.finished)).then(() => {
+    if (panel.classList.contains("is-closing")) place();
+    leaving.forEach(animation => animation.cancel());
+  }, () => {});
+}
+
+document.getElementById("libraryFilterToggle")?.addEventListener("click", (event) => {
+  const panel = document.getElementById("libraryFilters");
+  if (!state.search) libraryFiltersWanted = panel.hidden || panel.classList.contains("is-closing");
+  toggleFilters(event.currentTarget, libraryGrid, ".library-letter-row, .library-select-wrap, .library-sort-wrap, .library-filter-reset, #libraryResultCount");
 });
 
 document.querySelectorAll("[data-library-letter]").forEach((button) => {
@@ -27719,7 +27827,7 @@ document.querySelectorAll("[data-library-letter]").forEach((button) => {
   });
 });
 
-document.querySelector("#libraryResetFilters")?.addEventListener("click", () => {
+function resetLibraryFilters() {
   // Clear every library filter back to its default and re-render. Filtering is
   // already live on each control's change, so there is no separate "apply".
   state.libraryLetter = "all";
@@ -27739,6 +27847,10 @@ document.querySelector("#libraryResetFilters")?.addEventListener("click", () => 
   });
   const sortEl = document.querySelector("#librarySortFilter");
   if (sortEl) sortEl.value = "default";
+}
+
+document.querySelector("#libraryResetFilters")?.addEventListener("click", () => {
+  resetLibraryFilters();
   render();
 });
 
@@ -27849,7 +27961,8 @@ document.querySelectorAll(".search-box").forEach((box) => {
 });
 
 // Nothing found: back to the whole catalog, without the words and the filters.
-document.querySelector("#emptyLibrary button")?.addEventListener("click", () => {
+document.querySelector("#emptyLibrary button")?.addEventListener("click", (event) => {
+  if (event.currentTarget.closest("[data-retry]")) return retryAdultLibrary();
   document.querySelector(".library-filter-reset")?.click();
   const input = [searchInput, searchInputLibrary].find((box) => box?.value);
   if (input) { input.value = ""; handleSearchInput({ target: input }); }
@@ -28638,6 +28751,13 @@ document.addEventListener("keydown", (event) => {
     if (!overlay.hidden) {
       event.preventDefault();
       handleWatchBack();
+    } else if (state.route === "library" || state.route === "releases") {
+      const toggle = document.querySelector('#' + state.route + ' .library-filter-toggle[aria-expanded="true"]:not([hidden])');
+      if (toggle) {
+        event.preventDefault();
+        if (!document.getElementById(toggle.getAttribute("aria-controls")).classList.contains("is-closing")) toggle.click();
+        focusElement(toggle);
+      }
     }
   }
 
@@ -29502,7 +29622,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1201");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1204");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

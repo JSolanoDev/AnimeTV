@@ -2,6 +2,22 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1204 · Desktop carousel and catalog polish
+
+Above 760px the carousel keeps all eight 16:9 thumbnails, including in short desktop windows. Smaller screens keep bars. The desktop strip reserves space for the sound control. Includes the changes below.
+
+Spacing: fitScreens() no longer spreads the free height of a window as gaps. mostAir() is the limit, 0 on phones and 16px above 760px.
+
+## v1203 - Poster contrast
+
+Removed the shared poster gradient and the adult rail overrides. Keep contrast on the badges and weekly numerals. The loading shimmer still uses its own pseudo-element.
+
+## v1202 · Adult library and releases
+
+- The adult calendar opens on the full year. It shares the Library filter button, active count, motion preferences and remote Back behavior. The regular calendar keeps its tabs.
+- Changing catalogs clears the filter controls, search answer and backdrop. Adult queries stay local. Catalog artwork lookups still use title metadata.
+- Web and Android assets match. Checked desktop and mobile layouts in Chrome with fixtures, including catalog failure and retry. No live playback or physical TV test.
+
 ## v1201 · Ya lo vi, filters and dropdowns (NOT published)
 
 - "Ya lo vi": button on every title (marks the season on screen, with Undo) and a check on every episode (key W). Made in AnimeTV-app-polish and joined here.

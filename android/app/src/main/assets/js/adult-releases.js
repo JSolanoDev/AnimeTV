@@ -72,9 +72,24 @@
         <div class="releases-status-tabs" role="group"></div>
         <label class="releases-search">${icon("search")}<input id="releaseSearch" class="focusable" type="search" autocomplete="off"></label>
       </div>
+      <div id="releaseFilters" role="group" aria-labelledby="releaseFilterToggle" hidden>
+        <div class="release-filter-row">
+          <button class="library-filter-reset focusable" type="button" data-release-reset></button>
+        </div>
+      </div>
       <nav class="releases-months"></nav>
       <div class="releases-summary"><p id="releaseCount" role="status" aria-live="polite" aria-atomic="true"></p><span id="releaseUpdated"></span></div>
       <div id="releaseResults"></div>`;
+    const toggle = document.getElementById("libraryFilterToggle").cloneNode(true);
+    toggle.id = "releaseFilterToggle";
+    toggle.setAttribute("aria-controls", "releaseFilters");
+    toggle.querySelector(".filter-count").id = "releaseFilterCount";
+    toggle.classList.remove("is-tv-focused");
+    root.querySelector(".releases-toolbar").prepend(toggle);
+    toggle.addEventListener("click", () => {
+      toggleFilters(toggle, root.querySelector("#releaseResults"), ".release-filter-row, .releases-months");
+      requestAnimationFrame(revealMonth);
+    });
     root.addEventListener("click", event => {
       const month = event.target.closest("[data-release-month]");
       const filter = event.target.closest("[data-release-filter]");
@@ -92,6 +107,8 @@
       else if (event.target.closest("[data-release-reset]")) {
         view.month = 0; view.filter = "all"; view.query = "";
         root.querySelector("#releaseSearch").value = "";
+        if (event.target.closest(".releases-empty")) root.querySelector("#releaseSearch").focus();
+        requestAnimationFrame(revealMonth);
       } else return;
       paint();
     });
@@ -103,7 +120,7 @@
   function changeYear(year) {
     if (!view.data?.years.includes(year) || year === view.year) return;
     view.year = year;
-    view.month = view.adult && year === new Date().getFullYear() ? new Date().getMonth() + 1 : 0;
+    view.month = 0;
     loadYear();
   }
 
@@ -178,7 +195,10 @@
     const controlsSignature = JSON.stringify([locale(), years, view.adult]);
     if (view.controlsSignature !== controlsSignature) {
       view.controlsSignature = controlsSignature;
+      root.setAttribute("aria-label", label.title);
       root.querySelector("h1").textContent = label.title;
+      root.querySelector("#releaseFilterToggle span:not(.filter-icon)").textContent = catalogWord("Filters");
+      root.querySelector("#releaseFilters [data-release-reset]").textContent = label.reset;
       root.querySelector(".releases-kicker").textContent = label.calendar;
       root.querySelector(".page-intro").textContent = view.adult ? label.introAdult : label.intro;
       const yearSelect = root.querySelector("#releaseYear");
@@ -193,6 +213,9 @@
       root.querySelector(".releases-months").innerHTML = [0, ...Array.from({ length: 12 }, (_, i) => i + 1)].map(month => `<button type="button" class="focusable" data-release-month="${month}" title="${esc(month ? monthName(month) : label.months)}">${esc(month ? monthName(month, true) : label.months)}<span></span></button>`).join("");
       requestAnimationFrame(revealMonth);
     }
+    const activeCount = Number(view.month !== 0) + Number(view.filter !== "all");
+    updateFilterCount(root.querySelector("#releaseFilterCount"), activeCount, locale() === "es");
+    root.querySelector("#releaseFilters [data-release-reset]").disabled = !activeCount && !view.query;
     root.querySelector("#releaseYear").value = String(view.year);
     root.querySelectorAll("[data-release-year-step]").forEach(button => {
       const step = Number(button.dataset.releaseYearStep);
@@ -234,9 +257,20 @@
       }).join("");
     }
     view.context.syncArtwork?.(result);
+    if (!root.classList.contains("is-hidden")) scheduleFitScreens();
   }
 
   window.AdultReleases = {
+    showRecent() {
+      return view.adult && view.year === new Date().getFullYear() && !view.month && view.filter === "all" && !view.query.trim();
+    },
+    reset() {
+      view.request++;
+      view.adult = null;
+      view.context = null;
+      view.data = null;
+      view.controlsSignature = "";
+    },
     render(context) {
       view.context = context;
       const root = document.getElementById("releases");
@@ -244,8 +278,22 @@
       if (!view.mounted) mount(root);
       if (view.adult !== Boolean(context.adult)) {
         // The other side has its own data, and nothing of this one may stay on screen.
-        Object.assign(view, { adult: Boolean(context.adult), year: new Date().getFullYear(), month: context.adult ? new Date().getMonth() + 1 : 0, filter: "all", query: "", data: null, loading: false, error: false, signature: "", request: view.request + 1 });
+        Object.assign(view, { adult: Boolean(context.adult), year: new Date().getFullYear(), month: 0, filter: "all", query: "", data: null, loading: false, error: false, signature: "", request: view.request + 1 });
         root.querySelector("#releaseSearch").value = "";
+        const toggle = root.querySelector("#releaseFilterToggle");
+        const panel = root.querySelector("#releaseFilters");
+        const tabs = root.querySelector(".releases-status-tabs");
+        const months = root.querySelector(".releases-months");
+        months.style.translate = "";
+        toggle.hidden = !view.adult;
+        showFilterPanel(toggle, panel, false);
+        if (view.adult) {
+          panel.querySelector(".release-filter-row").prepend(tabs);
+          panel.append(months);
+        } else {
+          root.querySelector(".releases-toolbar").prepend(tabs);
+          panel.after(months);
+        }
       }
       if (!view.loading && !view.error && (!view.data || Date.now() - view.loadedAt > 6 * 60 * 60 * 1000)) loadYear();
       else paint();
