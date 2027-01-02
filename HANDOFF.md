@@ -2,6 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1205 · Smoothness and the phone banner
+
+- `.thumb-art` and `.release-poster` use content-visibility: auto. Before, 108 shimmers ran out of sight and every style pass was ~2.5x slower.
+- fitScreens() measures the last Home row without its own trim; on desktop it changed that margin forever. Root font size is cached in rootFontSize().
+- Rails are measured together and changed afterwards. Shelf pictures are worked out only for titles that reach a shelf. The Library starts with 32 cards on phones, 56 elsewhere.
+- Nav tabs answer in the next frame (`is-going`), then the page renders. Phones no longer settle on a screen after scrolling.
+- Phone banner: picture from side to side, shade only downwards, swipe to change title.
+- Known: on a desktop load the banner still moves once, when --cols is set (already so in v1204).
+
 ## v1204 · Desktop carousel and catalog polish
 
 Above 760px the carousel keeps all eight 16:9 thumbnails, including in short desktop windows. Smaller screens keep bars. The desktop strip reserves space for the sound control. Includes the changes below.

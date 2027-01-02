@@ -26,6 +26,7 @@ const RELEASE_NOTES = [
       { title: ["Pictures and long names", "Fotos y nombres largos"], text: ["Sharper pictures, and titles that fit.", "Fotos más nítidas y títulos que caben."] }
     ],
     fixed: [
+      { title: ["Smoother on phones", "Más fluido en el móvil"], text: ["Scrolling is lighter, and you can swipe the banner.", "El scroll va más ligero y puedes deslizar el banner."], go: "home" },
       { title: ["Carousel and posters", "Carrusel y portadas"], text: ["Desktop previews are back. Posters no longer have a dark stripe.", "Vuelven las miniaturas en escritorio. Las portadas ya no tienen una franja oscura."], go: "home" },
       { title: ["Empty posters", "Portadas vacías"], text: ["If a picture fails, the next best one takes its place.", "Si una foto falla, entra la siguiente mejor."] },
       { title: ["Repeated or black thumbnails", "Miniaturas repetidas o en negro"], text: ["Episodes no longer share one picture when there is a better one.", "Los episodios ya no comparten una misma foto si hay otra mejor."] },

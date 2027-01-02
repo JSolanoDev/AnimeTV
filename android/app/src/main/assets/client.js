@@ -197,8 +197,10 @@ function setScraperEnabled(id, enabled) {
   try { localStorage.setItem("zenkaitv-scrapers", JSON.stringify(state.scraperEnabled)); } catch { /* ignore */ }
 }
 
-const LIBRARY_INITIAL_RENDER_LIMIT = 84;
-const LIBRARY_RENDER_STEP = 56;
+// A few screens at a time: the rest is added before the scroll gets there.
+const LIBRARY_ON_PHONE = typeof window !== "undefined" && window.innerWidth <= 760;
+const LIBRARY_INITIAL_RENDER_LIMIT = LIBRARY_ON_PHONE ? 32 : 56;
+const LIBRARY_RENDER_STEP = LIBRARY_ON_PHONE ? 32 : 56;
 
 const verticalArt = new Set();
 
@@ -4315,6 +4317,7 @@ function hqImage(url) {
 }
 
 function isRetiredAdultArtwork(url = "") {
+  if (!/veohentai/i.test(url)) return false;
   try {
     const parsed = new URL(String(url || "").trim(), location.href);
     return /^(?:www\.)?veohentai\.com$/i.test(parsed.hostname)
@@ -4807,8 +4810,8 @@ function getCarouselArtwork(show = {}) {
 // A strip (1900 x 400) over a tall screen is blown up two or three times. There the cover,
 // whole and at its own size, looks better: see "composed" in placeArtwork.
 function stripIsTooShort(url) {
-  return typeof window !== "undefined" && window.innerWidth > 860 && window.innerHeight > 640
-    && /\/media\/anime\/banner\/|cdn\.animeav1\.com\/backdrops\//.test(String(url || ""));
+  return /\/media\/anime\/banner\/|cdn\.animeav1\.com\/backdrops\//.test(String(url || ""))
+    && typeof window !== "undefined" && window.innerWidth > 860 && window.innerHeight > 640;
 }
 
 // Best vertical poster/card art: TMDB season poster → TMDB show poster →
@@ -5433,7 +5436,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1204";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1205";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -5796,7 +5799,7 @@ function carouselIndicatorArtwork(show = {}) {
 function carouselIndicatorDeliveredUrl(art) {
   const delivered = imageDeliveryUrl(art, 180, 72);
   try {
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const rem = typeof rootFontSize === "function" ? rootFontSize() : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const devicePx = Math.ceil(7.2 * rem * Math.max(1, Number(window.devicePixelRatio) || 1));
     if (devicePx <= 185 && /^https:\/\/image\.tmdb\.org\/t\/p\/w342\//.test(delivered)) {
       return delivered.replace("/t/p/w342/", "/t/p/w185/");
@@ -5943,6 +5946,8 @@ function markArtworkLowQuality(value, role) {
 }
 
 function isArtworkLowQuality(value, role) {
+  // Asked thousands of times per page, and most of the time nothing was rejected.
+  if (!rejectedArtworkByRole[role]?.size) return false;
   const key = artworkQualityKey(value);
   return Boolean(key && rejectedArtworkByRole[role]?.has(key));
 }
@@ -10134,7 +10139,7 @@ function discoverFranchiseKey(show) {
 
 function discoverShelves(shows) {
   const ranked = shows
-    .filter((show) => Number(show.score) > 0 && getCardPosterCandidates(show).length)
+    .filter((show) => Number(show.score) > 0)
     .sort((a, b) => Number(b.score) - Number(a.score));
   const used = new Set();
   const take = (matches) => {
@@ -10142,7 +10147,8 @@ function discoverShelves(shows) {
     for (const show of ranked) {
       if (items.length === DISCOVER_SHELF_SIZE) break;
       const key = discoverFranchiseKey(show) || String(show.id);
-      if (used.has(key) || !matches(show)) continue;
+      // The pictures are worked out only for the titles that reach a shelf.
+      if (used.has(key) || !matches(show) || !getCardPosterCandidates(show).length) continue;
       used.add(key);
       items.push(show);
     }
@@ -10731,7 +10737,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1204" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1205" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -11230,11 +11236,12 @@ let railOverflowFrame = 0;
 
 function syncRailOverflow() {
   railOverflowFrame = 0;
-  document.querySelectorAll(".rail-shell").forEach((shell) => {
-    const grid = shell.querySelector(".poster-grid");
-    if (!grid) return;
-    // 4px tolerance: sub-pixel grid rounding otherwise reports phantom overflow.
-    const scrollable = grid.scrollWidth - grid.clientWidth > 4;
+  // Every rail is measured before any is changed, so the page is laid out once.
+  const rails = [...document.querySelectorAll(".rail-shell")].map((shell) => [shell, shell.querySelector(".poster-grid")]).filter(([, grid]) => grid);
+  // 4px tolerance: sub-pixel grid rounding otherwise reports phantom overflow.
+  const overflows = rails.map(([, grid]) => grid.scrollWidth - grid.clientWidth > 4);
+  rails.forEach(([shell], index) => {
+    const scrollable = overflows[index];
     // The class HIDES arrows, so a JS failure degrades to the old always-visible
     // behaviour instead of stripping the controls entirely.
     shell.classList.toggle("rail-static", !scrollable);
@@ -11257,6 +11264,7 @@ function fitScreens() {
   const main = document.querySelector("main");
   if (!bar || !main) return;
   const height = window.innerHeight;
+  const clientWidth = document.documentElement.clientWidth;
   const barBelow = bar.top > height / 2;
   const top = barBelow ? 0 : bar.height;
   const bottom = barBelow ? height - bar.top : 0;
@@ -11271,7 +11279,7 @@ function fitScreens() {
     screenRest = 0;
   }
   if (state.route === "home") setFit(document.documentElement, "--list-title", 0);
-  document.documentElement.classList.toggle("short-names", fitColumns(height - bottom - top));
+  document.documentElement.classList.toggle("short-names", fitColumns(height - bottom - top, clientWidth));
   if (state.route === "home") fitHomeScreens(height - bottom, height - bottom - top);
   else if (state.route === "settings") fitAboutScreens(height - bottom, height - bottom - top);
   else fitListScreens(main, height - bottom, height - bottom - top);
@@ -11281,9 +11289,11 @@ function fitScreens() {
     const band = bands.pop();
     // Rows that arrive later take the last place from the one that was trimmed.
     bands.forEach((element) => { if (element.style.marginBottom) element.style.marginBottom = ""; });
+    // Measured without its own trim: part of it is lost in the page's end, and working
+    // from the trimmed height gave another answer every time, without ever stopping.
+    if (band?.style.marginBottom) band.style.marginBottom = "";
     const stops = screenStops();
-    const trimmed = parseFloat(band?.style.marginBottom) || 0;
-    const past = document.documentElement.scrollHeight - height - stops.at(-1) - trimmed;
+    const past = document.documentElement.scrollHeight - height - stops.at(-1);
     const margin = past > 0 && past <= 40 && stops.length > 1 ? `${-Math.ceil(past)}px` : "";
     if (band && band.style.marginBottom !== margin) band.style.marginBottom = margin;
   }
@@ -11296,20 +11306,28 @@ function fitScreens() {
   }
 }
 
+// Kept until the window changes: asking the page for it settles every pending style.
+var rootFontPx = 0;
+function rootFontSize() {
+  if (!rootFontPx) rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return rootFontPx;
+}
+window.addEventListener("resize", () => { rootFontPx = 0; }, { passive: true });
+
 // One poster size for every page: the largest that lets whole rows fill the window,
 // two of them, or three on an upright tablet. It depends on the window alone, so that
 // nothing changes size between tabs or while the catalog loads. Returns whether names
 // take one line. Lengths are those of the V3 rules in styles.css, in rem.
-function fitColumns(available) {
+function fitColumns(available, clientWidth) {
   const root = document.documentElement;
-  const rem = parseFloat(getComputedStyle(root).fontSize);
+  const rem = rootFontSize();
   const wide = window.innerWidth;
   const phone = wide <= 760;
   const low = !phone && window.innerHeight <= 620;
   const rows = !phone && window.innerHeight > wide ? 3 : 2;
   const within = (least, value, most) => Math.min(most, Math.max(least, value));
   const gap = phone ? 0.6 * rem : within(0.65 * rem, wide * 0.01, 0.95 * rem);
-  const width = root.clientWidth - 2 * (phone ? rem : within(1.4 * rem, wide * 0.032, 3.4 * rem));
+  const width = clientWidth - 2 * (phone ? rem : within(1.4 * rem, wide * 0.032, 3.4 * rem));
   const line = 1.3 * rem;
   const poster = (columns) => 1.5 * (width - (columns - 1) * gap) / columns;
   const fits = (columns, short) => {
@@ -11456,6 +11474,8 @@ let settleTimer = 0;
 function settleScreen() {
   if (screenHeld) return;
   document.body.classList.remove("is-scrolling");
+  // A phone scrolls as the finger left it, like any app: nothing pulls it to a screen.
+  if (window.innerWidth <= 760) { screenMoving = false; screenStop = 0; return; }
   const y = Math.round(window.scrollY);
   screenMoving = false;
   // The end of a movement that belonged to the page just left.
@@ -16961,7 +16981,9 @@ function scheduleHomeRailExpansion() {
     const rect = rail.getBoundingClientRect();
     if (rect.top > window.innerHeight + 260) return;
     window.removeEventListener("scroll", expandNearRail);
-    expand();
+    // Not inside the first scroll, which would stutter: when the page has a free moment.
+    if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(expand, { timeout: 1200 });
+    else window.setTimeout(expand, 200);
   };
   window.addEventListener("scroll", expandNearRail, { passive: true });
   rail.addEventListener("pointerenter", expand, { once: true, passive: true });
@@ -26961,7 +26983,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1204")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1205")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -27746,6 +27768,7 @@ document.addEventListener("pointermove", () => {
   }
 });
 
+let navTurn = 0;
 document.querySelectorAll("[data-route]").forEach((element) => {
   // <body> now carries a data-route attribute (set by the path-based router), so
   // it must NOT get this nav handler — otherwise EVERY click bubbles to body and
@@ -27754,7 +27777,22 @@ document.querySelectorAll("[data-route]").forEach((element) => {
   if (element === document.body || element === document.documentElement) return;
   element.addEventListener("click", (event) => {
     event.preventDefault();
-    setRoute(element.dataset.route);
+    const go = () => setRoute(element.dataset.route);
+    if (!element.classList.contains("nav-link") || document.hidden) { go(); return; }
+    // The tab answers in the next frame; the page, which takes longer, comes right after.
+    const turn = ++navTurn;
+    document.querySelectorAll(".nav-link.is-going").forEach((link) => link.classList.remove("is-going"));
+    element.classList.add("is-going");
+    let gone = false;
+    const arrive = () => {
+      if (gone) return;
+      gone = true;
+      element.classList.remove("is-going");
+      if (turn === navTurn) go();
+    };
+    requestAnimationFrame(() => setTimeout(arrive, 0));
+    // A window that is not being painted has no next frame: the page must come anyway.
+    setTimeout(arrive, 150);
   });
 });
 
@@ -27856,6 +27894,47 @@ document.querySelector("#libraryResetFilters")?.addEventListener("click", () => 
 
 document.querySelector("[data-open-first]")?.addEventListener("click", () => openShow(visibleShows()[0]?.id));
 carouselStage.addEventListener("pointerdown", stopCarouselTimer, { passive: true });
+// On a touch screen the banner follows the finger and moves on when it is let go.
+{
+  let from = null;
+  let swipedAt = 0;
+  const moved = () => [carouselBackdropImage, carouselStage.querySelector(".carousel-info")].filter(Boolean);
+  const place = (x, back) => moved().forEach((element, index) => {
+    element.style.transition = back ? "transform 260ms cubic-bezier(0.2, 0, 0, 1), opacity 180ms ease" : "opacity 180ms ease";
+    element.style.transform = x ? `translate3d(${Math.round(x * (index ? 0.55 : 0.3))}px, 0, 0)` : "";
+  });
+  const rest = () => {
+    place(0, true);
+    setTimeout(() => { if (!from) moved().forEach((element) => { element.style.transition = ""; }); }, 280);
+  };
+  carouselStage.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch" && event.isPrimary) from = { x: event.clientX, y: event.clientY, at: event.timeStamp, dx: 0 };
+  }, { passive: true });
+  carouselStage.addEventListener("pointermove", (event) => {
+    if (!from || !event.isPrimary) return;
+    from.dx = event.clientX - from.x;
+    if (Math.abs(from.dx) > 6 && Math.abs(from.dx) > Math.abs(event.clientY - from.y)) place(from.dx, false);
+  }, { passive: true });
+  const end = (event) => {
+    if (!from || !event.isPrimary) return;
+    const { dx, at } = from;
+    const level = Math.abs(dx) > Math.abs(event.clientY - from.y) * 1.2;
+    from = null;
+    rest();
+    if (event.type !== "pointercancel" && level && Math.abs(dx) > 10) swipedAt = Date.now();
+    const quick = Math.abs(dx) > 24 && event.timeStamp - at < 260;
+    if (event.type !== "pointercancel" && level && (Math.abs(dx) > 56 || quick) && carouselIndicators?.childElementCount > 1) moveCarousel(dx < 0 ? 1 : -1);
+    else restartCarouselTimer();
+  };
+  carouselStage.addEventListener("pointerup", end, { passive: true });
+  carouselStage.addEventListener("pointercancel", end, { passive: true });
+  // The end of a swipe is not a press on the title.
+  carouselStage.addEventListener("click", (event) => {
+    if (Date.now() - swipedAt > 350) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+}
 carouselOpen.addEventListener("click", (event) => {
   event.stopPropagation();
   openCarouselShow();
@@ -29622,7 +29701,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1204");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1205");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

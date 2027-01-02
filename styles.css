@@ -15502,3 +15502,19 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
   :is(#_#_, .releases-summary) { min-height: 2.4rem; }
   :is(#_#_, .release-month-group:not(:first-child)) { margin-top: 1.5rem; }
 }
+/* ── Smoothness ────────────────────────────────────────────────────────────
+   A picture frame has its size from its own proportions, so the browser may skip what is
+   inside the ones out of sight: their shimmer, their image and their styles. */
+:is(.thumb-art, .release-poster) { content-visibility: auto; }
+.nav-link.is-going.is-going { color: var(--text); }
+.carousel-stage { touch-action: pan-y; }
+
+/* ── The phone's banner ────────────────────────────────────────────────────
+   The picture fills the top from side to side and only darkens downwards, under the
+   title. The desktop's shade from the left hid half of it here. */
+@media (max-width: 760px) {
+  body .hero .carousel-backdrop-image.carousel-backdrop-image:not(.is-contained-art) { inset: 0 0 auto; width: 100%; height: calc(100% - 5rem); object-position: center 25%; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+  body .hero .carousel-stage.carousel-stage::after { display: block; background: linear-gradient(0deg, #080a13 0%, rgba(8, 10, 19, 0.88) 34%, rgba(8, 10, 19, 0.5) 56%, transparent 82%); }
+  .hero .carousel-stage.carousel-stage { padding-bottom: 1.9rem; }
+  .hero .carousel-info.carousel-info :is(h2, .eyebrow, .carousel-meta-line) { text-shadow: 0 1px 10px rgba(5, 6, 12, 0.75); }
+}
