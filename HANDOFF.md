@@ -2,6 +2,12 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1208 · HTML reader and lighter opening
+
+- cheerio is gone (10 npm audit warnings, and a hostile nested page hung it for 19 s). `lib/html.cjs` is a small reader with the same calls, on parse5 and css-select. `undici` is now a direct dependency: the container's network guard needs it. Node 20.19 or newer.
+- Opening a show: answers that depend on the title are worked out once, not per episode (`usesContinuousGlobalEpisodeMap`, `jojoEntryScope`, `comparableImageUrl`, `episodeAirDateLabel`). In a list of 1100 episodes anything inside the loop counts.
+- While details arrive, the list is redrawn only if it changed, and a slow phone waits longer between redraws (`redrawCost`). The rows read `drawn.seasons`, so a list left as it was still plays the newest episode data.
+
 ## v1207 · Season names, second pass
 
 - "The Final-Boss" (joined by a hyphen) is not a final season. Test names with the real title from the catalog, not an invented one.

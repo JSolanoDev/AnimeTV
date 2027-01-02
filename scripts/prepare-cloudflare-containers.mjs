@@ -7,7 +7,7 @@ import { prepareCloudflare } from "./prepare-cloudflare.mjs";
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const contextDirectory = resolve(root, ".cache/cloudflare-container-context");
 export const BACKEND_FILES = ["package.json", "package-lock.json", "animetv-server.js",
-  "lib/veohentai.cjs", "lib/animeyt-provider.cjs", "lib/underhentai-gallery.cjs", "lib/underhentai-embeds.cjs", "lib/lulustream-hosts.json",
+  "lib/html.cjs", "lib/veohentai.cjs", "lib/animeyt-provider.cjs", "lib/underhentai-gallery.cjs", "lib/underhentai-embeds.cjs", "lib/lulustream-hosts.json",
   "js/apk-oneanime.js", "scraper/anime_metadata.json",
   "scraper/anime_metadata.previous.json", "scraper/animeyt-index.json", "scraper/animeneon-catalog.json",
   "scraper/tioanime_slugs.json", "scraper/aniskip-map.json", "scraper/artwork-map.json",
@@ -57,8 +57,8 @@ export function prepareContainerContext() {
   const pkg = JSON.parse(readFileSync(safePath("package.json"), "utf8"));
   const lock = JSON.parse(readFileSync(safePath("package-lock.json"), "utf8"));
   const locked = lock.packages?.[""];
-  if (!lock.packages?.["node_modules/cheerio"]?.dependencies?.undici || !lock.packages?.["node_modules/undici"] || lock.packages["node_modules/undici"].dev) {
-    throw new Error("Container network policy requires Cheerio's locked production Undici dependency");
+  if (!lock.packages?.["node_modules/undici"] || lock.packages["node_modules/undici"].dev) {
+    throw new Error("Container network policy requires the locked production Undici dependency");
   }
   for (const group of ["dependencies", "devDependencies"]) {
     if (JSON.stringify(Object.entries(pkg[group] || {}).sort()) !== JSON.stringify(Object.entries(locked?.[group] || {}).sort())) {

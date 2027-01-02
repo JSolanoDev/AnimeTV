@@ -15,11 +15,15 @@ const SeasonNormalization = (function() {
   const TYPE_RECAP = 'recap';
 
   // Act II starts a new numbering cycle in provider titles, not in this franchise.
+  // As with JOJO_IDS below: any other title leaves at once.
+  const DIAMOND_IDS = new Set([213658, 64505, 177634, 58877, 105749, 38731, 21085, 30230, 18689]);
   function diamondEntryScope(entry = {}) {
     if (entry.isAdult || entry.adultSource) return null;
     const aid = String(entry.anilistId || "");
     const mid = Number(entry.malId || aid.match(/^mal-(\d+)$/)?.[1] || 0);
-    const title = String(entry.sourceTitle || entry.title?.romaji || entry.title || entry.romajiTitle || "")
+    const rawTitle = String(entry.sourceTitle || entry.title?.romaji || entry.title || entry.romajiTitle || "");
+    if (!/diamond/i.test(rawTitle) && !DIAMOND_IDS.has(mid) && !DIAMOND_IDS.has(Number(aid))) return null;
+    const title = rawTitle
       .replace(/[:-]/g, " ").replace(/\s+/g, " ").trim();
     if (/\b(ova|oav|special|recap|movie)\b/i.test(title) || /^(OVA|SPECIAL|MOVIE)$/i.test(entry.format || "")) return null;
     const known = (a, m) => aid === String(a) || mid === m;
@@ -42,6 +46,11 @@ const SeasonNormalization = (function() {
       } : {}) };
   }
 
+  // Every id the rule below knows. It is asked for each title of the catalogue and
+  // for each episode of a list, so anything else has to leave at once.
+  const JOJO_IDS = new Set([14719, 20474, 20899, 20799, 26055, 21450, 31933, 102883, 37991,
+    53273, 146722, 51367, 131942, 48661, 210482, 190327, 61469]);
+
   // Display the official TV seasons without renumbering existing watch/progress IDs.
   function jojoEntryScope(entry = {}) {
     if (entry.isAdult || entry.adultSource) return null;
@@ -50,6 +59,7 @@ const SeasonNormalization = (function() {
     const title = String(entry.sourceTitle || entry.title?.romaji || entry.title || entry.romajiTitle || "");
     const known = (a, m) => aid === String(a) || mid === m;
     const isJojo = /jojo|stone ocean|steel ball run/i.test(title);
+    if (!isJojo && !JOJO_IDS.has(mid) && !JOJO_IDS.has(Number(aid))) return null;
     let scope = null;
     if (known(14719, 14719)) scope = [1, null, 1, 0, 26, "Phantom Blood / Battle Tendency"];
     else if (known(20474, 20899) || (isJojo && /stardust crusaders/i.test(title) && !/egypt|2nd season/i.test(title))) scope = [2, null, 2, 0, 24, "Stardust Crusaders - Part 1"];

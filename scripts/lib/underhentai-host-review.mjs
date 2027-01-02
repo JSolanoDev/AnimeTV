@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import parser from "../../lib/html.cjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import embeds from "../../lib/underhentai-embeds.cjs";
@@ -17,7 +17,7 @@ export function isWatchPage(value) {
 
 export function readLuluPlayer(html, watchUrl) {
   if (!isWatchPage(watchUrl)) return [];
-  const $ = load(html);
+  const $ = parser.load(html);
   const candidates = new Map();
   for (const frame of $(".watch-panel .tab-content #lls.tab-pane iframe[allowfullscreen]")) {
     try {

@@ -127,8 +127,8 @@ const animeYTIndex = "scraper/animeyt-index.json";
 const ignoredPaths = new Set(vercelIgnore.split(/\r?\n/).map(line => line.trim()));
 const includeFiles = String(config.functions?.["api/**/*.js"]?.includeFiles || "");
 if (!existsSync(animeYTProvider) || !existsSync(animeYTIndex)
-  || !packageJson.dependencies?.cheerio || !includeFiles.includes("lib/**")) {
-  console.log("  FAIL  the AnimeYT provider, index and Cheerio dependency must be included in the API bundle");
+  || !packageJson.dependencies?.parse5 || !includeFiles.includes("lib/**")) {
+  console.log("  FAIL  the AnimeYT provider, index and HTML parser dependency must be included in the API bundle");
   process.exit(1);
 }
 for (const path of [animeYTProvider, animeYTIndex]) {

@@ -1,4 +1,4 @@
-import { load } from "cheerio";
+import parser from "../../lib/html.cjs";
 
 const BASE = "https://www.underhentai.net";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13,7 +13,7 @@ export function parseReleaseDate(text, year) {
 }
 
 export function parseReleases(html, year) {
-  const $ = load(html);
+  const $ = parser.load(html);
   const entries = new Map();
   $("main article.post-card").each((_, element) => {
     const card = $(element);

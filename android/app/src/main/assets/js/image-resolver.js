@@ -1131,6 +1131,15 @@ const ImageResolver = (function () {
   }
 
   // ── Per-surface resolution (the documented priority chains) ─────────────────
+  let _titleSeason = { title: null, number: 1 };
+  function titleSeasonNumber(title) {
+    if (typeof SeasonNormalization === "undefined") return 1;
+    if (_titleSeason.title !== title) {
+      _titleSeason = { title, number: Number(SeasonNormalization.parseTitle(title).seasonNumber || 1) };
+    }
+    return _titleSeason.number;
+  }
+
   function usesContinuousGlobalEpisodeMap(anime) {
     if (!anime || anime.tmdbFranchiseFallback) return false;
     const providerRuns = [
@@ -1148,13 +1157,12 @@ const ImageResolver = (function () {
       .reduce((total, season) => total + Number(season.episode_count || 0), 0);
     const populatedProviderSeasons = (anime.seasons || [])
       .filter((season) => Array.isArray(season?.episodes) && season.episodes.length);
-    const parsedSeason = typeof SeasonNormalization !== "undefined"
-      ? Number(SeasonNormalization.parseTitle(anime.romajiTitle || anime.title || "").seasonNumber || 1)
-      : 1;
+    // Reading the title is the slow part and this is asked for every episode of a
+    // list: only when the rest agrees, and once for the same title.
     return longestProviderRun > 100
       && tmdbEpisodeCount > 100
       && populatedProviderSeasons.length <= 1
-      && parsedSeason <= 1;
+      && titleSeasonNumber(anime.romajiTitle || anime.title || "") <= 1;
   }
 
   function requiresSeasonScopedEpisodeArt(anime, appSeasonNumber) {
@@ -1182,16 +1190,16 @@ const ImageResolver = (function () {
     // When a per-season map has been loaded for this app season it is authoritative
     // — return its still or "" (never bleed in another season's art).
     const sNum = Number(appSeasonNumber || 0);
+    const flat = anime.tmdbEpisodeStills?.[num] || "";
     if (sNum && anime.tmdbStillsBySeason && anime.tmdbStillsBySeason[sNum]) {
       const scoped = anime.tmdbStillsBySeason[sNum];
       if (scoped[num]) return scoped[num];
+      if (!flat) return ""; // nothing below could answer: a list asks this per episode
       if (requiresSeasonScopedEpisodeArt(anime, sNum)) return "";
       const localMax = Math.max(0, ...Object.keys(scoped).map((key) => Number(key) || 0));
       if (num <= localMax) return "";
     }
-    if (requiresSeasonScopedEpisodeArt(anime, sNum)) return "";
-    if (!anime.tmdbEpisodeStills) return "";
-    return anime.tmdbEpisodeStills[num] || "";
+    return flat && !requiresSeasonScopedEpisodeArt(anime, sNum) ? flat : "";
   }
 
   function getNearestEpisodeStill(anime, episode, appSeasonNumber) {
@@ -1635,15 +1643,16 @@ const ImageResolver = (function () {
     const sNum = Number(appSeasonNumber || 0);
     const num = Number(episodeNumber || 0);
     if (!num) return null;
+    const flat = anime.tmdbEpisodesByNum?.[num] || null;
     if (sNum && anime.tmdbEpisodesBySeasonNum && anime.tmdbEpisodesBySeasonNum[sNum]) {
       const scoped = anime.tmdbEpisodesBySeasonNum[sNum];
       if (scoped[num]) return scoped[num];
+      if (!flat) return null;
       if (requiresSeasonScopedEpisodeArt(anime, sNum)) return null;
       const localMax = Math.max(0, ...Object.keys(scoped).map((key) => Number(key) || 0));
       if (num <= localMax) return null;
     }
-    if (requiresSeasonScopedEpisodeArt(anime, sNum)) return null;
-    return anime.tmdbEpisodesByNum ? (anime.tmdbEpisodesByNum[num] || null) : null;
+    return flat && !requiresSeasonScopedEpisodeArt(anime, sNum) ? flat : null;
   }
 
   return {

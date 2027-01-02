@@ -2654,9 +2654,11 @@ function pickRandomAdultShow(shows = [], excludedIds = [], random = Math.random)
   return candidates[Math.floor(bounded * candidates.length)] || candidates[0];
 }
 
-function catalogShows() {
-  if (typeof AdultMode === "undefined") return state.shows;
-  const filtered = AdultMode.filterCatalog(state.shows);
+// `wanted` leaves out the rest first: telling the two catalogues apart is the slow part.
+function catalogShows(wanted = null) {
+  const shows = wanted ? state.shows.filter(wanted) : state.shows;
+  if (typeof AdultMode === "undefined") return shows;
+  const filtered = AdultMode.filterCatalog(shows);
   if (!AdultMode.isEnabled()) return filtered;
   return filtered.sort(compareAdultShows);
 }
@@ -5436,7 +5438,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1207";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1208";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -6981,13 +6983,16 @@ function usesContinuousGlobalEpisodeMetadata(show = {}) {
     .reduce((total, season) => total + Number(season.episode_count || 0), 0);
   const populatedProviderSeasons = (show.seasons || [])
     .filter((season) => Array.isArray(season?.episodes) && season.episodes.length);
-  const parsedSeason = typeof SeasonNormalization !== "undefined"
-    ? Number(SeasonNormalization.parseTitle(show.romajiTitle || show.title || "").seasonNumber || 1)
-    : 1;
-  return longestProviderRun > 100
-    && tmdbEpisodeCount > 100
-    && populatedProviderSeasons.length <= 1
-    && parsedSeason <= 1;
+  // Asked for every episode of a list: the title is read last, and once.
+  if (!(longestProviderRun > 100 && tmdbEpisodeCount > 100 && populatedProviderSeasons.length <= 1)) return false;
+  if (typeof SeasonNormalization === "undefined") return true;
+  const title = show.romajiTitle || show.title || "";
+  const self = usesContinuousGlobalEpisodeMetadata;
+  if (self.title !== title) {
+    self.title = title;
+    self.season = Number(SeasonNormalization.parseTitle(title).seasonNumber || 1);
+  }
+  return self.season <= 1;
 }
 
 function requiresSeasonScopedEpisodeMetadata(show = {}) {
@@ -10739,7 +10744,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1207" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1208" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -12581,8 +12586,10 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
     // Several providers can settle in the same task. Collapse those completions
     // into one frame so a long episode list is never rebuilt four times in a row.
     let refreshQueued = false;
+    let redrawCost = 0;
     const refreshSeasonsNow = () => {
       if (state.activeOpenToken !== openToken || state.activeShow?.id !== show.id) return;
+      const startedAt = performance.now();
       try {
         const seasons = getDetailSeasons(show);
         syncWatchHeading(show, null, seasons);
@@ -12593,17 +12600,23 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
           renderEpisodeList(show, {
             seasons,
             franchiseReady: true,
-            hydrateExtras: false
+            hydrateExtras: false,
+            onlyIfChanged: true
           });
         }
         if (watchDetailsReady(show, seasons)) setWatchDetailLoading(false, openToken);
         refreshFocusables();
       } catch (error) { /* non-fatal */ }
+      redrawCost = performance.now() - startedAt;
     };
     const refreshSeasonsIfActive = () => {
       if (refreshQueued || state.activeOpenToken !== openToken || state.activeShow?.id !== show.id) return;
       refreshQueued = true;
-      const schedule = window.requestAnimationFrame || ((callback) => window.setTimeout(callback, 0));
+      // A phone that takes long to draw the list gets time for a tap or a scroll
+      // before the next one, and the answers that arrive meanwhile share it.
+      const schedule = redrawCost > 24
+        ? (callback) => window.setTimeout(callback, Math.min(redrawCost * 3, 900))
+        : window.requestAnimationFrame || ((callback) => window.setTimeout(callback, 0));
       schedule(() => {
         if (!refreshQueued) return;
         refreshQueued = false;
@@ -12691,6 +12704,10 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
     // show object in state.shows so openShow() can navigate to them on click.
     ensureFranchiseShowsInCatalog(show);
     scheduleFranchiseArtworkWarm(show);
+    if (typeof yieldToPage === "function") {
+      await yieldToPage();
+      if (state.activeOpenToken !== openToken || state.activeShow?.id !== show.id) return;
+    }
     const hydratedSeasons = getDetailSeasons(show);
     scheduleSeasonArtworkWarm(show, state.activeSeasonIndex, hydratedSeasons);
     // Only re-apply the open target if no episode was selected yet (e.g. episodes
@@ -12712,7 +12729,8 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
       renderEpisodeList(show, {
         seasons: hydratedSeasons,
         franchiseReady: true,
-        hydrateExtras: false
+        hydrateExtras: false,
+        onlyIfChanged: true
       });
     }
     syncWatchHeading(show, null, hydratedSeasons);
@@ -14775,7 +14793,13 @@ function episodeAirDateLabel(episode = {}) {
     ms = Date.parse(dv);
   }
   if (!ms || Number.isNaN(ms)) return "";
-  return new Date(ms).toLocaleDateString(typeof state !== "undefined" && state.appLanguage === "es" ? "es" : [], { year: "numeric", month: "short", day: "numeric" });
+  // One formatter per language: making it costs far more than using it.
+  const language = typeof state !== "undefined" && state.appLanguage === "es" ? "es" : "";
+  const formatters = episodeAirDateLabel.formatters || (episodeAirDateLabel.formatters = {});
+  const formatter = formatters[language]
+    || (formatters[language] = new Intl.DateTimeFormat(language || [], { year: "numeric", month: "short", day: "numeric" }));
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? "Invalid Date" : formatter.format(date);
 }
 
 // Episode thumbnail: TMDB still → existing per-episode still. Repeated or
@@ -14881,14 +14905,22 @@ function captureNativeEpisodeFrame(video, episode = {}) {
 function comparableImageUrl(value = "") {
   const url = hqImage(String(value || "").trim());
   if (!url) return "";
+  // A long list asks for the same pictures thousands of times each time it is drawn.
+  const whole = /^https?:/i.test(url); // the others depend on the page they are on
+  const known = comparableImageUrl.known || (comparableImageUrl.known = new Map());
+  if (whole && known.has(url)) return known.get(url);
+  let comparable = url;
   try {
     const parsed = new URL(url, location.href);
     parsed.search = "";
     parsed.hash = "";
-    return parsed.toString();
-  } catch {
-    return url;
+    comparable = parsed.toString();
+  } catch { /* compared as it is written */ }
+  if (whole) {
+    if (known.size > 6000) known.clear();
+    known.set(url, comparable);
   }
+  return comparable;
 }
 
 function episodeMetadataForNumber(show = {}, number = 0, seasonNumber = 0) {
@@ -14911,11 +14943,9 @@ function episodeMetadataForNumber(show = {}, number = 0, seasonNumber = 0) {
   const scopedStreamed = sNum
     ? show.streamingEpisodesBySeasonNum?.[sNum]?.[number] || null
     : null;
-  const streamed = scopedStreamed || (
-    requiresSeasonScopedEpisodeMetadata(show)
-      ? null
-      : show.streamingEpisodesByNum?.[number] || null
-  );
+  const flatStreamed = show.streamingEpisodesByNum?.[number] || null;
+  const streamed = scopedStreamed
+    || (flatStreamed && !requiresSeasonScopedEpisodeMetadata(show) ? flatStreamed : null);
   if (!tmdb) return streamed;
   if (!streamed) return tmdb;
   return {
@@ -15017,7 +15047,7 @@ function episodeThumb(episode = {}, season = {}, show = {}, repeatedImages = new
     // authoritative — don't fire the flat (absolute-numbered) lazy fetch, which
     // would mis-key stills for a season that restarts numbering at 1.
     const seasonScoped = seasonNum && show.tmdbStillsBySeason && show.tmdbStillsBySeason[seasonNum];
-    const seasonScopedMax = seasonScoped
+    const seasonScopedMax = seasonScoped && !tmdbStill
       ? Math.max(0, ...Object.keys(seasonScoped).map((key) => Number(key) || 0))
       : 0;
     const seasonScopedCoversEpisode = Boolean(seasonScoped && num <= seasonScopedMax);
@@ -15583,24 +15613,13 @@ function renderEpisodeList(show, options = {}) {
   const focusContext = `${state.activeOpenToken}:${scrollContext.slice(scrollContext.lastIndexOf(":s"))}`;
   const focusPlace = `${state.activeOpenToken}:${state.activeSeasonIndex}:${activeChunkIndex}`;
   const samePage = episodeList.dataset.focusContext === focusContext || episodeList.dataset.focusPlace === focusPlace;
-  const previousScrollTop = samePage || episodeList.dataset.scrollContext === scrollContext ? previousRows?.scrollTop : null;
-  const previousEpisodeRows = samePage ? snapshotEpisodeRows() : null;
-  const focused = samePage ? document.activeElement?.closest?.("#episodeList button") : null;
-  const focusedSelector = focused ? EPISODE_LIST_CONTROLS.filter((name) => focused.hasAttribute(name))
-    .map((name) => `[${name}="${focused.getAttribute(name)}"]`).join("") : "";
-  const focusedRing = Boolean(focused?.classList.contains("is-tv-focused"));
-  // The row of hundreds and the grid of seasons scroll in boxes of their own.
-  const otherPlaces = !samePage ? [] : [".ep-chunks-container", ".season-card-grid"].map((selector) => {
-    const box = episodeList.querySelector(selector);
-    return { selector, left: box?.scrollLeft || 0, top: box?.scrollTop || 0 };
-  });
   episodeList.hidden = false;
   // Drives the compact-width rules that drop the redundant Seasons tab but
   // keep the Gallery one. Set before the markup so the two can never disagree.
   episodeList.classList.toggle("is-adult-detail", !!isAdultDetailShow);
-  if (typeof syncPlayLabel === "function") syncPlayLabel(show);
+  if (typeof syncPlayLabel === "function") syncPlayLabel(show, seasons);
   state.activeSeasonWords = multiSeason ? heading.main : "";
-  if (typeof syncSeenButton === "function") syncSeenButton();
+  if (typeof syncSeenButton === "function") syncSeenButton(show === state.activeShow ? seasons : undefined);
   const markup = `
     ${isAdultDetailShow ? `
     <div class="detail-tabs detail-tabs-2" role="tablist" aria-label="Anime details">
@@ -15790,15 +15809,32 @@ function renderEpisodeList(show, options = {}) {
     </section>
   `;
   if (options.onlyIfChanged) {
-    if (previousRows?._markup === markup) return;
+    if (previousRows?._markup === markup && (!previousRows._drawn || previousRows._drawn.show === show)) {
+      // What is on screen stays; its buttons act on the newest episodes.
+      if (previousRows._drawn) previousRows._drawn.seasons = seasons;
+      return;
+    }
   }
+  // Asked only now: the answer makes the browser lay the page out.
+  const previousScrollTop = samePage || episodeList.dataset.scrollContext === scrollContext ? previousRows?.scrollTop : null;
+  const previousEpisodeRows = samePage ? snapshotEpisodeRows() : null;
+  const focused = samePage ? document.activeElement?.closest?.("#episodeList button") : null;
+  const focusedSelector = focused ? EPISODE_LIST_CONTROLS.filter((name) => focused.hasAttribute(name))
+    .map((name) => `[${name}="${focused.getAttribute(name)}"]`).join("") : "";
+  const focusedRing = Boolean(focused?.classList.contains("is-tv-focused"));
+  // The row of hundreds and the grid of seasons scroll in boxes of their own.
+  const otherPlaces = !samePage ? [] : [".ep-chunks-container", ".season-card-grid"].map((selector) => {
+    const box = episodeList.querySelector(selector);
+    return { selector, left: box?.scrollLeft || 0, top: box?.scrollTop || 0 };
+  });
   episodeList.innerHTML = markup;
+  const drawn = { show, seasons };
   const drawnRows = episodeList.querySelector("#epRows");
-  if (drawnRows) drawnRows._markup = markup;
+  if (drawnRows) Object.assign(drawnRows, { _markup: markup, _drawn: drawn });
   episodeList.dataset.scrollContext = scrollContext;
   episodeList.dataset.focusContext = focusContext;
   episodeList.dataset.focusPlace = focusPlace;
-  if (previousScrollTop !== null && previousScrollTop !== undefined) {
+  if (previousScrollTop) { // a new list is at its top already
     const rows = episodeList.querySelector("#epRows");
     if (rows) rows.scrollTo({ top: previousScrollTop, behavior: "instant" });
   }
@@ -15945,7 +15981,7 @@ function renderEpisodeList(show, options = {}) {
     const warm = (options = {}) => {
       const seasonIndex = Number(button.dataset.seasonIndex);
       const episodeIndex = Number(button.dataset.episodeIndex);
-      const season = seasons[seasonIndex];
+      const season = drawn.seasons[seasonIndex];
       const episode = season?.episodes?.[episodeIndex];
       if (!season || !episode) return;
       const { seasonNumber } = selectedSeasonIdentity(show, {
@@ -15961,7 +15997,7 @@ function renderEpisodeList(show, options = {}) {
       () => {
         const seasonIndex = Number(button.dataset.seasonIndex);
         const episodeIndex = Number(button.dataset.episodeIndex);
-        const episode = seasons[seasonIndex]?.episodes?.[episodeIndex];
+        const episode = drawn.seasons[seasonIndex]?.episodes?.[episodeIndex];
         if (episode) void warmPrimaryPlaybackIntent(show, {
           episodeNumber: getCanonicalEpisodeNumber(episode),
           providerEpisodeId: episode.providerEpisodeId,
@@ -15980,14 +16016,14 @@ function renderEpisodeList(show, options = {}) {
     };
     button.addEventListener("pointerdown", warmForPlay, { once: true, passive: true });
     button.addEventListener("click", () => {
-      const season = seasons[Number(button.dataset.seasonIndex)];
+      const season = drawn.seasons[Number(button.dataset.seasonIndex)];
       const episode = season?.episodes?.[Number(button.dataset.episodeIndex)];
       if (!season || !episode) return;
       // Keyboard activation has no pointerdown. Start the same shared eager
       // lookup before selection so playback can consume it without a second set
       // of provider requests.
       warmForPlay();
-      selectEpisodeByPosition(Number(button.dataset.seasonIndex), Number(button.dataset.episodeIndex), true, seasons);
+      selectEpisodeByPosition(Number(button.dataset.seasonIndex), Number(button.dataset.episodeIndex), true, drawn.seasons);
     });
   });
 
@@ -16106,7 +16142,7 @@ function episodeCard(show, season, seasonNum, episode, episodeIndex, art) {
     art.repeatedImages.has(compSrc) ||
     showLevelArt.has(compSrc)
   );
-  const deliveredEpFallbacks = [...new Set(epFallbacks
+  const deliveredEpFallbacks = [...new Set([...new Set(epFallbacks)]
     .map((url) => imageDeliveryUrl(url, 360, 88, 0, "", url.includes("/screenshots/")))
     .filter(Boolean))];
   return { num, title, epMeta, isFallback, pictures: deliveredEpFallbacks };
@@ -19998,10 +20034,10 @@ function getEpisodeWatchState(show, seasonNumber, episodeNumber) {
 }
 
 // The button says which episode it will play, and whether it goes on with it.
-function syncPlayLabel(show = state.activeShow) {
+function syncPlayLabel(show = state.activeShow, seasons = null) {
   const button = document.querySelector("#fakePlay");
   if (!button) return;
-  const season0 = show && !state.activeEpisode ? getDetailSeasons(show)[state.activeSeasonIndex] : null;
+  const season0 = show && !state.activeEpisode ? (seasons || getDetailSeasons(show))[state.activeSeasonIndex] : null;
   const selected = state.activeEpisode
     || (season0?.episodes?.length ? { season: season0, episode: season0.episodes[0], seasonIndex: state.activeSeasonIndex, episodeIndex: 0 } : null);
   const count = selected?.season?.episodes?.length || 0;
@@ -20036,8 +20072,8 @@ function getSeasonStats(show, season, seasonNumber) {
 // ── "Ya lo vi": what was watched somewhere else ─────────────────────────────
 // The season on screen, or one episode, in one press and always with a way back.
 // Episodes that are not out yet are never marked.
-function episodesOut(show, seasonIndex = state.activeSeasonIndex) {
-  const season = show && getDetailSeasons(show)[seasonIndex];
+function episodesOut(show, seasonIndex = state.activeSeasonIndex, seasons = null) {
+  const season = show && (seasons || getDetailSeasons(show))[seasonIndex];
   const seasonNumber = Number(season?.season) || seasonIndex + 1;
   return (season?.episodes || []).map((episode, index) => {
     const number = getCanonicalEpisodeNumber(episode, index + 1);
@@ -20045,9 +20081,9 @@ function episodesOut(show, seasonIndex = state.activeSeasonIndex) {
   }).filter(({ episode }) => !isEpisodeUnavailable(episode) && !(Date.parse(episode.airDate || episode.date || "") > Date.now()));
 }
 
-function isSeasonSeen(show) {
-  const out = episodesOut(show);
-  return out.length > 0 && out.every(({ key }) => getWatchMap()[key]?.watched);
+function isSeasonSeen(show, out = episodesOut(show)) {
+  const map = getWatchMap();
+  return out.length > 0 && out.every(({ key }) => map[key]?.watched);
 }
 
 function setSeen(show, rows, seen, message) {
@@ -20139,13 +20175,14 @@ function toggleEpisodeSeen(episodeIndex) {
     : playerWords(`Episode ${row.number} not watched`, `Episodio ${row.number} sin ver`));
 }
 
-function syncSeenButton() {
+function syncSeenButton(seasons = null) {
   const button = document.querySelector("#seenButton");
   if (!button) return;
   const show = state.activeShow;
-  button.hidden = !show || !episodesOut(show).length;
+  const out = show ? episodesOut(show, state.activeSeasonIndex, seasons) : [];
+  button.hidden = !out.length;
   if (button.hidden) return;
-  const seen = isSeasonSeen(show);
+  const seen = isSeasonSeen(show, out);
   const season = state.activeSeasonWords;
   const label = (seen ? playerWords("Watched", "Visto") : playerWords("I've seen it", "Ya lo vi")) + (season ? ` · ${season}` : "");
   button.classList.toggle("is-active", seen);
@@ -20660,8 +20697,8 @@ function bakedChainFor(show) {
   const cached = bakedChainCache.get(show);
   if (cached?.catalog === state.shows && cached.localChain === show.franchiseSeasons &&
       cached.anilistId === show.anilistId && cached.malId === show.malId) return cached.result;
-  const shows = typeof catalogShows === "function" ? catalogShows() : [];
   const hasChain = (s) => Array.isArray(s.franchiseSeasons) && s.franchiseSeasons.length;
+  const shows = typeof catalogShows === "function" ? catalogShows(hasChain) : [];
   const identity = (value = {}) => {
     const anilistId = String(value.anilistId || "");
     const surrogateMalId = (anilistId.match(/^mal-(\d+)$/i) || [])[1] || "";
@@ -20675,6 +20712,11 @@ function bakedChainFor(show) {
       || (right.malId && candidate.malId && right.malId === candidate.malId)
     );
   };
+  // sameIdentity for the show itself, asked for every season of every chain.
+  const { anilistId: thisAni, malId: thisMal } = showIdentity;
+  const isThisShow = (entry) => Boolean(
+    (thisAni && String(entry.anilistId || "") === thisAni)
+    || (thisMal && (entry.malId ? String(entry.malId) === thisMal : identity(entry).malId === thisMal)));
   const rawId = String(show.id || "");
   const sameSourceRow = (candidate = {}) => {
     if (sameIdentity(candidate)) return true;
@@ -20691,7 +20733,7 @@ function bakedChainFor(show) {
   let best = hasChain(show) ? { row: show, chain: show.franchiseSeasons } : null;
   for (const candidate of shows) {
     if (!hasChain(candidate)) continue;
-    const containsShow = candidate.franchiseSeasons.some((entry) => sameIdentity(entry));
+    const containsShow = candidate.franchiseSeasons.some(isThisShow);
     if (!sameSourceRow(candidate) && !containsShow) continue;
     if (!best || candidate.franchiseSeasons.length > best.chain.length) {
       best = { row: candidate, chain: candidate.franchiseSeasons };
@@ -22976,6 +23018,26 @@ function ensureFranchiseShowsInCatalog(show) {
     carrierEntry?.canonicalSeasonNumber || show.canonicalSeasonNumber || 0
   ) || null;
 
+  // The first row of the catalogue with each id, found in one pass for all the entries.
+  const firstRow = { id: new Map(), ani: new Map(), mal: new Map() };
+  const wantRow = (kind, value) => value && firstRow[kind].set(value, Infinity);
+  for (const entry of allEntries) {
+    const ani = Number(entry.anilistId) || 0;
+    const mal = Number(entry.malId || (String(entry.anilistId || "").match(/^mal-(\d+)$/i) || [])[1]) || 0;
+    wantRow("ani", ani);
+    wantRow("ani", Number(entry.extraAnilistId) || 0);
+    wantRow("mal", mal);
+    wantRow("id", ani ? `anilist-${ani}` : mal && `jikan-${mal}`);
+  }
+  const rowFor = (kind, value) => firstRow[kind].get(value) ?? Infinity;
+  state.shows.forEach((row, index) => {
+    if (firstRow.id.get(row.id) === Infinity) firstRow.id.set(row.id, index);
+    const ani = Number(row.anilistId);
+    if (ani && firstRow.ani.get(ani) === Infinity) firstRow.ani.set(ani, index);
+    const mal = Number(row.malId);
+    if (mal && firstRow.mal.get(mal) === Infinity) firstRow.mal.set(mal, index);
+  });
+
   const added = [];
   const seenEntries = new Set();
   for (const entry of allEntries) {
@@ -22989,17 +23051,18 @@ function ensureFranchiseShowsInCatalog(show) {
     seenEntries.add(identity);
 
     const syntheticId = aniId ? `anilist-${aniId}` : `jikan-${malId}`;
-    const existing = state.shows.find(s =>
-      (typeof SeasonNormalization === "undefined" || !SeasonNormalization.jojoEntryScope?.(entry)
-        || franchiseEntryMatches(entry, s)) && (
-      s.id === syntheticId ||
-      (aniId && s.anilistId && String(s.anilistId) === aniId) ||
-      (malId && s.malId && String(s.malId) === malId) ||
-      (extraId && s.anilistId && String(s.anilistId) === extraId))
-    );
+    // Worked out once here, not once per title of the catalogue.
+    const anyEntry = typeof SeasonNormalization === "undefined" || !SeasonNormalization.jojoEntryScope?.(entry);
+    const existing = anyEntry
+      ? state.shows[Math.min(rowFor("id", syntheticId), rowFor("ani", Number(aniId)), rowFor("mal", Number(malId)), rowFor("ani", Number(extraId)))]
+      : state.shows.find(s => franchiseEntryMatches(entry, s) && (
+        s.id === syntheticId ||
+        (aniId && s.anilistId && String(s.anilistId) === aniId) ||
+        (malId && s.malId && String(s.malId) === malId) ||
+        (extraId && s.anilistId && String(s.anilistId) === extraId))
+      );
     const isOpenEntry = Boolean(
-      (typeof SeasonNormalization === "undefined" || !SeasonNormalization.jojoEntryScope?.(entry)
-        || franchiseEntryMatches(entry, show)) && (
+      (anyEntry || franchiseEntryMatches(entry, show)) && (
       (aniId && show.anilistId && String(show.anilistId) === aniId) ||
       (malId && show.malId && String(show.malId) === malId) ||
       (extraId && show.anilistId && String(show.anilistId) === extraId))
@@ -27015,7 +27078,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1207")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1208")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -29738,7 +29801,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1207");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1208");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();
