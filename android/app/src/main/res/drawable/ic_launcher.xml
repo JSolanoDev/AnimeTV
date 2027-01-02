@@ -1,10 +1,4 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="512"
-    android:viewportHeight="512">
-    <!-- ZenkaiTV launcher icon: geometric Z fused with a play triangle on navy -->
-    <path android:fillColor="#0D1B2A" android:pathData="M96,0h320a96,96 0,0 1,96 96v320a96,96 0,0 1,-96 96h-320a96,96 0,0 1,-96 -96v-320a96,96 0,0 1,96 -96z" />
-    <path android:fillColor="#3B82F6" android:pathData="M168,172 L344,172 L344,228 L224,304 L344,304 L344,360 L168,360 L168,304 L288,228 L168,228 Z" />
-    <path android:fillColor="#3B82F6" android:pathData="M296,234 L296,366 L412,300 Z" />
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M10,0h28a10,10 0,0 1,10 10v28a10,10 0,0 1,-10 10h-28a10,10 0,0 1,-10 -10v-28a10,10 0,0 1,10 -10z" android:fillColor="#0B1838" />
+    <group android:scaleX="0.1364" android:scaleY="0.1364" android:translateX="7.50" android:translateY="12.68"><path android:fillColor="#2479F6" android:pathData="M26,0 L183,0 L78,128 L156,128 L156,45 L242,98 L143,166 L0,166 L97,38 L26,38 Z" /></group>
 </vector>

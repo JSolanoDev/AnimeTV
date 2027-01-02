@@ -15532,6 +15532,7 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
   .hero .carousel-info.carousel-info :is(h2, .eyebrow, .carousel-meta-line) { text-shadow: 0 1px 10px rgba(5, 6, 12, 0.75); }
 }
 
+
 /* ══════════════════════════════════════════════════════════════════════════
    Television. index.html puts .tv on the page inside the TV app and lays it out
    960 wide, whatever the panel, so these sizes are the same on every set: 48 at
@@ -15551,7 +15552,10 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 
 :root.tv .focusable { outline: 3px solid transparent; outline-offset: 3px; }
 :root.tv body .topbar .focusable.is-tv-focused.is-tv-focused { outline-offset: -2px; border-radius: 10px; }
-:root.tv, :root.tv * { scrollbar-width: none; scrollbar-gutter: auto; }
+:root.tv, :root.tv * { scrollbar-width: none; scrollbar-gutter: auto; scroll-behavior: auto !important; scroll-snap-type: none !important; }
+/* The frame that travels (js/tv.js). The same one the card draws when the remote rests. */
+:root.tv .tv-ring { position: fixed; z-index: 30; left: 0; top: 0; border-radius: 8px; outline: 3px solid #fff; outline-offset: 2px; pointer-events: none; visibility: hidden; will-change: transform; }
+:root.tv .tv-ring.is-shown { visibility: visible; }
 :root.tv ::-webkit-scrollbar { display: none; }
 :root.tv body .focusable:is(.is-tv-focused, :focus) { outline: 3px solid #fff !important; box-shadow: none !important; }
 :root.tv body main.main, :root.tv body[data-route] main { padding-bottom: 64px; }
@@ -15568,7 +15572,7 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 :root.tv :is(.focusable, .focusable *) { transition: none !important; }
 :root.tv body :is(.show-card, .release-card, .trailer-card, .wide-card, .carousel-dot):is(.is-tv-focused, :focus) { transform: none !important; }
 :root.tv body :is(.show-card, .release-card, .trailer-card):is(.is-tv-focused, :focus) { outline: 0 !important; }
-:root.tv body :is(.show-card, .release-card, .trailer-card):is(.is-tv-focused, :focus) :is(.thumb-art, .release-poster, .trailer-thumb) { outline: 3px solid #fff !important; outline-offset: 2px; transform: none !important; }
+:root.tv body :is(.show-card, .release-card, .trailer-card):is(.is-tv-focused, :focus) :is(.thumb-art, .release-poster, .trailer-card-art) { outline: 3px solid #fff !important; outline-offset: 2px; transform: none !important; }
 /* The sheen of every card still waiting for its picture ran for ever, in dozens of them at
    once. */
 :root.tv .art-sheen::after { display: none !important; animation: none !important; }
@@ -15589,6 +15593,11 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 
 :root.tv body { --hero-overlap: 30px; }
 :root.tv body .hero.hero { height: 440px; margin-bottom: -30px; }
+/* The banner (js/tv.js): every picture is a layer that is ready before it is needed. */
+:root.tv .carousel-stage .tv-picture.tv-picture { opacity: 0; will-change: opacity; transition: opacity 260ms 90ms ease-in; }
+:root.tv .carousel-stage .tv-picture.tv-picture.is-on { opacity: 1; transition: opacity 260ms ease-out; }
+:root.tv .carousel-stage.has-tv-pictures :is(#carouselBackdropImage, .carousel-wait) { display: none; }
+:root.tv .app-loader :is(.loader-mark, strong), :root.tv .app-loader::after { animation: none; }
 :root.tv body .hero .carousel-stage.carousel-stage { padding-top: 92px; padding-bottom: 92px; }
 :root.tv body .hero .carousel-info.carousel-info { max-width: 600px; gap: 0; }
 :root.tv body .hero #carouselMeta#carouselMeta { font-size: 15px; margin: 10px 0 0; }
@@ -15698,12 +15707,20 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 :root.tv body select:is(.is-tv-focused, :focus) option { color: var(--pop-text) !important; }
 :root.tv body select option:is(:focus, :focus-visible) { background: #fff !important; color: #0a0c14 !important; box-shadow: none; }
 /* A picture that comes forward as well took the Hisense 0.52 s of painting for eight presses, and 0.30 without. */
-:root.tv body .focusable.is-pressed.is-pressed:not(.show-card, .release-card, .trailer-card, .ep-row), :root.tv body :is(.show-card, .release-card, .trailer-card).is-pressed.is-pressed :is(.thumb-art, .release-poster, .trailer-thumb) { scale: 0.96; }
+:root.tv body .focusable.is-pressed.is-pressed:not(.show-card, .release-card, .trailer-card, .ep-row), :root.tv body :is(.show-card, .release-card, .trailer-card).is-pressed.is-pressed :is(.thumb-art, .release-poster, .trailer-card-art) { scale: 0.96; }
 
 /* ── How things come and go ──
    Arriving takes 200 ms and leaving 120, always by fading and a few pixels, which the set
    does without painting. */
-:root.tv body .watch-overlay:not([hidden]) { animation: overlay-fade 200ms ease-out both; }
+/* The page of a title is there at once, and its picture fades in when it is whole. Blurring a
+   copy of it behind took a 2026 Hisense up to 0.7 s for each change; a shade does the same. */
+:root.tv body .watch-overlay:not([hidden]) { animation: none; background: #07070f; }
+:root.tv body .watch-overlay.cinematic #watchBackdropBlur.watch-backdrop-blur { display: none; }
+:root.tv body .watch-overlay.cinematic :is(#watchBackdrop, #watchPreview):is(#watchBackdrop, #watchPreview) { -webkit-mask-image: none; mask-image: none; }
+:root.tv body .watch-overlay.cinematic #watchBackdrop.watch-backdrop { transition: opacity 260ms ease-out; will-change: opacity; }
+:root.tv body .watch-overlay.cinematic #watchBackdrop.watch-backdrop.has-art::after { content: ""; display: block; inset: 0; z-index: 0;
+  background: linear-gradient(90deg, #07070f, rgba(7, 7, 15, 0) max(1px, var(--fade, 0px)), rgba(7, 7, 15, 0) calc(var(--gone, 100%) - 11rem), #07070f var(--gone, 100%)); }
+:root.tv body .watch-overlay :is(.watch-ready-poster-wrap, .watch-ready-cta, .watch-ready-arrow) { animation: none; filter: none; }
 :root.tv body .watch-overlay :is(.watch-panel, .watch-stage-body) { animation: none; }
 :root.tv body .watch-overlay.is-closing { animation: overlay-fade-out 120ms ease-in both; }
 :root.tv body :is(.library-filter-panel, .tv-keys) { animation: tv-in 200ms cubic-bezier(0.05, 0.7, 0.1, 1); }

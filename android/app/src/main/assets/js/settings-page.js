@@ -266,7 +266,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1214" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1215" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">

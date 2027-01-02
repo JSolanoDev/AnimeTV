@@ -270,7 +270,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1214";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1215";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -368,6 +368,7 @@ function renderCarousel() {
   const preloadHeroImage = (s) => {
     const a = s ? carouselResolvedBackdropArtwork(s) : "";
     if (a) preloadCinematicBackdrop(a, false);
+    if (a && typeof onTv === "function" && onTv()) readyTvPicture(cinematicBackdropUrl(a));
   };
   if (typeof enrichTmdbImages === "function" && items.length > 1) {
     const next = items[(state.carouselIndex + 1) % items.length];
@@ -379,6 +380,8 @@ function renderCarousel() {
       const paintedId = String(show.id || "");
       const warmNext = () => {
         if (_carouselPaintedId !== paintedId) return;
+        // A remote goes back as easily as forward.
+        if (typeof onTv === "function" && onTv()) preloadHeroImage(items[(state.carouselIndex + items.length - 1) % items.length]);
         if (!isAdultCatalogShow(next) || next._tmdbResolved) preloadHeroImage(next);
         else enrichTmdbImages(next, { refresh: false }).then(() => preloadHeroImage(next)).catch(() => {});
       };
@@ -502,6 +505,7 @@ function renderCarousel() {
         _carouselPaintedId = null;
         renderCarousel();
       };
+      if (typeof onTv === "function" && onTv()) showTvPicture(deliveredArt);
       delete carouselBackdropImage.dataset.decodedSrc;
       carouselBackdropImage.src = deliveredArt;
       if (directCinematicArtworkUrl(cinematicArtworkSourceUrl(art))) {
@@ -1096,7 +1100,7 @@ function pictureBlankness(img) {
     const readable = src.startsWith(location.origin + "/");
     _blankPictures.set(src, (async () => {
       try {
-        if (readable) return isBlankPicture(img);
+        if (readable) return isBlankPicture((typeof onTv === "function" && onTv() && await smallPicture(src, 24, 14)) || img);
         if (!tmdb) return false;
         const probe = new Image();
         probe.crossOrigin = "anonymous";
@@ -1167,7 +1171,8 @@ function syncCompletedArtwork(root = document) {
 function moveCarousel(step) {
   state.carouselIndex += step;
   carouselStage.classList.remove("is-changing", "is-prev", "is-next");
-  window.requestAnimationFrame(() => {
+  if (typeof onTv === "function" && onTv()) moveTvWords(step);
+  else window.requestAnimationFrame(() => {
     carouselStage.classList.add("is-changing", step < 0 ? "is-prev" : "is-next");
     window.setTimeout(() => carouselStage.classList.remove("is-changing", "is-prev", "is-next"), 260);
   });

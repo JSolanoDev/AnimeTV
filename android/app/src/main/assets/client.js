@@ -571,6 +571,8 @@ function hideAppLoader() {
   if (_appLoaderHidden || !appLoader) return;
   _appLoaderHidden = true;
   performance.mark?.("zenkai:open");
+  // The TV app keeps its own logo over the page until now.
+  if (typeof onTv === "function" && onTv()) openTvScreen();
   if (_appLoaderTimer) { window.clearTimeout(_appLoaderTimer); _appLoaderTimer = 0; }
   appLoader.classList.add("is-hidden");
   window.setTimeout(() => appLoader.remove(), 480);
@@ -888,9 +890,12 @@ function catalogShowsShareIdentity(left, right) {
 // the index.
 async function prepareRegularCatalog(items) {
   await yieldToViewer();
-  const shows = mergeShows(items, Infinity);
+  const shows = await mergeShowsInSteps(items);
   await yieldToViewer();
-  if (state.route === "home") buildCatalogKeyIndex(shows);
+  if (state.route === "home") {
+    buildCatalogKeyIndex(shows);
+    await prepareDiscoverRails(shows);
+  }
   await yieldToViewer();
   return shows;
 }
@@ -1416,6 +1421,7 @@ async function enrichCatalogAiringData(attempt = 0) {
       if (row.malId) byMal.set(String(row.malId), merged);
     });
     let changed = false;
+    await yieldToViewer();
     // Patch the live catalog (state.shows) so later array swaps don't lose this.
     (state.shows || []).forEach((s) => {
       const it = (s.anilistId && byAni.get(String(s.anilistId)))
@@ -3953,6 +3959,7 @@ let _addonSectionsHtml = null;
 // render() runs many times while the catalogue is being enriched.
 const DISCOVER_SHELF_SIZE = 20;
 let _discoverKey = "";
+let _discoverReady = null;
 
 function discoverFranchiseKey(show) {
   return getShowTitle(show).toLowerCase()
@@ -4130,6 +4137,39 @@ function renderAdultShelves(latest) {
   }
 }
 
+function discoverKey(shows, tier) {
+  return [shows.length, tier, state.appLanguage, getShowTitle(shows[0] || {})].join("|");
+}
+
+function discoverShelfHtml({ id, genre, title, items }) {
+  return `
+    <section class="content-band discover-band" aria-label="${escapeHtml(title)}">
+      <div class="section-heading">
+        <h2>${escapeHtml(title)}</h2>
+        ${genre ? `<button class="shelf-more focusable" type="button" data-discover-genre="${genre}" aria-label="${escapeHtml(`${t("seeAll")}: ${title}`)}">${t("seeAll")}</button>` : ""}
+      </div>
+      <div class="rail-shell">
+        <button class="rail-arrow rail-arrow-left focusable" data-scroll-rail="discover-${id}" data-scroll-dir="-1" aria-label="Scroll ${escapeHtml(title)} left">‹</button>
+        <div class="poster-grid" id="discover-${id}">${items.map((show, index) => cardTemplate(show, index + 7)).join("")}</div>
+        <button class="rail-arrow rail-arrow-right focusable" data-scroll-rail="discover-${id}" data-scroll-dir="1" aria-label="Scroll ${escapeHtml(title)} right">›</button>
+      </div>
+    </section>`;
+}
+
+// The shelves of a catalog that is still on its way in, written out one by one, so that
+// the moment it is swapped in has nothing left to work out.
+async function prepareDiscoverRails(shows) {
+  if (!document.querySelector("#discoverRails")) return;
+  await yieldToViewer();
+  const shelves = discoverShelves(typeof AdultMode === "undefined" ? shows : AdultMode.filterCatalog(shows));
+  const html = [];
+  for (const shelf of shelves) {
+    await yieldToViewer();
+    html.push(discoverShelfHtml(shelf));
+  }
+  _discoverReady = { key: discoverKey(shows, "full"), html: html.join("") };
+}
+
 function renderDiscoverRails() {
   const host = document.querySelector("#discoverRails");
   if (!host) return;
@@ -4142,25 +4182,15 @@ function renderDiscoverRails() {
     }
     return;
   }
-  const key = [state.shows.length, state.catalogTier, state.appLanguage, getShowTitle(state.shows[0] || {})].join("|");
+  const key = discoverKey(state.shows, state.catalogTier);
   if (key === _discoverKey) return;
   _discoverKey = key;
-  const shelves = discoverShelves(catalogShows());
+  const ready = _discoverReady?.key === key ? _discoverReady.html : null;
+  _discoverReady = null;
   if (typeof VideoPreviews !== "undefined") {
     VideoPreviews.renderShelf().catch(() => {});
   }
-  host.innerHTML = shelves.map(({ id, genre, title, items }) => `
-    <section class="content-band discover-band" aria-label="${escapeHtml(title)}">
-      <div class="section-heading">
-        <h2>${escapeHtml(title)}</h2>
-        ${genre ? `<button class="shelf-more focusable" type="button" data-discover-genre="${genre}" aria-label="${escapeHtml(`${t("seeAll")}: ${title}`)}">${t("seeAll")}</button>` : ""}
-      </div>
-      <div class="rail-shell">
-        <button class="rail-arrow rail-arrow-left focusable" data-scroll-rail="discover-${id}" data-scroll-dir="-1" aria-label="Scroll ${escapeHtml(title)} left">‹</button>
-        <div class="poster-grid" id="discover-${id}">${items.map((show, index) => cardTemplate(show, index + 7)).join("")}</div>
-        <button class="rail-arrow rail-arrow-right focusable" data-scroll-rail="discover-${id}" data-scroll-dir="1" aria-label="Scroll ${escapeHtml(title)} right">›</button>
-      </div>
-    </section>`).join("");
+  host.innerHTML = ready ?? discoverShelves(catalogShows()).map(discoverShelfHtml).join("");
   host.querySelectorAll("[data-discover-genre]").forEach((button) => {
     button.addEventListener("click", () => {
       state.libraryGenre = button.dataset.discoverGenre;
@@ -5865,7 +5895,10 @@ async function hydrateOpenShowDetails(show, target = {}, openToken = "") {
       refreshQueued = true;
       // A phone that takes long to draw the list gets time for a tap or a scroll
       // before the next one, and the answers that arrive meanwhile share it.
-      const schedule = redrawCost > 24
+      // On a TV the page has just been drawn, and the first answers come together.
+      const schedule = typeof onTv === "function" && onTv()
+        ? (callback) => window.setTimeout(callback, Math.max(450, Math.min(redrawCost * 3, 900)))
+        : redrawCost > 24
         ? (callback) => window.setTimeout(callback, Math.min(redrawCost * 3, 900))
         : window.requestAnimationFrame || ((callback) => window.setTimeout(callback, 0));
       schedule(() => {
@@ -10654,7 +10687,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1214");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1215");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

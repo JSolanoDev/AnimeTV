@@ -133,3 +133,29 @@ test("the app's player gets its servers by name, and a dead one leaves the video
   assert.deepEqual(started, ["b"]);
   assert.equal(context._nativeTrouble.broken.size, 0);
 });
+
+test("every press is walked, a held key stops where it is let go, and OK waits for neither", () => {
+  const walked = [];
+  let now = 0;
+  const timers = [];
+  const window = { event: null };
+  const c = vm.createContext({ window, performance: { now: () => now }, takeTvStep: (direction) => walked.push(direction), restOnTv: () => walked.push("rest"),
+    setTimeout: (run, delay) => { timers.push({ run, at: now + delay }); return timers.length; }, clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].run = () => {}; } });
+  vm.runInContext(`const TV_PACE = { left: 90, right: 90, up: 135, down: 135 }; const tvSteps = []; let tvSteppedAt = -Infinity; let tvStepTimer = 0;
+    ${["moveTvFocus", "stepTv", "endTvSteps"].map(part).join("\n")}\nthis.move = moveTvFocus; this.end = endTvSteps;`, c);
+  const pass = (ms) => { now += ms; for (const timer of timers.splice(0)) if (timer.at <= now) timer.run(); else timers.push(timer); };
+  for (const direction of ["down", "down", "right", "up"]) c.move(direction);
+  for (let i = 0; i < 40; i += 1) pass(20);
+  assert.deepEqual(walked, ["down", "down", "right", "up"]);
+  walked.length = 0;
+  c.move("right"); c.move("right"); c.move("right");
+  c.end(true);
+  assert.deepEqual(walked, ["right", "right", "right", "rest"], "OK opens what the presses lead to");
+  walked.length = 0;
+  now += 500;
+  window.event = { repeat: true };
+  for (let i = 0; i < 6; i += 1) c.move("left");
+  assert.equal(walked.length, 1, "a held key never runs ahead of the screen");
+  c.end(true);
+  assert.deepEqual(walked, ["left", "rest"]);
+});

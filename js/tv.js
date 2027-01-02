@@ -17,7 +17,6 @@ const TV_ASIDE = ".shelf-more, .clear-continue-btn";
 // next are ever looked at.
 const TV_SHELVES = ".hero, main > .content-band, .home-rails > *";
 const tvPlaces = new WeakMap(); // row → what was last focused in it
-let tvScrolledAt = 0;
 let tvLeavingAt = -Infinity;
 let tvKeyAt = -Infinity;
 const tvSeen = new Map(); // screen → where the focus was last in it, in page coordinates
@@ -123,11 +122,230 @@ function chosenTab(target, from) {
   return chosen.length === 1 && chosen[0].matches(".focusable:not([disabled])") ? chosen[0] : null;
 }
 
+// ── Moving ──
+// A key held down, or pressed many times, must look like one movement and not like many.
+// Three things make it so:
+//  · one step at a time and at a steady pace, however fast the keys arrive;
+//  · the page and the rows follow a spring that is given a new place to go while it is still
+//    moving, so the speed never breaks (glideOnTv);
+//  · over pictures, the frame is a piece of its own that stays where it is while the row
+//    passes under it (.tv-ring). The card itself is not touched, and the browser's focus, which
+//    makes a set work out the styles of the page again, waits for the remote to rest.
+const TV_PACE = { left: 90, right: 90, up: 135, down: 135 };
+const TV_RINGED = { ".show-card": ".thumb-art", ".continue-open": ".continue-thumb", ".release-card": ".release-poster", ".trailer-card": ".trailer-card-art" };
+const TV_SPRING = 17; // how eager: the way is done in about 0.3 s
+const tvSteps = [];
+const tvGlides = new Map(); // what scrolls → { axis, at, to, speed, put }
+let tvAt = null; // what the remote is on while it moves, before it has the browser's focus
+let tvSteppedAt = -Infinity;
+let tvStepTimer = 0;
+let tvRestTimer = 0;
+let tvRing = null;
+let tvRingAt = null; // { left, top, width, height } and where it goes
+
 function moveTvFocus(direction) {
+  const held = Boolean(window.event?.repeat);
+  // A key that was held stops where the other begins. Presses are all walked: each one meant a step.
+  if (tvSteps[0]?.held && !(held && tvSteps[0].direction === direction)) tvSteps.length = 0;
+  if (held ? !tvSteps.length : tvSteps.length < 8) tvSteps.push({ direction, held });
+  if (!tvStepTimer) stepTv();
+}
+
+function stepTv() {
+  tvStepTimer = 0;
+  const step = tvSteps[0];
+  if (!step) return;
+  // The more presses there are waiting, the sooner the next.
+  const pace = TV_PACE[step.direction] / Math.max(1, tvSteps.length - 1);
+  const wait = tvSteppedAt + pace - performance.now();
+  if (wait > 4) { tvStepTimer = setTimeout(stepTv, wait); return; }
+  tvSteps.shift();
+  tvSteppedAt = performance.now();
+  takeTvStep(step.direction);
+  if (tvSteps.length) tvStepTimer = setTimeout(stepTv, TV_PACE[tvSteps[0].direction] / tvSteps.length);
+}
+
+// OK is for the place the presses before it lead to, also when they are not all walked yet.
+function endTvSteps(walk) {
+  clearTimeout(tvStepTimer);
+  tvStepTimer = 0;
+  for (const step of tvSteps.splice(0)) if (walk && !step.held) takeTvStep(step.direction);
+  restOnTv();
+}
+
+function glideOnTv(scroller, axis, to) {
+  const page = scroller === window;
+  const box = page ? document.documentElement : scroller;
+  const now = axis === "x" ? box.scrollLeft : box.scrollTop;
+  const most = axis === "x" ? box.scrollWidth - box.clientWidth : box.scrollHeight - box.clientHeight;
+  const end = Math.max(0, Math.min(Math.round(to), most));
+  if (state.uiPreferences.motion === false) { tvGlides.delete(scroller); scroller.scrollTo({ [axis === "x" ? "left" : "top"]: end, behavior: "instant" }); return 0; }
+  const going = tvGlides.get(scroller);
+  if (going) going.to = end;
+  else if (Math.abs(end - now) >= 1) tvGlides.set(scroller, { axis, at: now, to: end, speed: 0, put: now });
+  else return 0;
+  startTvMotion();
+  return end - now; // what is left to move, as the page stands now
+}
+
+// One step of a spring with no bounce.
+function springTv(from, to, speed, time) {
+  const away = from - to;
+  const pull = speed + TV_SPRING * away;
+  const fade = Math.exp(-TV_SPRING * time);
+  return { at: to + (away + pull * time) * fade, speed: (speed - pull * TV_SPRING * time) * fade };
+}
+
+let tvMotion = 0;
+let tvMotionAt = 0;
+
+function startTvMotion() {
+  if (tvMotion) return;
+  tvMotionAt = 0;
+  tvMotion = requestAnimationFrame(moveTvThings);
+}
+
+function moveTvThings(now) {
+  const time = tvMotionAt ? Math.min(0.05, (now - tvMotionAt) / 1000) : 0.016;
+  tvMotionAt = now;
+  for (const [scroller, glide] of tvGlides) {
+    const box = scroller === window ? document.documentElement : scroller;
+    const side = glide.axis === "x" ? "scrollLeft" : "scrollTop";
+    // Something else moved it, such as another page opening: that one wins.
+    if (Math.abs(box[side] - glide.put) > 3) { tvGlides.delete(scroller); continue; }
+    Object.assign(glide, springTv(glide.at, glide.to, glide.speed, time));
+    const there = Math.abs(glide.to - glide.at) < 0.5 && Math.abs(glide.speed) < 20;
+    box[side] = there ? glide.to : glide.at;
+    glide.put = box[side];
+    if (there) tvGlides.delete(scroller);
+  }
+  let ringMoves = false;
+  if (tvRingAt) {
+    for (const side of ["left", "top", "width", "height"]) {
+      const next = springTv(tvRingAt[side].at, tvRingAt[side].to, tvRingAt[side].speed, time);
+      Object.assign(tvRingAt[side], next);
+      if (Math.abs(next.at - tvRingAt[side].to) < 0.4) Object.assign(tvRingAt[side], { at: tvRingAt[side].to, speed: 0 });
+      else ringMoves = true;
+    }
+    drawTvRing();
+  }
+  tvMotion = tvGlides.size || ringMoves ? requestAnimationFrame(moveTvThings) : 0;
+}
+
+function drawTvRing() {
+  const { left, top, width, height } = tvRingAt;
+  tvRing.style.transform = `translate3d(${left.at.toFixed(1)}px, ${top.at.toFixed(1)}px, 0)`;
+  // Most of the time every picture of a row is the same size.
+  const size = `${Math.round(width.at)}x${Math.round(height.at)}`;
+  if (tvRing.dataset.size === size) return;
+  tvRing.dataset.size = size;
+  tvRing.style.width = `${Math.round(width.at)}px`;
+  tvRing.style.height = `${Math.round(height.at)}px`;
+}
+
+function ringedPicture(element) {
+  for (const [card, picture] of Object.entries(TV_RINGED)) if (element.matches(card)) return element.querySelector(picture);
+  return null;
+}
+
+// Sends the frame to where the picture will be once the page has stopped.
+function ringOnTv(picture, from, left) {
+  const box = picture.getBoundingClientRect();
+  const end = { left: box.left - left.x, top: box.top - left.y, width: box.width, height: box.height };
+  if (!tvRingAt) {
+    const start = from?.getBoundingClientRect() || end;
+    tvRingAt = {};
+    for (const side of Object.keys(end)) tvRingAt[side] = { at: start[side], to: end[side], speed: 0 };
+    drawTvRing();
+    tvRing.classList.add("is-shown");
+  } else for (const side of Object.keys(end)) tvRingAt[side].to = end[side];
+  startTvMotion();
+}
+
+function hideTvRing() {
+  tvRingAt = null;
+  tvRing?.classList.remove("is-shown");
+}
+
+// The remote has stopped, or is about to do something: what it is on gets the real focus.
+function restOnTv() {
+  clearTimeout(tvRestTimer);
+  tvRestTimer = 0;
+  const element = tvAt;
+  tvAt = null;
+  if (!element) return;
+  if (!element.isConnected) { hideTvRing(); return; }
+  element.focus({ preventScroll: true });
+  setTvFocus(element);
+  showTvName(cutName(element));
+  hideTvRing();
+  // A shelf that was drawn on the way may have another height than the one it was given.
+  revealOnTv(element);
+  fetchAhead(element, true);
+  warmTvTitle(element);
+}
+
+// Who stays on a card may open it. What its page needs first is made ready meanwhile.
+let tvWarmTimer = 0;
+
+function warmTvTitle(card) {
+  clearTimeout(tvWarmTimer);
+  const id = card.closest("[data-open-show]")?.dataset.openShow;
+  if (!id) return;
+  tvWarmTimer = setTimeout(async () => {
+    await yieldToViewer();
+    const show = state.shows.find((entry) => String(entry.id) === id);
+    if (!show || document.activeElement !== card) return;
+    const staying = () => document.activeElement === card;
+    bakedChainFor(show);
+    try {
+      if (!show._tmdbResolved) await enrichTmdbImages(show, { refresh: false });
+      if (!staying()) return;
+      const art = getWatchBackdropArtwork(show, null);
+      const url = art && cinematicBackdropUrl(art);
+      if (url && !artworkReadings.has(url)) readArtworkPlace(url, ({ pixels, shape }) => {
+        // The official picture, seen to be wide and large: its page can show it straight away.
+        if (art === hqImage(show.tmdbBackdrop || "") && pixels >= 1000 && shape > 1.35 && shape < 2.6) backdropQualityCache.set(artworkQualityKey(url), true);
+      });
+      await yieldToViewer();
+      if (!staying()) return;
+      // The names and the pictures of its episodes. The list opens on the latest ones.
+      const season = getDetailSeasons(show)[0];
+      const number = Number(season?.season || 1);
+      if (show.tmdbId) await ImageResolver.ensureSeasonStills(show, number, season);
+      for (const episode of (season?.episodes || []).slice(-4)) {
+        const picture = staying() && episodeThumb(episode, season, show);
+        if (picture) preloadArtworkImage(picture, 360, 88, false);
+      }
+    } catch { /* its page asks again */ }
+  }, 350);
+}
+
+// The pictures the remote is heading for are asked for before they are needed: the next ones
+// of the row in use and, once it rests, the first ones of the rows around it.
+function fetchAhead(card, rows = false) {
+  const row = card.closest(".poster-grid, .trailer-grid, .page-shelf-row");
+  if (!row) return;
+  const ask = (element) => element?.querySelectorAll("img[loading=lazy]").forEach((picture) => { picture.loading = "eager"; });
+  let next = card;
+  for (let i = 0; next && i < 10; i += 1, next = next.nextElementSibling) ask(next);
+  if (!rows) return;
+  for (const shelf of [...(nearShelves(card, "down") || []), ...(nearShelves(card, "up") || [])]) {
+    if (!shelf.contains(card)) [...shelf.querySelectorAll(Object.keys(TV_RINGED).join())].slice(0, 7).forEach(ask);
+  }
+}
+
+function waitForRest() {
+  clearTimeout(tvRestTimer);
+  // The card takes over from the frame when both are in the same place.
+  tvRestTimer = setTimeout(() => (tvGlides.size || tvMotion ? waitForRest() : restOnTv()), 110);
+}
+
+function takeTvStep(direction) {
   if (direction === "left" && closeTvMenu()) return;
   const items = tvItems();
   if (!items.length) return;
-  const focused = document.activeElement;
+  const focused = tvAt?.isConnected ? tvAt : document.activeElement;
   // Past the ends of Play and Details, the banner turns to another title.
   if (focused?.closest?.(".hero-actions") && (direction === "left" || direction === "right")
     && focused.id === (direction === "right" ? "carouselDetails" : "carouselOpen")) {
@@ -185,7 +403,19 @@ function moveTvFocus(direction) {
     target = last.find((element) => tvPlaces.get(tvRowOf(element)) === element) || last[0] || target;
   }
   if (!target) return;
-  focusElement(target);
+  const picture = ringedPicture(target);
+  if (!picture) { focusElement(target); return; }
+  const from = ringedPicture(active);
+  if (!tvAt) {
+    refreshFocusables();
+    // Nothing keeps its own frame while the other one travels.
+    document.activeElement?.blur?.();
+    showTvName(null);
+  }
+  tvAt = target;
+  ringOnTv(picture, from, revealOnTv(target));
+  fetchAhead(target);
+  waitForRest();
 }
 
 function keepTvScreen() {
@@ -298,11 +528,78 @@ function goToFirstEpisode(event) {
 // Put the focus back by itself when the page drew itself again under it.
 function keepTvFocus() {
   keepTvScreen();
-  if (document.hidden || (document.activeElement && document.activeElement !== document.body)) return;
+  if (tvAt || document.hidden || (document.activeElement && document.activeElement !== document.body)) return;
   const back = tvLostFocus(tvItems());
   if (!back) return;
   back.focus({ preventScroll: true });
   setTvFocus(back);
+}
+
+// The banner on a TV: the picture on screen and the ones at either side of it are layers of
+// their own, drawn while the remote rests. Painting one costs a 2026 Hisense a tenth of a
+// second; passing from one that is ready to another costs it nothing.
+const tvPictures = new Map();
+let tvPicture = "";
+let tvPictureLate = 0;
+
+function readyTvPicture(src) {
+  let picture = tvPictures.get(src);
+  if (picture) return picture;
+  picture = document.createElement("img");
+  picture.alt = "";
+  picture.className = "carousel-backdrop-image has-banner tv-picture";
+  picture.decoding = "async";
+  picture.src = src;
+  picture.ready = picture.decode().then(() => {
+    applyCarouselArtworkLayout(picture);
+    picture.dataset.ready = "1";
+  });
+  picture.ready.catch(() => { tvPictures.delete(src); picture.remove(); });
+  tvPictures.set(src, picture);
+  carouselBackdropImage.after(picture);
+  return picture;
+}
+
+function showTvPicture(src) {
+  tvPicture = src;
+  clearTimeout(tvPictureLate);
+  // Better no picture than the one of another title.
+  tvPictureLate = setTimeout(() => { if (tvPicture === src) for (const picture of tvPictures.values()) picture.classList.remove("is-on"); }, 1200);
+  const show = () => {
+    if (tvPicture !== src) return;
+    clearTimeout(tvPictureLate);
+    carouselStage.classList.add("has-tv-pictures");
+    for (const [key, picture] of tvPictures) picture.classList.toggle("is-on", key === src);
+    dropTvPictures();
+  };
+  const picture = readyTvPicture(src);
+  if (picture.dataset.ready) show();
+  else picture.ready.then(show, () => {});
+}
+
+// Three are enough: this one and one at either side.
+function dropTvPictures() {
+  setTimeout(() => {
+    for (const [key, picture] of tvPictures) {
+      if (tvPictures.size <= 4) return;
+      if (key === tvPicture || performance.now() - tvKeyAt < 400) continue;
+      tvPictures.delete(key);
+      picture.remove();
+    }
+  }, 500);
+}
+
+function moveTvWords(step) {
+  const from = { opacity: 0, transform: `translateX(${step < 0 ? -26 : 26}px)` };
+  for (const words of carouselStage.querySelectorAll(".carousel-info :is(h2, p)")) {
+    words.animate([from, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" });
+  }
+}
+
+// The app shows its logo over the page. It goes once the page has nothing left to draw.
+function openTvScreen() {
+  const ready = () => { try { window.ZenkaiNative?.ready?.(); } catch { /* an older app has no logo to take away */ } };
+  requestAnimationFrame(() => requestIdleCallback(ready, { timeout: 700 }));
 }
 
 // The logo stays until the first row has its pictures, so that nothing is seen arriving.
@@ -331,11 +628,15 @@ function startTvFocus(attempt = 0) {
 // out the styles of the page two or three times for one press of the remote.
 function focusOnTv(element) {
   if (element.closest(".tv-menu")) { element.focus({ preventScroll: true }); setTvFocus(element); return; }
+  clearTimeout(tvRestTimer);
+  tvAt = null;
+  hideTvRing();
   const name = cutName(element);
   revealOnTv(element);
   showTvName(name);
   try { element.focus({ preventScroll: true }); } catch { element.focus(); }
   setTvFocus(element);
+  warmTvTitle(element);
 }
 
 // A card has room for two lines. When its name needs more, the whole of it is read along
@@ -356,45 +657,43 @@ function showTvName(cut) {
   bar.lastElementChild.textContent = cut.note;
 }
 
-// Bring what has the focus where the viewer is already looking. A key held down repeats
-// faster than a glide can finish, so then the page simply keeps up.
+// Bring what has the focus where the viewer is already looking.
 function shelfOnTv(element) {
   return element.closest(".release-month-group, .rail-shell, .page-shelf")?.closest("section, .page-shelf, .home-rail") || null;
 }
 
 function revealOnTv(element) {
-  const now = performance.now();
   const place = element.getBoundingClientRect();
+  const left = { x: 0, y: 0 }; // what is still to be scrolled
   tvSeen.set(tvScreen(), { left: place.left, top: place.top + window.scrollY });
   if (tvSeen.size > 40) tvSeen.delete(tvSeen.keys().next().value);
-  const behavior = now - tvScrolledAt < 180 || state.uiPreferences.motion === false ? "instant" : "smooth";
-  tvScrolledAt = now;
   const heading = shelfOnTv(element)?.getBoundingClientRect();
   const rail = element.closest(".poster-grid, .trailer-grid, .page-shelf-row, .carousel-indicators, .library-letter-row, .episode-chunks, .detail-tabs, .settings-rail");
   if (rail && rail.scrollWidth > rail.clientWidth + 4) {
-    const a = place;
     const b = rail.getBoundingClientRect();
-    const left = rail.scrollLeft + a.left - b.left - Math.min(b.width * 0.28, a.width);
-    rail.scrollTo({ left: Math.max(0, left), behavior });
+    left.x = glideOnTv(rail, "x", rail.scrollLeft + place.left - b.left - Math.min(b.width * 0.28, place.width));
   }
-  if (element.closest(TV_BAR)) {
-    window.scrollTo({ top: 0, behavior });
-    return;
+  const top = window.scrollY;
+  if (element.closest(TV_BAR) || (overlay.hidden && element.closest(".hero"))) {
+    left.y = glideOnTv(window, "y", 0);
+    return left;
   }
   if (!overlay.hidden) {
-    element.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
-    return;
-  }
-  if (element.closest(".hero")) {
-    window.scrollTo({ top: 0, behavior });
-    return;
+    const list = element.closest("#epRows");
+    if (!list) { element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" }); return left; }
+    // The list moves only when the next row would not be seen.
+    const b = list.getBoundingClientRect();
+    const from = tvGlides.get(list)?.to ?? list.scrollTop;
+    const row = list.scrollTop + place.top - b.top;
+    left.y = glideOnTv(list, "y", Math.min(row - place.height * 0.6, Math.max(from, row + place.height * 1.6 - b.height)));
+    return left;
   }
   // A shelf shows its heading too; in a grid, the row stands where a shelf would.
-  const box = place;
-  const top = heading && box.top - heading.top < window.innerHeight * 0.3 ? heading.top : box.top - 56;
-  const target = Math.max(0, Math.round(window.scrollY + top - (heading && element.closest(".release-month-group") ? 74 : 84)));
+  const start = heading && place.top - heading.top < window.innerHeight * 0.3 ? heading.top : place.top - 56;
+  const target = Math.max(0, Math.round(top + start - (heading && element.closest(".release-month-group") ? 74 : 84)));
   // The first controls of a page belong with its title.
-  window.scrollTo({ top: box.bottom + window.scrollY < window.innerHeight - 40 ? 0 : target, behavior });
+  left.y = glideOnTv(window, "y", place.bottom + top < window.innerHeight - 40 ? 0 : target);
+  return left;
 }
 
 // Back closes the last thing that was opened and nothing else, and the focus goes to what
@@ -516,6 +815,10 @@ function prepareTv() {
   searchInputLibrary.addEventListener("input", showTvQuery);
   library.append(keys);
 
+  // Any other key acts on what the remote is on, so that one has the focus first.
+  window.addEventListener("keydown", (event) => {
+    if (!/^Arrow/.test(event.key)) endTvSteps(event.key === "Enter");
+  }, true);
   // OK is felt at once, also when what it opens takes a moment.
   const release = () => document.querySelector(".is-pressed")?.classList.remove("is-pressed");
   window.addEventListener("keydown", (event) => {
@@ -524,6 +827,13 @@ function prepareTv() {
   }, true);
   window.addEventListener("keyup", release, true);
   window.addEventListener("blur", release);
+
+  tvRing = document.createElement("div");
+  tvRing.className = "tv-ring";
+  tvRing.setAttribute("aria-hidden", "true");
+  document.body.append(tvRing);
+  // A key let go stops there.
+  window.addEventListener("keyup", () => { if (tvSteps[0]?.held) tvSteps.length = 0; }, true);
 
   watchHeldOk();
   document.addEventListener("click", goToFirstEpisode);

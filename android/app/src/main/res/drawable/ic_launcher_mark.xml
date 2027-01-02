@@ -1,0 +1,4 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- The mark of the web page (index.html, .brand-logo), inside the circle every launcher keeps. -->
+    <group android:scaleX="0.2231" android:scaleY="0.2231" android:translateX="27.00" android:translateY="35.48"><path android:fillColor="#2479F6" android:pathData="M26,0 L183,0 L78,128 L156,128 L156,45 L242,98 L143,166 L0,166 L97,38 L26,38 Z" /></group>
+</vector>

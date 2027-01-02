@@ -1081,26 +1081,42 @@ function catalogHasDuplicates(shows) {
 function mergeShows(items, limit = Infinity) {
   const byIdentity = new Map();
   const records = new Set();
-  items.filter(Boolean).forEach((show) => {
-    const keys = clientCatalogIdentityKeys(show);
-    const matches = clientCatalogMatches(byIdentity, show, keys);
-    let merged = null;
-    matches.forEach((match) => { merged = mergeClientCatalogShow(merged, match); });
-    merged = mergeClientCatalogShow(merged, show);
-
-    matches.forEach((match) => records.delete(match));
-    records.add(merged);
-    if (matches.size) {
-      byIdentity.forEach((value, alias) => {
-        if (matches.has(value)) byIdentity.set(alias, merged);
-      });
-    }
-    // Nearly every row is new, and then its copy has the identity just worked out.
-    (matches.size ? clientCatalogIdentityKeys(merged) : keys).forEach((key) => byIdentity.set(key, merged));
-  });
+  items.filter(Boolean).forEach((show) => mergeShowInto(byIdentity, records, show));
   // Surfaces paginate/virtualize independently; truncating here silently removed
   // the catalog tail when regular and adult sources were resident together.
   return [...records].slice(0, limit);
+}
+
+// The same, handing the page back every few milliseconds.
+async function mergeShowsInSteps(items) {
+  const byIdentity = new Map();
+  const records = new Set();
+  let since = performance.now();
+  for (const show of items) {
+    if (show) mergeShowInto(byIdentity, records, show);
+    if (performance.now() - since < 10) continue;
+    await yieldToViewer();
+    since = performance.now();
+  }
+  return [...records];
+}
+
+function mergeShowInto(byIdentity, records, show) {
+  const keys = clientCatalogIdentityKeys(show);
+  const matches = clientCatalogMatches(byIdentity, show, keys);
+  let merged = null;
+  matches.forEach((match) => { merged = mergeClientCatalogShow(merged, match); });
+  merged = mergeClientCatalogShow(merged, show);
+
+  matches.forEach((match) => records.delete(match));
+  records.add(merged);
+  if (matches.size) {
+    byIdentity.forEach((value, alias) => {
+      if (matches.has(value)) byIdentity.set(alias, merged);
+    });
+  }
+  // Nearly every row is new, and then its copy has the identity just worked out.
+  (matches.size ? clientCatalogIdentityKeys(merged) : keys).forEach((key) => byIdentity.set(key, merged));
 }
 
 function mergeEpisodes(current = [], incoming = []) {

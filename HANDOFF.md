@@ -2,6 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1215 · A TV that keeps up with the remote
+
+- Movement (js/tv.js): arrows are walked one by one at a steady pace (`moveTvFocus`, `stepTv`), rows and page follow a spring (`glideOnTv`), and a frame of its own (`.tv-ring`) stays still while the row slides under it. The browser's focus waits until the remote rests (`restOnTv`): focusing costs 10-20 ms on a 2026 Hisense. Real presses are never dropped; OK walks the ones still waiting first (`endTvSteps`).
+- Banner on TV: the picture on screen and its neighbours are layers painted beforehand (`readyTvPicture`, `showTvPicture`); changing title costs the GPU nothing. Worst frame 167 → 50 ms, no dark moment.
+- Title page on TV: no blurred copy behind, no masks, no fade of the whole page. Blurring took up to 0.7 s per change. Resting on a card for 350 ms prepares its page (`warmTvTitle`): picture, episode names and stills. OK to a whole page: 2-3 s → about 0.5 s. `smallPicture` measures pictures without stopping the page.
+- Everywhere: `bakedChainFor` picks the related rows before asking which catalog they belong to, and `_buildShowsByAniListId` keeps its map while the list and its ids are the same. The full catalog is merged and the Home shelves are written in steps before the swap (`mergeShowsInSteps`, `prepareDiscoverRails`).
+- Start of the TV app: the app keeps its logo over the page until `ZenkaiNative.ready()` (`openTvScreen`); after 10 s it goes by itself. Older apps have no such call and behave as before.
+- Measure on the set with a screen recording, not only with requestAnimationFrame, which also stops when the GPU is behind.
+
 ## v1214 · What the new player of the TV app needs, and a Continue Watching made for the remote
 
 - The app 1.4 has its own player controls (Media3 1.9.5). Its source is a copy next to this repository, `AnimeTV-tv-app/android`, not yet in git. It talks to the page: the page opens an episode with `ZenkaiNative.playEpisode(json)` (`nativeEpisode` in client.js) and adds what it learns later with `episodeInfo(json)`. The app calls `ZenkaiPlayNext`, `ZenkaiReplaceSource` (a server failed), `ZenkaiServers` / `ZenkaiPickServer` (the server panel; the video goes on while the other one is checked) and `ZenkaiEpisodes` / `ZenkaiPlayEpisode` (the episode list over the picture, the same data as the web player's). Apps before 1.4 keep using `playTracked`.

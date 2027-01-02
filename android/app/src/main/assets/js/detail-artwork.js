@@ -122,6 +122,15 @@ function placeArtwork(reading = placedArtwork.reading) {
   set("--art-crop", artworkCrop(reading, vw, tall), "%");
 }
 
+// Opening a picture to measure it stops a TV for a tenth of a second. This opens a small
+// copy of it on the side.
+async function smallPicture(url, width, height) {
+  try {
+    const picture = await (await fetch(url)).blob();
+    return await createImageBitmap(picture, { resizeWidth: width, resizeHeight: height });
+  } catch { return null; }
+}
+
 // Hidden until its place is known: it appears where it is going to stay.
 function settleArtwork(url) {
   const layer = document.querySelector("#watchBackdrop");
@@ -135,10 +144,15 @@ function settleArtwork(url) {
   placedArtwork = { url, reading: ART_GUESS };
   if (!url || artworkReadings.has(url)) { settle(artworkReadings.get(url) || ART_GUESS); return; }
   layer.classList.add("is-placing");
+  readArtworkPlace(url, settle);
+}
+
+function readArtworkPlace(url, settle) {
   const image = new Image();
-  image.onload = () => {
+  image.onload = async () => {
     let columns = null;
-    try { columns = readArtworkColumns(image); } catch { /* another site's picture cannot be read */ }
+    const small = typeof onTv === "function" && onTv() ? await smallPicture(url, 64, 36) : null;
+    try { columns = readArtworkColumns(small || image); } catch { /* another site's picture cannot be read */ }
     const reading = { ratio: Math.min(5, Math.max(1.5, image.naturalWidth / image.naturalHeight || 16 / 9)), columns,
       pixels: image.naturalWidth, shape: Math.min(2.4, image.naturalWidth / image.naturalHeight || 2 / 3) };
     if (artworkReadings.size > 80) artworkReadings.delete(artworkReadings.keys().next().value);

@@ -1,7 +1,14 @@
 // Which seasons, films and parts belong together.
 // Part of client.js: same global scope, loaded before it, and only declarations.
 
+// Opening a title asks for this half a dozen times. It is made again for another list, or
+// when a title of this one has got an id.
+let _showsByAniListId = null;
+
 function _buildShowsByAniListId() {
+  let ids = state.shows.length;
+  for (const s of state.shows) ids = (ids * 31 + (Number(s.anilistId) || 0) * 7 + (Number(s.malId) || 0)) % 2147483647;
+  if (_showsByAniListId?.shows === state.shows && _showsByAniListId.ids === ids) return _showsByAniListId.map;
   const map = new Map();
   for (const s of state.shows) {
     const taken = s.anilistId && map.get(String(s.anilistId));
@@ -13,6 +20,7 @@ function _buildShowsByAniListId() {
     if (s.anilistId && !other) map.set(String(s.anilistId), s);
     if (s.malId) map.set(`mal-${s.malId}`, s);
   }
+  _showsByAniListId = { shows: state.shows, ids, map };
   return map;
 }
 
@@ -43,7 +51,6 @@ function bakedChainFor(show) {
   if (cached?.catalog === state.shows && cached.localChain === show.franchiseSeasons &&
       cached.anilistId === show.anilistId && cached.malId === show.malId) return cached.result;
   const hasChain = (s) => Array.isArray(s.franchiseSeasons) && s.franchiseSeasons.length;
-  const shows = typeof catalogShows === "function" ? catalogShows(hasChain) : [];
   const identity = (value = {}) => {
     const anilistId = String(value.anilistId || "");
     const surrogateMalId = (anilistId.match(/^mal-(\d+)$/i) || [])[1] || "";
@@ -76,10 +83,10 @@ function bakedChainFor(show) {
   // Consider exact rows and chains that explicitly contain this title, then
   // retain the richest verified relation snapshot.
   let best = hasChain(show) ? { row: show, chain: show.franchiseSeasons } : null;
-  for (const candidate of shows) {
-    if (!hasChain(candidate)) continue;
-    const containsShow = candidate.franchiseSeasons.some(isThisShow);
-    if (!sameSourceRow(candidate) && !containsShow) continue;
+  // The few rows that belong here are picked first: whether a row is of this catalog takes longer.
+  const belongs = (candidate) => hasChain(candidate) && (candidate.franchiseSeasons.some(isThisShow) || sameSourceRow(candidate));
+  for (const candidate of typeof catalogShows === "function" ? catalogShows(belongs) : []) {
+    if (!belongs(candidate)) continue;
     if (!best || candidate.franchiseSeasons.length > best.chain.length) {
       best = { row: candidate, chain: candidate.franchiseSeasons };
     }
