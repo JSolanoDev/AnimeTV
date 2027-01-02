@@ -1474,13 +1474,17 @@ function handleRequest(request, response) {
     response.end("Forbidden");
     return;
   }
-  if (path.extname(pathname) !== "" && !isPublicFile(path.relative(root, filePath))) {
+  const isPublic = isPublicFile(path.relative(root, filePath));
+  if (path.extname(pathname) !== "" && !isPublic) {
     response.writeHead(404);
     response.end("Not found");
     return;
   }
 
-  fs.readFile(filePath, (error, data) => {
+  // Without an extension it may be a page of the app. A private file of that
+  // name (.git/config, Dockerfile) is never read: the folder itself is not a
+  // file, so the answer is the page or a 404, as if it did not exist.
+  fs.readFile(isPublic ? filePath : root, (error, data) => {
     if (error) {
       const acceptsHtml = String(request.headers.accept || "").includes("text/html");
       const looksLikeAsset = path.extname(pathname) !== "";
@@ -1546,6 +1550,9 @@ function isOwnerRequest(request) {
   if (remote !== "::1" && !/^127\./.test(remote)) return false;
   const hostHeader = String(request.headers.host || "");
   if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(hostHeader)) return false;
+  // A picture or link on another website sends no Origin, but the browser says so here.
+  const site = request.headers["sec-fetch-site"];
+  if (site && site !== "same-origin" && site !== "none") return false;
   const origin = request.headers.origin;
   return !origin || origin === `http://${hostHeader}`;
 }
@@ -1555,10 +1562,12 @@ function isOwnerRequest(request) {
 const PRIVATE_FOLDERS = new Set(["node_modules", "ops", "scripts", "lib", "api", "android", "docs", "dist", "public"]);
 function isPublicFile(relative) {
   const parts = relative.split(/[\\/]+/).filter(Boolean);
+  // Windows reads "x.json::$DATA", "x.json." and "ANIMET~1.JSO" as another name's file.
+  if (parts.some((part) => /[:~\u0000-\u001f]|[. ]$/.test(part))) return false;
   if (!parts.length || parts.some((part) => part.startsWith(".") && part !== ".well-known")) return false;
   if (PRIVATE_FOLDERS.has(parts[0].toLowerCase())) return false;
   if (/\.(?:cjs|mjs|md|ps1|bat|cmd|sh|log|toml|ya?ml|jsonc|env|lock|py|exe)$/i.test(relative)) return false;
-  return !/^(?:animetv-(?:server|local)\.js|animetv-settings\.json|package(?:-lock)?\.json|vercel\.json|dockerfile.*)$/i.test(parts.join("/"));
+  return !/^(?:animetv-(?:server|local)\.js|animetv-settings\.json|package(?:-lock)?\.json|vercel\.json|dockerfile.*|procfile)$/i.test(parts.join("/"));
 }
 
 function handleHealth(response) {

@@ -28,7 +28,7 @@ function ask(path, { method = "GET", headers = {}, body } = {}) {
 
 test("files cannot be replaced from another website or through another host name", async () => {
   const body = JSON.stringify({ manifest: { files: [{ path: "zz-never.txt", url: "https://example.com/" }] } });
-  for (const headers of [{ Origin: "https://other.example" }, { Host: "other.example" }, { Origin: "null" }]) {
+  for (const headers of [{ Origin: "https://other.example" }, { Host: "other.example" }, { Origin: "null" }, { "Sec-Fetch-Site": "cross-site" }]) {
     assert.equal((await ask("/api/apply-update", { method: "POST", headers, body })).status, 404);
   }
   // From this computer it is allowed, but the list of files is never the caller's.
@@ -43,7 +43,8 @@ test("maintenance routes do not exist for a foreign host name", async () => {
 });
 
 test("server code, settings and tooling are not web pages", async () => {
-  for (const path of ["/animetv-server.js", "/animetv-settings.json", "/package.json", "/HANDOFF.md", "/.env", "/.git/config",
+  for (const path of ["/animetv-server.js", "/animetv-settings.json", "/package.json", "/HANDOFF.md", "/.env", "/.git/config", "/Dockerfile", "/Procfile",
+    "/package.json::$DATA", "/package.json.", "/package.json%20", "/animetv-server.js::$DATA", "/ANIMET~1.JS",
     "/scripts/build-static.mjs", "/lib/veohentai.cjs", "/ops/cloudflare/gateway.mjs", "/%2e%2e/%2e%2e/x.txt", "/scripts%5cbuild-static.mjs"]) {
     assert.ok([403, 404].includes((await ask(path)).status), path);
   }
