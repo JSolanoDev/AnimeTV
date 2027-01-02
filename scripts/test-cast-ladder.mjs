@@ -153,6 +153,9 @@ function makeEnv({ receiverBehaviour, candidates, manifest, variantManifest, dea
   const ctx = vm.createContext(sandbox);
   // The block references a few helpers defined elsewhere in player.js.
   vm.runInContext(`
+    const tr = (english) => english;
+    const series = "", title = "Neutral", segmentsEpisodeKey = "ep1";
+    function syncSkipSegments(){}
     function classifyCastUrl(u){ return "HLS"; }
     function castSourceLabel(){ return "player.zilla-networks.com (via /api/source)"; }
     function castUpstreamUrl(){ return ""; }
@@ -223,7 +226,7 @@ const FMP4_MANIFEST = "#EXTM3U\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXT-X-PLAYLIST-TYP
   await vm.runInContext("loadCastMedia()", env.ctx);
   check("1. a receiver that plays -> castLoadResult 'playing'", vm.runInContext("castLoadResult", env.ctx), "playing");
   check("1b. exactly one load attempt", env.loadCount(), 1);
-  check("1c. notice ends on Casting", env.notices[env.notices.length - 1], "Casting");
+  check("1c. the notice clears: the remote on screen says it", env.notices[env.notices.length - 1], "");
   env.timers.forEach(clearTimeout);
 }
 

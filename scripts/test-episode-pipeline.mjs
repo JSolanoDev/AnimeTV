@@ -2321,6 +2321,7 @@ test("7f3d. player language follows the selected episode source instead of the g
     normalizeSubtitleTracks: () => [],
     getResumePosition: () => 0,
     currentEpisodeKicker: () => "S1E878",
+    getShowTitle: (show) => show.title || "",
     getEpisodeNavigationTargets: () => ({}),
     PLAYER_SKIP_SEGMENTS: [],
     skipSegmentParam: () => "",

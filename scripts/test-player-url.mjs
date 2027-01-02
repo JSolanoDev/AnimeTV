@@ -125,7 +125,12 @@ check("player libraries warm while the anime detail page is open",
 check("direct files skip the HLS decoder and HLS loads the pinned script",
   !/<script[^>]+src="[^"]*hls\.js@/.test(playerHtml)
   && playerHtml.includes('name="ztv-hls-script" content="https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js"')
-  && /if \(!sourceIsHls \|\| window\.Hls\) return Promise\.resolve\(\);[\s\S]*?script\.src = document\.querySelector\('meta\[name="ztv-hls-script"\]'\)\.content;/.test(playerJs), true);
+  && /if \(!sourceIsHls \|\| window\.Hls\) return Promise\.resolve\(\);[\s\S]*?document\.querySelector\('meta\[name="ztv-hls-script"\]'\);\s*script\.src = library\.content;/.test(playerJs), true);
+// A changed file at the CDN must not run here: the browser checks the fingerprint.
+check("CDN libraries carry a fingerprint in the player and in the page",
+  /artplayer\.js" integrity="sha384-[\w+/=]{64}" crossorigin="anonymous"/.test(playerHtml)
+  && /hls\.min\.js" data-integrity="(sha384-[\w+/=]{64})"/.test(playerHtml)
+  && src.includes('script.integrity = "' + playerHtml.match(/data-integrity="([^"]+)"/)[1] + '"'), true);
 
 /* ---- a realistic URL stays well under the header limit ---- */
 {

@@ -15508,6 +15508,8 @@ body.adult-mode #releases .releases-search { flex: 0 1 22rem; }
 :is(.thumb-art, .release-poster) { content-visibility: auto; }
 .nav-link.is-going.is-going { color: var(--text); }
 .carousel-stage { touch-action: pan-y; }
+/* The page under an open anime: see freezePage() in client.js. */
+.app-shell.is-frozen { content-visibility: hidden; }
 
 /* ── The phone's banner ────────────────────────────────────────────────────
    The picture fills the top from side to side and only darkens downwards, under the

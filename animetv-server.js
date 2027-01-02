@@ -878,6 +878,13 @@ function handleRequest(request, response) {
       return;
     }
 
+    // Maintenance routes belong to the owner's own computer. On the public site
+    // they do not exist: one of them replaces the server's files.
+    if (OWNER_ONLY_ROUTES.has(url.pathname) && !isOwnerRequest(request)) {
+      sendJson(response, { ok: false, error: "Not found" }, 404, { "Cache-Control": "no-store" });
+      return;
+    }
+
     if (url.pathname.startsWith("/api/")) {
       requestMetrics.api += 1;
       const rate = checkRateLimit(request, url);
@@ -1452,12 +1459,24 @@ function handleRequest(request, response) {
     return;
   }
 
-  const pathname = url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
+  let pathname = "/index.html";
+  try {
+    if (url.pathname !== "/") pathname = decodeURIComponent(url.pathname);
+  } catch {
+    response.writeHead(400);
+    response.end("Bad request");
+    return;
+  }
   const filePath = path.resolve(path.join(root, pathname));
 
-  if (!filePath.startsWith(root)) {
+  if (!filePath.startsWith(root + path.sep) && filePath !== root) {
     response.writeHead(403);
     response.end("Forbidden");
+    return;
+  }
+  if (path.extname(pathname) !== "" && !isPublicFile(path.relative(root, filePath))) {
+    response.writeHead(404);
+    response.end("Not found");
     return;
   }
 
@@ -1514,6 +1533,32 @@ function handleRequest(request, response) {
       response.end();
     }
   }
+}
+
+const OWNER_ONLY_ROUTES = new Set(["/api/apply-update", "/api/refresh-daily", "/api/adult/debug", "/api/anipub/debug-page"]);
+
+// Same computer, addressed by a local name, and not sent by another website: a
+// page open in the browser can also reach localhost, and DNS can point a public
+// name at it.
+function isOwnerRequest(request) {
+  if (HOSTED_RUNTIME) return false;
+  const remote = String(request.socket?.remoteAddress || "").replace(/^::ffff:/i, "");
+  if (remote !== "::1" && !/^127\./.test(remote)) return false;
+  const hostHeader = String(request.headers.host || "");
+  if (!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(hostHeader)) return false;
+  const origin = request.headers.origin;
+  return !origin || origin === `http://${hostHeader}`;
+}
+
+// The project folder is also the web root when running locally. Only what the
+// built site publishes may leave it: never settings, server code or tooling.
+const PRIVATE_FOLDERS = new Set(["node_modules", "ops", "scripts", "lib", "api", "android", "docs", "dist", "public"]);
+function isPublicFile(relative) {
+  const parts = relative.split(/[\\/]+/).filter(Boolean);
+  if (!parts.length || parts.some((part) => part.startsWith(".") && part !== ".well-known")) return false;
+  if (PRIVATE_FOLDERS.has(parts[0].toLowerCase())) return false;
+  if (/\.(?:cjs|mjs|md|ps1|bat|cmd|sh|log|toml|ya?ml|jsonc|env|lock|py|exe)$/i.test(relative)) return false;
+  return !/^(?:animetv-(?:server|local)\.js|animetv-settings\.json|package(?:-lock)?\.json|vercel\.json|dockerfile.*)$/i.test(parts.join("/"));
 }
 
 function handleHealth(response) {
@@ -1871,7 +1916,23 @@ async function refreshHentaiOceanCatalog() {
   };
 }
 
+// Video and page addresses arrive from outside, so nothing they point to may be
+// this computer or the home network. The hosted container installs the same rule
+// (ops/cloudflare/container-entry.cjs); here the local helper APIs stay reachable.
+function installLocalNetworkPolicy() {
+  try {
+    const { installContainerNetworkPolicy } = require("./ops/cloudflare/container-network.cjs");
+    const allowed = [ANIME1V_API, CONSUMET_API, TIOANIME_SERVICE, JIMOV_API, JIKAN_API, TMDB_PROXY_BASE, UPDATE_MANIFEST_URL]
+      .filter((value) => isLoopbackUrl(value))
+      .map((value) => new URL(value).host);
+    installContainerNetworkPolicy({ allowed });
+  } catch (error) {
+    log("warn", "Local network protection is off", { error: error.message });
+  }
+}
+
 function startLocalServer() {
+  installLocalNetworkPolicy();
   const server = http.createServer(handleRequest);
   server.listen(port, host, () => {
     console.log(`ZenkaiTV running at http://localhost:${port}`);
@@ -6164,8 +6225,13 @@ async function handleApplyUpdate(request, response) {
     return;
   }
   try {
-    const body = await readJsonBody(request).catch(() => ({}));
-    const manifest = body.manifest || await fetchUpdateManifest();
+    if (!UPDATE_REPO_URL && !UPDATE_MANIFEST_URL) {
+      sendJson(response, { ok: false, error: "No update repository is configured." }, 400);
+      return;
+    }
+    // The list of files always comes from the configured repository. A list sent
+    // with the request would let the sender choose what gets written here.
+    const manifest = await fetchUpdateManifest();
     if (!Array.isArray(manifest.files) || !manifest.files.length) {
       sendJson(response, { ok: false, error: "Update manifest must include a files array." }, 400);
       return;
@@ -6179,6 +6245,7 @@ async function handleApplyUpdate(request, response) {
         const targetName = file.path || file.name;
         const fileUrl = file.url || file.rawUrl;
         if (!targetName || !fileUrl) continue;
+        if (!/^https:\/\//i.test(fileUrl)) throw new Error("Updates must be downloaded over https");
         const target = safeWorkspacePath(targetName);
         const backup = path.join(backupDir, targetName);
         fs.mkdirSync(path.dirname(backup), { recursive: true });
@@ -6267,7 +6334,7 @@ function compareVersions(a, b) {
 
 function safeWorkspacePath(relativePath) {
   const target = path.resolve(root, relativePath);
-  if (!target.startsWith(root)) throw new Error("Unsafe update path");
+  if (!target.startsWith(root + path.sep)) throw new Error("Unsafe update path");
   return target;
 }
 

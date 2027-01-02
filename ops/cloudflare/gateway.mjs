@@ -69,6 +69,14 @@ export function isScannerPath(pathname) {
     || /\/(?:wp-login\.php|xmlrpc\.php)$/i.test(decoded);
 }
 
+// Maintenance routes of the local server. They never leave the edge, whatever
+// the backend behind it would answer.
+const OWNER_ONLY_PATHS = new Set(["/api/apply-update", "/api/refresh-daily", "/api/adult/debug", "/api/anipub/debug-page"]);
+
+export function isOwnerOnlyPath(pathname) {
+  try { return OWNER_ONLY_PATHS.has(decodeURIComponent(pathname).toLowerCase().replace(/\/+$/, "")); } catch { return true; }
+}
+
 function backendOrigin(env, incoming) {
   const backend = new URL(env.BACKEND_ORIGIN);
   if (backend.protocol !== "https:" || backend.username || backend.password
@@ -147,7 +155,7 @@ function forwardHeaders(request, production) {
 
 export async function handleGateway(request, env, ctx, { fetchImpl = fetch, cache = globalThis.caches?.default, containerMedia = false, production = false } = {}) {
   const url = new URL(request.url);
-  if (isScannerPath(url.pathname)) return errorResponse(404, "Not found");
+  if (isScannerPath(url.pathname) || isOwnerOnlyPath(url.pathname)) return errorResponse(404, "Not found");
   if (!production && (url.hostname === "zenkaitv.com" || url.hostname === "www.zenkaitv.com")) {
     return errorResponse(503, "This configuration is staging-only");
   }

@@ -402,6 +402,13 @@ test("scanner paths are blocked before any backend call", async () => {
   assert.equal(isScannerPath("/anime/example"), false);
 });
 
+test("maintenance routes never leave the edge", async () => {
+  for (const path of ["/api/apply-update", "/api/apply-update/", "/api/Apply-Update", "/api/%61pply-update", "/api/refresh-daily?force=1", "/api/adult/debug", "/api/anipub/debug-page"]) {
+    const response = await handleGateway(request(path, { method: path.includes("pply") ? "POST" : "GET" }), ENV, null, { fetchImpl: () => assert.fail("Maintenance route reached the backend") });
+    assert.equal(response.status, 404, path);
+  }
+});
+
 test("forwarded-IP spoofing is stripped; only the Cloudflare-provided client address is trusted", async () => {
   for (const trusted of [false, true]) {
     const req = request("/api/health", { headers: { "X-Forwarded-For": "spoofed", "CF-Connecting-IP": "203.0.113.7", "X-Real-IP": "spoofed" } });

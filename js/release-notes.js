@@ -14,6 +14,7 @@ const RELEASE_NOTES = [
       { title: ["Episodes in full screen", "Episodios en pantalla completa"], text: ["Choose another episode or season without leaving the video. Key E.", "Elige otro episodio o temporada sin salir del vídeo. Tecla E."] },
       { title: ["I've seen it", "Ya lo vi"], text: ["Mark a season or an episode you watched somewhere else. With Undo.", "Marca la temporada o el episodio que ya viste en otro sitio. Con Deshacer."] },
       { title: ["Cleaner lists", "Listas más limpias"], text: ["The library opens on its titles, with the filters behind a button, and every menu has the look of the app.", "La biblioteca se abre con sus títulos, con los filtros tras un botón, y todos los menús tienen el aspecto de la app."] },
+      { title: ["A remote for your TV", "Un mando para tu tele"], text: ["While you cast, the player controls the TV: time, volume, subtitles, next episode and skip opening.", "Mientras transmites, el reproductor maneja la tele: minuto, volumen, subtítulos, siguiente episodio y saltar el opening."] },
       { title: ["Releases", "Estrenos"], text: ["What comes out each month, with its date and its trailer.", "Lo que sale cada mes, con su fecha y su tráiler."], go: "releases" },
       { title: ["New episodes by themselves", "Episodios nuevos al momento"], text: ["They appear on Home without reloading the page.", "Aparecen en Inicio sin recargar la página."], go: "home" },
       { title: ["Random anime", "Anime al azar"], text: ["For when you don't know what to watch.", "Para cuando no sabes qué ver."] },
@@ -26,6 +27,7 @@ const RELEASE_NOTES = [
       { title: ["Pictures and long names", "Fotos y nombres largos"], text: ["Sharper pictures, and titles that fit.", "Fotos más nítidas y títulos que caben."] }
     ],
     fixed: [
+      { title: ["Opening an anime", "Abrir un anime"], text: ["It opens sooner, and Back returns you to where you were.", "Se abre antes, y Atrás te deja donde estabas."] },
       { title: ["Smoother on phones", "Más fluido en el móvil"], text: ["Scrolling is lighter, and you can swipe the banner.", "El scroll va más ligero y puedes deslizar el banner."], go: "home" },
       { title: ["Carousel and posters", "Carrusel y portadas"], text: ["Desktop previews are back. Posters no longer have a dark stripe.", "Vuelven las miniaturas en escritorio. Las portadas ya no tienen una franja oscura."], go: "home" },
       { title: ["Empty posters", "Portadas vacías"], text: ["If a picture fails, the next best one takes its place.", "Si una foto falla, entra la siguiente mejor."] },

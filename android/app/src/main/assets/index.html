@@ -13,10 +13,10 @@
     <meta property="og:description" content="Watch anime online in HD. Latest episodes, seasonal simulcasts, and full series — optimized for TV, desktop, and mobile.">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" type="image/webp" href="logo-round-192.webp?v=1205">
-    <link rel="shortcut icon" href="logo-round-192.webp?v=1205">
-    <link rel="apple-touch-icon" href="logo-round-192.png?v=1205">
-    <link rel="manifest" href="/manifest.webmanifest?v=1205">
+    <link rel="icon" type="image/webp" href="logo-round-192.webp?v=1206">
+    <link rel="shortcut icon" href="logo-round-192.webp?v=1206">
+    <link rel="apple-touch-icon" href="logo-round-192.png?v=1206">
+    <link rel="manifest" href="/manifest.webmanifest?v=1206">
     <!-- Posters load straight from TMDB: the only other host the home page uses.
          No crossorigin, because plain images do not share a CORS connection. -->
     <link rel="preconnect" href="https://image.tmdb.org">
@@ -69,30 +69,66 @@
          sheet arrives — on Lighthouse's throttled network that async swap was the
          root cause of CLS ≈ 0.83. The sheet is ~28 KB Brotli and immutably
          cached, so blocking on it costs little FCP while dropping CLS to ~0. -->
-    <link id="fullStylesheet" rel="stylesheet" href="styles.css?v=1205">
+    <link id="fullStylesheet" rel="stylesheet" href="styles.css?v=1206">
     <script>(function(){try{var p=localStorage.getItem("animetv-resume-positions");if(p&&p.length>2){var d=document.documentElement,a=localStorage.getItem("zenkaitv:adult-mode:v1")==="1",m=JSON.parse(p);d.setAttribute("data-has-history","");for(var k in m){var e=m[k];if(!e||e.watched||Number(e.progress)>=90||!(Number(e.progress)>0||Number(e.position||e.lastPosition)>0))continue;if((e.isAdult===true||e.adult===true||/^adult-/.test(e.animeId)||/^adult-/.test(e.showId)||/^adult-/.test(e.episodeKey))===a){d.setAttribute("data-continue",a?"adult":"regular");break}}}}catch(e){}})()</script>
+    <script>
+      /* How many posters go in a row: the fewest, and so the largest, that still let two
+         whole rows into the window. Worked out before the first paint, because the height
+         of the banner depends on it; fitColumns() in client.js uses it from then on. */
+      window.posterColumns = function (wide, high, clientWidth, rem, available) {
+        var phone = wide <= 760, low = !phone && high <= 620, rows = !phone && high > wide ? 3 : 2;
+        var within = function (least, value, most) { return Math.min(most, Math.max(least, value)); };
+        var gap = phone ? 0.6 * rem : within(0.65 * rem, wide * 0.01, 0.95 * rem);
+        var width = clientWidth - 2 * (phone ? rem : within(1.4 * rem, wide * 0.032, 3.4 * rem));
+        var line = 1.3 * rem, rowGap = phone || low ? 19 : 26;
+        var poster = function (columns) { return 1.5 * (width - (columns - 1) * gap) / columns; };
+        var fits = function (columns, short) {
+          /* 2.9rem is LIST_TITLE_REM in client.js. */
+          var list = 2.9 * rem + rows * (4.55 * rem - (short ? line : 0) + poster(columns)) + (rows - 1) * rowGap + 4;
+          /* On a phone the rows of Home have their own width. */
+          var home = phone ? 0 : low ? rows * (5.65 * rem + poster(columns)) - 1.3 * rem : rows * (9.9 * rem - (short ? line : 0) + poster(columns)) - 1.95 * rem;
+          return Math.max(list, home) <= available;
+        };
+        var fewest = function (short) {
+          for (var n = phone ? 2 : 4; n < 16; n += 1) if (fits(n, short)) return n;
+          return 16;
+        };
+        var columns = fewest(false), least = fewest(true);
+        var short = least < columns && (phone || low || poster(columns) < 1.5 * 8.8 * rem);
+        return { columns: short ? least : columns, short: short };
+      };
+      (function () {
+        try {
+          if (innerWidth <= 760) return;
+          var root = document.documentElement, rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+          var first = posterColumns(innerWidth, innerHeight, root.clientWidth, rem, innerHeight - 4.25 * rem);
+          root.style.setProperty("--cols", first.columns);
+          root.classList.toggle("short-names", first.short);
+        } catch (e) {}
+      })();
+    </script>
     <!-- Defer all JS - browser discovers them early but executes after DOM parse -->
     <!-- Only the player (and accounts, when enabled) uses this host, so just resolve its name. -->
     <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <script defer src="js/constants.js?v=1205"></script>
-    <script defer src="js/translations.js?v=1205"></script>
-    <script defer src="js/utils.js?v=1205"></script>
-    <script defer src="js/season-normalization.js?v=1205"></script>
-    <script defer src="js/normalize.js?v=1205"></script>
-    <script defer src="js/anilist-metadata.js?v=1205"></script>
-    <script defer src="js/smart-source.js?v=1205"></script>
-    <script defer src="js/smart-preload.js?v=1205"></script>
-    <script defer src="js/image-resolver.js?v=1205"></script>
-    <script defer src="js/adult-source-adapter.js?v=1205"></script>
-    <script defer src="js/adult-mode.js?v=1205"></script>
-    <script defer src="js/adult-releases.js?v=1205"></script>
-    <script defer src="js/router.js?v=1205"></script>
-    <script defer src="js/source-classification.js?v=1205"></script>
-    <script defer src="js/video-previews.js?v=1205"></script>
-    <script defer src="js/new-episodes.js?v=1205"></script>
-    <script defer src="js/release-notes.js?v=1205"></script>
-    <script defer src="js/feedback.js?v=1205"></script>
-    <script defer src="client.js?v=1205"></script>
+    <script defer src="js/constants.js?v=1206"></script>
+    <script defer src="js/translations.js?v=1206"></script>
+    <script defer src="js/utils.js?v=1206"></script>
+    <script defer src="js/season-normalization.js?v=1206"></script>
+    <script defer src="js/normalize.js?v=1206"></script>
+    <script defer src="js/anilist-metadata.js?v=1206"></script>
+    <script defer src="js/smart-source.js?v=1206"></script>
+    <script defer src="js/smart-preload.js?v=1206"></script>
+    <script defer src="js/image-resolver.js?v=1206"></script>
+    <script defer src="js/adult-source-adapter.js?v=1206"></script>
+    <script defer src="js/adult-mode.js?v=1206"></script>
+    <script defer src="js/adult-releases.js?v=1206"></script>
+    <script defer src="js/router.js?v=1206"></script>
+    <script defer src="js/source-classification.js?v=1206"></script>
+    <script defer src="js/video-previews.js?v=1206"></script>
+    <script defer src="js/new-episodes.js?v=1206"></script>
+    <script defer src="js/release-notes.js?v=1206"></script>
+    <script defer src="js/feedback.js?v=1206"></script>
+    <script defer src="client.js?v=1206"></script>
   </head>
   <body>
     <script>(function(){var p=location.pathname.replace(/\/+$/,"")||"/";var h=(location.hash||"").replace(/^#/,"");var r=p==="/search"||p==="/browse"||/^\/(genre|year|season|studio)\//.test(p)?"library":p==="/schedule"?"schedule":p==="/releases"?"releases":p==="/favorites"?"favorites":p==="/settings"?"settings":p==="/sources"?"sources":p==="/profile"||p==="/login"?"profile":"home";var m={search:"library",browse:"library",library:"library",home:"home",schedule:"schedule",releases:"releases",favorites:"favorites",settings:"settings",sources:"sources",profile:"profile"};if(p==="/"&&m[h])r=m[h];document.body.dataset.route=r;try{if(localStorage.getItem("animetv-sidebar-collapsed")!=="false")document.body.classList.add("sidebar-collapsed")}catch(e){document.body.classList.add("sidebar-collapsed")}try{if(localStorage.getItem("zenkaitv:adult-mode:v1")==="1")document.body.classList.add("adult-mode")}catch(e){}})()</script>
@@ -164,7 +200,7 @@
             <div class="carousel-stage focusable" id="carouselStage" tabindex="0" aria-label="Open selected carousel anime">
               <div class="carousel-backdrop" id="carouselBackdrop"></div>
               <div class="carousel-backdrop-blur" id="carouselBackdropBlur" aria-hidden="true"></div>
-              <img class="carousel-backdrop-image" id="carouselBackdropImage" src="hero-backdrop-placeholder.webp?v=1205" alt="" width="960" height="540" loading="eager" fetchpriority="high" decoding="async">
+              <img class="carousel-backdrop-image" id="carouselBackdropImage" src="hero-backdrop-placeholder.webp?v=1206" alt="" width="960" height="540" loading="eager" fetchpriority="high" decoding="async">
               <div class="hero-preview" id="heroPreview" aria-hidden="true"></div>
               <div class="hero-motion" aria-hidden="true">
                 <span></span>
@@ -172,7 +208,7 @@
                 <span></span>
               </div>
               <div class="carousel-wait" aria-hidden="true">
-                <img class="carousel-wait-mark" src="logo-mark-128.webp?v=1205" alt="" width="24" height="24" decoding="async">
+                <img class="carousel-wait-mark" src="logo-mark-128.webp?v=1206" alt="" width="24" height="24" decoding="async">
                 <span class="carousel-wait-track"></span>
               </div>
               <div class="carousel-info">
@@ -443,7 +479,7 @@
       <div class="list-title" id="listTitle" aria-hidden="true"><b></b><span></span></div>
       <footer class="bottom-bar" aria-label="ZenkaiTV footer">
         <div class="footer-brand">
-          <img class="footer-wordmark" src="logo-wordmark-480.webp?v=1205" alt="ZenkaiTV" width="240" height="74" loading="lazy" decoding="async">
+          <img class="footer-wordmark" src="logo-wordmark-480.webp?v=1206" alt="ZenkaiTV" width="240" height="74" loading="lazy" decoding="async">
           <p class="footer-tagline">Your anime universe — organized, ad-free, always on.</p>
           <div class="footer-meta">
             <span class="footer-status">Catalogs refresh daily</span>
@@ -456,7 +492,7 @@
 
     <aside class="install-recommendation" id="installRecommendation" aria-labelledby="installRecommendationTitle" aria-live="polite" hidden>
       <span class="install-recommendation-accent" aria-hidden="true"></span>
-      <img class="install-recommendation-logo" src="logo-mark-128.webp?v=1205" alt="" width="52" height="52" decoding="async">
+      <img class="install-recommendation-logo" src="logo-mark-128.webp?v=1206" alt="" width="52" height="52" decoding="async">
       <div class="install-recommendation-copy">
         <span class="install-recommendation-kicker" id="installRecommendationKicker">ZENKAITV APP</span>
         <strong id="installRecommendationTitle">Install ZenkaiTV</strong>

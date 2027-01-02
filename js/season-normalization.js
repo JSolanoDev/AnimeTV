@@ -323,10 +323,15 @@ const SeasonNormalization = (function() {
     return !SEASON_MARKER.test(rest);
   }
 
+  // "The Final" names a season only when it closes the title or opens a part of
+  // it ("Fruits Basket: The Final", "The Final Part 2"). In "...Reincarnated as
+  // the Villainess... by the Final Boss" it is just an adjective.
+  const FINAL_SEASON_TITLE = /\bfinal\s+season\b|\bthe\s+final\s*(?:$|[:\-–—(\[]|\d|(?:part|season|cour|act)\b)/i;
+
   function parseTitle(title) {
     const t = String(title).toLowerCase().trim();
     
-    const isFinalSeason = /\bfinal\s+season\b|\bthe\s+final\b/i.test(t);
+    const isFinalSeason = FINAL_SEASON_TITLE.test(t);
     const isFinalChapters = /\bfinal\s+chapters\b|kanketsu/i.test(t);
     const isRecap = /\b(recap|summary|digest|総集編)\b/i.test(t);
     const isSpecial = /\b(ova|oav|special|extra|ona)\b/i.test(t);
@@ -354,7 +359,8 @@ const SeasonNormalization = (function() {
       seasonNumber = 6;
     } else {
       // Check trailing Roman numerals
-      const romanMatch = t.match(/\b(ii|iii|iv|v|vi|vii|viii|ix|x)$/i);
+      // A closing X is part of a name (Triage X, Gundam X, To Be Hero X), never a tenth season.
+      const romanMatch = t.match(/\b(ii|iii|iv|v|vi|vii|viii|ix)$/i) || t.match(/\bseason\s+(x)$/i);
       if (romanMatch) {
         const table = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
         seasonNumber = table[romanMatch[1].toLowerCase()] || null;
@@ -365,7 +371,10 @@ const SeasonNormalization = (function() {
           const num = parseInt(trailingNumMatch[1], 10);
           const context = t.substring(0, trailingNumMatch.index).trim();
           const isPartOrEp = /\b(part|cour|episode|ep|v|vol|volume|movie|recap|special)\s*$/i.test(context);
-          if (!isPartOrEp) {
+          // Years ('98), decimals (9.5), fractions (22/7), ranges (17-26) and
+          // anything past 20 (Area 88) belong to the name.
+          const isNamePart = num > 20 || /(?:['’]|\d\s*[./-]|\bno\.)$/i.test(context);
+          if (!isPartOrEp && !isNamePart) {
             seasonNumber = num;
           }
         }

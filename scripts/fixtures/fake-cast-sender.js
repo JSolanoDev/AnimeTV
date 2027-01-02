@@ -27,7 +27,7 @@
     const duration = Number(window.__fakeCastDuration || 600);
     const tracks = [...(request.media.tracks || []), { trackId: 900, type: "AUDIO", name: "Japanese", language: "ja" }, { trackId: 901, type: "AUDIO", name: "Spanish", language: "es" }];
     const media = {
-      media: { contentId: request.media.contentId, duration, tracks, metadata: request.media.metadata },
+      media: { contentId: request.media.contentId, duration, tracks, metadata: request.media.metadata, customData: request.media.customData },
       playerState: PlayerState.BUFFERING,
       idleReason: null,
       currentTime: Number(request.currentTime || 0),
@@ -40,6 +40,22 @@
     };
     log.push(["load", { localAt: document.querySelector("video")?.currentTime ?? null, currentTime: media.currentTime, tracks: (request.media.tracks || []).length, active: request.activeTrackIds || [] }]);
     setTimeout(() => { if (media.playerState === PlayerState.BUFFERING) { media.playerState = PlayerState.PLAYING; sync(); } }, 300);
+    return media;
+  }
+
+  // What is on the TV outlives the page that put it there.
+  const MEDIA_KEY = "fake-cast-media";
+  addEventListener("pagehide", () => {
+    const media = session?.media;
+    if (media) sessionStorage.setItem(MEDIA_KEY, JSON.stringify({ media: media.media, at: media.currentTime, state: media.playerState }));
+    else sessionStorage.removeItem(MEDIA_KEY);
+  });
+  function restoreMedia() {
+    const saved = JSON.parse(sessionStorage.getItem(MEDIA_KEY) || "null");
+    if (!saved) return null;
+    const media = createMedia({ media: saved.media, currentTime: saved.at });
+    log.pop();
+    Object.assign(media, { playerState: saved.state });
     return media;
   }
 
@@ -64,6 +80,7 @@
         return Promise.resolve();
       }
     };
+    if (resumed) session.media = restoreMedia();
     sessionStorage.setItem(KEY, "1");
     castState = "CONNECTED";
     sessionState = resumed ? "SESSION_RESUMED" : "SESSION_STARTED";
@@ -76,6 +93,7 @@
     emitContext("sessionstatechanged", { sessionState });
     session = null;
     sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(MEDIA_KEY);
     castState = "NOT_CONNECTED";
     sessionState = "SESSION_ENDED";
     emitContext("caststatechanged", { castState });

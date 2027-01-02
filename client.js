@@ -5436,7 +5436,7 @@ function renderCarousel() {
       carouselBackdrop.classList.remove("has-banner");
       carouselBackdrop.style.backgroundImage = "linear-gradient(135deg, #121733 0%, #1b1a3b 38%, #0b2637 100%)";
       if (carouselBackdropImage) {
-        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1205";
+        carouselBackdropImage.src = "hero-backdrop-placeholder.webp?v=1206";
         carouselBackdropImage.removeAttribute("srcset");
         carouselBackdropImage.classList.remove("has-banner");
       }
@@ -7537,6 +7537,8 @@ function handleCleanRoute(routeInfo = appRouter()?.current?.()) {
   updateRouteMeta(routeInfo);
 
   const isDetailRoute = ["anime", "anime-seasons", "anime-season", "anime-episode", "watch"].includes(routeInfo.name);
+  // The browser's Back from a show returns to the page under it, where it was.
+  const keepScroll = !isDetailRoute && !overlay.hidden && routeInfo.name === state.route;
   if (!isDetailRoute) {
     state.pendingDeepLinkShowId = null;
     state.pendingDeepLinkTarget = null;
@@ -7577,7 +7579,7 @@ function handleCleanRoute(routeInfo = appRouter()?.current?.()) {
   }
 
   applyDiscoveryRoute(routeInfo);
-  setRoute(routeInfo.appRoute || "home", { skipHistory: true });
+  setRoute(routeInfo.appRoute || "home", keepScroll ? { skipHistory: true, keepScroll } : { skipHistory: true });
 }
 
 
@@ -10737,7 +10739,7 @@ function renderSettings() {
 
       ${panel("legal", L("Version, terms and privacy.", "Versión, términos y privacidad."), `
         <div class="settings-about">
-          <img src="logo-mark-128.webp?v=1205" alt="" width="56" height="56" decoding="async">
+          <img src="logo-mark-128.webp?v=1206" alt="" width="56" height="56" decoding="async">
           <div><strong>ZenkaiTV V3</strong><small>${L("Version", "Versión")} 3.0 · Web / Android TV</small></div>
         </div>
         <div class="settings-legal-tabs">
@@ -11233,9 +11235,13 @@ function _render() {
 // batched into a single rAF, so a burst of card renders costs one layout pass.
 const railOverflowObserved = new WeakSet();
 let railOverflowFrame = 0;
+// The page under an open anime is not laid out or painted (see coverPage).
+let pageFrozen = false;
+let pageSize = null;
 
 function syncRailOverflow() {
   railOverflowFrame = 0;
+  if (pageFrozen) return;
   // Every rail is measured before any is changed, so the page is laid out once.
   const rails = [...document.querySelectorAll(".rail-shell")].map((shell) => [shell, shell.querySelector(".poster-grid")]).filter(([, grid]) => grid);
   // 4px tolerance: sub-pixel grid rounding otherwise reports phantom overflow.
@@ -11260,6 +11266,7 @@ const readFit = (element, name) => parseFloat(element.style.getPropertyValue(nam
 
 function fitScreens() {
   fitFrame = 0;
+  if (pageFrozen) return;
   const bar = document.querySelector(".topbar")?.getBoundingClientRect();
   const main = document.querySelector("main");
   if (!bar || !main) return;
@@ -11321,28 +11328,8 @@ window.addEventListener("resize", () => { rootFontPx = 0; }, { passive: true });
 function fitColumns(available, clientWidth) {
   const root = document.documentElement;
   const rem = rootFontSize();
-  const wide = window.innerWidth;
-  const phone = wide <= 760;
-  const low = !phone && window.innerHeight <= 620;
-  const rows = !phone && window.innerHeight > wide ? 3 : 2;
-  const within = (least, value, most) => Math.min(most, Math.max(least, value));
-  const gap = phone ? 0.6 * rem : within(0.65 * rem, wide * 0.01, 0.95 * rem);
-  const width = clientWidth - 2 * (phone ? rem : within(1.4 * rem, wide * 0.032, 3.4 * rem));
-  const line = 1.3 * rem;
-  const poster = (columns) => 1.5 * (width - (columns - 1) * gap) / columns;
-  const fits = (columns, short) => {
-    const list = LIST_TITLE_REM * rem + rows * (4.55 * rem - (short ? line : 0) + poster(columns)) + (rows - 1) * listRowGap() + 4;
-    // On a phone the rows of Home have their own width.
-    const home = phone ? 0 : low ? rows * (5.65 * rem + poster(columns)) - 1.3 * rem : rows * (9.9 * rem - (short ? line : 0) + poster(columns)) - 1.95 * rem;
-    return Math.max(list, home) <= available;
-  };
-  const fewest = (short) => {
-    for (let columns = phone ? 2 : 4; columns < 16; columns += 1) if (fits(columns, short)) return columns;
-    return 16;
-  };
-  let columns = fewest(false);
-  const short = fewest(true) < columns && (phone || low || poster(columns) < 1.5 * 8.8 * rem);
-  if (short) columns = fewest(true);
+  // The sum itself is in the <head> of index.html, which needs it before the first paint.
+  const { columns, short } = window.posterColumns(window.innerWidth, window.innerHeight, clientWidth, rem, available);
   if (root.style.getPropertyValue("--cols") !== String(columns)) root.style.setProperty("--cols", columns);
   return short;
 }
@@ -12309,7 +12296,7 @@ function setRoute(route, options = {}) {
     if (typeof fitScreens === "function") fitScreens();
     arriveRoute(route);
   }
-  scrollToRoute(route);
+  if (!options.keepScroll || changed) scrollToRoute(route);
   refreshFocusables();
 }
 
@@ -12368,6 +12355,7 @@ async function openShow(id, target = {}) {
   if (!overlay || overlay.hidden) {
     state.lastOpenedShowId = wantedId;
     state.catalogScrollY = window.scrollY || window.pageYOffset || 0;
+    if (typeof measurePage === "function") measurePage();
   }
   const paintedShow = target.showRef;
   let show = paintedShow && (String(paintedShow.id) === wantedId || getShowKey(paintedShow) === wantedId)
@@ -13194,15 +13182,50 @@ function syncBackLabel() {
   closeOverlay.setAttribute("aria-label", playerWords(`Back to ${t(key)}`, `Volver a ${t(key)}`));
 }
 
+// Read before anything changes, when it costs nothing.
+function measurePage() {
+  const shell = document.querySelector(".app-shell");
+  pageSize = { height: shell?.offsetHeight || 0, scrollbar: Math.max(0, window.innerWidth - document.documentElement.clientWidth) };
+}
+
+// Under an open anime the browser leaves the whole page out of its work, and keeps it as
+// it was. Its height is held, so the scroll does not move.
+const CAN_FREEZE = typeof CSS !== "undefined" && Boolean(CSS.supports?.("content-visibility", "hidden"));
+function freezePage(frozen) {
+  if (!CAN_FREEZE || pageFrozen === frozen) return;
+  const shell = document.querySelector(".app-shell");
+  if (!shell) return;
+  if (frozen) {
+    if (!pageSize) measurePage();
+    shell.style.setProperty("contain-intrinsic-size", `auto ${pageSize.height}px`);
+  }
+  pageFrozen = frozen;
+  shell.classList.toggle("is-frozen", frozen);
+  if (frozen) return;
+  shell.style.removeProperty("contain-intrinsic-size");
+  scheduleFitScreens();
+  scheduleRailOverflowSync();
+}
+
 function coverPage(covered) {
   const shell = document.querySelector(".app-shell");
-  if (shell) shell.inert = covered;
+  const showOpen = Boolean(overlay && !overlay.hidden);
+  // Signing in over an open anime: when that closes, the anime still covers the page.
+  if (!covered && showOpen) return;
+  // What is frozen is out of reach already, and inert would restyle every card.
+  if (shell && !(CAN_FREEZE && showOpen)) shell.inert = covered;
+  if (covered && showOpen && !document.documentElement.classList.contains("is-covered")) {
+    if (!pageSize) measurePage();
+  }
   // The page's scrollbar goes too, or its strip stays empty beside the picture.
   // What is underneath keeps the width it had.
   const root = document.documentElement;
   if (covered && !root.classList.contains("is-covered")) {
-    root.style.setProperty("--scrollbar", `${Math.max(0, window.innerWidth - root.clientWidth)}px`);
+    const scrollbar = showOpen && pageSize ? pageSize.scrollbar : Math.max(0, window.innerWidth - root.clientWidth);
+    root.style.setProperty("--scrollbar", `${scrollbar}px`);
   }
+  if (showOpen || !covered) freezePage(covered);
+  pageSize = null;
   root.classList.toggle("is-covered", covered);
   if (covered) syncBackLabel();
 }
@@ -13234,6 +13257,8 @@ function closeShow(options = {}) {
   document.body.classList.remove("has-embedded-player");
   setWatchDetailLoading(false, state.activeOpenToken);
   overlay.classList.add("is-closing");
+  // The page shows through while this fades.
+  if (typeof freezePage === "function") freezePage(false);
   if (typeof syncVideoPreviews === "function") syncVideoPreviews();
   const finishClose = () => {
     if (state.activeOpenToken !== closeToken) return;
@@ -17740,6 +17765,8 @@ function loadHlsScript() {
     hlsScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.src = "https://cdn.jsdelivr.net/npm/hls.js@1.6.16/dist/hls.min.js";
+      script.integrity = "sha384-5E8B0pTlZZJMabWpC0fyYf6OUpe15jJij34BqBAh4NXoHAlLNOjCPRrwtOXOQFAn";
+      script.crossOrigin = "anonymous";
       script.async = true;
       script.onload = () => resolve(window.Hls);
       script.onerror = () => reject(new Error("hls.js failed to load"));
@@ -18283,6 +18310,7 @@ function buildPlayerUrl(videoUrl = "", title = "", options = {}) {
   if (options.castSrc) playerUrl.searchParams.set("castSrc", options.castSrc);
   if (title) playerUrl.searchParams.set("title", title);
   if (options.episode) playerUrl.searchParams.set("episode", options.episode);
+  if (options.series) playerUrl.searchParams.set("series", options.series);
   const posterParam = playerPosterParam(options.poster);
   if (posterParam) playerUrl.searchParams.set("poster", posterParam);
   if (options.subtitle) playerUrl.searchParams.set("subtitle", options.subtitle);
@@ -18562,6 +18590,8 @@ function buildApkPlayerUrl(url = "", useNativeControls = false, episode = null,
   }
   options.fit = state.uiPreferences.playerFit || "contain";
   options.episode = currentEpisodeKicker();
+  // A TV shows this on its own screen, where "Episode 1" alone says nothing.
+  options.series = state.activeShow ? getShowTitle(state.activeShow) : "";
   options.hasNext = Boolean(getEpisodeNavigationTargets().next);
   for (const segmentName of PLAYER_SKIP_SEGMENTS) {
     const value = skipSegmentParam(resolveEpisodeSkipSegment(state.activeShow, episode, segmentName));
@@ -22230,6 +22260,8 @@ function prefetchPlayerShell() {
     const link = document.createElement("link");
     link.rel = "prefetch";
     link.as = as;
+    // The player asks for the libraries this way; a different mode would download them twice.
+    if (/^https:/.test(href)) link.crossOrigin = "anonymous";
     link.href = href;
     document.head.appendChild(link);
   });
@@ -26983,7 +27015,7 @@ function prepareSelectedMega(show, episode) {
     const link = isUnderHentaiPlayerUrl(payload.externalUrl) ? payload.externalUrl : underHentaiPlayerChoices(payload)?.mega;
     if (!link) return;
     if (!window.ZenkaiMseSession) {
-      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1205")
+      megaModulePromise ||= loadExternalScript("/player/mse-session.js?v=1206")
         .catch(() => { megaModulePromise = null; });
       await megaModulePromise;
     }
@@ -29138,10 +29170,14 @@ let supabaseClient = null;
 let supabaseInitPromise = null;
 let supabaseUnavailable = !ENABLE_SUPABASE_AUTH; // pre-disabled when flag is false
 
-function loadExternalScript(url) {
+function loadExternalScript(url, integrity = "") {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = url;
+    if (integrity) {
+      script.integrity = integrity;
+      script.crossOrigin = "anonymous";
+    }
     script.onload = resolve;
     script.onerror = () => reject(new Error(`Failed to load script: ${url}`));
     document.head.appendChild(script);
@@ -29190,7 +29226,8 @@ async function initSupabaseInternal() {
     const config = await res.json();
     if (config.ok && config.supabaseUrl && config.supabaseKey) {
       if (!window.supabase) {
-        await loadExternalScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+        await loadExternalScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.108.1/dist/umd/supabase.js",
+          "sha384-EjUdIVmzWliPzdzhxZ9ZoO0etXLKWuUPUftAGxP6qH6Lm4oLwoLaJR0Ba4pIDiDL");
       }
       supabaseClient = window.supabase.createClient(config.supabaseUrl, config.supabaseKey);
       setupSupabaseAuth();
@@ -29701,7 +29738,7 @@ if (typeof window !== "undefined") {
 function startUpdateManagerWhenIdle() {
   const start = async () => {
     try {
-      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1205");
+      if (!window.UpdateManager) await loadExternalScript("/update-manager.js?v=1206");
       if (window.UpdateManager && !window.animeTVUpdater) {
         window.animeTVUpdater = new window.UpdateManager({ currentVersion: "1.3.0" });
         window.animeTVUpdater.start();

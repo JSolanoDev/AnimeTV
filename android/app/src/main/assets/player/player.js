@@ -12,6 +12,7 @@
   const title = firstParam("title", "name") || "ZenkaiTV Video";
   const episode = firstParam("episode", "ep") || "";
   const poster = firstParam("poster", "thumb") || "";
+  const series = firstParam("series") || "";
   const subtitle = firstParam("subtitle", "sub") || "";
   const tracks = parseTracks(params.get("tracks"));
   const savedPosition = Number(params.get("start"));
@@ -366,7 +367,12 @@
         if (window.Hls) resolve();
         else reject(new Error("HLS unavailable"));
       };
-      script.src = document.querySelector('meta[name="ztv-hls-script"]').content;
+      const library = document.querySelector('meta[name="ztv-hls-script"]');
+      script.src = library.content;
+      if (library.dataset?.integrity) {
+        script.integrity = library.dataset.integrity;
+        script.crossOrigin = "anonymous";
+      }
       document.head.appendChild(script);
     });
   }
@@ -753,6 +759,7 @@
           // The launcher only opens the session; what plays on it is ours. A
           // session that was merely rejoined keeps whatever the TV is showing.
           else if (name === "SESSION_STARTED") void loadCastMedia();
+          else adoptCastMedia();
         }, 0);
       } else if (name === "SESSION_ENDING") {
         castSessionStopping = true;
@@ -871,7 +878,7 @@
   // controls and Stop all live there. This runs just before it handles a click.
   function onCastLauncherClick(event) {
     if (castStateNow() === "NO_DEVICES_AVAILABLE" && art) {
-      art.notice.show = "No TV found yet. Check that it is on and on the same Wi-Fi as this device.";
+      art.notice.show = tr("No TV found yet. Check that it is on and on the same Wi-Fi as this device.", "No encuentro ninguna tele. Mira que esté encendida y en la misma wifi que este dispositivo.");
     }
     // Resolve the ladder and inspect the selected manifest while the dialog is
     // open, so choosing a TV is not followed by seconds of a blank screen.
@@ -893,7 +900,7 @@
     const launcher = document.createElement("google-cast-launcher");
     launcher.tabIndex = 0;
     launcher.setAttribute("role", "button");
-    launcher.setAttribute("aria-label", "Cast to a device");
+    launcher.setAttribute("aria-label", tr("Cast to a device", "Enviar a la tele"));
     control.addEventListener("click", onCastLauncherClick, { capture: true });
     launcher.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
@@ -1176,7 +1183,11 @@
         captureReceiverStatus();
       };
       // High-frequency changes only refresh progress; they are not logged.
-      const follow = () => { noteRemoteProgress(); syncCastView(); };
+      const follow = () => {
+        noteRemoteProgress();
+        syncCastView();
+        if (castPlaybackConfirmed) syncSkipSegments(Number(remotePlayer.currentTime) || 0);
+      };
       for (const key of ["CURRENT_TIME_CHANGED", "IS_PAUSED_CHANGED", "VOLUME_LEVEL_CHANGED", "IS_MUTED_CHANGED"]) {
         if (E?.[key]) remoteController.addEventListener(E[key], follow);
       }
@@ -1314,10 +1325,14 @@
     }
     try {
       const meta = new window.chrome.cast.media.GenericMediaMetadata();
-      meta.title = title || "ZenkaiTV";
-      if (episode) meta.subtitle = String(episode);
-      if (poster) meta.images = [new window.chrome.cast.Image(poster)];
+      const words = castWords();
+      meta.title = words.title;
+      if (words.detail) meta.subtitle = words.detail;
+      // The TV fetches the picture itself, so the address has to be complete.
+      if (poster) meta.images = [new window.chrome.cast.Image(new URL(poster, window.location.origin).href)];
       media.metadata = meta;
+      // Lets a reloaded page recognise its own episode on the TV.
+      media.customData = { zenkaiEpisode: castEpisodeIdentity() };
     } catch (error) {
       console.warn("[Cast] metadata skipped", error);
     }
@@ -1429,6 +1444,8 @@
       const baselineTime = Math.max(0, Number(requestedStartTime) || 0);
       let lastTime = baselineTime;
       let lastProgressAt = 0;
+      let pausedSince = 0;
+      const CAST_PAUSED_START_MS = 2400;
       const stop = (outcome, detail) => {
         window.clearInterval(timer);
         resolve({ outcome, detail, waitedMs: Date.now() - startedAt, lastState, lastTime });
@@ -1462,6 +1479,12 @@
         // the media is good even though it is not running right now.
         if (state === "PAUSED" && clockAdvanced) {
           return stop("playing", "receiver reported PAUSED past 0s");
+        }
+        // Paused on the remote before the clock had moved. The episode is loaded
+        // and waiting, so moving on to another source would be wrong.
+        pausedSince = state === "PAUSED" && Number(remotePlayer?.duration) > 0 ? pausedSince || sampledAt : 0;
+        if (pausedSince && sampledAt - pausedSince >= CAST_PAUSED_START_MS) {
+          return stop("playing", "receiver loaded the episode and was paused");
         }
         if (playbackActive && clockAdvanced && lastProgressAt
           && sampledAt - lastProgressAt >= CAST_PLAYBACK_STALL_GRACE_MS) {
@@ -1759,7 +1782,7 @@
     castRecoveries = castRecoveries.filter((at) => now - at < CAST_RECOVERY_WINDOW_MS);
     if (castRecoveries.length >= CAST_RECOVERY_LIMIT) {
       castMode = "error";
-      if (art) art.notice.show = "The TV keeps dropping this stream. Try another source, or stop casting to keep watching here.";
+      if (art) art.notice.show = tr("The TV keeps dropping this stream. Try another source, or stop casting to keep watching here.", "La tele corta este vídeo una y otra vez. Prueba otro servidor o deja de transmitir para verlo aquí.");
       syncCastView();
       return;
     }
@@ -1794,7 +1817,7 @@
       // metadata yet; the position is applied as soon as it does.
       if (video.readyState >= 1) seekTo(at);
       else video.addEventListener("loadedmetadata", () => seekTo(at), { once: true });
-      if (art) art.notice.show = `Continue here from ${formatClock(at)}`;
+      if (art) art.notice.show = tr(`Continue here from ${formatClock(at)}`, `Sigue aquí desde ${formatClock(at)}`);
       send("time", getStatus());
     } catch (error) {
       console.warn("[Cast] could not restore the local position", error);
@@ -1809,14 +1832,295 @@
     return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   }
 
-  // While the TV has the episode, the local copy is paused: hide the controls
-  // that would only drive that copy. +/-10 and next episode act on the TV, and
-  // everything else is in Chrome's Cast dialog. On an error they come back, so
-  // the viewer can keep watching here.
+  // What the TV and the remote below both call this episode.
+  function castWords() {
+    const name = series || title || "ZenkaiTV";
+    const detail = [episode, title].filter((text, index, all) => text && text !== name && all.indexOf(text) === index);
+    return { title: name, detail: detail.join(" · ") };
+  }
+
+  function castEpisodeIdentity() {
+    return `${series}|${segmentsEpisodeKey}`.slice(0, 200);
+  }
+
+  // A reload joins the session that is already running. When the TV is showing
+  // THIS episode the page becomes its remote again; anything else is left alone.
+  function adoptCastMedia(tries = 4) {
+    if (castPlaybackConfirmed || castLadderRunning || castHandoffPending || !castSession()) return;
+    const media = castMedia();
+    const state = media?.playerState ? enumName(window.chrome?.cast?.media?.PlayerState, media.playerState) : "";
+    if (!["PLAYING", "PAUSED", "BUFFERING"].includes(state)) {
+      if (tries > 0) window.setTimeout(() => adoptCastMedia(tries - 1), 700);
+      return;
+    }
+    if (!segmentsEpisodeKey || media.media?.customData?.zenkaiEpisode !== castEpisodeIdentity()) return;
+    castLog("this episode is already on the TV - taking its controls");
+    castLoadCalled = true;
+    castLoadResult = "playing";
+    castPlaybackConfirmed = true;
+    castPositionOwed = true;
+    castMode = "";
+    try { art?.video?.pause?.(); } catch (error) { /* not ready yet */ }
+    noteRemoteProgress();
+    syncCastView();
+  }
+
+  // ── Remote ──────────────────────────────────────────────────────────────
+  // While the TV plays, this player IS the remote: one screen in place of the
+  // picture, never a card on top of it. It reads only the receiver's state, so
+  // the TV's own remote, Chrome's dialog and this screen always agree.
+  let remote = null;
+  let remoteSeekUntil = 0;
+  let remoteSeekTarget = 0;
+  let remoteVolumeTimer = 0;
+  let remoteTracksKey = "";
+
+  function remoteButton(name, label, icon, onPress) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `ztv-remote-${name}`;
+    button.setAttribute("aria-label", label);
+    button.innerHTML = icon;
+    button.addEventListener("click", onPress);
+    return button;
+  }
+
+  function remoteRange(name, label) {
+    const range = document.createElement("input");
+    range.type = "range";
+    range.className = `ztv-remote-${name}`;
+    range.min = "0";
+    range.setAttribute("aria-label", label);
+    return range;
+  }
+
+  function remoteSelect(label, kind) {
+    const wrap = document.createElement("label");
+    wrap.className = "ztv-remote-choice";
+    wrap.hidden = true;
+    const text = document.createElement("span");
+    text.textContent = label;
+    const select = document.createElement("select");
+    select.addEventListener("change", () => chooseCastTrack(kind, Number(select.value)));
+    wrap.append(text, select);
+    return { wrap, select };
+  }
+
+  function mountCastRemote() {
+    const root = art?.template?.$player;
+    if (!root) return null;
+    const icons = playerIcons();
+    const box = document.createElement("section");
+    box.className = "ztv-remote";
+    box.setAttribute("aria-label", tr("TV remote", "Mando de la tele"));
+    if (poster) box.style.setProperty("--remote-art", `url("${cssUrl(poster)}")`);
+    // Clicks here are for the TV; the player underneath would take them as play.
+    for (const type of ["click", "dblclick", "pointerdown", "touchstart"]) box.addEventListener(type, (event) => event.stopPropagation());
+    const where = document.createElement("p");
+    where.className = "ztv-remote-where";
+    const name = document.createElement("h2");
+    const detail = document.createElement("p");
+    detail.className = "ztv-remote-detail";
+    const state = document.createElement("p");
+    state.className = "ztv-remote-state";
+    state.setAttribute("aria-live", "polite");
+    const words = castWords();
+    name.textContent = words.title;
+    detail.textContent = words.detail;
+
+    const now = document.createElement("span");
+    const total = document.createElement("span");
+    const seek = remoteRange("seek", tr("Position on the TV", "Minuto en la tele"));
+    seek.step = "1";
+    seek.addEventListener("input", () => {
+      remoteSeekUntil = Date.now() + 60000;
+      now.textContent = formatClock(seek.value);
+      paintRange(seek);
+    });
+    seek.addEventListener("change", () => {
+      remoteSeekTarget = Number(seek.value);
+      remoteSeekUntil = Date.now() + 4000;
+      castSeek(remoteSeekTarget);
+    });
+    const line = document.createElement("div");
+    line.className = "ztv-remote-line";
+    line.append(now, seek, total);
+
+    const play = remoteButton("play", "", icons.play, () => toggleCastPlayback());
+    const next = remoteButton("next", tr("Next episode", "Siguiente episodio"), CUE_NEXT, () => requestNextEpisode());
+    const keys = document.createElement("div");
+    keys.className = "ztv-remote-keys";
+    keys.append(
+      remoteButton("step", tr("Back 10 seconds", "Atrás 10 segundos"), seekIcon(false), () => seekBy(-10)),
+      play,
+      remoteButton("step", tr("Forward 10 seconds", "Adelante 10 segundos"), seekIcon(true), () => seekBy(10)),
+      next
+    );
+
+    const mute = remoteButton("mute", tr("Mute", "Silenciar"), icons.volume, () => toggleCastMute());
+    const volume = remoteRange("volume", tr("TV volume", "Volumen de la tele"));
+    volume.max = "100";
+    volume.addEventListener("input", () => { paintRange(volume); setCastVolume(Number(volume.value) / 100); });
+    const sound = document.createElement("div");
+    sound.className = "ztv-remote-sound";
+    sound.append(mute, volume);
+    const subtitles = remoteSelect(tr("Subtitles", "Subtítulos"), "TEXT");
+    const audio = remoteSelect(tr("Audio", "Audio"), "AUDIO");
+    const end = remoteButton("end", "", "", () => {
+      try { castContext()?.endCurrentSession?.(true); } catch (error) { console.warn("[Cast] could not stop", error); }
+    });
+    end.removeAttribute("aria-label");
+    end.textContent = tr("Stop casting", "Dejar de transmitir");
+    const more = document.createElement("div");
+    more.className = "ztv-remote-more";
+    more.append(sound, subtitles.wrap, audio.wrap, end);
+
+    box.append(where, name, detail, state, line, keys, more);
+    root.appendChild(box);
+    return { box, where, state, now, total, seek, play, next, mute, volume, sound, subtitles, audio };
+  }
+
+  const CUE_NEXT = '<svg class="ztv-glyph" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M5 5.2a1 1 0 0 1 1.55-.83l9.2 6.1a1.8 1.8 0 0 1 0 3l-9.2 6.1A1 1 0 0 1 5 18.8Z"/><rect fill="currentColor" x="17.6" y="4.6" width="2.4" height="14.8" rx="1"/></svg>';
+
+  function paintRange(range) {
+    const max = Number(range.max) || 1;
+    range.style.setProperty("--done", `${Math.max(0, Math.min(100, Number(range.value) / max * 100))}%`);
+  }
+
+  function castStateWords() {
+    if (castMode === "recovering") return tr("Reconnecting to the TV", "Reconectando con la tele");
+    if (castMode === "finished") return tr("Episode finished", "Episodio terminado");
+    if (!castPlaybackConfirmed) return tr("Getting the TV ready", "Preparando la tele");
+    const state = enumName(window.chrome?.cast?.media?.PlayerState, remotePlayer?.playerState || "");
+    if (state === "BUFFERING") return tr("Loading on the TV", "Cargando en la tele");
+    return remotePlayer?.isPaused ? tr("Paused", "En pausa") : tr("Playing on the TV", "Reproduciendo en la tele");
+  }
+
+  function syncCastRemote(active) {
+    if (!active) { if (remote) remote.box.hidden = true; return; }
+    remote ||= mountCastRemote();
+    if (!remote) return;
+    const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+    remote.box.hidden = false;
+    const live = castPlaybackConfirmed && Boolean(remotePlayer?.isMediaLoaded);
+    remote.box.classList.toggle("is-waiting", !live && castMode !== "finished");
+    const device = castReceiverName();
+    put(remote.where, device === "your TV" ? tr("On your TV", "En tu tele") : tr(`On ${device}`, `En ${device}`));
+    put(remote.state, castStateWords());
+    const duration = live ? Number(remotePlayer.duration) || 0 : castLastRemoteDuration;
+    const time = live ? Number(remotePlayer.currentTime) || 0 : castLastRemoteTime;
+    remote.seek.disabled = !live || !(duration > 0);
+    // After a seek the TV still reports the old minute for a moment.
+    if (remoteSeekUntil && Date.now() < remoteSeekUntil && Math.abs(time - remoteSeekTarget) < 3) remoteSeekUntil = 0;
+    if (Date.now() >= remoteSeekUntil) {
+      remote.seek.max = String(Math.max(1, Math.floor(duration)));
+      remote.seek.value = String(Math.floor(time));
+      put(remote.now, formatClock(time));
+      paintRange(remote.seek);
+    }
+    remote.seek.setAttribute("aria-valuetext", formatClock(Number(remote.seek.value)));
+    put(remote.total, duration > 0 ? formatClock(duration) : "--:--");
+    const paused = Boolean(remotePlayer?.isPaused);
+    if (remote.paused !== paused) {
+      remote.paused = paused;
+      remote.play.innerHTML = paused ? playerIcons().play : playerIcons().pause;
+      remote.play.setAttribute("aria-label", paused ? tr("Play", "Reproducir") : tr("Pause", "Pausar"));
+    }
+    remote.play.disabled = !live;
+    remote.next.hidden = !hasNextEpisode;
+    remote.sound.hidden = remotePlayer?.canControlVolume === false;
+    const level = remotePlayer?.isMuted ? 0 : Number(remotePlayer?.volumeLevel ?? 1);
+    if (!remoteVolumeTimer && document.activeElement !== remote.volume || remotePlayer?.isMuted) {
+      remote.volume.value = String(Math.round(level * 100));
+      paintRange(remote.volume);
+    }
+    const silent = !(level > 0);
+    if (remote.silent !== silent) {
+      remote.silent = silent;
+      remote.mute.innerHTML = silent ? playerIcons().volumeClose : playerIcons().volume;
+      remote.mute.setAttribute("aria-label", silent ? tr("Sound on", "Activar sonido") : tr("Mute", "Silenciar"));
+    }
+    syncCastTracks();
+  }
+
+  // Lists what the receiver says it has: our subtitles plus any audio it found.
+  function syncCastTracks() {
+    const media = castMedia();
+    const list = castPlaybackConfirmed ? media?.media?.tracks || [] : [];
+    const active = media?.activeTrackIds || [];
+    const key = JSON.stringify([list.map((track) => [track.trackId, track.type, track.name, track.language]), active]);
+    if (key === remoteTracksKey) return;
+    remoteTracksKey = key;
+    const Types = window.chrome?.cast?.media?.TrackType || {};
+    const fill = ({ wrap, select }, type, none) => {
+      const found = list.filter((track) => enumName(Types, track.type) === type);
+      wrap.hidden = found.length < (none ? 1 : 2);
+      if (wrap.hidden) return;
+      const option = (value, text) => {
+        const node = document.createElement("option");
+        node.value = String(value);
+        node.textContent = text;
+        node.selected = active.includes(value);
+        return node;
+      };
+      select.replaceChildren(...(none ? [option(-1, none)] : []),
+        ...found.map((track, index) => option(track.trackId, track.name || track.language || `${index + 1}`)));
+    };
+    fill(remote.subtitles, "TEXT", tr("Off", "Sin subtítulos"));
+    fill(remote.audio, "AUDIO", "");
+  }
+
+  function chooseCastTrack(kind, trackId) {
+    const media = castMedia();
+    const Request = window.chrome?.cast?.media?.EditTracksInfoRequest;
+    if (!media || !Request) return;
+    const Types = window.chrome.cast.media.TrackType || {};
+    const same = new Set((media.media?.tracks || []).filter((track) => enumName(Types, track.type) === kind).map((track) => track.trackId));
+    const ids = (media.activeTrackIds || []).filter((id) => !same.has(id));
+    if (trackId >= 0) ids.push(trackId);
+    media.editTracksInfo(new Request(ids), () => syncCastView(), (error) => {
+      console.warn("[Cast] track change failed", error);
+      if (art) art.notice.show = tr("The TV could not change that", "La tele no ha podido cambiarlo");
+      remoteTracksKey = "";
+      syncCastView();
+    });
+  }
+
+  function toggleCastPlayback() {
+    if (!castPlaybackConfirmed || !remotePlayer?.isMediaLoaded || !remoteController) return false;
+    remoteController.playOrPause();
+    return true;
+  }
+
+  function toggleCastMute() {
+    if (!remotePlayer?.isConnected || !remoteController) return false;
+    remoteController.muteOrUnmute();
+    return true;
+  }
+
+  // Dragging sends many values; the TV gets about eight a second and the last one.
+  function setCastVolume(level) {
+    if (!remotePlayer?.isConnected || !remoteController || remotePlayer.canControlVolume === false) return false;
+    const wanted = Math.max(0, Math.min(1, level));
+    window.clearTimeout(remoteVolumeTimer);
+    remoteVolumeTimer = window.setTimeout(() => {
+      remoteVolumeTimer = 0;
+      if (!remotePlayer?.isConnected) return;
+      if (remotePlayer.isMuted && wanted > 0) remoteController.muteOrUnmute();
+      remotePlayer.volumeLevel = wanted;
+      remoteController.setVolumeLevel();
+    }, 120);
+    return true;
+  }
+
+  // While the TV has the episode, the local copy is paused: the remote takes the
+  // place of the controls that would only drive that copy. On an error they come
+  // back, so the viewer can keep watching here.
   function syncCastView() {
     const active = castMode === "handoff" || (Boolean(castSession())
       && (castLadderRunning || castPlaybackConfirmed || castMode === "recovering" || castMode === "finished"));
     art?.template?.$player?.classList?.toggle?.("ztv-is-casting", active);
+    if (typeof syncCastRemote === "function") syncCastRemote(active);
   }
 
   // Subtitles the local player can show are offered to the receiver too, when
@@ -1832,7 +2136,7 @@
     tracks.forEach((entry, index) => {
       let url = "";
       try { url = new URL(String(entry.url || ""), window.location.origin).href; } catch (error) { return; }
-      if (!/^https?:/i.test(url) || !/\.vtt(?:$|[?#])|format=vtt|text\/vtt/i.test(`${url} ${entry.type || ""}`)) return;
+      if (!/^https?:/i.test(url) || !/\.vtt(?:$|[?#\s])|format=vtt|text\/vtt/i.test(`${url} ${entry.type || ""}`)) return;
       const track = new Track(index + 1, TrackType.TEXT);
       track.trackContentId = url;
       track.trackContentType = "text/vtt";
@@ -1860,6 +2164,9 @@
         casting: true
       };
     },
+    playPause: toggleCastPlayback,
+    mute: toggleCastMute,
+    volumeBy: (step) => setCastVolume((remotePlayer?.isMuted ? 0 : Number(remotePlayer?.volumeLevel ?? 1)) + step),
     beforeNextEpisode() {
       if (castPlaybackConfirmed && castSession()) writeCastHandoff();
     }
@@ -1891,9 +2198,9 @@
     castAttempts = [];
     const token = ++castAttemptSeq;
     try {
-      if (art) art.notice.show = "Preparing TV playback...";
+      if (art) art.notice.show = tr("Preparing TV playback...", "Preparando la tele...");
       const ladder = await castCandidateLadder();
-      if (art) art.notice.show = "Starting on your TV...";
+      if (art) art.notice.show = tr("Starting on your TV...", "Empezando en tu tele...");
       for (let index = 0; index < ladder.length; index++) {
         if (token !== castAttemptSeq) return;
         const candidate = ladder[index];
@@ -1956,7 +2263,7 @@
           restoreHandoffAudio();
           syncCastView();
           castLog("playing on the receiver", { candidate: candidate.label, waitedMs: result.waitedMs });
-          if (art) art.notice.show = "Casting";
+          if (art) art.notice.show = "";
           try { art?.video?.pause?.(); } catch (error) { /* already stopped */ }
           return;
         }
@@ -1980,7 +2287,7 @@
         await abortCastAttempt();
         if (token !== castAttemptSeq) return;
         if (index < ladder.length - 1 && art) {
-          art.notice.show = "That source did not start - trying another";
+          art.notice.show = tr("That source did not start - trying another", "Ese servidor no ha arrancado en la tele. Probando otro");
         }
       }
       // Every rung failed. Say so plainly rather than leaving the TV spinning.
@@ -1988,8 +2295,8 @@
       castMode = "error";
       if (art) {
         art.notice.show = ladder.length > 1
-          ? "None of this episode\u2019s sources would play on your TV."
-          : "Your TV could not play this source, and this episode has no other.";
+          ? tr("None of this episode\u2019s sources would play on your TV.", "Ningún servidor de este episodio funciona en tu tele.")
+          : tr("Your TV could not play this source, and this episode has no other.", "Tu tele no puede con este servidor y este episodio no tiene otro.");
       }
       console.error("[Cast] every candidate failed", JSON.stringify({ attempts: castAttempts }));
     } finally {
@@ -2977,7 +3284,7 @@
     if (!server || (id === serverMenu.current && !serverMenu.checking)) return;
     // The TV has the episode: replacing this player would take the session with it.
     if (art.template.$player.classList.contains("ztv-is-casting")) {
-      art.notice.show = "Stop casting to change the server.";
+      art.notice.show = tr("Stop casting to change the server.", "Deja de transmitir para cambiar de servidor.");
       return;
     }
     serverMenu.checking = id === serverMenu.current ? "" : id;
@@ -4432,6 +4739,8 @@
   }
 
   function onParentCommand(event) {
+    // Orders come from the page that holds this player, never from another frame.
+    if (event.source && event.source !== window.parent) return;
     let data = event.data;
     try {
       if (typeof data === "string") data = JSON.parse(data);
@@ -4548,7 +4857,7 @@
     }
     if (key === "ArrowRight" || key === "ArrowLeft") { seekBy(key === "ArrowRight" ? 10 : -10); return true; }
     if (key === "ArrowUp" || key === "ArrowDown") {
-      if (isCasting()) return false;
+      if (isCasting()) return Boolean(castBridge?.volumeBy?.(key === "ArrowUp" ? 0.05 : -0.05));
       changeVolume(key === "ArrowUp" ? 0.05 : -0.05);
       return true;
     }
@@ -4565,7 +4874,7 @@
       return true;
     }
     if (shift) return false;
-    if (key === "j" || key === "l") { if (isCasting()) return false; seekBy(key === "l" ? 10 : -10); return true; }
+    if (key === "j" || key === "l") { seekBy(key === "l" ? 10 : -10); return true; }
     if (/^[0-9]$/.test(key) || key === "Home") {
       const duration = timelineDuration();
       if (!(duration > 0)) return false;
@@ -4578,7 +4887,7 @@
     }
     if (repeat) return false;
     if (key === " " || key === "k") {
-      if (isCasting()) return false;
+      if (isCasting()) return Boolean(castBridge?.playPause?.());
       if (video.paused) video.play().catch(() => showPlayerControls());
       else video.pause();
       showPlayerControls();
@@ -4586,8 +4895,8 @@
     }
     if (key === "t" && document.documentElement.classList.contains("ztv-can-cinema")) { send("view"); return true; }
     if (key === "f") { art.fullscreen = !art.fullscreen; return true; }
-    if (key === "m") { if (isCasting()) return false; toggleMute(); return true; }
-    if (key === "s" && segmentAt(video.currentTime)) { skipSegment(); return true; }
+    if (key === "m") { if (isCasting()) return Boolean(castBridge?.mute?.()); toggleMute(); return true; }
+    if (key === "s" && segmentAt(isCasting() ? currentPlaybackTime() : video.currentTime)) { skipSegment(); return true; }
     if (key === "c" && art.option?.subtitle?.url && !forceSubtitles) {
       art.subtitle.show = !art.subtitle.show;
       showCue(CUE_ICONS.captions, art.subtitle.show ? tr("Subtitles on", "Subtítulos activados") : tr("Subtitles off", "Subtítulos desactivados"));
@@ -4694,7 +5003,8 @@
   function seekBy(delta) {
     const video = art?.video;
     if (!video) return;
-    const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Infinity;
+    const length = isCasting() ? timelineDuration() : Number(video.duration);
+    const duration = Number.isFinite(length) && length > 0 ? length : Infinity;
     // Measured from whichever end is authoritative, so +/-10 stays +/-10 on the TV.
     const position = currentPlaybackTime();
     const nextTime = Math.max(0, Math.min(duration, position + delta));
@@ -5797,20 +6107,22 @@
   }
 
   function skipSegment() {
-    const hit = segmentAt(art?.video?.currentTime || 0);
+    const onTv = isCasting();
+    const hit = segmentAt(onTv ? currentPlaybackTime() : art?.video?.currentTime || 0);
     if (!hit || !art?.video) return;
     // Routed, not direct: while casting this has to move the RECEIVER, otherwise
     // the TV keeps playing the opening while the local element jumps ahead.
     // A hair past the boundary, clamped to the duration: seeking to exactly end can
     // land at 590.7499 for a 590.75 boundary, which is still inside the segment, so
     // the button flickers straight back. 50ms is imperceptible and lands us out.
-    const duration = Number(art?.video?.duration);
+    const duration = onTv ? timelineDuration() : Number(art?.video?.duration);
     const past = hit.seg.end + 0.05;
     seekTo(Number.isFinite(duration) && duration > 0 ? Math.min(past, duration) : past);
     // Hide immediately rather than waiting for the next timeupdate.
     activeSegmentKey = null;
     skipLayer.classList.remove("is-visible");
-    if (art.video.paused) art.video.play?.().catch(() => {});
+    // The local copy stays paused while the TV plays, or both would sound.
+    if (!onTv && art.video.paused) art.video.play?.().catch(() => {});
   }
 
   function mountUpNext() {

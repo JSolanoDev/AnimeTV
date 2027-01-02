@@ -24,7 +24,10 @@ function blocked() {
   return Object.assign(new Error("Container outbound access to non-public addresses is blocked"), { code: "ZENKAI_PRIVATE_ADDRESS" });
 }
 
-function createPublicConnector({ lookup = dns.lookup, connectorFactory = buildConnector } = {}) {
+// `allowed` lists host:port pairs the owner configured on this same machine.
+function createPublicConnector({ lookup = dns.lookup, connectorFactory = buildConnector, allowed = [] } = {}) {
+  const trusted = new Set(allowed.map((value) => String(value).toLowerCase()));
+  const direct = trusted.size ? connectorFactory({}) : null;
   const connect = connectorFactory({ lookup(hostname, options, callback) {
     lookup(hostname, { ...options, all: true }, (error, addresses) => {
       if (error) return callback(error);
@@ -36,13 +39,16 @@ function createPublicConnector({ lookup = dns.lookup, connectorFactory = buildCo
   } });
   return (options, callback) => {
     const hostname = options.hostname.replace(/^\[|\]$/g, "");
+    if (direct && trusted.has(`${options.hostname}:${options.port || (options.protocol === "https:" ? 443 : 80)}`.toLowerCase())) {
+      return direct(options, callback);
+    }
     if (options.httpSocket || (isIP(hostname) && !isPublicAddress(hostname))) return callback(blocked());
     connect(options, callback);
   };
 }
 
-function installContainerNetworkPolicy() {
-  setGlobalDispatcher(new Agent({ connect: createPublicConnector() }));
+function installContainerNetworkPolicy({ allowed = [] } = {}) {
+  setGlobalDispatcher(new Agent({ connect: createPublicConnector({ allowed }) }));
 }
 
 module.exports = { isPublicAddress, createPublicConnector, installContainerNetworkPolicy };

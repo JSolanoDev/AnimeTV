@@ -26,7 +26,8 @@ const check = (name, ok, detail = "") => {
 };
 
 const playerUrl = (episode, extra = "") => `/player/player.html?src=${encodeURIComponent(`${MEDIA_HOST}/ep.mp4`)}&type=mp4`
-  + `&title=${encodeURIComponent("Neutral Fixture")}&episode=${encodeURIComponent(`Episode ${episode}`)}&episodeKey=ep${episode}&hasNext=1${extra}`;
+  + `&title=${encodeURIComponent("Neutral Fixture")}&episode=${encodeURIComponent(`Episode ${episode}`)}&episodeKey=ep${episode}&hasNext=1&series=${encodeURIComponent("Neutral Series")}&intro=30,42`
+  + `&tracks=${encodeURIComponent(encodeURIComponent(JSON.stringify([{ url: `${MEDIA_HOST}/es.vtt`, label: "Español", language: "es" }])))}${extra}`;
 
 // A stand-in for the app page: hosts the player frame, records what it reports,
 // and answers "complete" by opening the next episode in a fresh frame - the
@@ -64,12 +65,14 @@ await context.route("https://www.gstatic.com/cv/js/sender/v1/cast_sender.js*", (
   route.fulfill({ contentType: "text/javascript", body: fs.readFileSync("scripts/fixtures/fake-cast-sender.js", "utf8") }));
 for (const pattern of [`${origin}/__fixture/**`, `${MEDIA_HOST}/**`]) await context.route(pattern, (route) => {
   const name = path.basename(new URL(route.request().url()).pathname);
+  if (name.endsWith(".vtt")) return route.fulfill({ contentType: "text/vtt", headers: { "access-control-allow-origin": "*" }, body: "WEBVTT\n\n00:01.000 --> 00:30.000\nHola\n" });
   const type = { "ep.mp4": "video/mp4" }[name] || "application/octet-stream";
   serveFixture(route, path.join(fixtures, name), type);
 });
 await context.route(`${origin}/__cast-host.html`, (route) => route.fulfill({ contentType: "text/html", body: hostHtml }));
 
 const page = await context.newPage();
+page.setDefaultTimeout(6000);
 const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
 const castLines = [];
@@ -126,9 +129,59 @@ check("progress reported to the app follows the TV clock", timeReports.length > 
   `${timeReports.length} casting status reports, last ${timeReports.at(-1)?.val.position?.toFixed(1)}s`);
 check("while casting, local-only controls are hidden and the launcher stays", await inFrame(() => {
   const hidden = (selector) => { const node = document.querySelector(selector); return !node || getComputedStyle(node).display === "none"; };
-  return hidden(".art-control-progress") && hidden(".art-control-time") && hidden(".art-mask") && !hidden(".art-control-chromecast") && !hidden(".art-control-forward-10");
+  return hidden(".art-control-progress") && hidden(".art-control-time") && hidden(".art-mask") && !hidden(".art-control-chromecast") && hidden(".art-control-forward-10");
 }));
 await page.screenshot({ path: `${outDir}/cast-playing.png` });
+
+// ── Remote
+const remoteText = () => inFrame(() => document.querySelector(".ztv-remote:not([hidden])")?.innerText || "");
+check("the picture gives way to a remote that names the TV, the series and the episode", /Living Room TV[\s\S]*Neutral Series[\s\S]*Episode 1/.test(await remoteText()), (await remoteText()).replace(/\s+/g, " ").slice(0, 120));
+check("every button of the remote shows its drawing, play in the middle", await inFrame(() => {
+  const drawn = [...document.querySelectorAll(".ztv-remote-keys button:not([hidden]) svg")].every((svg) => { const path = svg.querySelector("path"); const style = getComputedStyle(path); return svg.getBoundingClientRect().width > 15 && (style.fill !== "none" || style.stroke !== "none"); });
+  const play = document.querySelector(".ztv-remote-play").getBoundingClientRect();
+  return drawn && Math.abs(play.left + play.width / 2 - innerWidth / 2) < 2;
+}));
+check("the TV gets the series as its title", await inFrame(() => { const m = window.cast.framework.CastContext.getInstance().getCurrentSession().getMediaSession().media.metadata; return m.title === "Neutral Series" && /Episode 1/.test(m.subtitle); }));
+const press = (selector) => frame().click(selector);
+await press(".ztv-remote-play");
+await sleep(150);
+check("pause on the remote pauses the TV and says so", await inFrame(() => window.__fakeCast.state === "PAUSED") && /Paused/.test(await remoteText()));
+await page.keyboard.press("k");
+await sleep(150);
+check("K resumes the TV, never the local copy", await inFrame(() => window.__fakeCast.state === "PLAYING" && document.querySelector("video").paused));
+await inFrame(() => { const bar = document.querySelector(".ztv-remote-seek"); bar.value = "32"; bar.dispatchEvent(new Event("input")); bar.dispatchEvent(new Event("change")); });
+await sleep(700);
+check("the bar moves the TV", Math.abs(await inFrame(() => window.__fakeCast.time) - 32) < 2);
+check("skip opening appears for the TV's minute", await waitFor(() => document.querySelector(".ztv-skip-layer.is-visible")));
+await page.mouse.move(600, 640);
+await sleep(300);
+await page.screenshot({ path: `${outDir}/cast-remote.png` });
+await press(".ztv-skip-btn");
+await sleep(400);
+check("skip opening moves the TV and leaves the local copy paused", await inFrame(() => window.__fakeCast.time >= 42 && document.querySelector("video").paused));
+await inFrame(() => { const bar = document.querySelector(".ztv-remote-volume"); bar.value = "30"; bar.dispatchEvent(new Event("input")); });
+await sleep(400);
+check("the volume bar sets the TV's volume", await inFrame(() => window.__fakeCastLog.some((entry) => entry[0] === "volume" && entry[1] === 0.3)));
+await press(".ztv-remote-mute");
+check("mute reaches the TV", await inFrame(() => window.__fakeCastLog.some((entry) => entry[0] === "mute" && entry[1] === true)));
+await press(".ztv-remote-mute");
+await frame().selectOption(".ztv-remote-choice select", "1");
+check("subtitles can be turned on for the TV", await inFrame(() => window.__fakeCastLog.filter((entry) => entry[0] === "tracks").at(-1)?.[1].includes(1)));
+for (const [name, width, height] of [["phone", 375, 230], ["tall", 375, 760]]) {
+  await page.evaluate(([w, h]) => { const f = document.getElementById("f"); f.style.width = w + "px"; f.style.height = h + "px"; }, [width, height]);
+  await sleep(400);
+  check(`the remote fits at ${width}x${height}`, await inFrame(() => { const box = document.querySelector(".ztv-remote"); const all = [...box.children].filter((n) => getComputedStyle(n).display !== "none").map((n) => n.getBoundingClientRect()); return all.every((r) => r.top >= 0 && r.bottom <= innerHeight - 40 && r.left >= 0 && r.right <= innerWidth) && all.at(-1).bottom <= [...document.querySelectorAll(".art-controls .art-control")].filter((n) => n.getBoundingClientRect().height).reduce((top, n) => Math.min(top, n.getBoundingClientRect().top), innerHeight) + 1; }));
+  await (await page.$("#f")).screenshot({ path: `${outDir}/cast-remote-${name}.png` });
+}
+await page.evaluate(() => { const f = document.getElementById("f"); f.style.width = "1280px"; f.style.height = "720px"; });
+await inFrame(() => document.activeElement?.blur());
+await sleep(200);
+
+// ── Reload while the TV plays
+await frame().goto(frame().url());
+check("after a reload the page is the TV's remote again, without loading it twice", await waitFor(() =>
+  document.querySelector(".ztv-remote:not([hidden])") && !document.querySelector(".ztv-remote.is-waiting") && window.__fakeCast?.state === "PLAYING" && document.querySelector("video")?.paused)
+  && await inFrame(() => window.__fakeCastLog.filter((entry) => entry[0] === "load").length === 0));
 
 // ── Controls
 const tvBefore = await inFrame(() => window.__fakeCast.time);
@@ -140,7 +193,7 @@ await inFrame(() => window.__fakeCast.nativePlayPause());
 check("pausing from Chrome's controls reaches the app", await (async () => { await sleep(1500); await inFrame(() => window.__fakeCast.nativePlayPause()); return page.evaluate(() => window.reports.some((r) => r.val?.casting && r.val.paused)); })());
 const dialogs = await inFrame(() => window.__fakeCastLog.filter((entry) => entry[0] === "nativeDialog").length);
 await frame().click(LAUNCHER, { force: true });
-check("the launcher opens Chrome's dialog while connected, without reloading", await inFrame((n) => window.__fakeCastLog.filter((e) => e[0] === "nativeDialog").length === n + 1 && window.__fakeCastLog.filter((e) => e[0] === "load").length === 1, dialogs));
+check("the launcher opens Chrome's dialog while connected, without reloading", await inFrame((n) => window.__fakeCastLog.filter((e) => e[0] === "nativeDialog").length === n + 1 && window.__fakeCastLog.filter((e) => e[0] === "load").length === 0, dialogs));
 
 // ── Next-episode autoplay across frames
 await inFrame(() => window.__fakeCast.finish());

@@ -523,5 +523,18 @@ const afterFinal = SeasonNormalization.normalizeFranchise([
 check("an entry after an unnumbered Final Season gets a real season number",
   !afterFinal.some((g) => /Season 9\d{3}/.test(g.title)) && afterFinal.some((g) => g.title === "Final Season"));
 
+// "the Final Boss" is a character, and a closing X or a year is part of the name.
+const read = (title) => SeasonNormalization.parseTitle(title);
+check("\"the Final Boss\" is not a final season",
+  !read("Reincarnated as the Chubby Villainess, Loved by the Final Boss Prince").isFinalSeason);
+check("real final seasons are still recognised",
+  ["Fruits Basket: The Final", "Gintama: The Final", "Shingeki no Kyojin: The Final Season Part 2", "Neutral Show FINAL SEASON", "Neutral Show The Final Part 2"]
+    .every((title) => read(title).isFinalSeason));
+check("names that end in X, a year, a decimal or a big number carry no season",
+  ["Triage X", "To Be Hero X", "City Hunter '91", "Area 88", "22/7", "Ranma 1/2", "Burn the Witch #0.8", "No.6"]
+    .every((title) => read(title).seasonNumber === null));
+check("numbered sequels keep their season",
+  read("Overlord IV").seasonNumber === 4 && read("Chihayafuru 3").seasonNumber === 3 && read("Yami Shibai 16").seasonNumber === 16 && read("Neutral Season X").seasonNumber === 10);
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed === 0 ? 0 : 1);

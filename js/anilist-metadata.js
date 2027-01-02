@@ -266,7 +266,7 @@ function _normalizeRelationNode(node) {
 // bonus side-entry that AniList happens to wire into the SEQUEL chain.
 function _hasSeasonDesignation(title) {
   const t = String(title || "").toLowerCase();
-  return /\b(season|part|cour|final|chapter|chapters|kanketsu)\b/.test(t)
+  return /\b(season|cour|kanketsu)\b|\bpart\s*(?:\d|[ivx]+\b|two|three|four)|\bfinal\s+(?:season|chapters?|part|act)\b|\bthe\s+final\s*(?:$|[:\-–—(\[]|\d)|\bchapters?\b/.test(t)
       || /\d+\s*(st|nd|rd|th)\s+(season|part|cour)/.test(t);
 }
 
@@ -481,7 +481,8 @@ function _mergeSplitCours(tvSeasons) {
 //   "...Final Season THE FINAL CHAPTERS Special 1" -> The Final Chapters Part 1
 function deriveSeasonLabel(entry, index) {
   const t = (entry.title || entry.romajiTitle || "").trim();
-  const isFinal    = /\bfinal\s+season\b|\bthe\s+final\b/i.test(t);
+  // Same rule as SeasonNormalization: "the Final Boss" is not a final season.
+  const isFinal    = /\bfinal\s+season\b|\bthe\s+final\s*(?:$|[:\-–—(\[]|\d|(?:part|season|cour|act)\b)/i.test(t);
   const isChapters = /\bfinal\s+chapters\b|kanketsu/i.test(t);
 
   const sm = t.match(/\bseason\s*(\d+)\b/i) || t.match(/\b(\d+)\s*(?:st|nd|rd|th)\s+season\b/i);

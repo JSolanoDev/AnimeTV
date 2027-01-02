@@ -2,6 +2,15 @@
 
 Read this first; update it before stopping. Rules live in AGENTS.md.
 
+## v1206 · Opening, names, safety and the TV remote
+
+- Opening a show freezes the page under it (`freezePage`); the browser's Back keeps the scroll (`keepScroll`). `posterColumns` in index.html sets --cols before the first paint.
+- Names: "the Final Boss" is not a final season; a closing X, years, decimals and numbers over 20 are not seasons (js/season-normalization.js, js/anilist-metadata.js).
+- Maintenance routes (`OWNER_ONLY_ROUTES`, gateway `isOwnerOnlyPath`) answer 404 to everybody but this computer. Before, /api/apply-update let any visitor overwrite server files. The local server only serves public files. CDN libraries carry integrity hashes: changing a version means changing its hash.
+- CSP keeps 'unsafe-inline' on purpose: Cloudflare injects its own changing inline script.
+- Cast: while the TV plays, the player is its remote (`mountCastRemote`, `syncCastRemote`). A reload rejoins its own episode through media.customData. Checked with scripts/browser-check-player-cast.mjs (simulated TV), not on a real one.
+- Don't run npm ci while a local server is on (sharp's DLL is locked); use npm install.
+
 ## v1205 · Smoothness and the phone banner
 
 - `.thumb-art` and `.release-poster` use content-visibility: auto. Before, 108 shimmers ran out of sight and every style pass was ~2.5x slower.

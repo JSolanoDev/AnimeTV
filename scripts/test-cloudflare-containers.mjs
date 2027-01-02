@@ -482,6 +482,17 @@ test("container-only network policy blocks private, reserved and mapped addresse
   }
 });
 
+test("only the owner's configured local helpers may be reached on this machine", async () => {
+  const connect = networkPolicy.createPublicConnector({ allowed: ["localhost:3001"],
+    lookup(_hostname, _options, callback) { callback(null, [{ address: "127.0.0.1", family: 4 }]); },
+    connectorFactory(options) { return (target, callback) => options.lookup
+      ? options.lookup(target.hostname, { all: true }, callback) : callback(null, "direct"); } });
+  const ask = (hostname, port) => new Promise((resolve, reject) => connect({ hostname, port, protocol: "http:" }, (error, result) => error ? reject(error) : resolve(result)));
+  assert.equal(await ask("localhost", "3001"), "direct");
+  await assert.rejects(ask("localhost", "4173"), { code: "ZENKAI_PRIVATE_ADDRESS" });
+  await assert.rejects(ask("127.0.0.1", "3001"), { code: "ZENKAI_PRIVATE_ADDRESS" });
+});
+
 test("outbound sockets use exactly the validated DNS result and reject mixed public/private answers", async () => {
   let answers = [{ address: "1.1.1.1", family: 4 }];
   let lookups = 0;
